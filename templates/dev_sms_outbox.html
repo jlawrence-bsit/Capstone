@@ -1,0 +1,24 @@
+{% extends "auth_base.html" %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='auth/verify_otp.css') }}">{% endblock %}
+{% block title %}Development SMS outbox{% endblock %}
+
+{% block content %}
+<h2>Development SMS outbox</h2>
+<p class="subtitle">Messages captured by the mock provider. Not real SMS. Visible only when APP_ENV=development on this computer.</p>
+
+{% if messages %}
+    <table class="dev-table">
+        <thead><tr><th>Time (UTC)</th><th>To</th><th>Message</th></tr></thead>
+        <tbody>
+            {% for item in messages %}
+                <tr><td>{{ item.time[:19] }}</td><td>{{ item.to }}</td><td>{{ item.message }}</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+{% else %}
+    <p class="empty">No messages yet.</p>
+{% endif %}
+
+<div class="switch"><a href="{{ url_for('auth.login') }}">Return to Login</a></div>
+{% endblock %}

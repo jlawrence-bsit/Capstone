@@ -1,0 +1,978 @@
+
+"""Application factory and entry point.
+
+Run locally: flask run (or) python app.py
+"""
+
+import os
+import logging
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import click
+from flask import Flask, jsonify, render_template, request, session
+from flask_login import LoginManager, current_user, login_required
+from flask_wtf.csrf import CSRFError, CSRFProtect
+from sqlalchemy import inspect, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import OperationalError
+
+from account import account_bp
+from admin import admin_bp
+from superadmin import superadmin_bp
+from auth import auth_bp
+from auth.authentication import ensure_super_admin
+from config import DEFAULT_SYSTEM_NAME, Config
+from database.connection import db, migrate
+from database.models import (
+    SystemColor,
+    User,
+    ProgramEvent,
+    ProcurementActivity,
+    ProcurementActivityDepartment,
+    ProcurementNotificationSetting,
+    ProcurementProposal,
+    Notification,
+)
+from services.audit import record_event, register_request_audit
+from services.formatting import duration, filesize
+from services.notification_service import as_utc, unread_count
+from services.event_reminders import process_event_sms_reminders
+from services import positions as positions_service
+from services.positions import ensure_default_positions, position_color
+from extensions import limiter, oauth
+from procurement import procurement_bp
+from services import email_service
+
+
+csrf = CSRFProtect()
+login_manager = LoginManager()
+login_manager.login_view = "auth.login"
+login_manager.session_protection = "strong"
+
+REQUIRED_TABLES = (
+    "users", "user_authentication", "user_account_status", "user_otp_records",
+    "user_appointment_certificates", "terms_and_conditions", "admin_activity_logs",
+    "system_color", "departments", "shared_documents", "program_events",
+    "procurement_activities", "procurement_activity_departments",
+    "procurement_activity_history", "procurement_proposals",
+    "procurement_proposal_versions", "procurement_proposal_reviews",
+    "procurement_proposal_forwardings", "approved_aip", "supplemental_aip",
+    "aip_activities", "procurement_proposal_aip_allocations", "notifications",
+    "procurement_notification_settings", "registration_positions",
+    "procurement_event_notification_schedules", "procurement_event_documents",
+    "procurement_offices", "procurement_proposal_tracking",
+)
+
+MANILA_TZ = ZoneInfo("Asia/Manila")
+UTC_TZ = ZoneInfo("UTC")
+
+DEFAULT_THEME = {
+    "primary_color": "#000034",
+    "secondary_color": "#8B0000",
+    "background_image_path": None,
+    "logo_image_path": None,
+    "theme_mode": "system",
+    "system_name": None,
+}
+
+MAX_EMAIL_ATTEMPTS = 5
+
+RETRY_DELAYS_MINUTES = (
+    5,
+    30,
+    120,
+    720,
+)
+
+
+def get_system_theme():
+    """Retrieve the currently saved global appearance settings."""
+    settings = db.session.get(SystemColor, 1)
+
+    if not settings:
+        return DEFAULT_THEME.copy()
+
+    return {
+        "primary_color": settings.primary_color,
+        "secondary_color": settings.secondary_color,
+        "background_image_path": settings.background_image_path,
+        "logo_image_path": settings.logo_image_path,
+        "theme_mode": settings.theme_mode,
+        "system_name": settings.system_name,
+    }
+
+
+def verify_database(app: Flask) -> None:
+    """Verify PostgreSQL connectivity and required tables."""
+    url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
+
+    if not url.drivername.startswith("postgresql"):
+        raise RuntimeError(
+            "DATABASE_URL must be a PostgreSQL URL "
+            "(postgresql://user:password@localhost:5432/PropertyManagementDatabase). "
+            "Other databases, including SQLite, are not supported."
+        )
+
+    target = f"{url.host or 'localhost'}:{url.port or 5432}/{url.database}"
+
+    try:
+        with db.engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+    except OperationalError as exc:
+        detail = (
+            str(exc.orig).strip().splitlines()[0]
+            if exc.orig
+            else "connection failed"
+        )
+        raise RuntimeError(
+            f"DATABASE CONNECTION ERROR: cannot connect to PostgreSQL at {target}.\n"
+            f"Reason: {detail}\n"
+            "Check that the PostgreSQL service is running, the database exists "
+            "in pgAdmin 4, and DATABASE_URL in .env has the correct credentials."
+        ) from None
+
+    existing = set(inspect(db.engine).get_table_names())
+    missing = [table for table in REQUIRED_TABLES if table not in existing]
+
+    if missing:
+        raise RuntimeError(
+            f"DATABASE SETUP ERROR: table(s) missing in {target}: "
+            f"{', '.join(missing)}.\n"
+            "Open pgAdmin 4 > Query Tool and execute schema.sql (new database) or "
+            "the scripts in migrations/manual in numbered order (existing database)."
+        )
+
+    REQUIRED_COLUMNS = {
+        "system_color": {"background_image_path", "logo_image_path", "theme_mode", "updated_by", "system_name"},
+        "user_account_status": {"status_reason"},
+        "users": {"phone_number", "account_role", "username"},
+        "user_authentication": {"phone_verified_at"},
+        "admin_activity_logs": {"category", "ip_address"},
+        "procurement_proposals": {"event_id", "office_id", "tracked_at", "event_document_id", "po_code", "is_deleted", "deleted_with_event"},
+        "program_events": {"event_code", "is_deleted"},
+        "notifications": {"is_deleted"},
+        "user_otp_records": {"otp_target"},
+    }
+    inspector = inspect(db.engine)
+
+    for table_name, expected in REQUIRED_COLUMNS.items():
+        present = {column["name"] for column in inspector.get_columns(table_name)}
+        absent = expected - present
+
+        if absent:
+            raise RuntimeError(
+                f"DATABASE SCHEMA MISMATCH: {table_name} is missing column(s): "
+                + ", ".join(sorted(absent))
+                + ". Run the scripts in migrations/manual in numbered order (01_ to the last) in pgAdmin 4 > Query Tool "
+                "(existing database), or recreate the database from the supplied schema.sql."
+            )
+
+
+def configure_google_oauth(app: Flask) -> None:
+    """Initialize and register Google OpenID Connect when credentials exist."""
+    oauth.init_app(app)
+
+    client_id = app.config.get("GOOGLE_CLIENT_ID")
+    client_secret = app.config.get("GOOGLE_CLIENT_SECRET")
+
+    if not client_id or not client_secret:
+        app.logger.warning(
+            "Google OAuth is disabled because its client credentials are missing."
+        )
+        return
+
+    oauth.register(
+        name="google",
+        client_id=client_id,
+        client_secret=client_secret,
+        server_metadata_url=(
+            "https://accounts.google.com/.well-known/openid-configuration"
+        ),
+        client_kwargs={
+            "scope": "openid email profile"
+        },
+    )
+
+    app.logger.info("Google OAuth client registered.")
+
+
+def get_deadline_date(deadline):
+    """Convert a deadline to its Manila calendar date."""
+    if deadline.tzinfo is None:
+        deadline = deadline.replace(tzinfo=MANILA_TZ)
+    else:
+        deadline = deadline.astimezone(MANILA_TZ)
+
+    return deadline.date()
+
+
+def get_reminder_recipients(assignment, setting=None):
+    """Get the Event Head and configured Procurement Officer recipients."""
+    recipients = set()
+
+    event_head_email = (assignment.event_head_email or "").strip().lower()
+
+    if event_head_email:
+        recipients.add(event_head_email)
+
+    if setting and setting.notify_procurement_officer:
+        for email in setting.procurement_officer_emails or []:
+            normalized = (email or "").strip().lower()
+
+            if normalized:
+                recipients.add(normalized)
+
+    return sorted(recipients)
+
+
+def get_retry_delay(attempt_count):
+    """Return the retry delay for the next email attempt."""
+    index = min(
+        max(attempt_count - 1, 0),
+        len(RETRY_DELAYS_MINUTES) - 1
+    )
+
+    return RETRY_DELAYS_MINUTES[index]
+
+
+def get_notification_deduplication_key(
+    assignment,
+    recipient,
+    trigger,
+    deadline_date,
+):
+    """Build a unique key for one recipient and reminder occurrence."""
+    return (
+        f"PROCUREMENT:{assignment.activity_department_id}:"
+        f"{recipient}:{trigger}:{deadline_date.isoformat()}"
+    )
+
+
+def get_assignment_reminder_days(activity, setting):
+    """Return only the reminder intervals explicitly saved in the settings."""
+    if not setting:
+        return []
+
+    return sorted(
+        {
+            int(day)
+            for day in (setting.reminder_days_before or [])
+            if day is not None and int(day) > 0
+        },
+        reverse=True,
+    )
+
+
+def send_activity_reminder(
+    activity,
+    event,
+    assignment,
+    recipient,
+    days_remaining,
+):
+    """Send and record one reminder for one recipient."""
+    now = datetime.now(UTC_TZ)
+    deadline_date = get_deadline_date(activity.submission_deadline)
+
+    trigger = f"PROCUREMENT_DEADLINE_REMINDER_{days_remaining}"
+
+    deduplication_key = get_notification_deduplication_key(
+        assignment=assignment,
+        recipient=recipient,
+        trigger=trigger,
+        deadline_date=deadline_date,
+    )
+
+    notification = Notification.query.filter_by(
+        deduplication_key=deduplication_key
+    ).first()
+
+    if notification and notification.delivery_status == "SENT":
+        return "skipped"
+
+    if notification:
+        if notification.attempt_count >= MAX_EMAIL_ATTEMPTS:
+            return "skipped"
+
+        if (
+            notification.next_attempt_at
+            and notification.next_attempt_at > now
+        ):
+            return "skipped"
+
+    else:
+        notification = Notification(
+            channel="EMAIL",
+            event_trigger=trigger,
+            reference_type="PROCUREMENT_ACTIVITY",
+            reference_id=activity.activity_id,
+            recipient_email=recipient,
+            title=f"Procurement deadline: {activity.activity_title}",
+            message=(
+                f"Reminder for {event.event_title}: "
+                f"{activity.activity_title}"
+            ),
+            delivery_status="PENDING",
+            scheduled_for=now,
+            attempt_count=0,
+            deduplication_key=deduplication_key,
+        )
+        db.session.add(notification)
+
+    notification.delivery_status = "PENDING"
+    notification.last_attempt_at = now
+    notification.attempt_count = (notification.attempt_count or 0) + 1
+
+    db.session.commit()
+
+    try:
+        result = email_service.send_procurement_deadline_reminder_email(
+            recipient_email=recipient,
+            event_title=event.event_title,
+            activity_title=activity.activity_title,
+            deadline=activity.submission_deadline,
+            days_before=days_remaining,
+        )
+
+    except Exception as exc:
+        logging.getLogger(__name__).exception(
+            "Email service raised an exception for notification %s.",
+            notification.notification_id,
+        )
+
+        result_ok = False
+        result_message = str(exc)
+        provider_message_id = None
+
+    else:
+        result_ok = bool(result.ok)
+        result_message = result.message
+        provider_message_id = getattr(result, "email_id", None)
+
+    if result_ok:
+        notification.delivery_status = "SENT"
+        notification.sent_at = datetime.now(UTC_TZ)
+        notification.next_attempt_at = None
+        notification.error_message = None
+        notification.provider_message_id = provider_message_id
+
+        db.session.commit()
+        return "sent"
+
+    notification.delivery_status = "FAILED"
+    notification.sent_at = None
+    notification.error_message = (
+        str(result_message or "Email delivery failed.")[:5000]
+    )
+
+    if notification.attempt_count < MAX_EMAIL_ATTEMPTS:
+        retry_minutes = get_retry_delay(notification.attempt_count)
+        notification.next_attempt_at = (
+            datetime.now(UTC_TZ) + timedelta(minutes=retry_minutes)
+        )
+    else:
+        notification.next_attempt_at = None
+
+    db.session.commit()
+    return "failed"
+
+
+def process_due_procurement_retries(app):
+    """Retry failed reminders when their scheduled retry time arrives."""
+    now = datetime.now(UTC_TZ)
+    today = datetime.now(MANILA_TZ).date()
+
+    due_notifications = (
+        Notification.query
+        .filter(
+            Notification.channel == "EMAIL",
+            Notification.delivery_status == "FAILED",
+            Notification.next_attempt_at.isnot(None),
+            Notification.next_attempt_at <= now,
+            Notification.attempt_count < MAX_EMAIL_ATTEMPTS,
+            Notification.event_trigger.like(
+                "PROCUREMENT_DEADLINE_REMINDER_%"
+            ),
+        )
+        .order_by(Notification.next_attempt_at.asc())
+        .all()
+    )
+
+    results = {
+        "sent": 0,
+        "failed": 0,
+        "skipped": 0,
+    }
+
+    for notification in due_notifications:
+        try:
+            key_parts = (notification.deduplication_key or "").split(":", 4)
+
+            if len(key_parts) != 5 or key_parts[0] != "PROCUREMENT":
+                results["skipped"] += 1
+                continue
+
+            assignment_id = int(key_parts[1])
+            recipient = key_parts[2].strip().lower()
+            original_deadline_date = datetime.strptime(
+                key_parts[4],
+                "%Y-%m-%d",
+            ).date()
+
+            days_remaining = int(
+                notification.event_trigger.rsplit("_", 1)[-1]
+            )
+
+            assignment = db.session.get(
+                ProcurementActivityDepartment,
+                assignment_id,
+            )
+
+            if not assignment:
+                results["skipped"] += 1
+                continue
+
+            activity = db.session.get(
+                ProcurementActivity,
+                assignment.activity_id,
+            )
+
+            if (
+                not activity
+                or not activity.submission_deadline
+                or activity.activity_status in ("COMPLETED", "CANCELLED")
+            ):
+                results["skipped"] += 1
+                continue
+
+            event = db.session.get(
+                ProgramEvent,
+                activity.event_id,
+            )
+
+            if not event or event.is_deleted:
+                results["skipped"] += 1
+                continue
+
+            if not assignment.proposal_required:
+                results["skipped"] += 1
+                continue
+
+            if get_deadline_date(
+                activity.submission_deadline
+            ) != original_deadline_date:
+                results["skipped"] += 1
+                continue
+
+            proposal = ProcurementProposal.query.filter_by(
+                activity_department_id=assignment_id,
+            ).first()
+
+            if not proposal or proposal.proposal_status != "PENDING":
+                results["skipped"] += 1
+                continue
+
+            setting = ProcurementNotificationSetting.query.filter_by(
+                activity_department_id=assignment_id,
+            ).first()
+
+            if (
+                not setting
+                or not setting.email_notifications_enabled
+                or not setting.deadline_reminders_enabled
+            ):
+                results["skipped"] += 1
+                continue
+
+            configured_days = get_assignment_reminder_days(
+                activity,
+                setting,
+            )
+
+            if days_remaining not in configured_days:
+                results["skipped"] += 1
+                continue
+
+            if recipient not in get_reminder_recipients(
+                assignment,
+                setting,
+            ):
+                results["skipped"] += 1
+                continue
+
+            result = send_activity_reminder(
+                activity=activity,
+                event=event,
+                assignment=assignment,
+                recipient=recipient,
+                days_remaining=days_remaining,
+            )
+
+            if result == "sent":
+                results["sent"] += 1
+            elif result == "failed":
+                results["failed"] += 1
+            else:
+                results["skipped"] += 1
+
+        except Exception:
+            db.session.rollback()
+            results["failed"] += 1
+
+            app.logger.exception(
+                "Failed to retry procurement notification %s.",
+                notification.notification_id,
+            )
+
+    return results
+
+
+def process_procurement_reminders(app):
+    """Process configured upcoming proposal deadline reminders."""
+    today = datetime.now(MANILA_TZ).date()
+
+    assignments = (
+        db.session.query(
+            ProcurementActivityDepartment,
+            ProcurementActivity,
+            ProgramEvent,
+        )
+        .join(
+            ProcurementActivity,
+            ProcurementActivityDepartment.activity_id
+            == ProcurementActivity.activity_id,
+        )
+        .join(
+            ProgramEvent,
+            ProcurementActivity.event_id
+            == ProgramEvent.event_id,
+        )
+        .join(
+            ProcurementProposal,
+            ProcurementProposal.activity_department_id
+            == ProcurementActivityDepartment.activity_department_id,
+        )
+        .filter(
+            ProgramEvent.is_deleted.is_(False),
+            ProcurementActivity.submission_deadline.isnot(None),
+            ProcurementActivity.activity_status.notin_(
+                ["COMPLETED", "CANCELLED"]
+            ),
+            ProcurementActivityDepartment.proposal_required.is_(True),
+            ProcurementProposal.proposal_status == "PENDING",
+            ProcurementActivityDepartment.event_head_email.isnot(None),
+        )
+        .all()
+    )
+
+    retry_results = process_due_procurement_retries(app)
+
+    sent_count = retry_results["sent"]
+    failed_count = retry_results["failed"]
+    skipped_count = retry_results["skipped"]
+
+    for assignment, activity, event in assignments:
+        try:
+            setting = ProcurementNotificationSetting.query.filter_by(
+                activity_department_id=assignment.activity_department_id
+            ).first()
+
+            if (
+                not setting
+                or not setting.email_notifications_enabled
+                or not setting.deadline_reminders_enabled
+            ):
+                skipped_count += 1
+                continue
+
+            reminder_days = get_assignment_reminder_days(
+                activity,
+                setting,
+            )
+
+            if not reminder_days:
+                skipped_count += 1
+                continue
+
+            deadline_date = get_deadline_date(
+                activity.submission_deadline
+            )
+
+            days_remaining = (deadline_date - today).days
+
+            if days_remaining < 0 or days_remaining not in reminder_days:
+                continue
+
+            recipients = get_reminder_recipients(
+                assignment,
+                setting,
+            )
+
+            if not recipients:
+                app.logger.warning(
+                    "No valid notification recipients configured for "
+                    "activity department assignment %s.",
+                    assignment.activity_department_id,
+                )
+                skipped_count += 1
+                continue
+
+            for recipient in recipients:
+                try:
+                    result = send_activity_reminder(
+                        activity=activity,
+                        event=event,
+                        assignment=assignment,
+                        recipient=recipient,
+                        days_remaining=days_remaining,
+                    )
+
+                    if result == "sent":
+                        sent_count += 1
+                    elif result == "failed":
+                        failed_count += 1
+                    else:
+                        skipped_count += 1
+
+                except Exception:
+                    db.session.rollback()
+                    failed_count += 1
+
+                    app.logger.exception(
+                        "Failed to process reminder for activity %s "
+                        "and recipient %s.",
+                        activity.activity_id,
+                        recipient,
+                    )
+
+        except Exception:
+            db.session.rollback()
+            failed_count += 1
+
+            app.logger.exception(
+                "Failed to process activity department assignment %s.",
+                assignment.activity_department_id,
+            )
+
+    return {
+        "sent": sent_count,
+        "failed": failed_count,
+        "skipped": skipped_count,
+    }
+
+
+def create_app(config_class=Config) -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    logging.basicConfig(level=logging.INFO)
+
+    secret = app.config.get("SECRET_KEY") or ""
+
+    if len(secret) < 32 or "replace_with" in secret.lower():
+        raise RuntimeError(
+            "SECRET_KEY must be a newly generated random value "
+            "of at least 32 characters. Update .env."
+        )
+
+    otp_pepper = app.config.get("OTP_PEPPER") or ""
+
+    if otp_pepper and (
+        len(otp_pepper) < 32 or "replace_with" in otp_pepper.lower()
+    ):
+        raise RuntimeError(
+            "OTP_PEPPER must be a separate random value of at least "
+            "32 characters, or left blank to derive from SECRET_KEY."
+        )
+
+    if not app.config.get("SQLALCHEMY_DATABASE_URI"):
+        raise RuntimeError(
+            "DATABASE_URL is missing. Copy .env.example to .env and set it."
+        )
+
+    app.config.setdefault("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+    csrf.init_app(app)
+    login_manager.init_app(app)
+    limiter.init_app(app)
+
+    configure_google_oauth(app)
+
+    register_request_audit(app)
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(admin_bp)
+    app.register_blueprint(superadmin_bp)
+    app.register_blueprint(procurement_bp)
+    app.register_blueprint(account_bp)
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        user = db.session.get(User, int(user_id))
+
+        if not user or not user.is_approved:
+            return None
+
+        # A session ends when the account status changes after it was created, so a
+        # suspended or deactivated account cannot resume an old session once reactivated.
+        record = user.account_status_record
+        signed_in_at = session.get("signed_in_at")
+
+        if record and record.updated_at and signed_in_at:
+            if as_utc(record.updated_at).timestamp() > signed_in_at + 1:
+                return None
+
+        return user
+
+    @app.context_processor
+    def inject_system_theme():
+        """Expose saved appearance settings to every rendered template."""
+        try:
+            return {"system_theme": get_system_theme()}
+        except Exception:
+            db.session.rollback()
+            app.logger.warning(
+                "System appearance settings unavailable; using defaults."
+            )
+            return {"system_theme": DEFAULT_THEME.copy()}
+
+    @app.get("/api/system-theme")
+    @login_required
+    def system_theme_api():
+        """Return the latest saved appearance settings."""
+        try:
+            theme = dict(get_system_theme())
+            own_color = positions_service.page_primary(current_user)
+            if own_color:
+                theme["primary_color"] = own_color  # a position's pages follow that position's colour
+            response = jsonify(theme)
+            response.headers["Cache-Control"] = (
+                "no-store, no-cache, must-revalidate"
+            )
+            response.headers["Pragma"] = "no-cache"
+            return response
+
+        except Exception:
+            db.session.rollback()
+            app.logger.exception(
+                "Unable to retrieve the current system appearance."
+            )
+
+            return jsonify({
+                "error": "Unable to retrieve system appearance settings."
+            }), 500
+
+    @app.after_request
+    def security_headers(resp):
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+
+        if (
+            "Cache-Control" not in resp.headers
+            and resp.mimetype == "text/html"
+        ):
+            resp.headers["Cache-Control"] = "no-store"
+
+        return resp
+
+    app.jinja_env.globals["position_color"] = position_color
+    app.jinja_env.filters["filesize"] = filesize
+    app.jinja_env.filters["duration"] = duration
+
+    @app.context_processor
+    def inject_globals():
+        name = DEFAULT_SYSTEM_NAME
+        unread = None
+
+        try:
+            name = (get_system_theme().get("system_name") or "").strip() or DEFAULT_SYSTEM_NAME
+
+            if current_user.is_authenticated and (
+                current_user.is_admin
+                or current_user.is_super_admin
+                or (current_user.position or "").strip() == "Procurement Officer"
+            ):
+                unread = unread_count(current_user.id)
+        except Exception:
+            db.session.rollback()
+
+        # Views shared by the Administrator and Super Administrator panels render in whichever one served them.
+        namespace = request.blueprint or "admin"
+
+        theme_primary = None
+        try:
+            theme_primary = positions_service.page_primary(current_user)
+        except Exception:
+            db.session.rollback()
+
+        return {
+            "app_name": name,
+            "page_primary": theme_primary,
+            "admin_unread_notifications": unread,
+            "ns": namespace,
+            "base_template": "super_admin/base.html" if namespace == "superadmin" else "admin/base.html",
+        }
+
+    @app.errorhandler(403)
+    def forbidden(_):
+        if current_user.is_authenticated:
+            record_event(
+                "ACCESS_DENIED",
+                category="SECURITY",
+                actor_id=current_user.id,
+                remarks=f"{request.method} {request.path}"[:200],
+            )
+
+        return render_template(
+            "error.html",
+            code=403,
+            title="Access denied",
+            message="You do not have permission to view this page."
+        ), 403
+
+    @app.errorhandler(404)
+    def not_found(_):
+        return render_template(
+            "error.html",
+            code=404,
+            title="Page not found",
+            message="The page you requested does not exist."
+        ), 404
+
+    @app.errorhandler(413)
+    def too_large(_):
+        return render_template(
+            "error.html",
+            code=413,
+            title="File too large",
+            message="Uploads must not exceed 5 MB."
+        ), 413
+
+    @app.errorhandler(CSRFError)
+    def csrf_error(_):
+        return render_template(
+            "error.html",
+            code=400,
+            title="Session expired",
+            message=(
+                "Your form session expired. Go back, refresh the page "
+                "and try again."
+            )
+        ), 400
+
+    @app.errorhandler(500)
+    def server_error(_):
+        return render_template(
+            "error.html",
+            code=500,
+            title="Something went wrong",
+            message="An unexpected error occurred."
+        ), 500
+
+    @app.errorhandler(OperationalError)
+    def database_down(_):
+        db.session.rollback()
+        app.logger.error("Database connection lost", exc_info=True)
+
+        return render_template(
+            "error.html",
+            code=503,
+            title="Database unavailable",
+            message=(
+                "The system cannot reach its PostgreSQL database right now. "
+                "Please contact the administrator."
+            )
+        ), 503
+
+    with app.app_context():
+        verify_database(app)
+
+        user_columns = {
+            column["name"]
+            for column in inspect(db.engine).get_columns("users")
+        }
+
+        if "first_name" in user_columns:
+            ensure_super_admin(app)
+            ensure_default_positions()
+        else:
+            app.logger.warning(
+                "Legacy authentication schema detected. "
+                "Run the documented Alembic upgrade before using the application."
+            )
+
+    @app.cli.command("seed-super-admin")
+    def seed_super_admin_command():
+        """Create the Super Administrator from SUPER_ADMIN_* if none exists (idempotent)."""
+        ensure_super_admin(app)
+        click.echo("Super Administrator check complete.")
+
+    @app.cli.command("check-db")
+    def check_db_command():
+        """Test the PostgreSQL connection and required tables."""
+        verify_database(app)
+        click.echo("PostgreSQL connection OK. Required tables found.")
+
+    def _echo_event_sms_results(results):
+        click.echo(f"On-screen reminders created: {results.get('popups', 0)}")
+        if results["unavailable"]:
+            click.echo("Event SMS reminders skipped: SMS delivery is not available (see the application log).")
+        else:
+            click.echo(
+                "Event SMS reminders complete. "
+                f"Sent: {results['sent']}, "
+                f"Failed: {results['failed']}, "
+                f"Skipped: {results['skipped']}"
+            )
+
+    @app.cli.command("send-event-sms-reminders")
+    def send_event_sms_reminders_command():
+        """Send due SMS reminders for Program and Activity Schedule events (run from cron, e.g. every 15 minutes)."""
+        try:
+            _echo_event_sms_results(process_event_sms_reminders())
+        except Exception:
+            db.session.rollback()
+            app.logger.exception("Event SMS reminder processing failed.")
+            raise click.ClickException("Event SMS reminder processing failed. Check the application logs.")
+
+    @app.cli.command("send-procurement-reminders")
+    def send_procurement_reminders_command():
+        """Send configured procurement deadline reminders and due retries (email), then due event SMS reminders."""
+        try:
+            results = process_procurement_reminders(app)
+
+            click.echo(
+                "Procurement reminder processing complete. "
+                f"Sent: {results['sent']}, "
+                f"Failed: {results['failed']}, "
+                f"Skipped: {results['skipped']}"
+            )
+
+            try:
+                _echo_event_sms_results(process_event_sms_reminders())
+            except Exception:
+                db.session.rollback()
+                app.logger.exception("Event SMS reminder processing failed.")
+                click.echo("Event SMS reminder processing failed. Check the application logs.")
+
+        except Exception:
+            db.session.rollback()
+            app.logger.exception(
+                "Procurement reminder processing failed."
+            )
+            raise click.ClickException(
+                "Procurement reminder processing failed. "
+                "Check the application logs."
+            )
+
+    return app
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    # Debug mode exposes an interactive debugger; enable it only explicitly (FLASK_DEBUG=1).
+    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")

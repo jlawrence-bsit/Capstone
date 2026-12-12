@@ -1,0 +1,281 @@
+/* My Profile (every position). One vertical column of compact cards.
+   The theme colour of the signed-in position drives buttons, icons and the avatar. */
+
+.acct-page {
+  --acct-accent: var(--theme-primary, #000034);
+  --acct-ink: #1b2433;
+  --acct-muted: #66748a;
+  --acct-line: #e6ebf2;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Cards */
+.acct-card {
+  min-width: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--acct-line);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(15, 35, 65, .04);
+  scroll-margin-top: 90px;
+}
+
+.acct-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 0;
+}
+
+.acct-card-title { min-width: 0; }
+.acct-card-title h3 { margin: 0; color: var(--acct-ink); font-size: .95rem; font-weight: 700; letter-spacing: -.01em; }
+.acct-card-title p { margin: 3px 0 0; color: var(--acct-muted); font-size: .78rem; line-height: 1.45; }
+
+.acct-card-body { padding: 14px 20px 18px; }
+
+.acct-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--acct-line);
+  background: #fafbfc;
+}
+
+.acct-card-foot .acct-muted { margin-right: auto; }
+
+/* Summary */
+.acct-summary { display: flex; align-items: center; gap: 14px; padding: 16px 20px; }
+
+.acct-avatar {
+  display: grid;
+  flex: 0 0 48px;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--acct-accent);
+  color: #fff;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.acct-summary-text { min-width: 0; }
+.acct-summary-text h2 { margin: 0; overflow: hidden; color: var(--acct-ink); font-size: 1.05rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.acct-summary-text p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 0; color: var(--acct-muted); font-size: .8rem; }
+.acct-summary-email { overflow-wrap: anywhere; }
+
+.acct-role {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--acct-accent) 12%, #fff);
+  color: color-mix(in srgb, var(--acct-accent) 70%, #1b2433);
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+/* Fields */
+.acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.acct-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.acct-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.acct-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.acct-field-full { grid-column: 1 / -1; }
+
+.acct-field label,
+.acct-verify-form label { color: #3c4a5e; font-size: .78rem; font-weight: 600; }
+
+.acct-page input[type=text],
+.acct-page input[type=email],
+.acct-page input[type=tel],
+.acct-page input[type=password] {
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border: 1px solid #d6dde7;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--acct-ink);
+  font: inherit;
+  font-size: .85rem;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+
+.acct-page input:hover { border-color: #bfc9d6; }
+.acct-page input:focus { outline: none; border-color: var(--acct-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--acct-accent) 16%, transparent); }
+.acct-page input[aria-invalid=true] { border-color: #c2334d; }
+
+.acct-error { color: #b42340; font-size: .74rem; }
+.acct-muted { color: var(--acct-muted); font-size: .76rem; }
+.acct-empty { margin: 0; }
+
+/* Buttons */
+.acct-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid #d6dde7;
+  border-radius: 8px;
+  background: #fff;
+  color: var(--acct-ink);
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+
+.acct-btn:hover:not(:disabled) { border-color: #bfc9d6; background: #f6f8fb; }
+.acct-btn:focus-visible { outline: 3px solid color-mix(in srgb, var(--acct-accent) 22%, transparent); outline-offset: 1px; }
+.acct-btn:disabled { opacity: .55; cursor: not-allowed; }
+.acct-btn-sm { height: 32px; padding: 0 12px; font-size: .78rem; }
+.acct-btn-primary { border-color: var(--acct-accent); background: var(--acct-accent); color: #fff; }
+.acct-btn-primary:hover:not(:disabled) { border-color: var(--acct-accent); background: color-mix(in srgb, var(--acct-accent) 86%, #000); }
+.acct-btn-quiet { border-color: transparent; background: transparent; color: var(--acct-muted); }
+.acct-btn-quiet:hover:not(:disabled) { border-color: transparent; background: #f1f4f8; }
+
+/* Status badge */
+.acct-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #526077;
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+.acct-badge-ok { background: #e3f5ec; color: #16754a; }
+
+/* Email / mobile row. The Change button sits at the right of the value; opening it adds the form below
+   without moving the button. */
+.acct-contact {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.acct-contact.has-toggle { padding-right: 96px; }
+
+.acct-contact-icon {
+  display: grid;
+  flex: 0 0 34px;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--acct-accent) 10%, #fff);
+  color: color-mix(in srgb, var(--acct-accent) 75%, #1b2433);
+}
+
+.acct-contact-value { flex: 1; min-width: 0; color: var(--acct-ink); font-size: .9rem; font-weight: 600; overflow-wrap: break-word; word-break: normal; }
+
+.acct-change { flex: 1 0 100%; margin: 0; }
+.acct-change > summary { position: absolute; top: 2px; right: 0; list-style: none; }
+.acct-change > summary::-webkit-details-marker { display: none; }
+.acct-change .when-open { display: none; }
+.acct-change[open] .when-open { display: inline; }
+.acct-change[open] .when-closed { display: none; }
+.acct-change .when-closed { display: inline-flex; align-items: center; gap: 6px; }
+
+.acct-change-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+  margin-right: -96px; /* use the full card width, not only the space left of the button */
+  padding: 14px;
+  border: 1px solid var(--acct-line);
+  border-radius: 10px;
+  background: #fafbfc;
+}
+
+.acct-form-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+/* Pending change: code entry */
+.acct-verify {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--acct-accent) 25%, var(--acct-line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--acct-accent) 4%, #fff);
+}
+
+.acct-verify-form { display: grid; gap: 7px; }
+.acct-code-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.acct-page .acct-code-row input { flex: 0 1 170px; max-width: 170px; font-size: .95rem; font-weight: 600; letter-spacing: .3em; text-align: center; }
+.acct-timer { color: var(--acct-muted); font-size: .74rem; }
+.acct-inline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* History */
+.acct-history { margin: 0; padding: 0; list-style: none; }
+
+.acct-history li {
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: baseline;
+  padding: 10px 0;
+  border-top: 1px solid #eef1f5;
+  font-size: .8rem;
+}
+
+.acct-history li:first-child { padding-top: 0; border-top: 0; }
+.acct-history-action { color: var(--acct-ink); font-weight: 600; }
+.acct-history-remarks { color: #4b586b; overflow-wrap: anywhere; }
+.acct-history time { color: var(--acct-muted); font-size: .75rem; white-space: nowrap; }
+
+/* Wide screens: use the full width with more fields per row. */
+@media (min-width: 1200px) {
+  .acct-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .acct-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .acct-grid-3 .acct-field-full { grid-column: auto; }
+  .acct-change-form .acct-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); max-width: 900px; }
+  .acct-history li { grid-template-columns: 220px minmax(0, 1fr) auto; }
+}
+
+/* Tablets */
+@media (max-width: 760px) {
+  .acct-history li { grid-template-columns: minmax(0, 1fr) auto; }
+  .acct-history-remarks { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Phones */
+@media (max-width: 560px) {
+  .acct-page { gap: 12px; }
+  .acct-card-head { padding: 14px 16px 0; }
+  .acct-card-body { padding: 12px 16px 16px; }
+  .acct-card-foot { flex-wrap: wrap; padding: 12px 16px; }
+  .acct-card-foot .acct-btn { width: 100%; }
+  .acct-summary { padding: 14px 16px; }
+  .acct-contact-value { font-size: .85rem; }
+  .acct-grid { grid-template-columns: 1fr; }
+  .acct-form-foot .acct-btn { width: 100%; }
+  .acct-page input[type=text],
+  .acct-page input[type=email],
+  .acct-page input[type=tel],
+  .acct-page input[type=password] { height: 40px; font-size: 16px; } /* 16px stops iOS zoom on focus */
+  .acct-page .acct-code-row input { flex: 1 1 100%; max-width: none; }
+  .acct-code-row .acct-btn, .acct-inline-actions > form, .acct-inline-actions .acct-btn { width: 100%; }
+  .acct-inline-actions { flex-direction: column; }
+  .acct-history li { grid-template-columns: 1fr; gap: 2px; }
+  .acct-history-remarks { grid-row: auto; }
+  .acct-history time { white-space: normal; }
+}

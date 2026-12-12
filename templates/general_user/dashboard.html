@@ -1,0 +1,18 @@
+{% extends "general_user/base.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="dashboard-home">
+    <div class="empty-panel" role="status">
+        <div class="empty-panel-icon">{{ m.icon('layout-dashboard', 26) }}</div>
+        <h2 class="empty-panel-title">Welcome, {{ current_user.first_name }}</h2>
+        <p class="empty-panel-text">
+            Your account is active as <strong>{{ current_user.position }}</strong>.
+            A dedicated workspace for this position has not been set up yet.
+            Please contact the system administrator if you need access to a module.
+        </p>
+    </div>
+</section>
+{% endblock %}

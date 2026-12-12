@@ -1,0 +1,118 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'activity' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/activity.css') }}">{% endblock %}
+{% block title %}Activity Logs{% endblock %}
+
+{% block content %}
+
+<section class="panel">
+
+    <div class="page-header">
+        <div>
+            <h2>Activity logs</h2>
+        </div>
+
+        <div class="page-actions">
+
+            <details class="menu">
+                <summary>{{ m.icon('download', 16) }} Export report</summary>
+                <div class="menu-list">
+                    <a href="{{ url_for('superadmin.activity_export', format='csv', **filters_query) }}">CSV (.csv)</a>
+                    <a href="{{ url_for('superadmin.activity_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter activity">
+        <div class="filter-search">
+            {{ m.icon('search', 16) }}
+            <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by name or details" maxlength="100" aria-label="Search by name, email or details" data-keep-focus>
+            {{ m.filter_clear(url_for('superadmin.activity'), has_filters) }}
+        </div>
+        <select data-menu name="position" aria-label="Filter by Position">
+            <option value="">All Positions</option>
+            {% for name in position_options %}<option value="{{ name }}" {{ 'selected' if filters.position|lower == name|lower }}>{{ name }}</option>{% endfor %}
+        </select>
+        <select data-menu name="action" aria-label="Filter by Action">
+            <option value="">All Actions</option>
+            {% for a in known_actions %}<option value="{{ a }}" {{ 'selected' if filters.action == a }}>{{ action_label(a) }}</option>{% endfor %}
+        </select>
+        {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Any Date", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
+        <select data-menu name="per_page" aria-label="Rows per page">
+        {% for n in (20, 50, 100) %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
+    </select>
+        {% if filters.alerts %}<input type="hidden" name="alerts" value="1">{% endif %}
+        <noscript><button type="submit" class="btn-solid">Apply</button></noscript>
+    </form>
+
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Category</th>
+                    <th>Action</th>
+                    <th>Performed by</th>
+                    <th>Affected record</th>
+                    <th>Details</th>
+                    <th>IP address</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry, actor, target in pagination.items %}
+                    <tr>
+                        <td class="nowrap">{{ entry.created_at.astimezone().strftime('%b %d, %Y') }}<br><span class="muted">{{ entry.created_at.astimezone().strftime('%I:%M:%S %p') }}</span></td>
+                        <td>
+                            <span class="pill {{ {'ADMIN': 'pill-navy', 'SECURITY': 'pill-pending', 'SYSTEM': 'pill-green', 'USER': 'pill-info'}.get(entry.category, 'pill-navy') }}">
+                                {{ categories.get(entry.category, entry.category) }}
+                            </span>
+                        </td>
+                        <td>
+                            <strong class="action-name">{{ action_label(entry.action) }}</strong>
+                            {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if actor %}
+                                {{ actor.full_name }}<br>
+                                <span class="muted">{{ actor.email }}</span>
+                                <br>{% if actor.is_super_admin %}<span class="pill pill-navy">Super Administrator</span>{% elif actor.account_role == 'ADMINISTRATOR' %}<span class="pill pill-navy">Administrator</span>{% else %}{{ m.position_badge(actor.position) }}{% endif %}
+                            {% else %}
+                                <span class="muted">Unknown / not signed in</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if target %}
+                                {% if target.is_super_admin %}{{ target.full_name }}{% else %}<a href="{{ url_for('superadmin.registration_details', user_id=target.id) }}">{{ target.full_name }}</a>{% endif %}<br>
+                                <span class="muted">{{ target.email }}</span>
+                            {% else %}
+                                <span class="muted">&mdash;</span>
+                            {% endif %}
+                        </td>
+                        <td class="details-cell">{{ entry.remarks or '' }}</td>
+                        <td class="nowrap"><span class="muted">{{ entry.ip_address or '' }}</span></td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="empty">
+                            {% if has_filters %}
+                                No activity matches these filters. <a href="{{ url_for('superadmin.activity') }}">Clear filters</a> to see all events.
+                            {% else %}
+                                No activity has been recorded yet.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {{ m.pager(pagination, 'superadmin.activity', 'Activity log pagination') }}
+
+</section>
+
+{% endblock %}

@@ -1,0 +1,325 @@
+/* Shared polish layer: loaded last in the application shell so it applies on every role's pages.
+   Scope: one back button, one page heading, smooth motion, consistent focus, surfaces and tables.
+   It only refines; it does not change layout structure or any page's own content rules. */
+
+:root {
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --dur-fast: .15s;
+  --dur: .22s;
+  --line: #e5ebf3;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 15px;
+  --shadow-sm: 0 1px 2px rgba(15, 35, 65, .05), 0 2px 8px rgba(15, 35, 65, .04);
+  --shadow-md: 0 6px 22px rgba(15, 35, 65, .09);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--theme-primary, #000034) 24%, transparent);
+}
+
+html { scroll-behavior: smooth; }
+
+::selection {
+  background: color-mix(in srgb, var(--theme-primary, #000034) 18%, #fff);
+}
+
+/* ---- Back button: the single icon control used on every sub-page ---- */
+.appearance-back-button {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  flex-shrink: 0;
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--theme-primary, #000034) 28%, transparent);
+  transition: background var(--dur) var(--ease), transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+.appearance-back-button:hover {
+  box-shadow: 0 5px 14px color-mix(in srgb, var(--theme-accent, #8B0000) 32%, transparent);
+}
+
+.appearance-back-button:active {
+  transform: translateX(-1px) scale(.96);
+}
+
+.appearance-back-button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--theme-accent, #8B0000) 55%, transparent);
+  outline-offset: 3px;
+}
+
+/* ---- Page heading: back button + title (+ subtitle, + actions) ---- */
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 20px;
+  min-width: 0;
+}
+
+.page-head-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.page-head-text h2 {
+  margin: 0;
+  color: var(--ink, #172033);
+  font-size: 1.45rem;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+
+.page-head-text p {
+  margin: 4px 0 0;
+  color: #6b778c;
+  font-size: .84rem;
+  line-height: 1.45;
+}
+
+.page-head-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .page-head { gap: 12px; flex-wrap: wrap; }
+  .page-head-text h2 { font-size: 1.25rem; }
+  .page-head-actions { width: 100%; margin-left: 0; }
+  .page-head-actions > * { flex: 1 1 auto; text-align: center; }
+  .appearance-back-button { width: 42px; height: 42px; min-width: 42px; }
+}
+
+/* ---- Motion: every interactive element eases the same way ---- */
+a,
+button,
+input,
+select,
+textarea,
+summary,
+.pill,
+.card,
+.panel,
+tbody tr {
+  transition-timing-function: var(--ease);
+}
+
+button:not(:disabled),
+[role="button"],
+a.schedule-btn,
+a.btn-sm,
+a.btn-solid,
+a.btn-ghost {
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+button:disabled,
+.schedule-btn[disabled],
+.btn-solid:disabled {
+  cursor: not-allowed;
+}
+
+.btn-solid,
+.btn-ghost,
+.btn-sm,
+.btn-outline,
+.btn-red,
+.btn-teal,
+.schedule-btn {
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+              color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+}
+
+.btn-solid:active,
+.btn-ghost:active,
+.btn-sm:active,
+.btn-outline:active,
+.btn-red:active,
+.btn-teal:active,
+.schedule-btn:active {
+  transform: translateY(1px);
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+.sidebar a:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 70%, #fff);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.sidebar a:focus-visible,
+.sidebar button:focus-visible {
+  outline-color: #fff;
+}
+
+/* ---- Surfaces: one radius, one border, one shadow ---- */
+.panel,
+.schedule-panel,
+.event-hero,
+.section-card,
+.activity-card {
+  border-color: var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+}
+
+.card {
+  transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+/* ---- Tables: calm header, soft row hover ---- */
+table tbody tr {
+  transition: background-color var(--dur-fast) var(--ease);
+}
+
+table tbody tr:hover {
+  background-color: color-mix(in srgb, var(--theme-primary, #000034) 3%, #fff);
+}
+
+table tbody tr td.empty:hover,
+table tbody tr:has(td.empty):hover {
+  background-color: transparent;
+}
+
+/* ---- Status pills: same shape everywhere ---- */
+.pill {
+  border-radius: 999px;
+  font-weight: 650;
+  letter-spacing: .005em;
+  white-space: nowrap;
+}
+
+/* ---- Content enters smoothly ---- */
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.content > *:not(dialog):not(.modal):not([role="dialog"]) {
+  animation: page-in .32s var(--ease) both;
+}
+
+/* ---- Scrollbars ---- */
+* { scrollbar-width: thin; scrollbar-color: #c5cdd9 transparent; }
+.sidebar { scrollbar-color: rgba(255, 255, 255, .28) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+  }
+}
+
+/* Notice banners sit apart from the table or form that follows */
+.notice { margin-bottom: 16px; }
+
+/* Buttons with a leading icon */
+.schedule-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
+
+/* Anchored panels stop below the fixed top bar */
+#configuration { scroll-margin-top: 92px; }
+.panel-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.panel-actions form { margin: 0; }
+
+
+/* Confirmation dialogs sit at the top of the screen, in the same spot as notifications. */
+dialog.logout-dialog[open] {
+  position: fixed;
+  top: 24px;
+  bottom: auto;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+}
+
+@media (max-width: 600px) {
+  dialog.logout-dialog[open] { top: 14px; }
+}
+
+/* Notification bell: real icon, themed */
+.topbar-notification { color: var(--theme-primary, #000034); }
+.topbar-notification .topbar-bell { display: inline-flex; line-height: 0; }
+.topbar-notification .topbar-bell svg { width: 20px; height: 20px; }
+
+/* Logout confirmation sits in the centre of the screen. */
+dialog#logout-dialog[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+}
+
+/* Terms and Conditions confirmations are centred like the logout confirmation. */
+dialog.confirm-dialog.is-centered[open] {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+}
+
+/* Proposal reminder pop-up (Procurement Officer) */
+dialog.reminder-dialog { width: min(420px, calc(100% - 32px)); }
+.reminder-dialog .reminder-icon { background: color-mix(in srgb, var(--theme-accent, #8b0000) 12%, #fff); color: var(--theme-accent, #8b0000); animation: reminder-ring 1.4s ease 1; }
+.reminder-dialog h3 { font-size: 1.05rem; }
+.reminder-dialog p { text-align: center; line-height: 1.55; }
+.reminder-tag { display: inline-block; margin-bottom: 8px; padding: 3px 11px; border-radius: 999px; background: #eef2f7; color: #526077; font-size: .74rem; font-weight: 700; }
+.reminder-dialog .reminder-open { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+@keyframes reminder-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); } 30% { transform: rotate(-12deg); }
+  45% { transform: rotate(9deg); } 60% { transform: rotate(-6deg); } 75% { transform: rotate(3deg); }
+}
+@media (prefers-reduced-motion: reduce) { .reminder-dialog .reminder-icon { animation: none; } }
+.reminder-dialog .logout-dialog-actions > a { flex: 1; min-width: 0; min-height: 38px; border-radius: 8px; font-size: .78rem; font-weight: 600; }
+
+/* Sidebar groups with sub-pages */
+.sidebar-group { display: flex; flex-direction: column; }
+.sidebar-group-toggle { background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.sidebar-group-toggle .sidebar-caret { width: 15px !important; height: 15px !important; flex: 0 0 15px !important; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; opacity: .7; transition: transform .2s ease; }
+.sidebar-group.is-open .sidebar-caret { transform: rotate(90deg); }
+.sidebar-group.is-current > .sidebar-group-toggle { color: #ffffff; }
+.sidebar-group.is-current > .sidebar-group-toggle svg { opacity: 1; }
+.sidebar-subnav { position: relative; display: flex; flex-direction: column; gap: 2px; margin: 4px 0 4px 21px; padding-left: 12px; border-left: 1px solid rgba(255,255,255,.16); }
+.sidebar-subnav[hidden] { display: none; }
+.sidebar-sublink { position: relative; display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 7px 10px; border-radius: 8px; color: #c9d6e6; font-size: .79rem; font-weight: 500; line-height: 1.3; text-decoration: none; }
+.sidebar-sublink svg { width: 16px; height: 16px; flex: 0 0 16px; opacity: .8; }
+.sidebar-sublink span { flex: 1; min-width: 0; }
+.sidebar-sublink:hover { color: #ffffff; transform: translateX(2px); }
+.sidebar-sublink.active { color: #ffffff !important; background: rgba(255,255,255,.13) !important; font-weight: 600; }
+.sidebar-sublink.active::before { content: ""; position: absolute; left: -13px; top: 50%; width: 2px; height: 20px; margin-top: -10px; border-radius: 2px; background: var(--theme-accent, #8B0000); }
+.sidebar-sublink.active svg { opacity: 1; }
+
+/* Profile chips (top bar and sidebar footer) open My Profile */
+.topbar-account.is-link,
+.sidebar-admin-profile.is-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+
+.topbar-account.is-link { margin: -6px -8px; padding: 6px 8px; border-radius: 12px; }
+.topbar-account.is-link:hover { background: #f3f5f9; }
+.topbar-account.is-link:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
+
+.sidebar-admin-profile.is-link { border-radius: 10px; }
+.sidebar-admin-profile.is-link:hover,
+.sidebar-admin-profile.is-current { background: rgba(255,255,255,.1); }
+.sidebar-admin-profile.is-link:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: 2px; }

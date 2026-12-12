@@ -1,0 +1,233 @@
+/* admin: terms page */
+
+.terms-admin-page .settings-intro {
+  margin-bottom: 4px;
+}
+
+.terms-admin-page .settings-intro > p:last-child {
+  max-width: 760px;
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: .84rem;
+  line-height: 1.65;
+}
+
+.terms-admin-page .panel-heading h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: .98rem;
+  font-weight: 800;
+  letter-spacing: -.015em;
+}
+
+.terms-admin-page form {
+  width: 100%;
+}
+
+.terms-admin-page label {
+  display: block;
+  margin-bottom: 8px;
+  color: #39465a;
+  font-size: .79rem;
+  font-weight: 700;
+}
+
+.terms-admin-page textarea:focus {
+  background: #fff;
+  border-color: var(--navy);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--navy) 11%, transparent);
+}
+
+.terms-admin-page textarea::placeholder {
+  color: #9aa5b5;
+}
+
+.terms-admin-page .terms-editor-panel > form + form {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 15px;
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.terms-admin-page .btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.terms-admin-page .btn:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--navy) 28%, transparent);
+  outline-offset: 2px;
+}
+
+.terms-admin-page .btn-primary:hover:not(:disabled) {
+  color: #fff;
+  background: var(--navy-dark);
+  border-color: var(--navy-dark);
+  box-shadow: 0 5px 12px rgba(15, 35, 65, .16);
+}
+
+.terms-admin-page .btn-secondary:hover:not(:disabled) {
+  color: var(--navy);
+  background: #f5f8fc;
+  border-color: #b9c9dc;
+}
+
+.terms-admin-page .btn:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.terms-admin-page .btn-small {
+  min-height: 32px;
+  padding: 7px 10px;
+  border-radius: 7px;
+  font-size: .71rem;
+}
+
+.terms-history-panel table {
+  min-width: 760px;
+}
+
+.terms-history-panel th,
+.terms-history-panel td {
+  padding: 13px 14px;
+}
+
+.terms-history-panel td {
+  vertical-align: top;
+}
+
+.terms-history-panel td:first-child {
+  min-width: 115px;
+  color: var(--ink);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.terms-history-panel td:nth-child(2),
+.terms-history-panel td:nth-child(3),
+.terms-history-panel td:nth-child(4) {
+  white-space: nowrap;
+}
+
+.terms-history-panel td:last-child {
+  min-width: 190px;
+}
+
+.terms-history-panel details {
+  margin-bottom: 9px;
+}
+
+.terms-history-panel details summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--navy);
+  font-size: .75rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style-position: outside;
+}
+
+.terms-history-panel details summary:hover {
+  color: var(--red);
+}
+
+.terms-history-panel td form {
+  display: block;
+  margin: 0;
+}
+
+@media (max-width: 800px) {
+  .terms-admin-page .panel {
+    padding: 17px;
+  }
+
+  .terms-admin-page textarea {
+    min-height: 320px;
+  }
+}
+
+@media (max-width: 600px) {
+  .terms-admin-page .settings-intro {
+    margin-bottom: 5px;
+  }
+
+  .terms-admin-page .panel {
+    padding: 15px;
+  }
+
+  .terms-admin-page .panel-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+    margin-bottom: 15px;
+  }
+
+  .terms-admin-page textarea {
+    min-height: 280px;
+    padding: 12px;
+    font-size: .78rem;
+  }
+
+  .terms-editor-actions,
+  .terms-admin-page .terms-editor-panel > form + form {
+    justify-content: stretch;
+  }
+
+  .terms-history-panel .table-wrap {
+    border-radius: 8px;
+  }
+}
+
+@media (max-width: 380px) {
+  .terms-admin-page .panel {
+    padding: 13px;
+  }
+
+  .terms-admin-page .pill {
+    max-width: 100%;
+    white-space: normal;
+  }
+}
+
+#terms-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  background: #f8fafc;
+  border: 1px solid #dfe3e8;
+  border-radius: 8px 8px 0 0;
+}
+
+#terms-editor {
+  background: #ffffff;
+  border: 1px solid #dfe3e8;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+#terms-editor .ql-editor {
+  min-height: 450px;
+  padding: 20px;
+}
+
+#terms-editor .ql-editor h1,
+#terms-editor .ql-editor h2,
+#terms-editor .ql-editor h3 {
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+#terms-editor .ql-editor p {
+  margin-bottom: 10px;
+}
+
+#terms-editor .ql-editor.ql-blank::before {
+  color: #9ca3af;
+  font-style: normal;
+}

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html
+    lang="en"
+    style="
+        --theme-primary: {{ page_primary or system_theme.primary_color|default('#000034') }};
+        --theme-accent: {{ system_theme.secondary_color|default('#8B0000') }};
+    "
+>
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>{% block title %}{% endblock %} | {{ app_name }}</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    {% block role_css %}{% endblock %}
+    {% block page_css %}{% endblock %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/polish.css') }}">
+</head>
+
+<body class="admin-body" data-theme-endpoint="{{ url_for('system_theme_api') }}">
+
+<a class="skip-link" href="#main-content">Skip to main content</a>
+
+{% import "macros.html" as m %}
+
+<div class="admin-shell">
+
+    <aside class="sidebar" id="sidebar">
+
+        <div class="sidebar-brand">
+            <img
+                src="{{ url_for(
+                    'static',
+                    filename=system_theme.logo_image_path
+                    if system_theme and system_theme.logo_image_path
+                    else 'images/ccsfp_logo.png'
+                ) }}"
+                alt="CCSFP Logo"
+                width="38"
+                height="38"
+            >
+
+            <div class="sidebar-brand-text">
+                <strong>CCSFP</strong>
+                <small>Property Management</small>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="{% block nav_label %}Main{% endblock %} navigation">
+            {% block sidebar_nav %}{% endblock %}
+        </nav>
+
+        <div class="sidebar-footer">
+
+            {% set profile_href = url_for('account.profile') if not current_user.is_super_admin else None %}
+            {% set on_profile = request.endpoint == 'account.profile' %}
+            <{{ 'a' if profile_href else 'div' }} class="sidebar-admin-profile{{ ' is-link' if profile_href }}{{ ' is-current' if on_profile }}"
+                {% if profile_href %}href="{{ profile_href }}" title="Open My Profile"{% if on_profile %} aria-current="page"{% endif %}{% endif %}>
+                <div class="admin-avatar">
+                    {{ current_user.first_name[:1]|upper }}
+                </div>
+
+                <div class="admin-profile-info">
+                    <strong>{{ current_user.full_name }}</strong>
+                    <small>{% block profile_role %}{{ current_user.position }}{% endblock %}</small>
+                </div>
+            </{{ 'a' if profile_href else 'div' }}>
+
+            <div class="sidebar-logout">
+                <button
+                    type="button"
+                    id="open-logout-dialog"
+                    aria-haspopup="dialog"
+                    aria-controls="logout-dialog"
+                >
+                    {{ m.icon('log-out', 18) }}
+                    <span>Logout</span>
+                </button>
+            </div>
+
+        </div>
+
+    </aside>
+
+    <main class="admin-main" id="main-content" tabindex="-1">
+
+        <header class="topbar">
+
+            <div class="topbar-left">
+                <button
+                    type="button"
+                    class="menu-btn"
+                    id="menu-btn"
+                    aria-label="Toggle navigation"
+                    aria-controls="sidebar"
+                    aria-expanded="false"
+                >
+                    &#9776;
+                </button>
+
+                <h1 class="topbar-page-title">
+                    {% block topbar_title %}{% endblock %}
+                </h1>
+            </div>
+
+            <div class="topbar-right">
+
+                {% block notification_link %}
+                <div class="topbar-notification" aria-label="Notifications">
+                    <span class="topbar-bell" aria-hidden="true">{{ m.icon('bell', 20) }}</span>
+                </div>
+                {% endblock %}
+
+                <div class="topbar-divider"></div>
+
+                {% set profile_href = url_for('account.profile') if not current_user.is_super_admin else None %}
+                <{{ 'a' if profile_href else 'div' }} class="topbar-account{{ ' is-link' if profile_href }}"
+                    {% if profile_href %}href="{{ profile_href }}" title="Open My Profile" aria-label="My Profile: {{ current_user.full_name }}"{% endif %}>
+                    <div class="topbar-account-avatar">
+                        {{ current_user.first_name[:1]|upper }}
+                    </div>
+
+                    <div class="topbar-account-info">
+                        <strong>{% block account_name %}{{ current_user.full_name }}{% endblock %}</strong>
+                        <small>{% block account_role %}{{ current_user.position }}{% endblock %}</small>
+                    </div>
+                </{{ 'a' if profile_href else 'div' }}>
+
+            </div>
+
+        </header>
+
+        <div class="content">
+
+            {{ m.flashes() }}
+
+            {% block content %}{% endblock %}
+
+        </div>
+
+    </main>
+
+</div>
+
+<dialog
+    class="logout-dialog"
+    id="logout-dialog"
+    aria-labelledby="logout-dialog-title"
+    aria-describedby="logout-dialog-description"
+>
+    <div class="logout-dialog-content">
+
+        <div class="logout-dialog-icon">
+            {{ m.icon('log-out', 21) }}
+        </div>
+
+        <h3 id="logout-dialog-title">Log out?</h3>
+
+        <p id="logout-dialog-description">
+            Are you sure you want to log out of your account?
+        </p>
+
+        <div class="logout-dialog-actions">
+
+            <button type="button" class="logout-cancel" id="cancel-logout">
+                Cancel
+            </button>
+
+            <form method="post" action="{{ url_for('auth.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                <button type="submit" class="logout-confirm">
+                    Log Out
+                </button>
+            </form>
+
+        </div>
+
+    </div>
+</dialog>
+
+<dialog
+    class="logout-dialog confirm-dialog"
+    id="confirm-dialog"
+    aria-labelledby="confirm-dialog-title"
+    aria-describedby="confirm-dialog-message"
+>
+    <div class="logout-dialog-content">
+        <div class="logout-dialog-icon">{{ m.icon('alert', 21) }}</div>
+        <h3 id="confirm-dialog-title">Please confirm</h3>
+        <p id="confirm-dialog-message"></p>
+        <div class="logout-dialog-actions">
+            <button type="button" class="logout-cancel" id="confirm-dialog-cancel">Cancel</button>
+            <button type="button" class="logout-confirm" id="confirm-dialog-accept">Confirm</button>
+        </div>
+    </div>
+</dialog>
+
+{% block role_dialogs %}{% endblock %}
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/select_menu.js') }}"></script>
+<script src="{{ url_for('static', filename='js/date_range.js') }}"></script>
+{% block page_scripts %}{% endblock %}
+{% block role_scripts %}{% endblock %}
+
+</body>
+</html>

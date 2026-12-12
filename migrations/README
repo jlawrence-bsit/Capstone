@@ -1,0 +1,3 @@
+This directory contains the legacy Alembic migration history for the previous database layout.
+
+The current project schema is installed directly from the 24-table `schema.sql` script. Do not run `flask db upgrade` or `flask db downgrade` against a database created from that script. The legacy revisions do not describe the current schema.

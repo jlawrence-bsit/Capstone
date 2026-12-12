@@ -1,0 +1,115 @@
+{% extends "layouts/app_shell.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Program & Activity Schedule{% endblock %}
+{% block nav_label %}Procurement Officer{% endblock %}
+
+
+{% block sidebar_nav %}
+
+            <a
+                href="{{ url_for('procurement.program_activity_schedule') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'program_activity_schedule' else '' }}"
+                {% if nav|default('') == 'program_activity_schedule' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('calendar-days', 18) }}
+                <span>Program & Activity Schedule</span>
+            </a>
+
+            <a
+                href="{{ url_for('procurement.proposal_management') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'proposal_management' else '' }}"
+                {% if nav|default('') == 'proposal_management' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('file-text', 18) }}
+                <span>Proposal Management</span>
+            </a>
+
+            <a
+                href="{{ url_for('procurement.delivery_monitoring') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'delivery_monitoring' else '' }}"
+                {% if nav|default('') == 'delivery_monitoring' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('package-check', 18) }}
+                <span>Delivery Monitoring</span>
+            </a>
+
+            <a
+                href="{{ url_for('procurement.activity') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'activity' else '' }}"
+                {% if nav|default('') == 'activity' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('clipboard-list', 18) }}
+                <span>Activity Logs</span>
+            </a>
+
+            <a
+                href="{{ url_for('procurement.notifications') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'notifications' else '' }}"
+                {% if nav|default('') == 'notifications' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('bell', 18) }}
+                <span>Notifications</span>
+                {% if admin_unread_notifications %}<span class="nav-badge">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>{% endif %}
+            </a>
+
+            <a
+                href="{{ url_for('procurement.archive') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'archive' else '' }}"
+                {% if nav|default('') == 'archive' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('archive', 18) }}
+                <span>Archive</span>
+            </a>
+
+
+            <a
+                href="{{ url_for('account.profile') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
+                {% if nav|default('') == 'profile' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('user', 18) }}
+                <span>My Profile</span>
+            </a>
+{% endblock %}
+
+{% block notification_link %}
+    <a
+        class="topbar-notification"
+        href="{{ url_for('procurement.notifications') }}"
+        aria-label="Notifications{% if admin_unread_notifications %}, {{ admin_unread_notifications }} unread{% endif %}"
+    >
+        <span class="topbar-bell" aria-hidden="true">{{ m.icon('bell', 20) }}</span>
+        {% if admin_unread_notifications %}
+            <span class="notification-count">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>
+        {% endif %}
+    </a>
+{% endblock %}
+
+{% block topbar_title %}{% block page_heading %}Program & Activity Schedule{% endblock %}{% endblock %}
+
+{% block role_dialogs %}
+<dialog
+    class="logout-dialog reminder-dialog"
+    id="reminder-dialog"
+    aria-labelledby="reminder-title"
+    aria-describedby="reminder-message"
+    role="alertdialog"
+    data-due-url="{{ url_for('procurement.due_reminders') }}"
+    data-ack-url="{{ url_for('procurement.acknowledge_reminder', notification_id=0) }}"
+    data-csrf="{{ csrf_token() }}"
+>
+    <div class="logout-dialog-content">
+        <div class="logout-dialog-icon reminder-icon">{{ m.icon('bell', 22) }}</div>
+        <span class="reminder-tag" id="reminder-count" hidden></span>
+        <h3 id="reminder-title">Proposal reminder</h3>
+        <p id="reminder-message"></p>
+        <div class="logout-dialog-actions">
+            <button type="button" class="logout-cancel" id="reminder-dismiss">Got it</button>
+            <a class="logout-confirm reminder-open" id="reminder-open" href="#">Open event</a>
+        </div>
+    </div>
+</dialog>
+{% endblock %}
+
+{% block role_scripts %}<script src="{{ url_for('static', filename='procurement_officer/reminder_popup.js') }}"></script>{% endblock %}

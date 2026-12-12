@@ -1,0 +1,733 @@
+"""Program and Activity Schedule: schedule list, Add Event, Event Details, proposal documents and Submit.
+
+Reuses program_events (the event), shared_documents (file storage), notifications (SMS history) and
+audit.log_event (activity log). See services/event_schedule.py for the period/deadline rules and
+services/event_reminders.py for SMS delivery.
+"""
+import uuid
+import zipfile
+from datetime import date, datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from flask import abort, current_app, flash, redirect, render_template, request, send_from_directory, url_for
+from flask_login import current_user
+from sqlalchemy import or_
+from werkzeug.utils import secure_filename
+
+from auth.authentication import procurement_officer_required
+from database.connection import db
+from database.models import (
+    ProgramEvent,
+    Notification,
+    ProcurementEventDocument,
+    ProcurementEventNotificationSchedule,
+    SharedDocument,
+    User,
+    utcnow,
+)
+from services import audit, event_reminders, sms_service
+from services import event_schedule as rules
+from services import proposals as proposal_rules
+
+from . import procurement_bp
+from .routes import recalculate_activity_deadlines
+
+MANILA = ZoneInfo("Asia/Manila")
+
+STATUS_PENDING = "PENDING"
+STATUS_SUBMITTED = "SUBMITTED"
+STATUS_LABELS = {STATUS_PENDING: "Pending", STATUS_SUBMITTED: "Submitted"}
+
+SORTS = {
+    "deadline_asc": "Deadline: soonest",
+    "deadline_desc": "Deadline: latest",
+    "period_asc": "Event date: earliest",
+    "period_desc": "Event date: latest",
+    "title": "Title A–Z",
+}
+PER_PAGE_CHOICES = (10, 25, 50)
+
+# ------------------------------------------------------------------ proposal documents
+DOCUMENT_FOLDER = "uploads/event_proposals/"
+ALLOWED_DOCUMENT_EXTENSIONS = ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "png", "jpg", "jpeg")
+MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
+MAX_FILES_PER_UPLOAD = 10
+MAX_DOCUMENTS_PER_EVENT = 50
+INLINE_EXTENSIONS = {"pdf", "png", "jpg", "jpeg"}
+MIME_TYPES = {
+    "pdf": "application/pdf",
+    "doc": "application/msword",
+    "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "xls": "application/vnd.ms-excel",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "ppt": "application/vnd.ms-powerpoint",
+    "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "png": "image/png",
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+}
+OLE_SIGNATURE = b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1"
+OOXML_REQUIRED = {
+    "docx": "word/document.xml",
+    "xlsx": "xl/workbook.xml",
+    "pptx": "ppt/presentation.xml",
+}
+
+
+def _today():
+    return datetime.now(MANILA).date()
+
+
+def _document_directory():
+    path = Path(current_app.root_path) / "uploads" / "event_proposals"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _extension(name):
+    return Path(name or "").suffix.lower().lstrip(".")
+
+
+def _stream_size(stream):
+    try:
+        stream.seek(0, 2)
+        return stream.tell()
+    except (OSError, AttributeError):
+        return None
+    finally:
+        stream.seek(0)
+
+
+def _signature_ok(stream, extension):
+    """Check the file's real content type, not only its name."""
+    try:
+        stream.seek(0)
+        if extension == "pdf":
+            return b"%PDF-" in stream.read(1024)
+        if extension in ("doc", "xls", "ppt"):
+            return stream.read(8) == OLE_SIGNATURE
+        if extension in OOXML_REQUIRED:
+            with zipfile.ZipFile(stream) as archive:
+                names = set(archive.namelist())
+                return "[Content_Types].xml" in names and OOXML_REQUIRED[extension] in names
+        if extension == "png":
+            return stream.read(8) == b"\x89PNG\r\n\x1a\n"
+        if extension in ("jpg", "jpeg"):
+            return stream.read(3) == b"\xFF\xD8\xFF"
+    except (OSError, zipfile.BadZipFile, ValueError):
+        return False
+    finally:
+        stream.seek(0)
+    return False
+
+
+def _validate_upload(storage):
+    """Return (clean_name, extension) or raise rules.ScheduleError with a message naming the file."""
+    shown = storage.filename or "file"
+    name = secure_filename(storage.filename or "")
+    extension = _extension(name)
+
+    if not name or extension not in ALLOWED_DOCUMENT_EXTENSIONS:
+        allowed = ", ".join(e.upper() for e in ALLOWED_DOCUMENT_EXTENSIONS)
+        raise rules.ScheduleError(f"\"{shown}\" is not a supported file type. Allowed: {allowed}.")
+
+    size = _stream_size(storage.stream)
+    if size is None:
+        raise rules.ScheduleError(f"\"{shown}\" could not be read.")
+    if size == 0:
+        raise rules.ScheduleError(f"\"{shown}\" is empty.")
+    if size > MAX_DOCUMENT_BYTES:
+        raise rules.ScheduleError(f"\"{shown}\" is larger than {MAX_DOCUMENT_BYTES // (1024 * 1024)} MB.")
+    if not _signature_ok(storage.stream, extension):
+        raise rules.ScheduleError(f"\"{shown}\" does not look like a valid {extension.upper()} file.")
+
+    return name, extension
+
+
+def _stored_file(document):
+    """Resolve a document's file safely inside the event-proposal folder, or abort(404)."""
+    path = (document.file_path or "").replace("\\", "/")
+    if not path.startswith(DOCUMENT_FOLDER):
+        abort(404)
+    filename = path[len(DOCUMENT_FOLDER):]
+    if not filename or "/" in filename or filename in {".", ".."}:
+        abort(404)
+    directory = _document_directory().resolve()
+    file_path = (directory / filename).resolve()
+    if file_path.parent != directory or not file_path.is_file():
+        abort(404)
+    return directory, filename, file_path
+
+
+def _format_size(size):
+    if size is None:
+        return "—"
+    if size < 1024:
+        return f"{size} B"
+    if size < 1024 * 1024:
+        return f"{size / 1024:.0f} KB"
+    return f"{size / (1024 * 1024):.1f} MB"
+
+
+# ------------------------------------------------------------------ shared helpers
+def _get_event(event_id):
+    event = db.session.get(ProgramEvent, event_id)
+    if event is None or event.is_deleted:
+        abort(404)
+    return event
+
+
+def _row(event):
+    deadline = rules.submission_deadline(event.start_date, event.proposal_lead_days)
+    submitted = event.submission_status == STATUS_SUBMITTED
+    css, text = rules.deadline_state(deadline, _today(), submitted)
+    return {
+        "event": event,
+        "period": rules.period_label(event.start_date, event.end_date),
+        "deadline": deadline,
+        "state_class": css,
+        "state_text": text,
+        "submitted": submitted,
+        "status_label": STATUS_LABELS.get(event.submission_status, event.submission_status),
+    }
+
+
+def _blank_values():
+    return {"title": "", "description": "", "start": "", "end": "", "lead": str(rules.DEFAULT_LEAD_DAYS), "reminders": []}
+
+
+def _event_values(event):
+    start, end = rules.period_form_values(event.start_date, event.end_date)
+    reminders = [rules.offset_form_row(s.days_offset) for s in event.notification_schedules]
+    return {
+        "title": event.event_title,
+        "description": event.event_description or "",
+        "start": start,
+        "end": end,
+        "lead": "" if event.proposal_lead_days is None else str(event.proposal_lead_days),
+        "reminders": reminders,
+    }
+
+
+def _posted_values():
+    form = request.form
+    reminders = list(zip(form.getlist("reminder_timing"), form.getlist("reminder_days")))
+    return {
+        "title": form.get("event_title", ""),
+        "description": form.get("event_description", ""),
+        "start": form.get("period_start", ""),
+        "end": form.get("period_end", ""),
+        "lead": form.get("lead_days", ""),
+        "reminders": reminders,
+    }
+
+
+def _read_event_form():
+    """Validated form data, or rules.ScheduleError."""
+    form = request.form
+    title = " ".join(form.get("event_title", "").split())
+
+    if not title:
+        raise rules.ScheduleError("Event Title is required.")
+    if len(title) > 200:
+        raise rules.ScheduleError("Event Title must not exceed 200 characters.")
+
+    description = rules.parse_description(form.get("event_description"))
+    start, end = rules.parse_period(form.get("period_start"), form.get("period_end"))
+    lead = rules.parse_lead_days(form.get("lead_days"))
+    offsets = rules.parse_reminders(form.getlist("reminder_timing"), form.getlist("reminder_days"))
+
+    return {"title": title, "description": description, "start": start, "end": end, "lead": lead, "offsets": offsets}
+
+
+def _preview(values):
+    """Reminder rows for the form preview, computed from the form values when they are valid."""
+    try:
+        start, _ = rules.parse_period(values["start"], values["end"])
+        deadline = rules.submission_deadline(start, rules.parse_lead_days(values["lead"]))
+    except rules.ScheduleError:
+        deadline = None
+    return deadline
+
+
+def _form_context(values):
+    return {
+        "values": values,
+        "preview_deadline": _preview(values),
+        "max_lead": rules.MAX_LEAD_DAYS,
+        "max_offset": rules.MAX_OFFSET_DAYS,
+        "suggested": [rules.offset_form_row(o) for o in rules.SUGGESTED_OFFSETS],
+    }
+
+
+# ------------------------------------------------------------------ schedule list
+def _iso_date(value):
+    try:
+        return date.fromisoformat((value or "").strip())
+    except ValueError:
+        return None
+
+
+def _date_presets():
+    """Quick choices for the event date filter: (key, label, days, from, to)."""
+    today = datetime.now(MANILA).date()
+    first, last = rules.month_bounds(today)
+    nxt_first, nxt_last = rules.month_bounds(last + timedelta(days=1))
+    return [
+        ("this_month", "This month", 0, first.isoformat(), last.isoformat()),
+        ("next_month", "Next month", 0, nxt_first.isoformat(), nxt_last.isoformat()),
+        ("next_30", "Next 30 days", 0, today.isoformat(), (today + timedelta(days=29)).isoformat()),
+    ]
+
+
+def _list_filters():
+    args = request.args
+    status = args.get("status", "").strip().lower()
+    sort = args.get("sort", "deadline_asc")
+    per_page = args.get("per_page", 10, type=int)
+    date_from, date_to = _iso_date(args.get("from")), _iso_date(args.get("to"))
+
+    # Older links used ?period=YYYY-MM (one month); treat it as that month's date range.
+    period = args.get("period", "").strip()
+    if period and not (date_from or date_to):
+        try:
+            date_from, date_to = rules.month_bounds(rules.parse_month(period))
+        except rules.ScheduleError:
+            pass
+
+    if date_from and date_to and date_to < date_from:
+        date_from, date_to = date_to, date_from
+
+    return {
+        "q": args.get("q", "").strip()[:100],
+        "date_from": date_from.isoformat() if date_from else "",
+        "date_to": date_to.isoformat() if date_to else "",
+        "status": status if status in ("pending", "submitted") else "",
+        "sort": sort if sort in SORTS else "deadline_asc",
+        "per_page": per_page if per_page in PER_PAGE_CHOICES else 10,
+    }
+
+
+def _list_query(filters):
+    E = ProgramEvent
+    query = E.query.filter(E.is_deleted.is_(False))
+
+    if filters["q"]:
+        like = f"%{filters['q']}%"
+        # Event IDs look like 2026-0007; "0007" or "2026" also match.
+        query = query.filter(or_(E.event_title.ilike(like), E.event_code.ilike(like)))
+
+    # An event matches when any of its days falls inside the chosen range.
+    if filters["date_from"]:
+        query = query.filter(E.end_date >= date.fromisoformat(filters["date_from"]))
+    if filters["date_to"]:
+        query = query.filter(E.start_date <= date.fromisoformat(filters["date_to"]))
+
+    if filters["status"]:
+        query = query.filter(E.submission_status == filters["status"].upper())
+
+    deadline = E.start_date - E.proposal_lead_days  # date - integer = date; NULL when no lead time is set
+    order = {
+        "deadline_asc": (deadline.asc().nullslast(), E.start_date.asc()),
+        "deadline_desc": (deadline.desc().nullslast(), E.start_date.desc()),
+        "period_asc": (E.start_date.asc(), E.end_date.asc()),
+        "period_desc": (E.start_date.desc(), E.end_date.desc()),
+        "title": (db.func.lower(E.event_title),),
+    }[filters["sort"]]
+
+    return query.order_by(*order, E.event_id.asc())
+
+
+def schedule_list():
+    """The main page; served by routes.program_activity_schedule."""
+    filters = _list_filters()
+    pagination = _list_query(filters).paginate(
+        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
+    )
+
+    return render_template(
+        "procurement_officer/program_activity_schedule.html",
+        nav="program_activity_schedule",
+        rows=[_row(e) for e in pagination.items],
+        pagination=pagination,
+        filters=filters,
+        has_filters=any(filters[k] for k in ("q", "date_from", "date_to", "status")),
+        date_presets=_date_presets(),
+        sorts=SORTS,
+        per_page_choices=PER_PAGE_CHOICES,
+        total_events=ProgramEvent.query.filter_by(is_deleted=False).count(),
+    )
+
+
+# ------------------------------------------------------------------ add event
+@procurement_bp.route("/events/new", methods=["GET", "POST"])
+@procurement_officer_required
+def create_event():
+    if request.method == "GET":
+        return render_template(
+            "procurement_officer/event_form.html", nav="program_activity_schedule", **_form_context(_blank_values())
+        )
+
+    try:
+        data = _read_event_form()
+        event = ProgramEvent(
+            event_title=data["title"],
+            event_description=data["description"],
+            start_date=data["start"],
+            end_date=data["end"],
+            proposal_lead_days=data["lead"],
+            submission_status=STATUS_PENDING,
+        )
+        event.notification_schedules = [ProcurementEventNotificationSchedule(days_offset=o) for o in data["offsets"]]
+        db.session.add(event)
+        db.session.flush()
+
+        audit.log_event(
+            "PROCUREMENT_EVENT_CREATED",
+            category="USER",
+            remarks=(
+                f"Event {event.event_code}: {event.event_title}; {rules.period_label(event.start_date, event.end_date)}; "
+                f"deadline {rules.submission_deadline(event.start_date, event.proposal_lead_days).isoformat()}; "
+                f"{len(data['offsets'])} reminder(s)"
+            ),
+        )
+        db.session.commit()
+    except rules.ScheduleError as error:
+        db.session.rollback()
+        flash(str(error), "error")
+        return render_template(
+            "procurement_officer/event_form.html", nav="program_activity_schedule", **_form_context(_posted_values())
+        )
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to create event.")
+        flash("Unable to save the event. Please try again.", "error")
+        return render_template(
+            "procurement_officer/event_form.html", nav="program_activity_schedule", **_form_context(_posted_values())
+        )
+
+    flash(f"Event {event.event_code} was created with a Pending status.", "success")
+    return redirect(url_for("procurement.event_details", event_id=event.event_id))
+
+
+# ------------------------------------------------------------------ event details
+def _document_rows(event):
+    rows = []
+    for link in event.event_documents:
+        document = link.document
+        extension = _extension(document.file_name)
+        try:
+            size = (Path(current_app.root_path) / document.file_path).stat().st_size
+        except OSError:
+            size = None
+        rows.append({
+            "link": link,
+            "document": document,
+            "extension": extension.upper() or "FILE",
+            "size": _format_size(size),
+            "previewable": extension in INLINE_EXTENSIONS,
+        })
+    return rows
+
+
+def _render_details(event, values=None):
+    row = _row(event)
+    deadline = row["deadline"]
+    submitter = db.session.get(User, event.submitted_by) if event.submitted_by else None
+    history = (
+        Notification.query
+        .filter_by(reference_type=event_reminders.REFERENCE_TYPE, reference_id=event.event_id, channel="SMS")
+        .order_by(Notification.created_at.desc())
+        .limit(20)
+        .all()
+    )
+    schedules = [{
+        "offset": s.days_offset,
+        "label": rules.offset_label(s.days_offset),
+        "kind": rules.offset_kind(s.days_offset),
+        "date": rules.reminder_date(deadline, s.days_offset) if deadline else None,
+    } for s in event.notification_schedules]
+
+    can_edit = event.submission_status == STATUS_PENDING
+    sms_ready, sms_reason = sms_service.availability()
+
+    return render_template(
+        "procurement_officer/event_details.html",
+        nav="program_activity_schedule",
+        row=row,
+        event=event,
+        submitter=submitter,
+        schedules=schedules,
+        documents=_document_rows(event),
+        history=history,
+        can_edit=can_edit,
+        editing=can_edit and values is not None,
+        sms_ready=sms_ready,
+        sms_reason=sms_reason,
+        recipient_count=len(event_reminders.recipients()),
+        allowed_extensions=ALLOWED_DOCUMENT_EXTENSIONS,
+        max_mb=MAX_DOCUMENT_BYTES // (1024 * 1024),
+        max_files=MAX_FILES_PER_UPLOAD,
+        max_total=MAX_DOCUMENTS_PER_EVENT,
+        **_form_context(values or _event_values(event)),
+    )
+
+
+@procurement_bp.route("/events/<int:event_id>/details")
+@procurement_officer_required
+def event_details(event_id):
+    return _render_details(_get_event(event_id))
+
+
+@procurement_bp.route("/events/<int:event_id>/details/update", methods=["POST"])
+@procurement_officer_required
+def update_event_schedule(event_id):
+    event = _get_event(event_id)
+
+    if event.submission_status != STATUS_PENDING:
+        flash("A submitted event can no longer be edited.", "error")
+        return redirect(url_for("procurement.event_details", event_id=event_id))
+
+    try:
+        data = _read_event_form()
+    except rules.ScheduleError as error:
+        flash(str(error), "error")
+        return _render_details(event, _posted_values())
+
+    old_deadline = rules.submission_deadline(event.start_date, event.proposal_lead_days)
+    old_start = event.start_date
+    changes = []
+
+    if event.event_title != data["title"]:
+        changes.append(f"title '{event.event_title}' -> '{data['title']}'")
+    if (event.event_description or None) != data["description"]:
+        changes.append("description updated")
+    if (event.start_date, event.end_date) != (data["start"], data["end"]):
+        changes.append(
+            f"period {rules.period_label(event.start_date, event.end_date)} -> {rules.period_label(data['start'], data['end'])}"
+        )
+    if event.proposal_lead_days != data["lead"]:
+        changes.append(f"lead time {event.proposal_lead_days} -> {data['lead']} days")
+
+    try:
+        event.event_title = data["title"]
+        event.event_description = data["description"]
+        event.start_date, event.end_date = data["start"], data["end"]
+        event.proposal_lead_days = data["lead"]
+
+        recalculate_activity_deadlines(event.event_id, old_start, data["start"])
+
+        existing = {s.days_offset: s for s in event.notification_schedules}
+        wanted = set(data["offsets"])
+        for offset, schedule in existing.items():
+            if offset not in wanted:
+                db.session.delete(schedule)
+        for offset in sorted(wanted - set(existing)):
+            db.session.add(ProcurementEventNotificationSchedule(event_id=event.event_id, days_offset=offset))
+        if wanted != set(existing):
+            changes.append(f"reminders {sorted(existing)} -> {sorted(wanted)}")
+
+        new_deadline = rules.submission_deadline(data["start"], data["lead"])
+
+        if changes:
+            audit.log_event(
+                "PROCUREMENT_EVENT_UPDATED",
+                category="USER",
+                remarks=f"Event {event.event_code}: " + "; ".join(changes),
+            )
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to update event %s.", event_id)
+        flash("Unable to save the changes. Please try again.", "error")
+        return redirect(url_for("procurement.event_details", event_id=event_id))
+
+    if not changes:
+        flash("No changes to save.", "info")
+    elif new_deadline != old_deadline:
+        flash(
+            f"Event updated. The submission deadline is now {new_deadline.strftime('%B %d, %Y')}; "
+            "reminders follow the new date.",
+            "success",
+        )
+    else:
+        flash("Event updated.", "success")
+
+    return redirect(url_for("procurement.event_details", event_id=event_id))
+
+
+# ------------------------------------------------------------------ documents
+@procurement_bp.route("/events/<int:event_id>/documents", methods=["POST"])
+@procurement_officer_required
+def upload_event_documents(event_id):
+    event = _get_event(event_id)
+    back = redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
+
+    if event.submission_status != STATUS_PENDING:
+        flash("Documents cannot be added after the proposal has been submitted.", "error")
+        return back
+
+    files = [f for f in request.files.getlist("documents") if f and f.filename]
+    if not files:
+        flash("Select at least one document to upload.", "error")
+        return back
+    if len(files) > MAX_FILES_PER_UPLOAD:
+        flash(f"Upload at most {MAX_FILES_PER_UPLOAD} files at a time.", "error")
+        return back
+    if len(event.event_documents) + len(files) > MAX_DOCUMENTS_PER_EVENT:
+        flash(f"An event can hold at most {MAX_DOCUMENTS_PER_EVENT} documents.", "error")
+        return back
+
+    saved_paths, names, problems = [], [], []
+
+    try:
+        for storage in files:
+            try:
+                name, extension = _validate_upload(storage)
+            except rules.ScheduleError as error:
+                problems.append(str(error))
+                continue
+
+            stored = f"{uuid.uuid4().hex}.{extension}"
+            destination = _document_directory() / stored
+            storage.save(destination)
+            saved_paths.append(destination)
+
+            document = SharedDocument(file_name=name, file_path=DOCUMENT_FOLDER + stored)
+            db.session.add(document)
+            db.session.flush()
+            db.session.add(ProcurementEventDocument(
+                event_id=event.event_id, document_id=document.document_id, uploaded_by=current_user.id
+            ))
+            names.append(name)
+
+        if names:
+            audit.log_event(
+                "PROCUREMENT_EVENT_DOCUMENTS_ADDED",
+                category="USER",
+                remarks=f"Event {event.event_code}: " + ", ".join(names),
+            )
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        for path in saved_paths:
+            path.unlink(missing_ok=True)
+        current_app.logger.exception("Unable to upload event documents.")
+        flash("Unable to upload the documents. Please try again.", "error")
+        return back
+
+    for problem in problems:
+        flash(problem, "error")
+    if names:
+        flash(f"{len(names)} document{'s' if len(names) != 1 else ''} uploaded. Upload does not submit the proposal.", "success")
+
+    return back
+
+
+@procurement_bp.route("/events/<int:event_id>/documents/<int:event_document_id>")
+@procurement_officer_required
+def view_event_document(event_id, event_document_id):
+    link = db.session.get(ProcurementEventDocument, event_document_id)
+    if link is None or link.event_id != event_id:
+        abort(404)
+
+    directory, filename, _ = _stored_file(link.document)
+    extension = _extension(filename)
+    mimetype = MIME_TYPES.get(extension)
+    if mimetype is None:
+        abort(415)
+
+    as_attachment = request.args.get("download") == "1" or extension not in INLINE_EXTENSIONS
+    response = send_from_directory(
+        str(directory),
+        filename,
+        mimetype=mimetype,
+        as_attachment=as_attachment,
+        download_name=secure_filename(link.document.file_name) or filename,
+        conditional=True,
+        max_age=0,
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@procurement_bp.route("/events/<int:event_id>/documents/<int:event_document_id>/delete", methods=["POST"])
+@procurement_officer_required
+def delete_event_document(event_id, event_document_id):
+    event = _get_event(event_id)
+    link = db.session.get(ProcurementEventDocument, event_document_id)
+    back = redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
+
+    if link is None or link.event_id != event_id:
+        abort(404)
+    if event.submission_status != STATUS_PENDING:
+        flash("Documents of a submitted proposal are kept as submitted and cannot be removed.", "error")
+        return back
+
+    document = link.document
+    name = document.file_name
+    path = Path(current_app.root_path) / document.file_path
+
+    try:
+        db.session.delete(link)
+        db.session.flush()
+        db.session.delete(document)
+        audit.log_event("PROCUREMENT_EVENT_DOCUMENT_REMOVED", category="USER", remarks=f"Event {event.event_code}: {name}")
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to remove event document.")
+        flash("Unable to remove the document. Please try again.", "error")
+        return back
+
+    path.unlink(missing_ok=True)
+    flash(f"\"{name}\" was removed.", "success")
+    return back
+
+
+# ------------------------------------------------------------------ submit
+@procurement_bp.route("/events/<int:event_id>/submit", methods=["POST"])
+@procurement_officer_required
+def submit_event(event_id):
+    event = _get_event(event_id)
+    back = redirect(url_for("procurement.event_details", event_id=event_id))
+
+    if event.submission_status == STATUS_SUBMITTED:
+        flash("This proposal has already been submitted.", "info")
+        return back
+    if not proposal_rules.valid_event_documents(event):
+        flash("Upload at least one valid proposal document before submitting.", "error")
+        return redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
+
+    try:
+        event.submission_status = STATUS_SUBMITTED
+        event.submitted_at = utcnow()
+        event.submitted_by = current_user.id
+        # Submitting the event creates one proposal per uploaded document (same transaction, no duplicates).
+        proposals = proposal_rules.create_proposals_for_event(event, current_user)
+        for proposal in proposals:
+            audit.log_event(
+                "PROCUREMENT_PROPOSAL_CREATED",
+                category="USER",
+                remarks=f"PO {proposal.po_code} created from Event {event.event_code}: {event.event_title} (document {proposal.event_document_id}); office {proposal_rules.default_office().office_name}",
+            )
+        audit.log_event(
+            "PROCUREMENT_EVENT_SUBMITTED",
+            category="USER",
+            remarks=f"Event {event.event_code}: {event.event_title}; {len(event.event_documents)} document(s)",
+        )
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to submit event %s.", event_id)
+        flash("Unable to submit the proposal. Please try again.", "error")
+        return back
+
+    flash(
+        f"The proposal for \"{event.event_title}\" was submitted. "
+        f"{len(proposals)} proposal{'s' if len(proposals) != 1 else ''} created in Proposal Management.",
+        "success",
+    )
+    return back

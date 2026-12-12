@@ -1,0 +1,389 @@
+
+{% extends base_template %}
+{% import "macros.html" as m %}
+
+{% set nav = 'users' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/registration_details.css') }}">{% endblock %}
+{% block title %}{{ user.full_name }}{% endblock %}
+{% block heading %}Registration Details{% endblock %}
+
+{% block content %}
+
+<header class="page-head">
+    {{ m.back_button(url_for(ns ~ '.users'), 'Users') }}
+    <div class="page-head-text">
+        <h2>{{ user.full_name }}</h2>
+        <p>Registration details</p>
+    </div>
+</header>
+
+<div class="details-grid reg-layout">
+
+    <!-- Left column: information, account decisions, activity -->
+    <div class="reg-main">
+
+    <!-- APPLICANT INFORMATION -->
+    <section class="panel reg-info">
+
+        <h2 class="panel-title">Applicant Information</h2>
+
+        <dl class="dl">
+
+            <dt>Full name</dt>
+            <dd>{{ user.full_name }}</dd>
+
+            <dt>Email</dt>
+            <dd>{{ user.email }}</dd>
+
+            <dt>Email verification</dt>
+            <dd>
+                {% if user.email_verified_at %}<span class="pill pill-approved">Verified</span> <span class="muted">{{ user.email_verified_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</span>{% else %}<span class="pill pill-pending">Not verified</span>{% endif %}
+            </dd>
+
+            <dt>Mobile number</dt>
+            <dd>{{ user.phone_number or 'Not on file (registered before mobile numbers were collected)' }}</dd>
+
+            <dt>Mobile verification</dt>
+            <dd>
+                {% if not user.phone_number %}<span class="pill pill-inactive">Not on file</span>
+                {% elif user.phone_verified_at %}<span class="pill pill-approved">Verified</span> <span class="muted">{{ user.phone_verified_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</span>
+                {% else %}<span class="pill pill-pending">Not verified</span>{% endif %}
+            </dd>
+            <dt>Position</dt>
+            <dd>{{ m.position_badge(user.position) }}</dd>
+
+            <dt>Date registered</dt>
+            <dd>
+                {{ user.created_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}
+            </dd>
+
+            <dt>Account status</dt>
+            <dd>{{ m.status_pill(user.account_status) }}</dd>
+
+            <dt>Certificate status</dt>
+            <dd>{{ m.status_pill(user.certificate_verification_status) }}</dd>
+
+            {% if user.approved_at %}
+                <dt>Approved</dt>
+                <dd>
+                    {{ user.approved_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}
+                    {% if user.approver %}
+                        by {{ user.approver.email }}
+                    {% endif %}
+                </dd>
+            {% endif %}
+
+            {% if user.rejection_reason %}
+                <dt>Rejection reason</dt>
+                <dd>{{ user.rejection_reason }}</dd>
+            {% endif %}
+
+            {% if user.status_reason and user.account_status in ('Suspended', 'Inactive') %}
+                <dt>{{ user.account_status }} reason</dt>
+                <dd>{{ user.status_reason }}</dd>
+            {% endif %}
+
+        </dl>
+
+        <!-- ACCOUNT DECISION -->
+        {% if user.account_status == 'Pending' %}
+            <h2 class="panel-title">Account Decision</h2>
+        {% elif user.account_status in ('Approved', 'Suspended', 'Inactive') %}
+            <h2 class="panel-title">Account Access</h2>
+        {% endif %}
+
+        {% set verified = user.email_verified_at and (user.phone_verified_at or not user.phone_number) %}
+
+        {% if user.account_status == 'Pending' and not verified %}
+            <div class="notice notice-warn">
+                {{ m.icon('alert', 18) }}
+                <span>This application cannot be reviewed yet. The applicant must verify their {{ 'email address' if not user.email_verified_at else 'mobile number' }} first.</span>
+            </div>
+        {% endif %}
+
+        {% if user.account_status == 'Pending' %}
+
+            {% if verified and user.has_certificate and user.certificate_verification_status != 'Verified' %}
+
+                <form
+                    method="post"
+                    action="{{ url_for(ns ~ '.verify_certificate', user_id=user.id) }}"
+                    class="decision"
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <button class="btn-solid btn-teal" type="submit">
+                        Verify Appointment Certificate
+                    </button>
+                </form>
+
+                <form
+                    method="post"
+                    action="{{ url_for(ns ~ '.reject_certificate', user_id=user.id) }}"
+                    class="decision"
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <button class="btn-solid btn-red" type="submit">
+                        Reject Certificate
+                    </button>
+                </form>
+
+            {% endif %}
+
+            {% if verified and (user.certificate_verification_status == 'Verified' or (not user.has_certificate and user.account_role == 'ADMINISTRATOR')) %}
+
+                <form
+                    method="post"
+                    action="{{ url_for(ns ~ '.approve', user_id=user.id) }}"
+                    class="decision"
+                >
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="{{ csrf_token() }}"
+                    >
+
+                    <button class="btn-solid btn-teal" type="submit">
+                        Approve Account
+                    </button>
+                </form>
+
+            {% endif %}
+
+            <form
+                method="post"
+                action="{{ url_for(ns ~ '.reject', user_id=user.id) }}"
+                class="decision"
+            >
+                <input
+                    type="hidden"
+                    name="csrf_token"
+                    value="{{ csrf_token() }}"
+                >
+
+                <label for="reason">
+                    Account rejection reason
+                </label>
+
+                <textarea
+                    id="reason"
+                    name="reason"
+                    required
+                    maxlength="1000"
+                ></textarea>
+
+                <button class="btn-solid btn-red" type="submit">
+                    Reject Registration
+                </button>
+            </form>
+
+        {% endif %}
+
+        {% if user.account_status == 'Approved' %}
+
+            <div class="access-actions">
+                <form
+                    method="post"
+                    action="{{ url_for(ns ~ '.change_account_status', user_id=user.id) }}"
+                    class="decision"
+                    data-confirm="{{ user.full_name }} will be signed out and unable to use the system until the account is reactivated."
+                    data-confirm-title="Suspend this account?"
+                    data-confirm-label="Suspend account"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="suspend">
+
+                    <label for="suspend-reason">Reason for suspension</label>
+                    <textarea id="suspend-reason" name="reason" required minlength="5" maxlength="500"
+                              placeholder="Shown to the user when they try to sign in"></textarea>
+
+                    <button class="btn-solid btn-red" type="submit">Suspend Account</button>
+                </form>
+
+                <form
+                    method="post"
+                    action="{{ url_for(ns ~ '.change_account_status', user_id=user.id) }}"
+                    class="decision"
+                    data-confirm="{{ user.full_name }} will no longer be able to sign in. Their records and history are kept."
+                    data-confirm-title="Deactivate this account?"
+                    data-confirm-label="Deactivate account"
+                >
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="deactivate">
+
+                    <label for="deactivate-reason">Note (optional)</label>
+                    <textarea id="deactivate-reason" name="reason" maxlength="500"
+                              placeholder="For example: left the institution"></textarea>
+
+                    <button class="btn-outline" type="submit">Deactivate Account</button>
+                </form>
+            </div>
+
+        {% elif user.account_status in ('Suspended', 'Inactive') %}
+
+            <form
+                method="post"
+                action="{{ url_for(ns ~ '.change_account_status', user_id=user.id) }}"
+                class="decision"
+            >
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="reactivate">
+
+                <p class="muted">This account cannot sign in. Reactivating restores access with the same position and history.</p>
+
+                <button class="btn-solid btn-teal" type="submit" data-loading-text="Reactivating...">Reactivate Account</button>
+            </form>
+
+        {% endif %}
+
+    </section>
+
+    <!-- ACCOUNT ACTIVITY -->
+    <section class="panel reg-activity">
+
+        <h2 class="panel-title">Activity for this account</h2>
+
+        {% if logs %}
+
+            <ul class="timeline">
+
+                {% for log in logs %}
+
+                    <li>
+
+                        <strong>{{ action_label(log.action) }}</strong>
+                        by
+                        {{ ('the applicant' if log.administrator and log.administrator.id == user.id else log.administrator.full_name) if log.administrator else 'the system' }}
+
+                        <span class="muted">
+                            · {{ log.created_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}
+                        </span>
+
+                        {% if log.remarks %}
+                            <br>
+                            <span class="muted">{{ log.remarks }}</span>
+                        {% endif %}
+
+                    </li>
+
+                {% endfor %}
+
+            </ul>
+
+        {% else %}
+
+            <p class="muted">No activity recorded for this account yet.</p>
+
+        {% endif %}
+
+    </section>
+
+    </div>
+
+    <!-- APPOINTMENT CERTIFICATE -->
+    <section class="panel reg-certificate" id="certificate">
+
+        <h2 class="panel-title">Appointment Certificate</h2>
+
+        {% if user.has_certificate %}
+
+            {% set certificate_url = url_for(ns ~ '.certificate', user_id=user.id) %}
+            {% set certificate_name = user.appointment_certificate_name or 'Appointment Certificate' %}
+
+            <details class="certificate-disclosure">
+
+                <!-- CLICKABLE FILE INFORMATION -->
+                <summary class="certificate-file-info">
+
+                    <span class="certificate-file-icon">
+                        {% if user.appointment_certificate_path.lower().endswith('.pdf') %}
+                            PDF
+                        {% else %}
+                            IMG
+                        {% endif %}
+                    </span>
+
+                    <span class="certificate-file-details">
+
+                        <strong>{{ certificate_name }}</strong>
+
+                        <small>
+                            {{ user.certificate_verification_status }}
+                        </small>
+
+                    </span>
+
+                    <span class="certificate-chevron">&#9662;</span>
+
+                </summary>
+
+                <!-- EXPANDED CERTIFICATE CONTENT -->
+                <div class="certificate-expanded">
+
+                    {% if user.appointment_certificate_path.lower().endswith('.pdf') %}
+
+                        <div class="cert-preview">
+                            <iframe
+                                src="{{ certificate_url }}"
+                                title="Appointment certificate"
+                                loading="lazy"
+                            ></iframe>
+                        </div>
+
+                    {% else %}
+
+                        <div class="cert-preview">
+                            <img
+                                src="{{ certificate_url }}"
+                                alt="Appointment certificate uploaded by {{ user.full_name }}"
+                                loading="lazy"
+                            >
+                        </div>
+
+                    {% endif %}
+
+                    <div class="cert-actions">
+
+                        <a
+                            class="btn-sm btn-view"
+                            href="{{ certificate_url }}"
+                            target="_blank"
+                            rel="noopener"
+                        >
+                            Open in new tab
+                        </a>
+
+                        <a
+                            class="btn-sm btn-view"
+                            href="{{ url_for(ns ~ '.certificate', user_id=user.id, download=1) }}"
+                        >
+                            Download
+                        </a>
+
+                    </div>
+
+                </div>
+
+            </details>
+
+        {% else %}
+
+            <p class="muted">No certificate on file.</p>
+
+        {% endif %}
+
+    </section>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends "procurement_officer/base.html" %}
+{% import "macros.html" as m %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/proposals.css') }}">
+{% endblock %}
+{% block title %}Proposal Management{% endblock %}
+{% block page_heading %}Proposal Management{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+    <section class="schedule-panel">
+        <div class="panel-header">
+            <div class="panel-heading">
+                <h3>Proposals</h3>
+            </div>
+        </div>
+
+        <div class="panel-body">
+            <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter proposals">
+                <div class="filter-search">
+                    {{ m.icon('search', 16) }}
+                    <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by PO ID or name" maxlength="100" aria-label="Search by PO ID, Event ID, proposal name or event title" data-keep-focus>
+                    {{ m.filter_clear(url_for('procurement.proposal_management'), has_filters) }}
+                </div>
+                <select data-menu name="office" aria-label="Filter by Office">
+                    <option value="">All Offices</option>
+                    {% for o in offices %}<option value="{{ o.office_id }}" {{ 'selected' if filters.office == o.office_id }}>{{ o.office_name }}{{ '' if o.is_active else ' (inactive)' }}</option>{% endfor %}
+                </select>
+                <select data-menu name="year" aria-label="Filter by Year">
+                    <option value="">All Years</option>
+                    {% for y in years %}<option value="{{ y }}" {{ 'selected' if filters.year == y }}>{{ y }}</option>{% endfor %}
+                </select>
+                <select data-menu name="sort" aria-label="Sort by">
+                {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
+            </select>
+                <select data-menu name="per_page" aria-label="Rows per page">
+                {% for n in per_page_choices %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
+            </select>
+                <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Apply</button></noscript>
+            </form>
+
+            <div class="table-wrap">
+                <table class="event-table schedule-table">
+                    <thead>
+                        <tr>
+                            <th>PO ID</th>
+                            <th>Event ID</th>
+                            <th>Proposal Name</th>
+                            <th>Date</th>
+                            <th>Office</th>
+                            <th class="col-actions">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in rows %}
+                        <tr>
+                            <td class="id-cell">{{ r.proposal.po_code }}</td>
+                            <td class="id-cell">{{ r.event.event_code }}</td>
+                            <td class="proposal-name" title="{{ r.name or '' }}">{{ r.name or '—' }}</td>
+                            <td class="nowrap">{{ stamp(r.proposal.tracked_at) }}</td>
+                            <td>{{ r.office.office_name }}</td>
+                            <td class="col-actions">
+                                <div class="row-actions">
+                                    <a class="schedule-btn" href="{{ url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id) }}">View</a>
+                                    <form method="post" action="{{ url_for('procurement.archive_proposal', proposal_id=r.proposal.proposal_id) }}"
+                                          data-confirm="Delete proposal {{ r.proposal.po_code }} &ldquo;{{ r.name or '' }}&rdquo;? It moves to the Archive and no longer appears here. You can restore it from the Archive."
+                                          data-confirm-title="Delete proposal?" data-confirm-label="Delete">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                                        <button type="submit" class="schedule-btn schedule-btn-danger" aria-label="Delete proposal {{ r.proposal.po_code }}">{{ m.icon('trash', 15) }}<span>Delete</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="reference-empty">
+                            {% if has_filters %}No proposals match these filters. <a href="{{ url_for('procurement.proposal_management') }}">Clear filters</a>.
+                            {% else %}No proposals yet. Submit an event in <a href="{{ url_for('procurement.program_activity_schedule') }}">Program &amp; Activity Schedule</a> and each of its uploaded documents will appear here as a proposal.{% endif %}
+                        </td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {{ m.pager(pagination, 'procurement.proposal_management', 'Proposal list pagination') }}
+        </div>
+    </section>
+</div>
+{% endblock %}
+

@@ -1,0 +1,44 @@
+/* Administrator: registration positions */
+
+.color-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.color-pair input[type="color"] {
+  width: 43px;
+  height: 43px;
+  padding: 3px;
+  border: 1px solid #dce5ef;
+  border-radius: 10px;
+  background: #fbfcfe;
+  cursor: pointer;
+}
+
+.color-pair input[type="text"] {
+  width: 104px;
+  min-height: 43px;
+  padding: 0 10px;
+  border: 1px solid #dce5ef;
+  border-radius: 10px;
+  background: #fbfcfe;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+}
+
+.color-pair input[aria-invalid="true"] {
+  border-color: #c0394f;
+}
+
+.row-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.positions-table td {
+  vertical-align: middle;
+}

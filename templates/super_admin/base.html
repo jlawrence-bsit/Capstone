@@ -1,0 +1,97 @@
+{% extends "layouts/app_shell.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Super Administrator{% endblock %}
+{% block nav_label %}Super Administrator{% endblock %}
+
+{% block role_css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='admin/common.css') }}">
+{% endblock %}
+
+{% block sidebar_nav %}
+
+            <a
+                href="{{ url_for('superadmin.dashboard') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'dashboard' else '' }}"
+                {% if nav|default('') == 'dashboard' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('layout-dashboard', 18) }}
+                <span>Dashboard</span>
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.users') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'users' else '' }}"
+                {% if nav|default('') == 'users' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('users', 18) }}
+                <span>Users</span>
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.activity') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'activity' else '' }}"
+                {% if nav|default('') == 'activity' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('clipboard-list', 18) }}
+                <span>Activity Logs</span>
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.maintenance') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'maintenance' else '' }}"
+                {% if nav|default('') == 'maintenance' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('database', 18) }}
+                <span>System Maintenance</span>
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.terms_settings') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'terms' else '' }}"
+                {% if nav|default('') == 'terms' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('file-text', 18) }}
+                <span>Terms &amp; Conditions</span>
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.security') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'security' else '' }}"
+                {% if nav|default('') == 'security' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('shield', 18) }}
+                <span>Security Monitoring</span>
+            </a>
+{% endblock %}
+
+{% block profile_role %}Super Administrator{% endblock %}
+
+{% block topbar_title %}
+    {% set page_title = {
+        'dashboard': 'Dashboard',
+        'users': 'Users',
+        'activity': 'Activity Logs',
+        'maintenance': 'System Maintenance',
+        'terms': 'Terms & Conditions',
+        'security': 'Security Monitoring',
+        'account': 'Change Password'
+    } %}
+    {{ page_title.get(nav|default(''), 'Super Administrator') }}
+{% endblock %}
+
+{% block account_name %}{{ current_user.username or current_user.first_name }}{% endblock %}
+{% block account_role %}Super Administrator{% endblock %}
+
+{% block notification_link %}
+    <a
+        class="topbar-notification"
+        href="{{ url_for('superadmin.dashboard') }}#alerts"
+        aria-label="Alerts{% if admin_unread_notifications %}, {{ admin_unread_notifications }} unread{% endif %}"
+    >
+        <span class="topbar-bell" aria-hidden="true">{{ m.icon('bell', 20) }}</span>
+        {% if admin_unread_notifications %}
+            <span class="notification-count">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>
+        {% endif %}
+    </a>
+{% endblock %}

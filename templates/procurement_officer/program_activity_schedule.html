@@ -1,0 +1,97 @@
+{% extends "procurement_officer/base.html" %}
+{% import "macros.html" as m %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+{% endblock %}
+{% block title %}Program & Activity Schedule{% endblock %}
+{% block page_heading %}Program &amp; Activity Schedule{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+
+    <section class="schedule-panel">
+        <div class="panel-header">
+            <div class="panel-heading">
+                <h3>Event schedule</h3>
+            </div>
+            <a class="schedule-btn schedule-btn-accent" href="{{ url_for('procurement.create_event') }}">+ Add Event</a>
+        </div>
+
+        <div class="panel-body">
+            <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter events">
+                <div class="filter-search">
+                    {{ m.icon('search', 16) }}
+                    <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by Event ID or title" maxlength="100" aria-label="Search by Event ID or Event Title" data-keep-focus>
+                    {{ m.filter_clear(url_for('procurement.program_activity_schedule'), has_filters or filters.sort != 'deadline_asc') }}
+                </div>
+                {{ m.date_range("from", filters.date_from, "to", filters.date_to, "Event Date", presets=date_presets) }}
+                <select data-menu name="status" aria-label="Filter by Status">
+                    <option value="">All Statuses</option>
+                    <option value="pending" {{ 'selected' if filters.status == 'pending' }}>Pending</option>
+                    <option value="submitted" {{ 'selected' if filters.status == 'submitted' }}>Submitted</option>
+                </select>
+                <select data-menu name="sort" aria-label="Sort by">
+                {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
+            </select>
+                <select data-menu name="per_page" aria-label="Rows per page">
+                {% for n in per_page_choices %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
+            </select>
+                <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Apply</button></noscript>
+            </form>
+
+            <div class="table-wrap">
+                <table class="event-table schedule-table">
+                    <thead>
+                        <tr>
+                            <th>Event ID</th>
+                            <th>Event Title</th>
+                            <th>Event Date</th>
+                            <th>Submission Date</th>
+                            <th>Status</th>
+                            <th class="col-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in rows %}
+                        <tr>
+                            <td class="id-cell">{{ r.event.event_code }}</td>
+                            <td><a class="event-link" href="{{ url_for('procurement.event_details', event_id=r.event.event_id) }}">{{ r.event.event_title }}</a></td>
+                            <td class="nowrap">{{ r.period }}</td>
+                            <td class="nowrap">
+                                {% if r.deadline %}
+                                    {{ r.deadline.strftime('%b %d, %Y') }}
+                                    {% if r.state_class == 'overdue' %}<span class="deadline-note overdue">{{ r.state_text }}</span>{% endif %}
+                                {% else %}<span class="muted">Not set</span>{% endif %}
+                            </td>
+                            <td><span class="pill {{ 'pill-approved' if r.submitted else 'pill-pending' }}">{{ r.status_label }}</span></td>
+                            <td class="col-actions">
+                                <div class="row-actions">
+                                    <a class="schedule-btn" href="{{ url_for('procurement.event_details', event_id=r.event.event_id) }}">View / Manage</a>
+                                    <form method="post" action="{{ url_for('procurement.archive_event', event_id=r.event.event_id) }}"
+                                          data-confirm="Delete Event {{ r.event.event_code }} &ldquo;{{ r.event.event_title }}&rdquo;? It moves to the Archive together with its proposals, and no longer appears here or in reminders. You can restore it from the Archive."
+                                          data-confirm-title="Delete event?" data-confirm-label="Delete">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                                        <button type="submit" class="schedule-btn schedule-btn-danger" aria-label="Delete event {{ r.event.event_code }}">{{ m.icon('trash', 15) }}<span>Delete</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="reference-empty">
+                            {% if has_filters %}No events match these filters. <a href="{{ url_for('procurement.program_activity_schedule') }}">Clear filters</a>.
+                            {% elif total_events %}No events to show.
+                            {% else %}No events yet. Use <strong>Add Event</strong> to schedule the first one.{% endif %}
+                        </td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {{ m.pager(pagination, 'procurement.program_activity_schedule', 'Event list pagination') }}
+        </div>
+    </section>
+</div>
+{% endblock %}

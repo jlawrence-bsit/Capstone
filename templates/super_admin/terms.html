@@ -1,0 +1,212 @@
+
+{% extends "super_admin/base.html" %}
+{% set nav = 'terms' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/terms.css') }}">{% endblock %}
+{% block title %}Terms and Conditions{% endblock %}
+
+{% block content %}
+<link
+  href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css"
+  rel="stylesheet"
+>
+
+<section class="settings-page terms-admin-page">
+
+  <div class="settings-intro">
+    <div class="appearance-title-row">
+      <h2>Terms and Conditions</h2>
+    </div>
+  </div>
+
+  <section class="panel terms-editor-panel">
+
+    <div class="panel-heading">
+      <h3>Edit Draft</h3>
+
+      <span class="pill pill-navy">
+        {{ 'Current version: v' ~ latest.version_number if latest else 'Not yet published' }}
+      </span>
+    </div>
+
+    <form
+      method="post"
+      action="{{ url_for('superadmin.save_terms_draft') }}"
+      id="terms-draft-form"
+    >
+      <input
+        type="hidden"
+        name="csrf_token"
+        value="{{ csrf_token() }}"
+      >
+
+      <label for="terms-editor">
+        Terms and Conditions Content
+      </label>
+
+      <div id="terms-toolbar">
+        <span class="ql-formats">
+          <select class="ql-header">
+            <option selected></option>
+            <option value="1"></option>
+            <option value="2"></option>
+            <option value="3"></option>
+          </select>
+
+          <select class="ql-size">
+            <option value="small"></option>
+            <option selected></option>
+            <option value="large"></option>
+            <option value="huge"></option>
+          </select>
+        </span>
+
+        <span class="ql-formats">
+          <button type="button" class="ql-bold"></button>
+          <button type="button" class="ql-italic"></button>
+          <button type="button" class="ql-underline"></button>
+          <button type="button" class="ql-strike"></button>
+        </span>
+
+        <span class="ql-formats">
+          <button type="button" class="ql-list" value="ordered"></button>
+          <button type="button" class="ql-list" value="bullet"></button>
+          <button type="button" class="ql-indent" value="-1"></button>
+          <button type="button" class="ql-indent" value="+1"></button>
+        </span>
+
+        <span class="ql-formats">
+          <select class="ql-align"></select>
+        </span>
+
+        <span class="ql-formats">
+          <button type="button" class="ql-clean"></button>
+        </span>
+      </div>
+
+      <div
+        id="terms-editor"
+        data-initial-content="{{ draft.content | e }}"
+      ></div>
+
+      <input
+        type="hidden"
+        name="content"
+        id="terms-content"
+      >
+
+      <div class="terms-editor-actions">
+        <button class="btn btn-secondary" type="submit">
+          Save Draft
+        </button>
+      </div>
+    </form>
+
+    <form
+      method="post"
+      action="{{ url_for('superadmin.publish_terms') }}"
+      data-confirm-position="center" data-confirm="Publish this draft as a new Terms and Conditions version? Existing users will not be changed, and new registrations must accept this version." data-confirm-title="Publish Terms and Conditions?" data-confirm-label="Publish"
+    >
+      <input
+        type="hidden"
+        name="csrf_token"
+        value="{{ csrf_token() }}"
+      >
+
+      <button
+        class="btn btn-primary"
+        type="submit"
+        {% if not draft.content.strip() %}disabled{% endif %}
+      >
+        Publish New Version
+      </button>
+    </form>
+
+  </section>
+
+  <section class="panel terms-history-panel">
+
+    <div class="panel-heading">
+      <h3>Version History</h3>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Version</th>
+            <th>Published</th>
+            <th>Published By</th>
+            <th>Restored From</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for item in history %}
+          <tr>
+            <td>
+              v{{ item.version_number }}
+
+              {% if latest and item.id == latest.id %}
+                <span class="pill pill-green">Current</span>
+              {% endif %}
+            </td>
+
+            <td>
+              {{ item.published_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}
+            </td>
+
+            <td>
+              {{ item.publisher.full_name if item.publisher else '—' }}
+            </td>
+
+            <td>
+              {{ 'v' ~ item.restored_from_version if item.restored_from_version else '—' }}
+            </td>
+
+            <td>
+              <details>
+                <summary>View Content</summary>
+                <pre class="terms-version-content">{{ item.content }}</pre>
+              </details>
+
+              {% if not latest or item.id != latest.id %}
+              <form
+                method="post"
+                action="{{ url_for('superadmin.restore_terms', version_id=item.id) }}"
+                data-confirm-position="center" data-confirm="Restore version {{ item.version_number }}? Its content will be published as a new version. Existing version history will remain unchanged." data-confirm-title="Restore version {{ item.version_number }}?" data-confirm-label="Restore"
+              >
+                <input
+                  type="hidden"
+                  name="csrf_token"
+                  value="{{ csrf_token() }}"
+                >
+
+                <button class="btn btn-secondary btn-small" type="submit">
+                  Restore as New Version
+                </button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+
+          {% else %}
+          <tr>
+            <td colspan="5" class="empty">
+              No published versions yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  </section>
+
+</section>
+
+<script src="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.js"></script>
+
+<script src="{{ url_for('static', filename='super_admin/terms.js') }}"></script>
+{% endblock %}

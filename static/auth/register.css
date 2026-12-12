@@ -1,0 +1,161 @@
+/* Authentication: register page */
+
+.google-register-bottom .divider {
+  margin: 12px 0;
+}
+
+.google-register-bottom .btn-google {
+  min-height: 44px;
+}
+
+.google-register-bottom .hint {
+  text-align: center;
+  margin-top: 10px;
+}
+
+.step-indicator span {
+  flex: 1;
+  text-align: center;
+  border-bottom: 3px solid var(--line);
+}
+
+.step-indicator span.active {
+  font-weight: 700;
+}
+
+.terms-checkbox-label span {
+  flex: 1;
+}
+
+@media (max-width: 480px) {
+  .upload-file-details .upload-name {
+    width: 100%;
+  }
+
+  .step-indicator span {
+    padding-left: 2px;
+    padding-right: 2px;
+    font-size: .64rem;
+  }
+}
+
+.step-indicator span {
+  padding: 10px 8px;
+  border: 1px solid #e4eaf2;
+  border-radius: 9px;
+  background: #f8fafd;
+  color: #78869a;
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+@media (max-height: 700px) {
+  .step-indicator {
+    margin-bottom: 14px;
+  }
+}
+
+body.auth-body .btn-outline {
+  color: var(--auth-primary);
+  border-color: var(--auth-primary);
+}
+
+body.auth-body .btn-secondary {
+  color: var(--auth-primary);
+}
+
+body.auth-body .step-indicator span.active {
+  color: var(--auth-primary);
+  border-color: color-mix(in srgb, var(--auth-primary) 35%, white);
+  background: color-mix(in srgb, var(--auth-primary) 8%, white);
+  box-shadow: inset 0 -2px 0 var(--auth-accent);
+}
+
+body.auth-body .terms-checkbox-label input[type="checkbox"] {
+  accent-color: var(--auth-primary);
+}
+
+.terms-actions {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 1;
+  background: #fff;
+}
+
+.terms-document {
+  white-space: pre-wrap;
+}
+
+/* =========================================================
+   Three-step registration: single-column layout (one field per row).
+   Spacing follows the common auth styles on tall screens and is
+   tightened step by step on shorter laptop screens so a step, its
+   actions and the sign-in links stay in view without hiding anything.
+========================================================= */
+
+.register-step .upload .btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.register-step .terms-row {
+  margin: 12px 0;
+}
+
+@media (max-height: 1100px) and (min-width: 961px) {
+  body.register-page .brand { margin-bottom: 16px; }
+  body.register-page .auth-card h2 { font-size: 1.45rem; }
+  body.register-page .subtitle { margin-bottom: 14px; }
+  body.register-page .step-indicator { margin-bottom: 12px; padding-bottom: 10px; }
+  body.register-page .step-indicator span { padding: 7px 8px; }
+  body.register-page .register-step h3 { margin-bottom: 10px; }
+  body.register-page .register-step .field { margin-bottom: 10px; }
+  body.register-page .register-step .field label { margin-bottom: 4px; }
+  body.register-page .register-step .input-wrap { min-height: 40px; }
+  body.register-page .register-step .input-wrap input,
+  body.register-page .register-step .input-wrap select { height: 38px; min-height: 0; }
+  body.register-page .register-step .help-text,
+  body.register-page .register-step .error-text { margin-top: 4px; line-height: 1.35; }
+  body.register-page .register-step .upload { padding: 10px 12px; }
+  body.register-page .register-step .upload-name { margin-top: 8px; padding-top: 6px; }
+  body.register-page .register-step .btn { min-height: 40px; }
+  body.register-page .google-register-bottom { margin-top: 8px; }
+  body.register-page .google-register-bottom .divider { margin: 6px 0; }
+  body.register-page .google-register-bottom .btn-google { min-height: 38px; }
+  body.register-page .google-register-bottom .hint { margin-top: 4px; }
+  body.register-page .switch { margin-top: 8px; padding-top: 8px; }
+  body.register-page .auth-card { padding: 0; }
+  body.register-page .auth-panel { padding-top: 14px; padding-bottom: 6px; }
+  body.register-page .auth-footer { padding-top: 4px; }
+}
+
+@media (max-height: 760px) and (min-width: 961px) {
+  body.register-page .brand { margin-bottom: 8px; }
+  body.register-page .brand img { width: 30px; height: 30px; }
+  body.register-page .auth-card h2 { font-size: 1.3rem; margin-bottom: 0; }
+  body.register-page .subtitle { margin-bottom: 8px; line-height: 1.4; }
+  body.register-page .step-indicator { margin-bottom: 8px; padding-bottom: 8px; }
+  body.register-page .register-step h3 { margin-bottom: 6px; }
+  body.register-page .register-step .field { margin-bottom: 6px; }
+  body.register-page .register-step .field label { margin-bottom: 3px; }
+  body.register-page .register-step .input-wrap { min-height: 36px; }
+  body.register-page .register-step .input-wrap input,
+  body.register-page .register-step .input-wrap select { height: 34px; }
+  body.register-page .register-step .help-text { margin-top: 2px; font-size: .68rem; }
+  body.register-page .register-step .btn { min-height: 36px; }
+  body.register-page .google-register-bottom { margin-top: 4px; }
+  body.register-page .google-register-bottom .divider { margin: 4px 0; }
+  body.register-page .google-register-bottom .btn-google { min-height: 34px; }
+  body.register-page .switch { margin-top: 4px; padding-top: 6px; }
+  body.register-page .auth-panel { padding-top: 8px; }
+}
+
+/* Short laptop screens: pair the step-1 fields so the whole step fits without scrolling. */
+@media (max-height: 800px) and (min-width: 961px) {
+  body.register-page .field-stack {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 12px;
+  }
+}

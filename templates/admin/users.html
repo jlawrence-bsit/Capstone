@@ -1,0 +1,144 @@
+{% extends base_template %}
+{% import "macros.html" as m %}
+
+{% set nav = 'users' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/users.css') }}">{% endblock %}
+{% block title %}Users{% endblock %}
+
+{# Sortable column header: clicking toggles between the ascending and descending sort. #}
+{% macro sort_th(label, asc, desc) -%}
+    {% set active = filters.sort in (asc, desc) %}
+    {% set next = desc if filters.sort == asc else asc %}
+    {% set args = filters_query.copy() %}{% set _ = args.pop('sort', None) %}
+    <th aria-sort="{{ ('ascending' if filters.sort == asc else 'descending') if active else 'none' }}">
+        <a class="sort-link {{ 'is-active' if active }}" href="{{ url_for(ns ~ '.users', sort=next, per_page=filters.per_page, **args) }}">
+            {{ label }}<span class="sort-arrow" aria-hidden="true">{{ ('↑' if filters.sort == asc else '↓') if active else '↕' }}</span>
+        </a>
+    </th>
+{%- endmacro %}
+
+{% block content %}
+<section class="panel">
+
+    <div class="page-header">
+        <div>
+            <h2>Users</h2>
+            <p>
+                {{ counts.total }} {{ 'account' if counts.total == 1 else 'accounts' }} in total.
+                
+            </p>
+        </div>
+
+        <div class="page-actions">
+            <details class="menu">
+                <summary>{{ m.icon('download', 16) }} Export</summary>
+                <div class="menu-list">
+                    <a href="{{ url_for(ns ~ '.users_export', format='csv', **filters_query) }}">CSV (.csv)</a>
+                    <a href="{{ url_for(ns ~ '.users_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    {% if counts.requests and filters.status != 'Pending' %}
+    <div class="notice notice-warn users-notice">
+        {{ m.icon('alert', 18) }}
+        <span>{{ counts.requests }} application{{ '' if counts.requests == 1 else 's' }} {{ 'is' if counts.requests == 1 else 'are' }} ready for your review.</span>
+        <a href="{{ url_for(ns ~ '.users', status='Pending', verification='ready') }}">Review now</a>
+    </div>
+    {% endif %}
+
+    <!-- FILTERS -->
+    <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter users">
+        <div class="filter-search">
+            {{ m.icon('search', 16) }}
+            <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by name or User ID" maxlength="100" aria-label="Search by name, User ID, email or mobile" data-keep-focus>
+            {{ m.filter_clear(url_for(ns ~ '.users'), has_filters) }}
+        </div>
+        <select data-menu name="position" aria-label="Filter by Position">
+            <option value="">All Positions</option>
+            {% for p in position_options %}<option value="{{ p.name }}" {{ 'selected' if filters.position|lower == p.name|lower }}>{{ p.name }}</option>{% endfor %}
+        </select>
+        <select data-menu name="status" aria-label="Filter by Status">
+            <option value="">All Statuses</option>
+            {% for s in status_choices %}
+                {% set n = {'Pending': counts.pending, 'Approved': counts.approved, 'Suspended': counts.suspended, 'Inactive': counts.inactive, 'Rejected': counts.rejected}[s] %}
+                <option value="{{ s }}" {{ 'selected' if filters.status == s }}>{{ s }} ({{ n }})</option>
+            {% endfor %}
+        </select>
+        {% if filters.status in ('', 'Pending') %}
+        <select data-menu name="verification" aria-label="Filter by Verification">
+            <option value="">All Verification</option>
+            <option value="ready" {{ 'selected' if filters.verification == 'ready' }}>Ready for review</option>
+            <option value="incomplete" {{ 'selected' if filters.verification == 'incomplete' }}>Incomplete</option>
+        </select>
+        {% endif %}
+        {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Date Registered", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
+        <select data-menu name="sort" aria-label="Sort by">
+            {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
+        </select>
+        <select data-menu name="per_page" aria-label="Rows per page">
+        {% for n in per_page_choices %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
+    </select>
+        <noscript><button type="submit" class="btn-solid">Apply</button></noscript>
+    </form>
+
+
+    <!-- TABLE -->
+    <div class="table-wrap">
+        <table class="users-table">
+            <thead>
+                <tr>
+                    {{ sort_th('User ID', 'id_asc', 'id_desc') }}
+                    {{ sort_th('User Name', 'name', 'name_desc') }}
+                    {{ sort_th('Position', 'position', 'position') }}
+                    <th>Mobile No.</th>
+                    <th>Email</th>
+                    {% if show_certificate %}<th>Certificate</th>{% endif %}
+                    {{ sort_th('Account Status', 'status', 'status') }}
+                    <th class="col-actions">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for u in pagination.items %}
+                    {% set ready = u.email_verified_at and (u.phone_verified_at or not u.phone_number) %}
+                    <tr>
+                        <td class="nowrap id-cell">{{ u.id }}</td>
+                        <td><strong>{{ u.full_name }}</strong></td>
+                        <td>{{ m.position_badge(u.position) }}</td>
+                        <td class="nowrap">{{ u.phone_number or '—' }}</td>
+                        <td class="email-cell">{{ u.email }}</td>
+                        {% if show_certificate %}
+                        <td class="cert-cell">
+                            {% if u.has_certificate %}
+                                <a class="cert-link" href="{{ url_for(ns ~ '.certificate', user_id=u.id) }}" target="_blank" rel="noopener" title="Open appointment certificate: {{ u.appointment_certificate_name }}">
+                                    {{ m.icon('file', 14) }}<span>View</span>
+                                </a>
+                            {% else %}<span class="muted">None</span>{% endif %}
+                        </td>
+                        {% endif %}
+                        <td>{{ m.status_pill(u.account_status) }}</td>
+                        <td class="row-action">
+                            {% if u.account_status == 'Pending' and ready %}
+                                <a class="btn-sm btn-solid" href="{{ url_for(ns ~ '.registration_details', user_id=u.id) }}">Review</a>
+                            {% else %}
+                                <a class="btn-sm btn-view" href="{{ url_for(ns ~ '.registration_details', user_id=u.id) }}">{{ 'Manage' if u.account_status in ('Approved', 'Suspended', 'Inactive') else 'View' }}</a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="{{ 8 if show_certificate else 7 }}" class="empty">
+                        {% if has_filters %}No users match these filters. <a href="{{ url_for(ns ~ '.users') }}">Clear all filters</a>.
+                        {% else %}No users yet. New registrations appear here.{% endif %}
+                    </td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {{ m.pager(pagination, ns ~ '.users', 'User list pagination') }}
+
+</section>
+
+{% endblock %}

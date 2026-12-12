@@ -1,0 +1,27 @@
+{% extends "layouts/app_shell.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Dashboard{% endblock %}
+{% block nav_label %}Laboratory Custodian{% endblock %}
+
+{% block sidebar_nav %}
+            <a
+                href="{{ url_for('auth.user_dashboard') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'dashboard' else '' }}"
+                {% if nav|default('') == 'dashboard' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('layout-dashboard', 18) }}
+                <span>Dashboard</span>
+            </a>
+
+            <a
+                href="{{ url_for('account.profile') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
+                {% if nav|default('') == 'profile' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('user', 18) }}
+                <span>My Profile</span>
+            </a>
+{% endblock %}
+
+{% block topbar_title %}{% block page_heading %}Dashboard{% endblock %}{% endblock %}

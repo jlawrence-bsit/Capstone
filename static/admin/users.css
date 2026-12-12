@@ -1,0 +1,110 @@
+/* Administrator: users */
+
+.users-table .muted {
+  font-size: 0.76rem;
+}
+
+.users-table .nowrap {
+  white-space: nowrap;
+}
+
+.users-table .row-action {
+  padding-right: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.users-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.users-notice a {
+  margin-left: auto;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.users-table .col-actions {
+  text-align: right;
+}
+
+.users-table .id-cell {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.users-table .email-cell {
+  min-width: 150px;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.users-table th,
+.users-table td {
+  padding-right: 10px;
+  padding-left: 10px;
+}
+
+.users-table .position-badge {
+  max-width: 150px;
+  white-space: normal;
+  line-height: 1.25;
+}
+
+/* Sortable headers */
+.users-table .sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.users-table .sort-link:hover,
+.users-table .sort-link.is-active {
+  color: var(--theme-primary);
+}
+
+.users-table .sort-arrow {
+  opacity: 0.45;
+  font-size: 0.8rem;
+}
+
+.users-table .sort-link.is-active .sort-arrow {
+  opacity: 1;
+}
+
+/* Appointment certificate link (Super Administrator list) */
+.users-table .cert-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.users-table .cert-link span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.users-table thead th {
+  white-space: normal;
+}
+
+.users-table .col-status-head .sort-link {
+  display: inline-flex;
+  max-width: 90px;
+}

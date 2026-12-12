@@ -1,0 +1,234 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'maintenance' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/maintenance.css') }}">{% endblock %}
+{% block title %}System Maintenance{% endblock %}
+
+{% block content %}
+
+{% set latest = info.backups.latest %}
+
+{% if not latest %}
+    <div class="notice notice-warn banner">
+        {{ m.icon('alert', 18) }}
+        <span><strong>No backup exists yet.</strong> Create one now so the system can be recovered if something goes wrong.</span>
+    </div>
+{% endif %}
+
+<!-- SYSTEM STATUS -->
+<section class="panel">
+    <div class="page-header">
+        <div>
+            <h2>System status</h2>
+        </div>
+    </div>
+
+    <div class="info-grid">
+        <div class="info-tile">
+            <h3>Database</h3>
+            <dl>
+                <dt>Status</dt>
+                <dd>{% if info.database.status == 'Connected' %}<span class="pill pill-approved">Online</span>{% else %}<span class="pill pill-rejected">{{ info.database.status }}</span>{% endif %}</dd>
+                <dt>Engine</dt><dd>{{ info.database.engine|capitalize }} {{ info.database.version or '' }}</dd>
+                <dt>Size</dt><dd>{{ info.database.size|filesize if info.database.size else 'n/a' }}</dd>
+                <dt>Accounts</dt><dd>{{ info.database.users if info.database.users is not none else 'n/a' }}</dd>
+            </dl>
+        </div>
+
+        <div class="info-tile">
+            <h3>Backups</h3>
+            <dl>
+                <dt>Stored</dt><dd>{{ info.backups.count }} ({{ info.backups.size|filesize }})</dd>
+                <dt>Latest</dt>
+                <dd>
+                    {% if latest %}
+                        {{ (latest.created_at or latest.modified_at).astimezone().strftime('%b %d, %Y %I:%M %p') }}
+                    {% else %}
+                        <span class="pill pill-pending">None yet</span>
+                    {% endif %}
+                </dd>
+                <dt>Free disk</dt><dd>{{ info.backups.free|filesize }}</dd>
+                <dt>Location</dt><dd class="path">{{ info.backups.folder }}</dd>
+            </dl>
+        </div>
+
+        <div class="info-tile">
+            <h3>Storage</h3>
+            <dl>
+                <dt>Uploaded documents</dt><dd>{{ info.storage.uploads|filesize }}</dd>
+                <dt>Logos and backgrounds</dt><dd>{{ info.storage.branding|filesize }}</dd>
+            </dl>
+        </div>
+
+        <div class="info-tile">
+            <h3>Application</h3>
+            <dl>
+                <dt>Uptime</dt><dd>{{ info.runtime.uptime_seconds|duration }}</dd>
+                <dt>Python / Flask</dt><dd>{{ info.runtime.python }} / {{ info.runtime.flask }}</dd>
+                <dt>Email service</dt><dd>{% if info.runtime.email == 'Configured' %}<span class="pill pill-approved">Active</span>{% else %}<span class="pill pill-pending">Not set up</span>{% endif %}</dd>
+                <dt>Google sign-in</dt><dd>{{ info.runtime.google }}</dd>
+            </dl>
+        </div>
+    </div>
+</section>
+
+<!-- BACKUPS -->
+<section class="panel">
+    <div class="page-header">
+        <div>
+            <h2>Backups and recovery</h2>
+            <p>Each backup contains every database table and all uploaded files. Recovery replaces current data with the selected backup.</p>
+        </div>
+
+        <div class="page-actions">
+            <details class="menu">
+                <summary>{{ m.icon('download', 16) }} Backup report</summary>
+                <form method="get" action="{{ url_for('superadmin.maintenance_export') }}" class="menu-form">
+                    <div class="field">
+                        <label for="rep-range">Backups created</label>
+                        <select id="rep-range" name="range">
+                            <option value="">Any time</option>
+                            {% for key, preset in range_presets.items() %}
+                                <option value="{{ key }}">{{ preset[0] }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="rep-format">Format</label>
+                        <select id="rep-format" name="format">
+                            <option value="csv">CSV (.csv)</option>
+                            <option value="xlsx">Excel (.xlsx)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn-solid">Download</button>
+                </form>
+            </details>
+
+            <form method="post" action="{{ url_for('superadmin.create_backup') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn-solid" data-loading-text="Creating backup...">
+                    {{ m.icon('database', 16) }} Create backup
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Backup</th>
+                    <th>Created</th>
+                    <th>Size</th>
+                    <th>Contents</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in backups %}
+                    <tr>
+                        <td>
+                            <span class="file-name">{{ b.filename }}</span>
+                            {% if b.kind == 'pre-restore' %}<span class="pill pill-info">Safety copy</span>{% endif %}
+                            {% if not b.readable %}<span class="pill pill-rejected">Unreadable</span>{% endif %}
+                        </td>
+                        <td>
+                            {{ (b.created_at or b.modified_at).astimezone().strftime('%b %d, %Y %I:%M %p') }}
+                            {% if b.created_by %}<br><span class="muted">{{ b.created_by }}</span>{% endif %}
+                        </td>
+                        <td>{{ b.size|filesize }}</td>
+                        <td>
+                            {% if b.readable %}{{ b.tables }} tables &middot; {{ b.rows }} rows &middot; {{ b.files }} files{% else %}<span class="muted">&mdash;</span>{% endif %}
+                        </td>
+                        <td>
+                            <div class="row-actions">
+                                <a class="btn-sm btn-view" href="{{ url_for('superadmin.download_backup', filename=b.filename) }}">Download</a>
+
+                                {% if b.readable %}
+                                    <button type="button" class="btn-sm btn-view"
+                                            data-restore="{{ b.filename }}"
+                                            data-restore-url="{{ url_for('superadmin.restore_backup', filename=b.filename) }}">Restore</button>
+                                {% endif %}
+
+                                <form method="post" action="{{ url_for('superadmin.delete_backup', filename=b.filename) }}"
+                                      data-confirm="{{ b.filename }} will be permanently deleted. This cannot be undone."
+                                      data-confirm-title="Delete this backup?"
+                                      data-confirm-label="Delete">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn-sm btn-red">Delete</button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5" class="empty">No backups yet. Select <strong>Create backup</strong> to save the first one.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+</section>
+
+<!-- HISTORY -->
+<section class="panel">
+    <div class="page-header">
+        <div>
+            <h2>Recent maintenance activity</h2>
+        </div>
+    </div>
+
+    {% if history %}
+        <ul class="history-list">
+            {% for e in history %}
+                <li>
+                    <strong>{{ action_label(e.action) }}</strong>
+                    <span class="muted">{{ e.remarks or '' }}</span>
+                    <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</time>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="empty">No maintenance activity has been recorded yet.</p>
+    {% endif %}
+</section>
+
+<!-- RESTORE DIALOG -->
+<dialog class="logout-dialog restore-dialog" id="restore-dialog" aria-labelledby="restore-title">
+    <form method="post" id="restore-form" class="logout-dialog-content">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="logout-dialog-icon">{{ m.icon('alert', 21) }}</div>
+        <h3 id="restore-title">Restore this backup?</h3>
+        <p><strong id="restore-name"></strong></p>
+
+        <div class="notice notice-danger">
+            <span>
+                All current data and uploaded files will be replaced by this backup. Anything created after it was made will be lost.
+                A safety copy of the current data is saved first, and you will be signed out when recovery completes.
+            </span>
+        </div>
+
+        <div class="field">
+            <label for="restore-confirmation">Type <strong>{{ restore_phrase }}</strong> to confirm</label>
+            <input id="restore-confirmation" name="confirmation" type="text" autocomplete="off" required>
+        </div>
+
+        <div class="field">
+            <label for="restore-password">Your password</label>
+            <input id="restore-password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+
+        <div class="logout-dialog-actions">
+            <button type="button" class="logout-cancel" id="restore-cancel">Cancel</button>
+            <button type="submit" class="logout-confirm" id="restore-submit" data-loading-text="Restoring..." disabled>Restore database</button>
+        </div>
+    </form>
+</dialog>
+
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='super_admin/maintenance.js') }}" data-phrase="{{ restore_phrase }}"></script>
+{% endblock %}

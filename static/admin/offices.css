@@ -1,0 +1,30 @@
+/* Administrator: proposal offices */
+
+.office-add { margin-bottom: 18px; }
+.office-add label { display: block; font-weight: 600; margin-bottom: 6px; }
+.office-add-row, .offices-table .row-form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+.office-add input[type="text"],
+.offices-table input[type="text"] {
+  min-height: 43px;
+  min-width: 240px;
+  padding: 0 12px;
+  border: 1px solid #dce5ef;
+  border-radius: 10px;
+  background: #fbfcfe;
+  font: inherit;
+}
+
+.offices-table td { vertical-align: middle; }
+.offices-table tr.is-inactive td:first-child input { color: #6b7686; }
+.office-note { display: block; margin-top: 4px; color: #6b7686; font-size: 0.78rem; }
+
+.office-status {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.office-status.on { background: #e3f6ea; color: #17673a; }
+.office-status.off { background: #eceff3; color: #5a6575; }

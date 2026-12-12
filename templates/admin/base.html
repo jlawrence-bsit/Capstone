@@ -1,0 +1,113 @@
+{% extends "layouts/app_shell.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Administrator{% endblock %}
+{% block nav_label %}Administrator{% endblock %}
+
+{% block role_css %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='admin/common.css') }}">
+{% endblock %}
+
+{% block sidebar_nav %}
+
+            <a
+                href="{{ url_for('admin.dashboard') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'dashboard' else '' }}"
+                {% if nav|default('') == 'dashboard' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('layout-dashboard', 18) }}
+                <span>Dashboard</span>
+            </a>
+
+            <a
+                href="{{ url_for('admin.users') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'users' else '' }}"
+                {% if nav|default('') == 'users' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('users', 18) }}
+                <span>User Management</span>
+            </a>
+
+            <a
+                href="{{ url_for('admin.activity') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'activity' else '' }}"
+                {% if nav|default('') == 'activity' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('clipboard-list', 18) }}
+                <span>Activity Logs</span>
+            </a>
+
+            {% set in_settings = nav|default('') == 'settings' %}
+            {% set sub = sub_nav|default('general') %}
+            <div class="sidebar-group {{ 'is-open is-current' if in_settings else '' }}" data-nav-group>
+                <button type="button" class="sidebar-link sidebar-group-toggle" aria-expanded="{{ 'true' if in_settings else 'false' }}" aria-controls="nav-settings">
+                    {{ m.icon('settings', 18) }}
+                    <span>System Configuration</span>
+                    <svg class="sidebar-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+                <div class="sidebar-subnav" id="nav-settings" {{ '' if in_settings else 'hidden' }}>
+                    {% for key, endpoint, label, icon in [
+                        ('general', 'admin.settings', 'General', 'sliders'),
+                        ('appearance', 'admin.appearance_settings', 'Appearance & Branding', 'palette'),
+                        ('positions', 'admin.positions', 'Registration Positions', 'users'),
+                        ('offices', 'admin.offices', 'Proposal Offices', 'building'),
+                    ] %}
+                    {% set here = in_settings and sub == key %}
+                    <a href="{{ url_for(endpoint) }}" class="sidebar-sublink {{ 'active' if here else '' }}" {% if here %}aria-current="page"{% endif %}>
+                        {{ m.icon(icon, 16) }}<span>{{ label }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+
+
+
+            <a
+                href="{{ url_for('admin.notifications') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'notifications' else '' }}"
+                {% if nav|default('') == 'notifications' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('bell', 18) }}
+                <span>Notifications</span>
+                {% if admin_unread_notifications %}<span class="nav-badge">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>{% endif %}
+            </a>
+
+            <a
+                href="{{ url_for('account.profile') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
+                {% if nav|default('') == 'profile' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('user', 18) }}
+                <span>My Profile</span>
+            </a>
+{% endblock %}
+
+{% block profile_role %}Administrator{% endblock %}
+
+{% block topbar_title %}
+    {% set page_title = {
+        'dashboard': 'Dashboard',
+        'users': 'User Management',
+        'activity': 'Activity Logs',
+        'settings': 'System Configuration',
+        'notifications': 'Notifications',
+        'profile': 'My Profile'
+    } %}
+    {{ page_title.get(nav|default(''), 'Administrator') }}
+{% endblock %}
+
+{% block account_name %}{{ current_user.first_name }}{% endblock %}
+{% block account_role %}Administrator{% endblock %}
+
+{% block notification_link %}
+    <a
+        class="topbar-notification"
+        href="{{ url_for('admin.notifications') }}"
+        aria-label="Notifications{% if admin_unread_notifications %}, {{ admin_unread_notifications }} unread{% endif %}"
+    >
+        <span class="topbar-bell" aria-hidden="true">{{ m.icon('bell', 20) }}</span>
+        {% if admin_unread_notifications %}
+            <span class="notification-count">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>
+        {% endif %}
+    </a>
+{% endblock %}

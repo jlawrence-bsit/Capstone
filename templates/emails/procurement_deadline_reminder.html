@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Procurement Deadline Reminder</title>
+</head>
+<body style="margin:0;padding:30px;background:#f4f5f8;font-family:Arial,sans-serif;color:#172033;">
+    <div style="max-width:600px;margin:auto;background:#ffffff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;">
+        <div style="background:#000034;padding:24px;color:#ffffff;">
+            <h2 style="margin:0;">CCSFP Property Management</h2>
+            <p style="margin:8px 0 0;">Procurement Deadline Reminder</p>
+        </div>
+
+        <div style="padding:28px;">
+            <p>This is a reminder regarding an upcoming procurement proposal deadline.</p>
+
+            <p><strong>Institutional Event:</strong><br>{{ event_title }}</p>
+            <p><strong>Procurement Activity:</strong><br>{{ activity_title }}</p>
+            <p><strong>Submission Deadline:</strong><br>{{ deadline.strftime('%B %d, %Y at %I:%M %p') }}</p>
+
+            {% if days_before == 0 %}
+                <p style="color:#8B0000;font-weight:bold;">The submission deadline is today.</p>
+            {% else %}
+                <p style="font-weight:bold;">{{ days_before }} day(s) remaining before the deadline.</p>
+            {% endif %}
+
+            <p>Please coordinate accordingly and ensure that the required proposal is submitted on time.</p>
+
+            <p style="margin-top:30px;">CCSFP Property Management System</p>
+        </div>
+    </div>
+</body>
+</html>

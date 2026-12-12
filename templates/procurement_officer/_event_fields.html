@@ -1,0 +1,126 @@
+{# Shared by Add Event and the Event Details configuration form. #}
+{% macro event_fields(values, preview_deadline=None, max_lead=365, max_offset=365, suggested=[]) %}
+<div class="field-grid" data-event-form data-suggested='{{ suggested|tojson }}' data-max-lead="{{ max_lead }}">
+
+    <label class="field field-wide">
+        <span class="field-label">Event Title <span class="form-required">*</span></span>
+        <input type="text" name="event_title" value="{{ values.title }}" maxlength="200" required placeholder="e.g. Foundation Week">
+    </label>
+
+    <label class="field field-wide">
+        <span class="field-label">Event Description</span>
+        <textarea name="event_description" rows="3" maxlength="1000" placeholder="What the event is about (optional)">{{ values.description }}</textarea>
+    </label>
+
+    <div class="field period-field" data-period-picker>
+        <label class="field-label" for="period-trigger">Event Period <span class="form-required">*</span></label>
+        <button type="button" id="period-trigger" class="period-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="period-popover" aria-describedby="period-help period-error">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span id="period-trigger-text" data-placeholder="Select start and end dates">Select start and end dates</span>
+        </button>
+        <input type="hidden" id="period-start-input" name="period_start" value="{{ values.start }}">
+        <input type="hidden" id="period-end-input" name="period_end" value="{{ values.end }}">
+        <small id="period-error" class="field-error" role="alert" hidden></small>
+
+        <div id="period-popover" class="period-popover" role="dialog" aria-label="Choose the event period" hidden>
+            <div class="cal-head">
+                <button type="button" class="cal-nav" data-cal-prev aria-label="Previous month">&lsaquo;</button>
+                <p class="cal-step" id="cal-step" aria-live="polite">Select the start date</p>
+                <button type="button" class="cal-nav" data-cal-next aria-label="Next month">&rsaquo;</button>
+            </div>
+            <div class="cal-months" id="cal-months"></div>
+            <div class="cal-foot">
+                <span id="cal-summary">No dates selected</span>
+                <button type="button" class="btn-link" data-cal-clear>Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="field">
+        <label class="field-label" for="lead-days">Lead Time <span class="form-required">*</span></label>
+        <div class="field-inline">
+            <div class="input-suffix">
+                <input type="number" id="lead-days" name="lead_days" value="{{ values.lead }}" min="0" max="{{ max_lead }}" step="1" required inputmode="numeric" aria-label="Lead time in calendar days">
+                <span>days</span>
+            </div>
+            <input type="date" id="deadline-date" aria-label="Calendar equivalent: submission deadline date" disabled>
+        </div>
+    </div>
+
+    <div class="deadline-box field-wide" aria-live="polite">
+        <div>
+            <span class="field-label">Event period</span>
+            <strong id="period-label">&mdash;</strong>
+        </div>
+        <div>
+            <span class="field-label">Period starts</span>
+            <strong id="period-start">&mdash;</strong>
+        </div>
+        <div class="deadline-main">
+            <span class="field-label">Submission deadline</span>
+            <strong id="deadline-output" data-initial="{{ preview_deadline.isoformat() if preview_deadline else '' }}">&mdash;</strong>
+        </div>
+    </div>
+</div>
+
+<section class="reminders" data-reminders data-max-offset="{{ max_offset }}" data-max-reminders="20" aria-labelledby="reminders-title">
+    <header class="reminders-head">
+        <div class="reminders-title">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <h4 id="reminders-title">SMS reminders</h4>
+        </div>
+        <span class="reminders-count" id="reminder-count" aria-live="polite">No reminders</span>
+    </header>
+
+    <div class="reminder-presets" role="group" aria-label="Quick reminders">
+        {% for timing, days in suggested %}
+            <button type="button" class="preset" data-preset data-timing="{{ timing }}" data-days="{{ days }}" aria-pressed="false">
+                {{ 'On the deadline' if timing == 'on' else ((days ~ (' day ' if days == 1 else ' days ')) ~ timing) }}
+            </button>
+        {% endfor %}
+    </div>
+
+    <div id="reminder-rows" class="reminder-rows">
+        {% for timing, days in values.reminders %}
+            {{ reminder_row(timing, days, max_offset) }}
+        {% endfor %}
+    </div>
+
+    <div class="reminder-empty" id="reminder-empty" {{ 'hidden' if values.reminders }}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+        <span>No reminders added</span>
+    </div>
+
+    <button type="button" class="reminder-add" id="add-reminder">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        Custom reminder
+    </button>
+
+    <template id="reminder-template">{{ reminder_row('before', '', max_offset) }}</template>
+</section>
+{% endmacro %}
+
+{% macro reminder_row(timing, days, max_offset) %}
+<div class="reminder-row" data-reminder-row data-timing="{{ timing }}">
+    <input type="hidden" name="reminder_timing" value="{{ timing }}" data-timing-input>
+
+    <div class="seg" role="radiogroup" aria-label="When to send">
+        {% for key, label in (('before', 'Before'), ('on', 'On'), ('after', 'After')) %}
+        <button type="button" class="seg-option" role="radio" data-set-timing="{{ key }}" aria-checked="{{ 'true' if timing == key else 'false' }}">{{ label }}</button>
+        {% endfor %}
+    </div>
+
+    <div class="stepper" data-stepper>
+        <button type="button" class="stepper-btn" data-step="-1" aria-label="One day fewer">&minus;</button>
+        <input type="number" name="reminder_days" value="{{ days }}" min="1" max="{{ max_offset }}" step="1" inputmode="numeric" aria-label="Number of days" placeholder="0">
+        <span class="stepper-unit" aria-hidden="true">days</span>
+        <button type="button" class="stepper-btn" data-step="1" aria-label="One day more">+</button>
+    </div>
+
+    <div class="reminder-when" data-reminder-date aria-live="polite"></div>
+
+    <button type="button" class="reminder-remove" data-remove-reminder aria-label="Remove this reminder">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+    </button>
+</div>
+{% endmacro %}

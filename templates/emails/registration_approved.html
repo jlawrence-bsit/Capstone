@@ -1,0 +1,14 @@
+{% extends "emails/base.html" %}
+{% block body %}
+<p style="margin-top:0;">Hello {{ user.full_name }},</p>
+<p>Good news &mdash; your registration has been <strong style="color:#12877f;">approved</strong>.</p>
+<p>Your institutional position is: <strong>{{ user.position }}</strong></p>
+<p><strong>How to access the system</strong></p>
+<ol style="padding-left:18px;">
+  <li>Open the sign-in page using the button below.</li>
+  <li>Sign in with your registered email address and the password you created.</li>
+</ol>
+<p style="text-align:center;margin:28px 0;">
+  <a href="{{ login_url }}" style="background:#0f1b33;color:#ffffff;text-decoration:none;padding:12px 28px;border-radius:8px;font-weight:bold;display:inline-block;">Sign in</a>
+</p>
+{% endblock %}

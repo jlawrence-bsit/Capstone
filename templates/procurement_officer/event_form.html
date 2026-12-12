@@ -1,0 +1,42 @@
+{% extends "procurement_officer/base.html" %}
+{% import "procurement_officer/_event_fields.html" as f %}
+{% import "macros.html" as m %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+{% endblock %}
+{% block title %}Add Event{% endblock %}
+{% block page_heading %}Add Event{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+    <header class="page-head">
+        {{ m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}
+        <div class="page-head-text">
+            <h2>New institutional event</h2>
+        </div>
+    </header>
+
+    <form method="post" action="{{ url_for('procurement.create_event') }}" class="schedule-panel event-edit">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="panel-header">
+            <div class="panel-heading">
+                <h3>Event information</h3>
+            </div>
+        </div>
+
+        <div class="panel-body">
+            {{ f.event_fields(values, preview_deadline, max_lead, max_offset, suggested) }}
+        </div>
+
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ url_for('procurement.program_activity_schedule') }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary">Save event</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/event_schedule.js') }}"></script>{% endblock %}

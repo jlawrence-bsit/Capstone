@@ -1,0 +1,17 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<section class="dashboard-home">
+    <div class="empty-panel" role="status">
+        <div class="empty-panel-icon">{{ m.icon('layout-dashboard', 26) }}</div>
+        <h2 class="empty-panel-title">Your dashboard is not available yet</h2>
+        <p class="empty-panel-text">
+            Laboratory management features will be added to this workspace in a later release.
+            Your account is active and approved.
+        </p>
+    </div>
+</section>
+{% endblock %}

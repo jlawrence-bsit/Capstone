@@ -1,0 +1,88 @@
+{% extends "procurement_officer/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'activity' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/activity.css') }}">{% endblock %}
+{% block page_heading %}Activity Logs{% endblock %}
+{% block title %}Activity Logs{% endblock %}
+
+{% block content %}
+
+<section class="panel">
+
+    <div class="page-header">
+        <div>
+            <h2>Activity logs</h2>
+        </div>
+
+        <div class="page-actions">
+
+            <details class="menu">
+                <summary>{{ m.icon('download', 16) }} Export report</summary>
+                <div class="menu-list">
+                    <a href="{{ url_for('procurement.activity_export', format='csv', **filters_query) }}">CSV (.csv)</a>
+                    <a href="{{ url_for('procurement.activity_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter activity">
+        <div class="filter-search">
+            {{ m.icon('search', 16) }}
+            <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by action or details" maxlength="100" aria-label="Search by action or details" data-keep-focus>
+            {{ m.filter_clear(url_for('procurement.activity'), has_filters) }}
+        </div>
+        <select data-menu name="action" aria-label="Filter by Action">
+            <option value="">All Actions</option>
+            {% for a in known_actions %}<option value="{{ a }}" {{ 'selected' if filters.action == a }}>{{ action_label(a) }}</option>{% endfor %}
+        </select>
+        {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Any Date", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
+        <select data-menu name="per_page" aria-label="Rows per page">
+        {% for n in (20, 50, 100) %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
+    </select>
+        {% if filters.alerts %}<input type="hidden" name="alerts" value="1">{% endif %}
+        <noscript><button type="submit" class="btn-solid">Apply</button></noscript>
+    </form>
+
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Time</th>
+                    <th>Action</th>
+                    <th>Details</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for entry, actor, target in pagination.items %}
+                    <tr>
+                        <td class="nowrap">{{ entry.created_at.astimezone().strftime('%b %d, %Y') }}<br><span class="muted">{{ entry.created_at.astimezone().strftime('%I:%M:%S %p') }}</span></td>
+                        <td>
+                            <strong class="action-name">{{ action_label(entry.action) }}</strong>
+                            {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}
+                        </td>
+                        <td class="details-cell">{{ entry.remarks or '' }}</td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="3" class="empty">
+                            {% if has_filters %}
+                                No activity matches these filters. <a href="{{ url_for('procurement.activity') }}">Clear filters</a> to see everything.
+                            {% else %}
+                                No activity has been recorded yet.
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {{ m.pager(pagination, 'procurement.activity', 'Activity log pagination') }}
+
+</section>
+
+{% endblock %}

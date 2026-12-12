@@ -1,0 +1,112 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'security' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/activity.css') }}">{% endblock %}
+{% block title %}Security Monitoring{% endblock %}
+
+{% block content %}
+
+<section class="cards" aria-label="Security summary, last 24 hours">
+    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_FAILED', range='today') }}"><div class="card card-red"><div><small>Failed sign-ins (24 h)</small><strong>{{ summary.failed }}</strong></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_BLOCKED', range='today') }}"><div class="card card-amber"><div><small>Blocked sign-ins (24 h)</small><strong>{{ summary.blocked }}</strong></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='ACCESS_DENIED', range='today') }}"><div class="card card-slate"><div><small>Denied access (24 h)</small><strong>{{ summary.denied }}</strong></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_SUCCESS', range='today') }}"><div class="card card-teal"><div><small>Successful sign-ins (24 h)</small><strong>{{ summary.success }}</strong></div></div></a>
+</section>
+
+{% if suspicious %}
+<section class="panel">
+    <div class="page-header">
+        <div>
+            <h2>Suspicious sources</h2>
+            <p>{{ threshold }} or more failed sign-ins from one address in the last 24 hours.</p>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>IP address</th><th>Failed attempts</th><th>Latest attempt</th></tr></thead>
+            <tbody>
+                {% for ip, attempts, latest in suspicious %}
+                    <tr>
+                        <td class="nowrap">{{ ip }}</td>
+                        <td><span class="pill pill-rejected">{{ attempts }}</span></td>
+                        <td class="nowrap">{{ latest.astimezone().strftime('%b %d, %Y %I:%M %p') }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
+
+<section class="panel">
+
+    <div class="page-header">
+        <div>
+            <h2>Security events</h2>
+        </div>
+
+        <div class="page-actions">
+            <a class="btn-sm {{ 'btn-solid' if filters.alerts else 'btn-view' }}" href="{{ url_for('superadmin.security', alerts=None if filters.alerts else 1) }}">
+                {{ m.icon('alert', 15) }} Alerts only
+            </a>
+
+            <details class="menu">
+                <summary>{{ m.icon('download', 16) }} Export report</summary>
+                <div class="menu-list">
+                    <a href="{{ url_for('superadmin.security_export', format='csv', **filters_query) }}">CSV (.csv)</a>
+                    <a href="{{ url_for('superadmin.security_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
+                </div>
+            </details>
+        </div>
+    </div>
+
+    <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter security events">
+        <div class="filter-search">
+            {{ m.icon('search', 16) }}
+            <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by name or IP address" maxlength="100" aria-label="Search by name, email or IP address" data-keep-focus>
+            {{ m.filter_clear(url_for('superadmin.security'), has_filters) }}
+        </div>
+        <select data-menu name="action" aria-label="Filter by Event">
+            <option value="">All Events</option>
+            {% for a in known_actions %}<option value="{{ a }}" {{ 'selected' if filters.action == a }}>{{ action_label(a) }}</option>{% endfor %}
+        </select>
+        {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Any Date", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
+        <select data-menu name="per_page" aria-label="Rows per page">
+        {% for n in (20, 50, 100) %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
+    </select>
+        {% if filters.alerts %}<input type="hidden" name="alerts" value="1">{% endif %}
+        <noscript><button type="submit" class="btn-solid">Apply</button></noscript>
+    </form>
+
+
+    <div class="table-wrap">
+        <table>
+            <thead><tr><th>Time</th><th>Event</th><th>Account</th><th>IP address</th><th>Details</th></tr></thead>
+            <tbody>
+                {% for entry, actor, target in pagination.items %}
+                    <tr>
+                        <td class="nowrap">{{ entry.created_at.astimezone().strftime('%b %d, %Y') }}<br><span class="muted">{{ entry.created_at.astimezone().strftime('%I:%M:%S %p') }}</span></td>
+                        <td>
+                            <strong class="action-name">{{ action_label(entry.action) }}</strong>
+                            {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}
+                        </td>
+                        <td>
+                            {% if actor %}{{ actor.full_name }}<br><span class="muted">{{ actor.email }}</span>
+                            {% else %}<span class="muted">Not signed in</span>{% endif %}
+                        </td>
+                        <td class="nowrap"><span class="muted">{{ entry.ip_address or '' }}</span></td>
+                        <td class="details-cell">{{ entry.remarks or '' }}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="5" class="empty">{% if has_filters %}No security events match these filters. <a href="{{ url_for('superadmin.security') }}">Clear filters</a>.{% else %}No security events have been recorded yet.{% endif %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {{ m.pager(pagination, 'superadmin.security', 'Security events pagination') }}
+</section>
+
+{% endblock %}

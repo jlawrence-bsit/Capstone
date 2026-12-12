@@ -1,0 +1,449 @@
+"""Database and uploaded-file backup and recovery.
+
+A backup is one .zip containing every table as JSON lines, the uploaded files, and a manifest
+with per-table row counts and SHA-256 checksums. It is portable (no pg_dump required) and is
+read inside a single transaction so it is internally consistent.
+
+Restore verifies the archive, takes a "pre-restore" safety backup, then replaces all data in ONE
+transaction: if anything fails the database is left exactly as it was.
+"""
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import sys
+import time
+import zipfile
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from importlib import metadata
+from pathlib import Path
+
+from flask import current_app
+from sqlalchemy import Integer, func, select, text
+
+from database.connection import db
+from database.models import User
+
+FORMAT_VERSION = 1
+
+# Tables renamed since older backups were made: name inside the backup -> current name.
+LEGACY_TABLE_NAMES = {"institutional_calendar": "program_events"}
+# Columns removed from the schema; older backups that still contain them are accepted and those values skipped.
+REMOVED_COLUMNS = {"program_events": {"source_document_id"}}
+
+
+def _backup_tables(manifest):
+    """{current table name: (manifest entry, table name used inside the archive)}."""
+    return {LEGACY_TABLE_NAMES.get(name, name): (meta, name) for name, meta in manifest["tables"].items()}
+NAME_PATTERN = re.compile(r"^ccsfp-backup-\d{8}-\d{6}(?:-(?:manual|pre-restore))?\.zip$")
+FILE_ROOTS = (("uploads", "files/uploads/"), ("static_uploads", "files/static_uploads/"))
+_STARTED = time.time()
+
+
+class BackupError(Exception):
+    """A user-presentable backup or restore failure."""
+
+
+# ------------------------------------------------------------------ paths
+def backup_folder():
+    folder = Path(current_app.config["BACKUP_FOLDER"]).resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def backup_path(filename):
+    if not NAME_PATTERN.match(filename or ""):
+        raise BackupError("Invalid backup file name.")
+    path = backup_folder() / filename
+    if not path.is_file():
+        raise BackupError("That backup no longer exists.")
+    return path
+
+
+def _file_roots():
+    uploads = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    static_uploads = (Path(current_app.static_folder) / "uploads").resolve()
+    return {"files/uploads/": uploads, "files/static_uploads/": static_uploads}
+
+
+def _is_postgres():
+    return db.engine.dialect.name == "postgresql"
+
+
+# ------------------------------------------------------------------ value encoding
+def _encode(value):
+    if isinstance(value, datetime):
+        return {"__t": "dt", "v": value.isoformat()}
+    if isinstance(value, date):
+        return {"__t": "d", "v": value.isoformat()}
+    if isinstance(value, Decimal):
+        return {"__t": "dec", "v": str(value)}
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return {"__t": "b64", "v": base64.b64encode(bytes(value)).decode("ascii")}
+    return value
+
+
+def _decode(value):
+    if isinstance(value, dict) and set(value) == {"__t", "v"}:
+        kind, raw = value["__t"], value["v"]
+        if kind == "dt":
+            return datetime.fromisoformat(raw)
+        if kind == "d":
+            return date.fromisoformat(raw)
+        if kind == "dec":
+            return Decimal(raw)
+        if kind == "b64":
+            return base64.b64decode(raw)
+    return value
+
+
+# ------------------------------------------------------------------ create
+def create_backup(kind="manual", created_by=None):
+    from database.models import utcnow
+
+    folder = backup_folder()
+    usage = shutil.disk_usage(folder)
+    if usage.free < 50 * 1024 * 1024:
+        raise BackupError("Not enough free disk space to create a backup (less than 50 MB available).")
+
+    created = utcnow()
+    suffix = "" if kind == "manual" else f"-{kind}"
+    name = f"ccsfp-backup-{created.strftime('%Y%m%d-%H%M%S')}{suffix}.zip"
+    while (folder / name).exists():  # never overwrite an existing backup
+        created += timedelta(seconds=1)
+        name = f"ccsfp-backup-{created.strftime('%Y%m%d-%H%M%S')}{suffix}.zip"
+    final = folder / name
+    partial = folder / f"{name}.part"
+    tables, file_count, file_bytes = {}, 0, 0
+
+    try:
+        with db.engine.connect() as conn, zipfile.ZipFile(partial, "w", zipfile.ZIP_DEFLATED) as archive:
+            if _is_postgres():
+                conn.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
+
+            for table in db.metadata.sorted_tables:
+                digest, count = hashlib.sha256(), 0
+                order = list(table.primary_key.columns)
+                statement = select(table).order_by(*order) if order else select(table)
+
+                with archive.open(f"data/{table.name}.jsonl", "w") as handle:
+                    for row in conn.execute(statement).mappings():
+                        line = (json.dumps({k: _encode(v) for k, v in row.items()},
+                                           separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+                        handle.write(line)
+                        digest.update(line)
+                        count += 1
+
+                tables[table.name] = {
+                    "rows": count,
+                    "sha256": digest.hexdigest(),
+                    "columns": [column.name for column in table.columns],
+                }
+            conn.rollback()
+
+            for prefix, root in _file_roots().items():
+                if not root.is_dir():
+                    continue
+                for path in sorted(root.rglob("*")):
+                    if path.is_file() and not path.is_symlink():
+                        archive.write(path, prefix + path.relative_to(root).as_posix())
+                        file_count += 1
+                        file_bytes += path.stat().st_size
+
+            manifest = {
+                "format": FORMAT_VERSION,
+                "application": "CCSFP Integrated Property Management System",
+                "created_at": created.isoformat(),
+                "created_by": created_by,
+                "kind": kind,
+                "database": db.engine.dialect.name,
+                "tables": tables,
+                "files": {"count": file_count, "bytes": file_bytes},
+            }
+            archive.writestr("manifest.json", json.dumps(manifest, indent=2))
+
+        os.replace(partial, final)
+        try:
+            os.chmod(final, 0o600)
+        except OSError:
+            pass
+    except Exception:
+        partial.unlink(missing_ok=True)
+        raise
+
+    return describe(final, manifest)
+
+
+# ------------------------------------------------------------------ inspect / verify
+def describe(path, manifest=None):
+    stat = path.stat()
+    info = {
+        "filename": path.name,
+        "size": stat.st_size,
+        "modified_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc),
+        "kind": "manual",
+        "created_by": None,
+        "created_at": None,
+        "rows": None,
+        "tables": None,
+        "files": None,
+        "readable": True,
+    }
+    try:
+        if manifest is None:
+            with zipfile.ZipFile(path) as archive:
+                manifest = json.loads(archive.read("manifest.json"))
+        info["kind"] = manifest.get("kind", "manual")
+        info["created_by"] = manifest.get("created_by")
+        info["created_at"] = datetime.fromisoformat(manifest["created_at"])
+        info["tables"] = len(manifest["tables"])
+        info["rows"] = sum(t["rows"] for t in manifest["tables"].values())
+        info["files"] = manifest["files"]["count"]
+    except Exception:  # noqa: BLE001 - an unreadable archive is listed, not fatal
+        info["readable"] = False
+    return info
+
+
+def list_backups():
+    items = [describe(p) for p in backup_folder().iterdir() if NAME_PATTERN.match(p.name)]
+    items.sort(key=lambda i: i["created_at"] or i["modified_at"], reverse=True)
+    return items
+
+
+def verify_backup(path):
+    """Raise BackupError unless the archive is intact and compatible with the current schema."""
+    try:
+        archive = zipfile.ZipFile(path)
+    except zipfile.BadZipFile:
+        raise BackupError("The backup archive is corrupted and cannot be opened.") from None
+
+    with archive:
+        if archive.testzip() is not None:
+            raise BackupError("The backup archive is corrupted (failed integrity check).")
+        try:
+            manifest = json.loads(archive.read("manifest.json"))
+        except (KeyError, ValueError):
+            raise BackupError("The backup has no valid manifest.") from None
+        if manifest.get("format") != FORMAT_VERSION:
+            raise BackupError("This backup was created by an incompatible version of the system.")
+
+        known = {t.name: {c.name for c in t.columns} for t in db.metadata.sorted_tables}
+        for name, (meta, stored) in _backup_tables(manifest).items():
+            if name not in known:
+                raise BackupError(f"The backup contains an unknown table: {name}.")
+            if set(meta["columns"]) - known[name] - REMOVED_COLUMNS.get(name, set()):
+                raise BackupError(f"The backup does not match the current database structure (table {name}).")
+            try:
+                data = archive.read(f"data/{stored}.jsonl")
+            except KeyError:
+                raise BackupError(f"The backup is missing data for table {name}.") from None
+            if hashlib.sha256(data).hexdigest() != meta["sha256"]:
+                raise BackupError(f"Checksum mismatch in table {name}; the backup was altered or damaged.")
+    return manifest
+
+
+# ------------------------------------------------------------------ restore
+def _clear_tables(conn):
+    tables = db.metadata.sorted_tables
+    if _is_postgres():
+        names = ", ".join(f'"{t.name}"' for t in tables)
+        conn.execute(text(f"TRUNCATE TABLE {names} RESTART IDENTITY CASCADE"))
+    else:
+        for table in reversed(tables):
+            conn.execute(table.delete())
+
+
+def _self_reference_order(table, rows):
+    """Order rows so a row that references another row of the same table comes after its target."""
+    self_cols = [fk.parent.name for fk in table.foreign_keys if fk.column.table is table]
+    pk_cols = [c.name for c in table.primary_key.columns]
+    if not self_cols or len(pk_cols) != 1:
+        return rows
+
+    pk = pk_cols[0]
+    all_ids = {row[pk] for row in rows}
+    done, ordered, remaining = set(), [], rows
+    while remaining:
+        pending = []
+        for row in remaining:
+            if all(row.get(c) is None or row[c] not in all_ids or row[c] in done for c in self_cols):
+                ordered.append(row)
+                done.add(row[pk])
+            else:
+                pending.append(row)
+        if len(pending) == len(remaining):
+            ordered.extend(pending)
+            break
+        remaining = pending
+    return ordered
+
+
+def _insert_rows(conn, table, rows):
+    if not rows:
+        return
+    columns = list(rows[0].keys())
+    for start in range(0, len(rows), 500):
+        chunk = rows[start:start + 500]
+        if _is_postgres():
+            col_sql = ", ".join(f'"{c}"' for c in columns)
+            val_sql = ", ".join(f":{c}" for c in columns)
+            conn.execute(
+                text(f'INSERT INTO "{table.name}" ({col_sql}) OVERRIDING SYSTEM VALUE VALUES ({val_sql})'),
+                chunk,
+            )
+        else:
+            conn.execute(table.insert(), chunk)
+
+
+def _load_tables(conn, archive, manifest):
+    inserted, deferred = set(), []
+    stored_tables = _backup_tables(manifest)
+    for table in db.metadata.sorted_tables:
+        meta, stored = stored_tables.get(table.name, (None, None))
+        removed = REMOVED_COLUMNS.get(table.name, set())
+        rows = []
+        if meta:
+            for line in archive.read(f"data/{stored}.jsonl").decode("utf-8").splitlines():
+                if line:
+                    rows.append({k: _decode(v) for k, v in json.loads(line).items() if k not in removed})
+        rows = _self_reference_order(table, rows)
+
+        # Columns pointing at tables that are not loaded yet (circular references) are set afterwards.
+        late_cols = [
+            fk.parent.name for fk in table.foreign_keys
+            if fk.column.table is not table and fk.column.table.name not in inserted and fk.parent.nullable
+        ]
+        pk_cols = [c.name for c in table.primary_key.columns]
+        if late_cols and pk_cols:
+            for row in rows:
+                values = {c: row[c] for c in late_cols if row.get(c) is not None}
+                if values:
+                    deferred.append((table, {c: row[c] for c in pk_cols}, values))
+                    for c in values:
+                        row[c] = None
+
+        _insert_rows(conn, table, rows)
+        inserted.add(table.name)
+
+    for table, key, values in deferred:
+        conn.execute(table.update().where(*[table.c[k] == v for k, v in key.items()]).values(**values))
+
+
+def _reset_sequences(conn):
+    for table in db.metadata.sorted_tables:
+        pk = list(table.primary_key.columns)
+        if len(pk) != 1 or not isinstance(pk[0].type, Integer):
+            continue
+        sequence = conn.execute(
+            text("SELECT pg_get_serial_sequence(:t, :c)"), {"t": f'"{table.name}"', "c": pk[0].name}
+        ).scalar()
+        if sequence:
+            conn.execute(
+                text(f'SELECT setval(:seq, COALESCE((SELECT MAX("{pk[0].name}") FROM "{table.name}"), 0) + 1, false)'),
+                {"seq": sequence},
+            )
+
+
+def _restore_files(archive):
+    restored = 0
+    for member in archive.namelist():
+        for prefix, root in _file_roots().items():
+            if member.startswith(prefix) and not member.endswith("/"):
+                target = (root / member[len(prefix):]).resolve()
+                if root not in target.parents:  # path-traversal guard
+                    continue
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with archive.open(member) as source, open(target, "wb") as handle:
+                    shutil.copyfileobj(source, handle)
+                restored += 1
+    return restored
+
+
+def restore_backup(filename, restored_by=None):
+    """Replace all data (and uploaded files) with the contents of a stored backup."""
+    path = backup_path(filename)
+    manifest = verify_backup(path)
+    safety = create_backup(kind="pre-restore", created_by=restored_by)
+
+    db.session.rollback()
+    db.session.close()
+
+    with zipfile.ZipFile(path) as archive:
+        with db.engine.begin() as conn:  # one transaction: any failure rolls everything back
+            _clear_tables(conn)
+            _load_tables(conn, archive, manifest)
+            if _is_postgres():
+                _reset_sequences(conn)
+        files = _restore_files(archive)
+
+    db.session.remove()
+    return {
+        "tables": len(manifest["tables"]),
+        "rows": sum(t["rows"] for t in manifest["tables"].values()),
+        "files": files,
+        "safety_backup": safety["filename"],
+    }
+
+
+def delete_backup(filename):
+    backup_path(filename).unlink()
+
+
+# ------------------------------------------------------------------ system information
+def _package_version(name):
+    try:
+        return metadata.version(name)
+    except metadata.PackageNotFoundError:
+        return "n/a"
+
+
+def _folder_size(path):
+    total = 0
+    if Path(path).is_dir():
+        for item in Path(path).rglob("*"):
+            if item.is_file():
+                total += item.stat().st_size
+    return total
+
+
+def system_information():
+    engine = db.engine
+    info = {"database": {"engine": engine.dialect.name}}
+    try:
+        if _is_postgres():
+            info["database"]["version"] = db.session.execute(text("SHOW server_version")).scalar()
+            info["database"]["size"] = db.session.execute(text("SELECT pg_database_size(current_database())")).scalar()
+        else:
+            info["database"]["version"] = db.session.execute(text("SELECT sqlite_version()")).scalar()
+            info["database"]["size"] = None
+        info["database"]["status"] = "Connected"
+        info["database"]["users"] = db.session.query(func.count(User.id)).scalar()
+    except Exception as exc:  # noqa: BLE001
+        db.session.rollback()
+        info["database"].update(status=f"Error: {exc.__class__.__name__}", version=None, size=None, users=None)
+
+    folder = backup_folder()
+    backups = list_backups()
+    info["backups"] = {
+        "count": len(backups),
+        "size": sum(b["size"] for b in backups),
+        "latest": next((b for b in backups if b["kind"] == "manual"), backups[0] if backups else None),
+        "folder": str(folder),
+        "free": shutil.disk_usage(folder).free,
+    }
+    info["storage"] = {
+        "uploads": _folder_size(current_app.config["UPLOAD_FOLDER"]),
+        "branding": _folder_size(Path(current_app.static_folder) / "uploads"),
+    }
+    info["runtime"] = {
+        "python": sys.version.split()[0],
+        "flask": _package_version("flask"),
+        "sqlalchemy": _package_version("sqlalchemy"),
+        "uptime_seconds": int(time.time() - _STARTED),
+        "email": "Configured" if current_app.config.get("RESEND_API_KEY") else "Not configured",
+        "google": "Enabled" if current_app.config.get("GOOGLE_CLIENT_ID") else "Disabled",
+    }
+    return info

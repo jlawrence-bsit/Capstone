@@ -1,0 +1,253 @@
+/* admin: registration_details page */
+
+.panel-title:not(:first-child) {
+  margin-top: 24px;
+}
+
+.dl dd {
+  margin: 0;
+  font-weight: 500;
+}
+
+@media (max-width: 480px) {
+  .dl dd {
+    margin-bottom: 9px;
+  }
+
+  .cert-preview iframe {
+    height: 400px;
+  }
+}
+
+.dl dt {
+  color: #728198;
+  font-size: .76rem;
+  font-weight: 650;
+}
+
+.dl dd {
+  color: color-mix(in srgb, var(--theme-primary, #000034) 70%, #18385f);
+  font-size: .82rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.timeline li {
+  padding: 0 0 16px 5px;
+  color: #3e5068;
+  font-size: .81rem;
+  line-height: 1.65;
+}
+
+.timeline li::marker {
+  color: var(--red);
+}
+
+@media (max-width: 480px) {
+  .dl dd {
+    margin: 0 0 9px;
+  }
+}
+
+
+/* Page styles previously embedded in the template */
+
+.certificate-disclosure {
+  border: 1px solid #dbe3ee;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.certificate-file-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  background: #f8fafc;
+  cursor: pointer;
+  list-style: none;
+}
+
+.certificate-file-info::-webkit-details-marker {
+  display: none;
+}
+
+.certificate-file-info:hover {
+  background: #eef3fa;
+}
+
+.certificate-file-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: #e8eef8;
+  color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #244d7d);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.certificate-file-details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.certificate-file-details strong {
+  overflow-wrap: anywhere;
+  color: #1e293b;
+  font-size: 14px;
+}
+
+.certificate-file-details small {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.certificate-chevron {
+  flex-shrink: 0;
+  color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #244d7d);
+  transition: transform 0.2s ease;
+}
+
+.certificate-disclosure[open] .certificate-chevron {
+  transform: rotate(180deg);
+}
+
+.certificate-expanded {
+  padding: 14px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.certificate-expanded .cert-preview {
+  width: 100%;
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f1f5f9;
+}
+
+.certificate-expanded .cert-preview iframe {
+  display: block;
+  width: 100%;
+  height: 600px;
+  border: 0;
+  background: white;
+}
+
+.certificate-expanded .cert-preview img {
+  display: block;
+  width: 100%;
+  max-height: 650px;
+  object-fit: contain;
+  background: white;
+}
+
+.certificate-expanded .cert-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .certificate-expanded .cert-preview iframe {
+    height: 450px;
+  }
+}
+
+
+.access-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 800px) {
+  .access-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* Layout: information + activity on the left, certificate on the right.
+   Each column grows on its own, so opening the preview never pushes the activity list away. */
+.reg-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.reg-main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.reg-layout .panel {
+  margin: 0;
+}
+
+/* Preview: tall enough to read, never taller than the screen. */
+.reg-certificate .certificate-expanded .cert-preview iframe {
+  height: clamp(420px, 68vh, 720px);
+}
+
+.reg-certificate .certificate-expanded .cert-preview img {
+  max-height: clamp(360px, 68vh, 720px);
+}
+
+.reg-certificate .certificate-expanded .cert-preview {
+  margin-bottom: 12px;
+}
+
+.reg-certificate .certificate-expanded .cert-actions {
+  margin: 0;
+}
+
+.reg-activity .timeline {
+  gap: 10px;
+}
+
+.reg-activity .timeline li {
+  padding-bottom: 0;
+}
+
+/* One column: information, certificate, then activity. */
+@media (max-width: 1150px) {
+  .reg-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .reg-main {
+    display: contents;
+  }
+
+  .reg-info { order: 1; }
+  .reg-certificate { order: 2; }
+  .reg-activity { order: 3; }
+}
+
+@media (max-width: 600px) {
+  .reg-layout { gap: 14px; }
+
+  .reg-certificate .certificate-expanded {
+    padding: 10px;
+  }
+
+  .reg-certificate .certificate-expanded .cert-preview iframe {
+    height: clamp(380px, 62vh, 520px);
+  }
+
+  .reg-certificate .certificate-expanded .cert-actions .btn-sm {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
+}

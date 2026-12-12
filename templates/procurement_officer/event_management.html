@@ -1,0 +1,647 @@
+
+{% extends "procurement_officer/base.html" %}
+{% import "macros.html" as m %}
+{% set nav = "program_activity_schedule" %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_management.css') }}">{% endblock %}
+{% block title %}Event Management{% endblock %}
+{% block page_heading %}Event Management{% endblock %}
+
+{% block content %}
+
+<div class="event-workspace">
+
+    <header class="page-head">
+        {{ m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}
+        <div class="page-head-text">
+            <h2>Departmental activities &amp; proposals</h2>
+            <p>{{ event.event_title }}</p>
+        </div>
+    </header>
+
+    <section class="event-hero">
+        <div class="event-hero-top">
+            <div>
+                <h2>{{ event.event_title }}</h2>
+                <p class="event-description">
+                    {{ event.event_description or 'No event description provided.' }}
+                </p>
+            </div>
+
+            {% if event.event_type %}
+                <span class="event-type">{{ event.event_type }}</span>
+            {% endif %}
+        </div>
+
+        <div class="event-meta">
+            <div>
+                <span class="meta-label">Start Date</span>
+                <span class="meta-value">{{ event.start_date.strftime('%B %d, %Y') }}</span>
+            </div>
+            <div>
+                <span class="meta-label">End Date</span>
+                <span class="meta-value">{{ event.end_date.strftime('%B %d, %Y') }}</span>
+            </div>
+            <div>
+                <span class="meta-label">Lead Department / Office</span>
+                <span class="meta-value">
+                    {% set lead_department = departments|selectattr('department_id', 'equalto', event.department_id)|first if event.department_id else none %}
+                    {{ lead_department.department_name if lead_department else 'Not assigned' }}
+                </span>
+            </div>
+            <div>
+                <span class="meta-label">Academic Year</span>
+                <span class="meta-value">{{ event.academic_year or 'Not specified' }}</span>
+            </div>
+        </div>
+
+        <div class="event-id">Event ID: {{ event.event_code }}</div>
+    </section>
+
+    <section class="section-card">
+        <div class="section-heading">
+            <div>
+                <h3>Event Information</h3>
+            </div>
+        </div>
+
+        <details>
+            <summary>Edit Event Details</summary>
+
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="update_event">
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Event Title *</label>
+                        <input type="text" name="event_title" maxlength="200"
+                               value="{{ event.event_title }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Event Type</label>
+                        <input type="text" name="event_type" maxlength="50"
+                               value="{{ event.event_type or '' }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Start Date *</label>
+                        <input type="date" name="start_date"
+                               value="{{ event.start_date.isoformat() }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>End Date *</label>
+                        <input type="date" name="end_date"
+                               value="{{ event.end_date.isoformat() }}" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Academic Year</label>
+                        <input type="text" name="academic_year" maxlength="20"
+                               value="{{ event.academic_year or '' }}">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Lead Department / Office</label>
+                        <select name="department_id">
+                            <option value="">No assigned department</option>
+                            {% for department in departments %}
+                                <option value="{{ department.department_id }}"
+                                    {% if event.department_id == department.department_id %}selected{% endif %}>
+                                    {{ department.department_name }}
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group full">
+                        <label>Event Description</label>
+                        <textarea name="event_description">{{ event.event_description or '' }}</textarea>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-primary" type="submit">Save Event Details</button>
+                </div>
+            </form>
+        </details>
+    </section>
+
+    <section class="section-card">
+        <div class="section-heading">
+            <div>
+                <h3>Procurement Activities</h3>
+            </div>
+            <span class="section-count">
+                {{ activities|length }} {{ 'activity' if activities|length == 1 else 'activities' }}
+            </span>
+        </div>
+
+
+        <details class="activity-create-details">
+            <summary>+ Create Procurement Activity</summary>
+
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="create_activity">
+
+                <div class="form-grid">
+                    <div class="form-group full">
+                        <label>Procurement Activity Title *</label>
+                        <input type="text" name="activity_title" maxlength="200"
+                               placeholder="Enter procurement activity title" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Proposal Lead Time (Days)</label>
+                        <input type="number" name="proposal_lead_days" min="0"
+                               placeholder="Enter lead time">
+                        <span class="field-help">
+                            Number of days before the event start date used to calculate
+                            the proposal submission deadline.
+                        </span>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Manual Submission Deadline (Optional)</label>
+                        <input type="datetime-local" name="submission_deadline">
+                        <span class="field-help">
+                            Leave blank to calculate the deadline using the lead time.
+                        </span>
+                    </div>
+
+                    <div class="form-group full">
+                        <label>Activity Description</label>
+                        <textarea name="activity_description"
+                                  placeholder="Describe the procurement requirements or activity."></textarea>
+                    </div>
+
+                    <div class="form-group full">
+                        <label>Participating Departments / Offices *</label>
+                        <div class="department-options">
+                            {% for department in departments %}
+                                <label class="department-option">
+                                    <input type="checkbox" name="department_ids"
+                                           value="{{ department.department_id }}">
+                                    {{ department.department_name }}
+                                </label>
+                            {% else %}
+                                <span>No departments available.</span>
+                            {% endfor %}
+                        </div>
+                        <span class="field-help">
+                            Selected departments will initially be assigned proposal requirements.
+                            Reminder schedules are configured separately for each assignment.
+                        </span>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button class="btn btn-primary" type="submit">
+                        Create Procurement Activity
+                    </button>
+                </div>
+            </form>
+        </details>
+
+        <div class="activity-list">
+            {% if activities %}
+                {% for activity in activities %}
+                    <article class="activity-card">
+
+                        <div class="activity-header">
+                            <div>
+                                <h4>{{ activity.activity_title }}</h4>
+                                <p>{{ activity.activity_description or 'No activity description provided.' }}</p>
+                            </div>
+                            <span class="status {{ activity.activity_status }}">
+                                {{ activity.activity_status|replace('_', ' ') }}
+                            </span>
+                        </div>
+
+                        <div class="activity-details">
+                            <span>
+                                <strong>Submission Deadline:</strong>
+                                {% if activity.submission_deadline %}
+                                    {{ activity.submission_deadline.strftime('%b %d, %Y %I:%M %p') }}
+                                {% else %}
+                                    Not set
+                                {% endif %}
+                            </span>
+                            <span>
+                                <strong>Lead Time:</strong>
+                                {{ activity.proposal_lead_days if activity.proposal_lead_days is not none else 'Not set' }}
+                                {% if activity.proposal_lead_days is not none %}days{% endif %}
+                            </span>
+                            <span>
+                                <strong>Deadline Type:</strong>
+                                {{ 'Manual' if activity.deadline_is_manual else 'Lead-time based' }}
+                            </span>
+                            <span>
+                                <strong>Created:</strong>
+                                {{ activity.created_at.strftime('%b %d, %Y') if activity.created_at else '—' }}
+                            </span>
+                        </div>
+
+                        {% if activity.deadline_needs_review %}
+                            <span class="review-warning">
+                                Manual deadline requires review because the event schedule changed.
+                            </span>
+                        {% endif %}
+
+                        <div class="subsection">
+                            <h5 class="subsection-title">Activity Status</h5>
+                            <form method="POST" class="inline-form">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="action" value="update_activity_status">
+                                <input type="hidden" name="activity_id" value="{{ activity.activity_id }}">
+
+                                <select name="activity_status">
+                                    {% for status in ['DRAFT', 'ACTIVE', 'COMPLETED', 'CANCELLED'] %}
+                                        <option value="{{ status }}"
+                                            {% if activity.activity_status == status %}selected{% endif %}>
+                                            {{ status|replace('_', ' ') }}
+                                        </option>
+                                    {% endfor %}
+                                </select>
+                                <button class="btn btn-outline btn-small" type="submit">Update Status</button>
+                            </form>
+                        </div>
+
+                        <details class="configuration-panel">
+                            <summary>Edit Activity Configuration</summary>
+
+                            <form method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="action" value="update_activity">
+                                <input type="hidden" name="activity_id" value="{{ activity.activity_id }}">
+
+                                <div class="form-grid">
+                                    <div class="form-group full">
+                                        <label>Procurement Activity Title *</label>
+                                        <input type="text" name="activity_title" maxlength="200"
+                                               value="{{ activity.activity_title }}" required>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>Proposal Lead Time (Days)</label>
+                                        <input type="number" name="proposal_lead_days" min="0"
+                                               value="{{ activity.proposal_lead_days if activity.proposal_lead_days is not none else '' }}">
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label>Manual Submission Deadline</label>
+                                        <input type="datetime-local" name="submission_deadline"
+                                               value="{% if activity.deadline_is_manual and activity.submission_deadline %}{{ activity.submission_deadline.strftime('%Y-%m-%dT%H:%M') }}{% endif %}">
+                                        <span class="field-help">
+                                            Enter a date and time for a manual deadline. Leave blank
+                                            to use the lead-time-based deadline.
+                                        </span>
+                                    </div>
+
+                                    <div class="form-group full">
+                                        <label>Activity Description</label>
+                                        <textarea name="activity_description">{{ activity.activity_description or '' }}</textarea>
+                                    </div>
+
+                                    <div class="form-group full">
+                                        <label>Participating Departments / Offices</label>
+                                        {% set current_assignments = departments_by_activity.get(activity.activity_id, []) %}
+
+                                        <div class="department-options">
+                                            {% for department in departments %}
+                                                <label class="department-option">
+                                                    <input type="checkbox" name="department_ids"
+                                                           value="{{ department.department_id }}"
+                                                           {% if department.department_id in current_assignments|map(attribute='department_id')|list %}checked{% endif %}>
+                                                    {{ department.department_name }}
+                                                </label>
+                                            {% endfor %}
+                                        </div>
+
+                                        <span class="field-help">
+                                            Removing a department with an existing proposal record
+                                            preserves its historical record and marks it as no longer required.
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="form-actions">
+                                    <button class="btn btn-primary" type="submit">
+                                        Save Activity Configuration
+                                    </button>
+                                </div>
+                            </form>
+                        </details>
+
+                        {% set assigned = departments_by_activity.get(activity.activity_id, []) %}
+
+                        <div class="subsection">
+                            <h5 class="subsection-title">Participating Departments & Event Heads</h5>
+
+                            {% if assigned %}
+                                <div class="table-wrap">
+                                    <table class="workspace-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Department / Office</th>
+                                                <th>Proposal Requirement</th>
+                                                <th>Event Head</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for assignment in assigned %}
+                                                <tr>
+                                                    <td>
+                                                        {% set department = departments|selectattr('department_id', 'equalto', assignment.department_id)|first %}
+                                                        <strong>
+                                                            {{ department.department_name if department else 'Department unavailable' }}
+                                                        </strong>
+                                                    </td>
+
+                                                    <td>
+                                                        <form method="POST" class="proposal-requirement-form">
+                                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                            <input type="hidden" name="action" value="update_proposal_requirement">
+                                                            <input type="hidden" name="activity_department_id"
+                                                                   value="{{ assignment.activity_department_id }}">
+
+                                                            <select name="proposal_required">
+                                                                <option value="true" {% if assignment.proposal_required %}selected{% endif %}>Required</option>
+                                                                <option value="false" {% if not assignment.proposal_required %}selected{% endif %}>Not required</option>
+                                                            </select>
+                                                            <button class="btn btn-outline btn-small" type="submit">Save</button>
+                                                        </form>
+                                                    </td>
+
+                                                    <td>
+                                                        <form method="POST" class="representative-form">
+                                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                            <input type="hidden" name="action" value="update_representative">
+                                                            <input type="hidden" name="activity_department_id"
+                                                                   value="{{ assignment.activity_department_id }}">
+
+                                                            <input type="text" name="event_head_name"
+                                                                   placeholder="Event Head name"
+                                                                   value="{{ assignment.event_head_name or '' }}"
+                                                                   {% if assignment.proposal_required %}required{% endif %}>
+
+                                                            <input type="email" name="event_head_email"
+                                                                   placeholder="Event Head email address"
+                                                                   value="{{ assignment.event_head_email or '' }}"
+                                                                   {% if assignment.proposal_required %}required{% endif %}>
+
+                                                            <button class="btn btn-outline btn-small" type="submit">
+                                                                Save Event Head
+                                                            </button>
+                                                        </form>
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+
+                                {% for assignment in assigned %}
+                                    {% set notification_setting = notification_settings_map.get(assignment.activity_department_id) %}
+
+                                    <details class="notification-panel">
+                                        <summary>
+                                            Notification Settings —
+                                            {% set department = departments|selectattr('department_id', 'equalto', assignment.department_id)|first %}
+                                            {{ department.department_name if department else 'Department' }}
+                                        </summary>
+
+                                        <form method="POST">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <input type="hidden" name="action" value="update_notification_settings">
+                                            <input type="hidden" name="activity_department_id"
+                                                   value="{{ assignment.activity_department_id }}">
+
+                                            <div class="notification-options">
+                                                <label class="notification-toggle">
+                                                    <input type="checkbox" name="email_notifications_enabled"
+                                                           {% if notification_setting and notification_setting.email_notifications_enabled %}checked{% endif %}>
+                                                    <span>Enable email notifications</span>
+                                                </label>
+
+                                                <label class="notification-toggle">
+                                                    <input type="checkbox" name="deadline_reminders_enabled"
+                                                           {% if notification_setting and notification_setting.deadline_reminders_enabled %}checked{% endif %}>
+                                                    <span>Send upcoming deadline reminders</span>
+                                                </label>
+
+                                                <label class="notification-toggle">
+                                                    <input type="checkbox" name="overdue_notifications_enabled"
+                                                           {% if notification_setting and notification_setting.overdue_notifications_enabled %}checked{% endif %}>
+                                                    <span>Send overdue proposal reminders</span>
+                                                </label>
+
+                                                <label class="notification-toggle">
+                                                    <input type="checkbox" name="deadline_change_notifications_enabled"
+                                                           {% if notification_setting and notification_setting.deadline_change_notifications_enabled %}checked{% endif %}>
+                                                    <span>Notify Event Head when the deadline changes</span>
+                                                </label>
+
+                                                <label class="notification-toggle">
+                                                    <input type="checkbox" name="proposal_requirement_change_notifications_enabled"
+                                                           {% if notification_setting and notification_setting.proposal_requirement_change_notifications_enabled %}checked{% endif %}>
+                                                    <span>Notify Event Head when the proposal requirement changes</span>
+                                                </label>
+
+                                                <label class="notification-toggle">
+                                                    <input type="checkbox" name="proposal_submission_notifications_enabled"
+                                                           {% if notification_setting and notification_setting.proposal_submission_notifications_enabled %}checked{% endif %}>
+                                                    <span>Notify Procurement Officer when a proposal is submitted</span>
+                                                </label>
+
+                                                <label class="notification-toggle">
+                                                    <input type="checkbox" name="notify_procurement_officer"
+                                                           {% if notification_setting and notification_setting.notify_procurement_officer %}checked{% endif %}>
+                                                    <span>Send configured notifications to the Procurement Officer</span>
+                                                </label>
+                                            </div>
+
+                                            <hr class="notification-divider">
+
+                                            <div class="notification-field">
+                                                <label>Custom Reminder Intervals (Days Before Deadline)</label>
+                                                <input type="text" name="reminder_days_before"
+                                                       value="{{ notification_setting.reminder_days_before|join(', ') if notification_setting and notification_setting.reminder_days_before else '' }}">
+                                                <span class="notification-note">
+                                                    Enter your preferred reminder intervals manually, separated by commas.
+                                                    Leave empty to disable upcoming deadline reminders.
+                                                </span>
+                                            </div>
+
+                                            <div class="notification-field">
+                                                <label>Overdue Reminder Interval (Days)</label>
+                                                <input type="number" name="overdue_reminder_interval_days"
+                                                       min="1" max="365"
+                                                       value="{{ notification_setting.overdue_reminder_interval_days if notification_setting and notification_setting.overdue_reminder_interval_days is not none else '' }}">
+                                                <span class="notification-note">
+                                                    Enter the number of days between overdue reminders.
+                                                    Leave empty if no overdue reminder interval is configured.
+                                                </span>
+                                            </div>
+
+                                            <div class="notification-field">
+                                                <label>Procurement Officer Email Recipients</label>
+                                                <input type="text" name="procurement_officer_emails"
+                                                       placeholder="name@example.com, another@example.com"
+                                                       value="{{ notification_setting.procurement_officer_emails|join(', ') if notification_setting and notification_setting.procurement_officer_emails else '' }}">
+                                                <span class="notification-note">
+                                                    Enter one or more email addresses separated by commas.
+                                                    These recipients are used when Procurement Officer notifications are enabled.
+                                                </span>
+                                            </div>
+
+                                            <div class="form-actions">
+                                                <button class="btn btn-primary" type="submit">
+                                                    Save Notification Settings
+                                                </button>
+                                            </div>
+                                        </form>
+                                    </details>
+                                {% endfor %}
+                            {% else %}
+                                <div class="empty-state">
+                                    No participating departments have been assigned.
+                                    Use Edit Activity Configuration to add departments.
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="subsection">
+                            <h5 class="subsection-title">Proposal Tracking</h5>
+
+                            {% if assigned %}
+                                <div class="table-wrap">
+                                    <table class="workspace-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Department / Office</th>
+                                                <th>Requirement</th>
+                                                <th>Proposal Status</th>
+                                                <th>Last Submitted</th>
+                                                <th>Update Status</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for assignment in assigned %}
+                                                {% set proposal = proposal_map.get(assignment.activity_department_id) %}
+                                                <tr>
+                                                    <td>
+                                                        {% set department = departments|selectattr('department_id', 'equalto', assignment.department_id)|first %}
+                                                        {{ department.department_name if department else 'Department unavailable' }}
+                                                    </td>
+
+                                                    <td>{{ 'Required' if assignment.proposal_required else 'Not required' }}</td>
+
+                                                    <td>
+                                                        {% if not assignment.proposal_required %}
+                                                            <span class="status">Not required</span>
+                                                        {% elif proposal %}
+                                                            <span class="status {{ proposal.proposal_status }}">
+                                                                {{ proposal.proposal_status|replace('_', ' ') }}
+                                                            </span>
+                                                        {% else %}
+                                                            <span class="status">Not created</span>
+                                                        {% endif %}
+                                                    </td>
+
+                                                    <td>
+                                                        {% if proposal and proposal.submitted_at %}
+                                                            {{ proposal.submitted_at.strftime('%b %d, %Y %I:%M %p') }}
+                                                        {% else %}
+                                                            —
+                                                        {% endif %}
+                                                    </td>
+
+                                                    <td>
+                                                        {% if proposal and assignment.proposal_required %}
+                                                            <form method="POST" class="inline-form">
+                                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                                <input type="hidden" name="action" value="update_proposal_status">
+                                                                <input type="hidden" name="proposal_id" value="{{ proposal.proposal_id }}">
+
+                                                                <select name="proposal_status">
+                                                                    {% for status in ['PENDING', 'SUBMITTED', 'UNDER_REVIEW', 'FOR_REVISION', 'RESUBMITTED', 'ACCEPTED', 'REJECTED'] %}
+                                                                        <option value="{{ status }}"
+                                                                            {% if proposal.proposal_status == status %}selected{% endif %}>
+                                                                            {{ status|replace('_', ' ') }}
+                                                                        </option>
+                                                                    {% endfor %}
+                                                                </select>
+
+                                                                <button class="btn btn-outline btn-small" type="submit">Save</button>
+                                                            </form>
+                                                        {% else %}
+                                                            —
+                                                        {% endif %}
+                                                    </td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {% else %}
+                                <div class="empty-state">
+                                    Assign participating departments to configure proposal tracking.
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="subsection">
+                            <h5 class="subsection-title">Activity History</h5>
+                            {% set activity_history = histories_by_activity.get(activity.activity_id, []) %}
+
+                            {% if activity_history %}
+                                <div class="history-list">
+                                    {% for history in activity_history %}
+                                        <div class="history-item">
+                                            <span class="history-dot"></span>
+                                            <div class="history-content">
+                                                <strong>{{ history.action_type|replace('_', ' ') }}</strong>
+
+                                                {% if history.field_name %}
+                                                    <p>
+                                                        {{ history.field_name|replace('_', ' ') }}:
+                                                        {{ history.old_value or '—' }}
+                                                        &rarr;
+                                                        {{ history.new_value or '—' }}
+                                                    </p>
+                                                {% endif %}
+
+                                                {% if history.remarks %}
+                                                    <p>{{ history.remarks }}</p>
+                                                {% endif %}
+
+                                                <small>
+                                                    {{ history.created_at.strftime('%B %d, %Y %I:%M %p') if history.created_at else '' }}
+                                                </small>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                <div class="empty-state">No activity history recorded yet.</div>
+                            {% endif %}
+                        </div>
+
+                    </article>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">
+                    <strong>No procurement activities configured.</strong><br>
+                    This event can remain without procurement activities if procurement is not required.
+                    If procurement is necessary, create an activity to configure its departments,
+                    proposal requirements, deadlines, and reminders.
+                </div>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}

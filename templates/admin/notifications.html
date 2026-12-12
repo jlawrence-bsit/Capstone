@@ -1,0 +1,98 @@
+{% extends "admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'notifications' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/notifications.css') }}">{% endblock %}
+{% block title %}Notifications{% endblock %}
+
+{% block content %}
+
+<section class="panel">
+
+    <div class="page-header">
+        <div>
+            <h2>Notifications</h2>
+            <p>{{ unread }} unread of {{ total }}</p>
+        </div>
+
+        <div class="page-actions">
+            <form method="post" action="{{ url_for('admin.bulk_notifications') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="read_all">
+                <button type="submit" class="btn-sm btn-view" {{ 'disabled' if not unread }}>Mark all as read</button>
+            </form>
+
+            <form method="post" action="{{ url_for('admin.bulk_notifications') }}"
+                  data-confirm="All notifications you have already read will be permanently deleted."
+                  data-confirm-title="Delete read notifications?"
+                  data-confirm-label="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="delete_read">
+                <button type="submit" class="btn-sm btn-view" {{ 'disabled' if total == unread }}>Delete read</button>
+            </form>
+        </div>
+    </div>
+
+    <nav class="tabs" aria-label="Filter notifications">
+        <a href="{{ url_for('admin.notifications') }}" class="{{ 'active' if not state }}" {{ 'aria-current=page' if not state }}>All ({{ total }})</a>
+        <a href="{{ url_for('admin.notifications', state='unread') }}" class="{{ 'active' if state == 'unread' }}" {{ 'aria-current=page' if state == 'unread' }}>Unread ({{ unread }})</a>
+        <a href="{{ url_for('admin.notifications', state='read') }}" class="{{ 'active' if state == 'read' }}" {{ 'aria-current=page' if state == 'read' }}>Read ({{ total - unread }})</a>
+    </nav>
+
+    {% if pagination.items %}
+        <ul class="notification-list">
+            {% for n in pagination.items %}
+                <li class="notification {{ '' if n.is_read else 'is-unread' }}">
+                    <span class="notification-dot" aria-hidden="true"></span>
+
+                    <div class="notification-body">
+                        <strong>{{ n.title }}</strong>
+                        {% if not n.is_read %}<span class="pill pill-info">New</span>{% endif %}
+                        <p>{{ n.message }}</p>
+                        <time datetime="{{ n.created_at.isoformat() }}">{{ n.created_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</time>
+                    </div>
+
+                    <div class="row-actions">
+                        {% if n.reference_type in targets and n.reference_id %}
+                            <form method="post" action="{{ url_for('admin.open_notification', notification_id=n.notification_id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn-sm btn-solid">Open</button>
+                            </form>
+                        {% endif %}
+
+                        <form method="post" action="{{ url_for('admin.mark_notification', notification_id=n.notification_id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="read" value="{{ '0' if n.is_read else '1' }}">
+                            <input type="hidden" name="state" value="{{ state }}">
+                            <input type="hidden" name="page" value="{{ pagination.page }}">
+                            <button type="submit" class="btn-sm btn-view">{{ 'Mark unread' if n.is_read else 'Mark read' }}</button>
+                        </form>
+
+                        <form method="post" action="{{ url_for('admin.delete_notification', notification_id=n.notification_id) }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="state" value="{{ state }}">
+                            <button type="submit" class="btn-sm btn-view" aria-label="Delete notification">Delete</button>
+                        </form>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+
+        {{ m.pager(pagination, 'admin.notifications', 'Notification pagination') }}
+
+    {% else %}
+        <p class="empty">
+            {% if state == 'unread' %}
+                You are all caught up. There are no unread notifications.
+            {% elif state == 'read' %}
+                No read notifications.
+            {% else %}
+                No notifications yet. New registrations awaiting review, security alerts and backup events will appear here.
+            {% endif %}
+        </p>
+    {% endif %}
+
+</section>
+
+{% endblock %}

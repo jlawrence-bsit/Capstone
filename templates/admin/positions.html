@@ -1,0 +1,68 @@
+{% extends "admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'settings' %}
+{% set sub_nav = 'positions' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/positions.css') }}">{% endblock %}
+{% block title %}Registration Positions{% endblock %}
+
+{% block content %}
+
+<header class="page-head">
+    {{ m.back_button(url_for('admin.settings'), 'System Configuration') }}
+    <div class="page-head-text">
+        <h2>Registration positions</h2>
+    </div>
+</header>
+
+<section class="panel">
+
+    <div class="notice">
+        {{ m.icon('shield', 18) }}
+        <span>
+            Positions control module access, so they cannot be renamed, hidden or removed here. Existing accounts and history are never changed.
+            New positions are added by the system developers.
+        </span>
+    </div>
+
+    <div class="table-wrap">
+        <table class="positions-table">
+            <thead>
+                <tr>
+                    <th>Position</th>
+                    <th>Accounts</th>
+                    <th>Colour</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in positions %}
+                    <tr>
+                        <td>{{ m.position_badge(p.name) }}</td>
+                        <td>{{ usage.get(p.name|lower, 0) }}</td>
+                        <td>
+                            <form method="post" action="{{ url_for('admin.update_position', position_id=p.position_id) }}" class="row-form" data-position-form>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+                                <div class="color-pair">
+                                    <input type="color" value="{{ p.color|lower }}" aria-label="Colour for {{ p.name }}" data-color-picker>
+                                    <input type="text" name="color" value="{{ p.color }}" pattern="#[0-9A-Fa-f]{6}" maxlength="7" required aria-label="Hex colour for {{ p.name }}" data-color-text>
+                                </div>
+
+                                <button type="submit" class="btn-sm btn-view">Save colour</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="3" class="empty">No positions are configured.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='admin/positions.js') }}"></script>
+{% endblock %}

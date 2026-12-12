@@ -1,0 +1,1570 @@
+
+"""Administrator-only dashboard, user management, registration review workflow, and system settings."""
+
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from uuid import uuid4
+import re
+
+from flask import (
+    Blueprint,
+    abort,
+    current_app,
+    flash,
+    redirect,
+    render_template,
+    request,
+    send_file,
+    url_for,
+)
+from flask_login import current_user
+from sqlalchemy import and_, func, or_
+from sqlalchemy.orm import aliased, selectinload
+
+from auth.authentication import admin_required, staff_required, validate_password
+from config import (
+    STATUS_APPROVED,
+    STATUS_INACTIVE,
+    STATUS_PENDING,
+    STATUS_REJECTED,
+    STATUS_SUSPENDED,
+)
+from database.connection import db
+from database.models import (
+    AdminActivityLog,
+    SystemColor,
+    RegistrationPosition,
+    User,
+    UserAccountStatus,
+    UserAuthentication,
+    utcnow,
+)
+from services import audit, email_service, reports, sms_service
+
+
+admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
+
+
+# Helpers
+
+def _scope_role():
+    """Which accounts the viewer manages: the Super Administrator manages Administrators,
+    a regular Administrator manages operational users."""
+    return "ADMINISTRATOR" if current_user.is_super_admin else "OPERATIONAL"
+
+
+def _ep(name):
+    """Endpoint in the blueprint serving this request (shared views run in both panels)."""
+    return f"{request.blueprint}.{name}"
+
+
+def _registrations():
+    query = User.query.filter(User.account_role == _scope_role())
+
+    return query
+def _log(action, target, remarks=None, category="ADMIN"):
+    audit.log_event(
+        action,
+        category=category,
+        actor_id=current_user.id,
+        target_id=target.id if target else None,
+        remarks=remarks,
+    )
+
+
+def _parse_date(value):
+    try:
+        return datetime.strptime((value or "").strip(), "%Y-%m-%d").date()
+    except ValueError:
+        return None
+
+
+def _date_string(value):
+    parsed = _parse_date(value)
+    return parsed.isoformat() if parsed else ""
+
+
+def _day_bounds(date_from, date_to):
+    start = datetime.strptime(date_from, "%Y-%m-%d").replace(tzinfo=timezone.utc) if date_from else None
+    end = (datetime.strptime(date_to, "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1)) if date_to else None
+    return start, end
+
+
+# Quick date presets: key -> (label, days back including today)
+RANGE_PRESETS = {
+    "today": ("Today", 0),
+    "7d": ("Last 7 days", 6),
+    "30d": ("Last 30 days", 29),
+    "90d": ("Last 90 days", 89),
+}
+
+
+def _range_filters(args):
+    """Return (range, date_from, date_to). A preset wins over custom dates; custom dates imply 'custom'."""
+    chosen = args.get("range", "").strip()
+    date_from, date_to = _date_string(args.get("date_from")), _date_string(args.get("date_to"))
+
+    if chosen in RANGE_PRESETS:
+        return chosen, "", ""
+    if date_from or date_to:
+        return "custom", date_from, date_to
+    return "", "", ""
+
+
+def _effective_dates(filters):
+    preset = RANGE_PRESETS.get(filters["range"])
+    if preset:
+        today = datetime.now(timezone.utc).date()
+        return (today - timedelta(days=preset[1])).isoformat(), ""
+    return filters["date_from"], filters["date_to"]
+
+
+def _range_label(filters):
+    if filters["range"] in RANGE_PRESETS:
+        return RANGE_PRESETS[filters["range"]][0]
+    if filters["range"] == "custom":
+        return f"{filters['date_from'] or 'Any'} to {filters['date_to'] or 'Any'}"
+    return ""
+
+
+def _filter_chips(endpoint, filters, spec):
+    """Removable chips for every active filter. spec: [(key, label, display_value_or_None)]."""
+    base = {k: v for k, v in filters.items() if v and k != "per_page"}
+    chips = []
+
+    for key, label, shown in spec:
+        value = filters.get(key)
+
+        if not value:
+            continue
+
+        drop = {key, "date_from", "date_to"} if key == "range" else {key}
+        chips.append({
+            "label": label,
+            "value": shown(value) if callable(shown) else (shown or value),
+            "remove": url_for(endpoint, **{k: v for k, v in base.items() if k not in drop}),
+        })
+
+    return chips
+
+
+def _export_response(fmt, **report):
+    """Build the download and record the export in the audit trail."""
+    response = reports.build_report(
+        fmt,
+        generated_by=current_user.email,
+        generated_at=utcnow(),
+        **report,
+    )
+    audit.log_event(
+        "REPORT_EXPORTED",
+        actor_id=current_user.id,
+        remarks=f"{report['title']} ({fmt.upper()}), {len(report['rows'])} record(s)",
+    )
+    db.session.commit()
+    return response
+
+
+def _verification_gap(user):
+    """Which contact detail still blocks review, or None. Accounts with no mobile on file
+    (created before mobile numbers were collected) are judged on their email alone."""
+    if not user.email_verified_at:
+        return "email address"
+    if user.phone_number and not user.phone_verified_at:
+        return "mobile number"
+    return None
+
+
+def _block_unverified(user):
+    gap = _verification_gap(user)
+
+    if gap and user.account_status == STATUS_PENDING:
+        flash(
+            f"The applicant's {gap} has not been verified yet, so this application cannot be reviewed.",
+            "warning",
+        )
+        return redirect(url_for(_ep("registration_details"), user_id=user.id))
+
+    return None
+
+
+def _get_user(user_id, manage=False):
+    """Load a user in the viewer's scope.
+
+    The Super Administrator manages every account except Super Administrators. A regular
+    Administrator manages operational users only; Administrator accounts are out of scope for
+    them (404), so only the Super Administrator can act on an account registered as Administrator."""
+    user = db.session.get(User, user_id)
+
+    if not user or user.is_super_admin:
+        abort(404)
+
+    if not current_user.is_super_admin and (user.is_admin or user.account_role == "ADMINISTRATOR"):
+        abort(404)
+
+    return user
+
+
+# Appearance and background helpers
+
+_THEME_DEFAULTS = {
+    "primary_color": "#000034",
+    "secondary_color": "#8B0000",
+}
+
+_HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
+
+MAX_BACKGROUND_SIZE = 5 * 1024 * 1024
+MAX_LOGO_SIZE = 5 * 1024 * 1024
+
+BACKGROUND_FOLDER = Path("uploads") / "auth-backgrounds"
+LOGO_FOLDER = Path("uploads") / "system-logos"
+
+
+def _system_color():
+    settings = db.session.get(SystemColor, 1)
+
+    if settings is None:
+        settings = SystemColor(id=1, **_THEME_DEFAULTS)
+        db.session.add(settings)
+        db.session.commit()
+
+    return settings
+
+
+def _background_directory():
+    directory = (
+        Path(current_app.static_folder) / BACKGROUND_FOLDER
+    ).resolve()
+
+    directory.mkdir(parents=True, exist_ok=True)
+
+    return directory
+
+
+def _logo_directory():
+    directory = (
+        Path(current_app.static_folder) / LOGO_FOLDER
+    ).resolve()
+
+    directory.mkdir(parents=True, exist_ok=True)
+
+    return directory
+
+
+def _detect_image_extension(data):
+    if data.startswith(b"\xff\xd8\xff"):
+        return ".jpg"
+
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png"
+
+    if (
+        len(data) >= 12
+        and data.startswith(b"RIFF")
+        and data[8:12] == b"WEBP"
+    ):
+        return ".webp"
+
+    return None
+
+
+def _delete_managed_image(relative_path, folder, directory):
+    """Delete an uploaded image only if it lives in the managed folder and has a generated name."""
+    if not relative_path:
+        return
+
+    if not relative_path.startswith(folder.as_posix() + "/"):
+        return
+
+    filename = Path(relative_path).name
+
+    if not re.fullmatch(r"[a-f0-9]{32}\.(jpg|png|webp)", filename):
+        return
+
+    target = (directory / filename).resolve()
+
+    if target.parent == directory and target.is_file():
+        target.unlink()
+
+
+def _delete_custom_background(relative_path):
+    _delete_managed_image(relative_path, BACKGROUND_FOLDER, _background_directory())
+
+
+def _delete_custom_logo(relative_path):
+    _delete_managed_image(relative_path, LOGO_FOLDER, _logo_directory())
+
+
+def _save_background_image(upload):
+    if not upload or not upload.filename:
+        raise ValueError("Please select an image to upload.")
+
+    data = upload.stream.read(MAX_BACKGROUND_SIZE + 1)
+
+    if not data:
+        raise ValueError("The selected image is empty.")
+
+    if len(data) > MAX_BACKGROUND_SIZE:
+        raise ValueError("The image must not exceed 5 MB.")
+
+    extension = _detect_image_extension(data)
+
+    if not extension:
+        raise ValueError(
+            "Invalid image. Please upload a valid JPEG, PNG, or WebP image."
+        )
+
+    directory = _background_directory()
+    filename = f"{uuid4().hex}{extension}"
+    target = directory / filename
+
+    target.write_bytes(data)
+
+    relative_path = (
+        BACKGROUND_FOLDER / filename
+    ).as_posix()
+
+    return target, relative_path
+
+
+def _save_logo_image(upload):
+    if not upload or not upload.filename:
+        raise ValueError("Please select a logo image to upload.")
+
+    data = upload.stream.read(MAX_LOGO_SIZE + 1)
+
+    if not data:
+        raise ValueError("The selected logo image is empty.")
+
+    if len(data) > MAX_LOGO_SIZE:
+        raise ValueError("The logo image must not exceed 5 MB.")
+
+    extension = _detect_image_extension(data)
+
+    if not extension:
+        raise ValueError(
+            "Invalid logo image. Please upload a valid JPEG, PNG, or WebP image."
+        )
+
+    directory = _logo_directory()
+    filename = f"{uuid4().hex}{extension}"
+    target = directory / filename
+
+    target.write_bytes(data)
+
+    relative_path = (
+        LOGO_FOLDER / filename
+    ).as_posix()
+
+    return target, relative_path
+
+
+def _render_appearance(settings):
+    return render_template(
+        "admin/appearance.html",
+        nav="settings",
+        settings=settings,
+    )
+
+
+@admin_bp.before_request
+def _administrator_only():
+    if not current_user.is_authenticated:
+        return redirect(url_for("auth.login"))
+
+    if not (current_user.is_approved and current_user.is_admin):
+        abort(403)
+
+
+# Response security
+@admin_bp.after_request
+def no_cache(response):
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+# Admin dashboard
+
+USER_SORTS = {
+    "newest": "Newest first",
+    "oldest": "Oldest first",
+    "id_asc": "User ID ↑",
+    "id_desc": "User ID ↓",
+    "name": "Name A–Z",
+    "name_desc": "Name Z–A",
+    "position": "Position",
+    "status": "Status",
+}
+PER_PAGE_CHOICES = (10, 25, 50)
+REGISTERED_STATUSES = (STATUS_APPROVED, STATUS_INACTIVE, STATUS_SUSPENDED)
+USER_STATUS_CHOICES = (STATUS_PENDING, STATUS_APPROVED, STATUS_SUSPENDED, STATUS_INACTIVE, STATUS_REJECTED)
+
+
+def _ready_clause():
+    """Verified email and verified mobile number. Accounts created before mobile numbers were
+    collected have none; they are judged on their email alone."""
+    return and_(
+        UserAuthentication.email_verified_at.isnot(None),
+        or_(UserAuthentication.phone_verified_at.isnot(None), User.phone_number.is_(None)),
+    )
+
+
+def _user_filters():
+    args = request.args
+    status = args.get("status", "").strip()
+    queue = args.get("queue", "").strip()
+    sort = args.get("sort", "newest")
+    per_page = args.get("per_page", 10, type=int)
+    view = args.get("view", "").strip()  # older links used view= / queue= to pick a section
+
+    if status not in USER_STATUS_CHOICES:
+        status = ""
+    if not status:
+        status = {"requests": STATUS_PENDING, "rejected": STATUS_REJECTED}.get(view, "")
+        if queue == "review" or args.get("status") == "review":
+            status = STATUS_PENDING
+
+    verification = args.get("verification", "").strip()
+    if verification not in ("ready", "incomplete"):
+        verification = "ready" if queue == "review" or args.get("status") == "review" else (
+            "incomplete" if args.get("verified") == "no" else ""
+        )
+    if status not in ("", STATUS_PENDING):
+        verification = ""
+
+    date_range, date_from, date_to = _range_filters(args)
+
+    return {
+        "q": args.get("q", "").strip()[:100],
+        "position": args.get("position", "").strip()[:100],
+        "status": status,
+        "verification": verification,
+        "range": date_range,
+        "date_from": date_from,
+        "date_to": date_to,
+        "sort": sort if sort in USER_SORTS else "newest",
+        "per_page": per_page if per_page in PER_PAGE_CHOICES else 10,
+    }
+
+
+def _filtered_users(filters):
+    query = (
+        _registrations()
+        .outerjoin(UserAccountStatus, UserAccountStatus.user_id == User.id)
+        .outerjoin(UserAuthentication, UserAuthentication.user_id == User.id)
+    )
+    return _apply_user_filters(query, filters)
+
+
+def _apply_user_filters(query, filters):
+    """Search, status, verification, position, date and sort for a users query that already joins
+    UserAccountStatus and UserAuthentication. Shared by the Administrator and Super Administrator lists."""
+    if filters["status"]:
+        query = query.filter(UserAccountStatus.account_status == filters["status"])
+    if filters["verification"] == "ready":
+        query = query.filter(_ready_clause())
+    elif filters["verification"] == "incomplete":
+        query = query.filter(~_ready_clause())
+
+    if filters["q"]:
+        term = filters["q"]
+        like = f"%{term}%"
+        digits = "".join(ch for ch in term if ch.isdigit())
+        conditions = [
+            User.first_name.ilike(like),
+            User.middle_name.ilike(like),
+            User.last_name.ilike(like),
+            func.concat_ws(" ", User.first_name, User.last_name).ilike(like),
+            func.concat_ws(" ", User.first_name, User.middle_name, User.last_name).ilike(like),
+            func.concat_ws(" ", User.last_name, User.first_name).ilike(like),
+            User.email.ilike(like),
+            User.position.ilike(like),
+            User.phone_number.ilike(like),
+        ]
+        if term.isdigit() and len(term) <= 9:
+            conditions.append(User.id == int(term))
+        if len(digits) >= 4:
+            conditions.append(User.phone_number.ilike(f"%{digits[-10:]}%"))
+        query = query.filter(or_(*conditions))
+
+    if filters["position"]:
+        query = query.filter(func.lower(User.position) == filters["position"].lower())
+
+    start, end = _day_bounds(*_effective_dates(filters))
+    if start:
+        query = query.filter(User.created_at >= start)
+    if end:
+        query = query.filter(User.created_at < end)
+
+    order = {
+        "newest": (User.created_at.desc(),),
+        "oldest": (User.created_at.asc(),),
+        "id_asc": (User.id.asc(),),
+        "id_desc": (User.id.desc(),),
+        "name": (func.lower(User.last_name), func.lower(User.first_name)),
+        "name_desc": (func.lower(User.last_name).desc(), func.lower(User.first_name).desc()),
+        "position": (func.lower(User.position), func.lower(User.last_name)),
+        "status": (UserAccountStatus.account_status, User.created_at.desc()),
+    }[filters["sort"]]
+
+    return query.order_by(*order, User.id.asc())
+
+
+def _filter_summary(filters):
+    summary = []
+    labels = {"q": "Search", "status": "Account status", "position": "Position"}
+    summary += [(label, filters[key]) for key, label in labels.items() if filters[key]]
+    if filters["verification"]:
+        summary.append(("Verification", "Ready for review" if filters["verification"] == "ready" else "Verification incomplete"))
+    if filters["range"]:
+        summary.append(("Registered", _range_label(filters)))
+    summary.append(("Sorted by", USER_SORTS[filters["sort"]]))
+    return summary
+
+
+def _account_counts():
+    scoped = _registrations().with_entities(User.id).subquery()
+    rows = (
+        db.session.query(UserAccountStatus.account_status, func.count())
+        .join(scoped, scoped.c.id == UserAccountStatus.user_id)
+        .group_by(UserAccountStatus.account_status)
+        .all()
+    )
+    counts = {status: 0 for status in current_app.config["ACCOUNT_STATUSES"]}
+    counts.update(dict(rows))
+
+    ready = (
+        _registrations()
+        .join(UserAccountStatus, UserAccountStatus.user_id == User.id)
+        .join(UserAuthentication, UserAuthentication.user_id == User.id)
+        .filter(UserAccountStatus.account_status == STATUS_PENDING, _ready_clause())
+        .count()
+    )
+
+    return {
+        "total": sum(counts.values()),
+        "requests": ready,
+        "review": ready,
+        "incomplete": counts[STATUS_PENDING] - ready,
+        "pending": counts[STATUS_PENDING],
+        "registered": sum(counts[s] for s in REGISTERED_STATUSES),
+        "approved": counts[STATUS_APPROVED],
+        "rejected": counts[STATUS_REJECTED],
+        "restricted": counts[STATUS_SUSPENDED] + counts[STATUS_INACTIVE],
+        "suspended": counts[STATUS_SUSPENDED],
+        "inactive": counts[STATUS_INACTIVE],
+    }
+
+
+def _rejection_reviews(user_ids):
+    """{user_id: (administrator name, date)} from the audit log; the status row clears approved_by on rejection."""
+    if not user_ids:
+        return {}
+
+    reviewer = aliased(User)
+    rows = (
+        db.session.query(AdminActivityLog.target_user_id, reviewer, AdminActivityLog.created_at)
+        .outerjoin(reviewer, reviewer.id == AdminActivityLog.administrator_id)
+        .filter(AdminActivityLog.action == "ACCOUNT_REJECTED", AdminActivityLog.target_user_id.in_(user_ids))
+        .order_by(AdminActivityLog.created_at.asc())
+        .all()
+    )
+    return {uid: (admin.full_name if admin else "Unknown", when) for uid, admin, when in rows}
+
+
+@admin_bp.route("/users")
+@staff_required
+def users():
+    filters = _user_filters()
+    pagination = _filtered_users(filters).paginate(
+        page=request.args.get("page", 1, type=int),
+        per_page=filters["per_page"],
+        error_out=False,
+    )
+
+    return render_template(
+        "admin/users.html",
+        nav="users",
+        counts=_account_counts(),
+        pagination=pagination,
+        filters=filters,
+        sorts=USER_SORTS,
+        per_page_choices=PER_PAGE_CHOICES,
+        status_choices=USER_STATUS_CHOICES,
+        position_options=RegistrationPosition.query.order_by(RegistrationPosition.sort_order, RegistrationPosition.name).all(),
+        has_filters=any(filters[k] for k in ("q", "status", "verification", "position", "range")),
+        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
+        chips=_filter_chips(_ep("users"), filters, [
+            ("q", "Search", None),
+            ("status", "Status", None),
+            ("verification", "Verification", lambda v: "Ready for review" if v == "ready" else "Incomplete"),
+            ("position", "Position", None),
+            ("range", "Registered", _range_label(filters)),
+        ]),
+        more_count=sum([
+            filters["sort"] != "newest",
+            filters["per_page"] != 10,
+            filters["range"] == "custom",
+        ]),
+        range_presets=RANGE_PRESETS,
+    )
+
+
+@admin_bp.route("/users/export")
+@staff_required
+def users_export():
+    filters = _user_filters()
+    people = (
+        _filtered_users(filters)
+        .options(
+            selectinload(User.account_status_record),
+            selectinload(User.certificates),
+        )
+        .limit(reports.MAX_ROWS)
+        .all()
+    )
+    reviews = _rejection_reviews([u.id for u in people if u.account_status == STATUS_REJECTED])
+
+    def yes_no(value):
+        return "Yes" if value else "No"
+
+    rows = []
+    for u in people:
+        reviewer, reviewed_at = reviews.get(u.id, ("", None))
+        rows.append([
+            u.id, u.full_name, u.email, u.phone_number or "", u.position,
+            yes_no(u.email_verified_at),
+            yes_no(u.phone_verified_at) if u.phone_number else "No mobile on file",
+            u.account_status, u.certificate_verification_status,
+            u.created_at, u.approved_at,
+            reviewer, reviewed_at,
+            u.rejection_reason or u.status_reason or "",
+        ])
+
+    return _export_response(
+        request.args.get("format", "csv"),
+        title="Users Report",
+        stem="users",
+        columns=["User ID", "Full name", "Email", "Mobile number", "Position", "Email verified", "Mobile verified",
+                 "Account status", "Certificate status", "Registered at", "Approved at",
+                 "Rejected by", "Rejected at", "Reason"],
+        rows=rows,
+        filters=_filter_summary(filters),
+    )
+
+
+STATUS_ACTIONS = {
+    # action: (allowed current statuses, new status, audit action, reason required)
+    "suspend": ((STATUS_APPROVED,), STATUS_SUSPENDED, "ACCOUNT_SUSPENDED", True),
+    "deactivate": ((STATUS_APPROVED,), STATUS_INACTIVE, "ACCOUNT_DEACTIVATED", False),
+    "reactivate": ((STATUS_SUSPENDED, STATUS_INACTIVE), STATUS_APPROVED, "ACCOUNT_REACTIVATED", False),
+}
+
+
+@admin_bp.route("/users/<int:user_id>/status", methods=["POST"])
+@staff_required
+def change_account_status(user_id):
+    user = _get_user(user_id, manage=True)
+    action = request.form.get("action", "")
+    reason = request.form.get("reason", "").strip()
+    rule = STATUS_ACTIONS.get(action)
+
+    if rule is None:
+        abort(400)
+
+    allowed, new_status, audit_action, reason_required = rule
+
+    if user.account_status not in allowed:
+        flash("That action is not available for this account's current status.", "warning")
+    elif reason_required and len(reason) < 5:
+        flash("Please enter a reason of at least 5 characters.", "error")
+    elif len(reason) > 500:
+        flash("The reason must not exceed 500 characters.", "error")
+    else:
+        previous = user.account_status
+        user.account_status = new_status
+        user.status_reason = reason or None if new_status != STATUS_APPROVED else None
+        _log(audit_action, user, f"{previous} -> {new_status}" + (f": {reason}" if reason else ""))
+        db.session.commit()
+
+        flash({
+            "suspend": f"{user.full_name} has been suspended and can no longer sign in.",
+            "deactivate": f"{user.full_name} has been deactivated.",
+            "reactivate": f"{user.full_name} can sign in again.",
+        }[action], "success")
+
+    return redirect(url_for(_ep("registration_details"), user_id=user.id))
+
+
+# Registration details
+
+@admin_bp.route("/registrations/<int:user_id>")
+@staff_required
+def registration_details(user_id):
+    user = _get_user(user_id)
+
+    logs = (
+        AdminActivityLog.query
+        .filter_by(target_user_id=user.id)
+        .order_by(AdminActivityLog.created_at.desc())
+        .all()
+    )
+
+    return render_template(
+        "admin/registration_details.html",
+        nav="users",
+        user=user,
+        logs=logs,
+        action_label=audit.action_label,
+    )
+
+
+# Appointment certificate
+
+@admin_bp.route("/registrations/<int:user_id>/certificate")
+@staff_required
+def certificate(user_id):
+    user = _get_user(user_id)
+
+    if not user.appointment_certificate_path:
+        abort(404)
+
+    root = Path(
+        current_app.config["UPLOAD_FOLDER"]
+    ).resolve()
+
+    path = (
+        root / Path(user.appointment_certificate_path).name
+    ).resolve()
+
+    if root not in path.parents or not path.is_file():
+        abort(404)
+
+    response = send_file(
+        path,
+        as_attachment=request.args.get("download") == "1",
+        download_name=user.appointment_certificate_name,
+        conditional=True,
+    )
+
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+
+    return response
+
+
+# Verify appointment certificate
+
+@admin_bp.route(
+    "/registrations/<int:user_id>/verify-certificate",
+    methods=["POST"],
+)
+@staff_required
+def verify_certificate(user_id):
+    user = _get_user(user_id, manage=True)
+    blocked = _block_unverified(user)
+
+    if blocked:
+        return blocked
+
+
+    if (
+        user.account_status != STATUS_PENDING
+        or not user.has_certificate
+        or user.email_verified_at is None
+        or user.certificate_verification_status != "Pending"
+    ):
+        flash(
+            "A certificate can only be verified once for a pending "
+            "applicant with a verified email and uploaded certificate.",
+            "error",
+        )
+
+        return redirect(
+            url_for(
+                _ep("registration_details"),
+                user_id=user.id,
+            )
+        )
+
+    user.certificate_verification_status = "Verified"
+    user.certificate_verified_by = current_user.id
+    user.certificate_verified_at = utcnow()
+    user.certificate_rejection_reason = None
+
+    _log(
+        "CERTIFICATE_VERIFIED",
+        user,
+        "Appointment certificate marked as verified",
+    )
+
+    db.session.commit()
+
+    flash(
+        "Appointment certificate verified. "
+        "Account approval is a separate action.",
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            _ep("registration_details"),
+            user_id=user.id,
+        )
+    )
+
+
+# Reject appointment certificate
+
+@admin_bp.route(
+    "/registrations/<int:user_id>/reject-certificate",
+    methods=["POST"],
+)
+@staff_required
+def reject_certificate(user_id):
+    user = _get_user(user_id, manage=True)
+    blocked = _block_unverified(user)
+
+    if blocked:
+        return blocked
+
+
+    if (
+        user.account_status != STATUS_PENDING
+        or user.certificate_verification_status != "Pending"
+    ):
+        flash(
+            "Only pending certificates can be rejected through this action.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                _ep("registration_details"),
+                user_id=user.id,
+            )
+        )
+
+    user.certificate_verification_status = "Rejected"
+    user.certificate_verified_by = current_user.id
+    user.certificate_verified_at = utcnow()
+    user.certificate_rejection_reason = None
+
+    _log(
+        "CERTIFICATE_REJECTED",
+        user,
+        "Appointment certificate rejected",
+    )
+
+    db.session.commit()
+
+    flash(
+        "Certificate rejected. The account has not been approved.",
+        "warning",
+    )
+
+    return redirect(
+        url_for(
+            _ep("registration_details"),
+            user_id=user.id,
+        )
+    )
+
+
+# Approve registration
+
+@admin_bp.route(
+    "/registrations/<int:user_id>/approve",
+    methods=["POST"],
+)
+@staff_required
+def approve(user_id):
+    user = _get_user(user_id, manage=True)
+    blocked = _block_unverified(user)
+
+    if blocked:
+        return blocked
+
+
+    if user.account_status != STATUS_PENDING:
+        flash(
+            "Only pending registrations can be approved.",
+            "warning",
+        )
+
+    elif (
+        not user.email_verified_at
+        or (user.has_certificate and user.certificate_verification_status != "Verified")
+        or (not user.has_certificate and user.account_role != "ADMINISTRATOR")
+    ):
+        flash(
+            "Verify the applicant's appointment certificate "
+            "before approval.",
+            "error",
+        )
+
+    elif user.id == current_user.id:
+        abort(403)
+
+    else:
+        try:
+            user.account_status = STATUS_APPROVED
+            user.rejection_reason = None
+            user.approved_by = current_user.id
+            user.approved_at = utcnow()
+
+            _log(
+                "ACCOUNT_APPROVED",
+                user,
+                "Registration approved after email, mobile and certificate verification",
+            )
+
+            db.session.commit()
+
+        except Exception:
+            db.session.rollback()
+
+            current_app.logger.exception(
+                "Approval transaction failed"
+            )
+
+            flash(
+                "Approval could not be completed.",
+                "error",
+            )
+
+            return redirect(
+                url_for(
+                    _ep("registration_details"),
+                    user_id=user.id,
+                )
+            )
+
+        result = email_service.send_approval_email(user)
+        sms = sms_service.notify_user(
+            user, "REGISTRATION_APPROVED", "Registration approved",
+            "CCSFP: Your registration has been approved. You can now sign in to the system.",
+        )
+        db.session.commit()
+        flash(
+            "Registration approved."
+            + (
+                " Email notification accepted by Resend."
+                if result.ok
+                else " Email notification was not sent."
+            )
+            + (" Text message sent." if sms and sms.is_real else " Text message recorded (development mock)." if sms and sms.is_mock else ""),
+            "success",
+        )
+
+    return redirect(
+        url_for(
+            _ep("registration_details"),
+            user_id=user.id,
+        )
+    )
+
+
+# Reject registration
+
+@admin_bp.route(
+    "/registrations/<int:user_id>/reject",
+    methods=["POST"],
+)
+@staff_required
+def reject(user_id):
+    user = _get_user(user_id, manage=True)
+    blocked = _block_unverified(user)
+
+    if blocked:
+        return blocked
+
+
+    reason = request.form.get("reason", "").strip()[:1000]
+
+    if user.account_status != STATUS_PENDING:
+        flash(
+            "Only pending registrations can be rejected through this workflow.",
+            "warning",
+        )
+
+        return redirect(
+            url_for(
+                _ep("registration_details"),
+                user_id=user.id,
+            )
+        )
+
+    if not reason:
+        flash(
+            "A rejection reason is required.",
+            "error",
+        )
+
+        return redirect(
+            url_for(
+                _ep("registration_details"),
+                user_id=user.id,
+            )
+        )
+
+    user.account_status = STATUS_REJECTED
+    user.rejection_reason = reason
+    user.approved_by = None
+    user.approved_at = None
+
+    _log(
+        "ACCOUNT_REJECTED",
+        user,
+        reason,
+    )
+
+    db.session.commit()
+
+    result = email_service.send_rejection_email(user)
+    sms = sms_service.notify_user(
+        user, "REGISTRATION_REJECTED", "Registration not approved",
+        "CCSFP: Your registration was not approved. Please check your email for the reason.",
+    )
+    db.session.commit()
+    flash(
+        "Registration rejected."
+        + (
+            " Email notification accepted by Resend."
+            if result.ok
+            else " Email notification was not sent."
+        )
+        + (" Text message sent." if sms and sms.is_real else " Text message recorded (development mock)." if sms and sms.is_mock else ""),
+        "success",
+    )
+
+    return redirect(
+        url_for(
+            _ep("users"),
+            status=STATUS_REJECTED,
+        )
+    )
+
+
+# Administrator activity log
+
+ACTIVITY_CATEGORIES = audit.CATEGORY_LABELS
+
+
+def _activity_filters(allow_alerts=False, all_categories=False):
+    args = request.args
+    category = args.get("category", "").strip()
+    per_page = args.get("per_page", 20, type=int)
+    date_range, date_from, date_to = _range_filters(args)
+
+    return {
+        "q": args.get("q", "").strip()[:100],
+        "category": "",  # the Activity Logs no longer have a category filter
+        "action": args.get("action", "").strip()[:50],
+        "position": args.get("position", "").strip()[:100],
+        "alerts": "1" if allow_alerts and args.get("alerts") == "1" else "",
+        "range": date_range,
+        "date_from": date_from,
+        "date_to": date_to,
+        "per_page": per_page if per_page in (20, 50, 100) else 20,
+    }
+
+
+# The Administrator sees the activity of every user except the Super Administrator. System operations
+# (backups) and security alerts (failed/blocked sign-ins, access denied) belong to the Super Administrator.
+ACTIVITY_HIDDEN_CATEGORIES = ("SYSTEM",)
+
+
+def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, actor_id=None):
+    actor, target = aliased(User), aliased(User)
+    query = (
+        db.session.query(AdminActivityLog, actor, target)
+        .outerjoin(actor, actor.id == AdminActivityLog.administrator_id)
+        .outerjoin(target, target.id == AdminActivityLog.target_user_id)
+    )
+
+    if actor_id is not None:
+        query = query.filter(AdminActivityLog.administrator_id == actor_id)
+
+    if hide_super_admin:
+        query = query.filter(
+            or_(actor.id.is_(None), actor.account_role != "SUPER_ADMINISTRATOR"),
+            or_(target.id.is_(None), target.account_role != "SUPER_ADMINISTRATOR"),
+            AdminActivityLog.action.notin_(audit.SECURITY_ALERT_ACTIONS),
+        )
+
+    if filters["q"]:
+        like = f"%{filters['q']}%"
+        query = query.filter(or_(
+            AdminActivityLog.remarks.ilike(like),
+            AdminActivityLog.action.ilike(like),
+            AdminActivityLog.ip_address.ilike(like),
+            actor.email.ilike(like), actor.first_name.ilike(like), actor.last_name.ilike(like),
+            target.email.ilike(like), target.first_name.ilike(like), target.last_name.ilike(like),
+        ))
+
+    if only:
+        query = query.filter(AdminActivityLog.category == only)
+    if exclude:
+        query = query.filter(AdminActivityLog.category.notin_(exclude))
+    if filters["category"]:
+        query = query.filter(AdminActivityLog.category == filters["category"])
+    if filters["alerts"]:
+        query = query.filter(AdminActivityLog.action.in_(audit.SECURITY_ALERT_ACTIONS))
+
+    if filters["action"]:
+        query = query.filter(AdminActivityLog.action == filters["action"])
+
+    if filters.get("position"):
+        wanted = filters["position"].lower()
+        if wanted == "super administrator":
+            query = query.filter(actor.account_role == "SUPER_ADMINISTRATOR")
+        elif wanted == "administrator":
+            query = query.filter(actor.account_role == "ADMINISTRATOR")
+        else:
+            query = query.filter(
+                func.lower(actor.position) == wanted,
+                actor.account_role.notin_(("ADMINISTRATOR", "SUPER_ADMINISTRATOR")),
+            )
+
+    start, end = _day_bounds(*_effective_dates(filters))
+    if start:
+        query = query.filter(AdminActivityLog.created_at >= start)
+    if end:
+        query = query.filter(AdminActivityLog.created_at < end)
+
+    return query.order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
+
+
+def _activity_position_options(include_super_admin):
+    """Positions that can appear as the person who did something: every registration position plus the admin roles."""
+    names = [row.name for row in RegistrationPosition.query.order_by(RegistrationPosition.sort_order, RegistrationPosition.name)]
+    for extra in ["Administrator"] + (["Super Administrator"] if include_super_admin else []):
+        if extra.lower() not in [n.lower() for n in names]:
+            names.append(extra)
+    return [n for n in names if include_super_admin or n.lower() != "super administrator"]
+
+
+@admin_bp.route("/activity")
+@admin_required
+def activity():
+    filters = _activity_filters()
+    pagination = _activity_query(filters, exclude=ACTIVITY_HIDDEN_CATEGORIES, hide_super_admin=True).paginate(
+        page=request.args.get("page", 1, type=int),
+        per_page=filters["per_page"],
+        error_out=False,
+    )
+    known_actions = [
+        row[0] for row in db.session.query(AdminActivityLog.action)
+        .filter(AdminActivityLog.category.notin_(ACTIVITY_HIDDEN_CATEGORIES),
+                AdminActivityLog.action.notin_(audit.SECURITY_ALERT_ACTIONS))
+        .distinct().order_by(AdminActivityLog.action)
+    ]
+
+    return render_template(
+        "admin/activity.html",
+        nav="activity",
+        pagination=pagination,
+        filters=filters,
+        categories={k: v for k, v in ACTIVITY_CATEGORIES.items() if k not in ACTIVITY_HIDDEN_CATEGORIES},
+        position_options=_activity_position_options(False),
+        known_actions=known_actions,
+        action_label=audit.action_label,
+        alert_actions=audit.SECURITY_ALERT_ACTIONS,
+        has_filters=any(filters[k] for k in ("q", "position", "action", "alerts", "range")),
+        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
+        chips=_filter_chips("admin.activity", filters, [
+            ("q", "Search", None),
+            ("position", "Position", None),
+            ("action", "Action", audit.action_label),
+            ("range", "When", _range_label(filters)),
+        ]),
+        more_count=sum([filters["action"] != "", filters["range"] == "custom", filters["per_page"] != 20]),
+        range_presets=RANGE_PRESETS,
+    )
+
+
+@admin_bp.route("/activity/export")
+@admin_required
+def activity_export():
+    filters = _activity_filters()
+    rows = []
+    for entry, actor, target in _activity_query(filters, exclude=ACTIVITY_HIDDEN_CATEGORIES, hide_super_admin=True).limit(reports.MAX_ROWS).all():
+        rows.append([
+            entry.created_at,
+            ACTIVITY_CATEGORIES.get(entry.category, entry.category),
+            audit.action_label(entry.action),
+            actor.full_name if actor else "",
+            actor.email if actor else "",
+            actor.position if actor else "",
+            target.full_name if target else "",
+            target.email if target else "",
+            entry.remarks or "",
+            entry.ip_address or "",
+        ])
+
+    summary = [(label, filters[key]) for key, label in (
+        ("q", "Search"), ("position", "Position"), ("action", "Action")) if filters[key]]
+    if filters["range"]:
+        summary.append(("When", _range_label(filters)))
+
+    return _export_response(
+        request.args.get("format", "csv"),
+        title="System Activity and Security Report",
+        stem="activity-log",
+        columns=["Timestamp", "Category", "Action", "Performed by", "Performer email", "Performer position",
+                 "Affected user", "Affected email", "Details", "IP address"],
+        rows=rows,
+        filters=summary,
+    )
+
+
+# Administrator settings
+
+# Appearance settings
+
+@admin_bp.route("/settings/appearance", methods=["GET", "POST"])
+@admin_required
+def appearance_settings():
+    settings = _system_color()
+
+    if request.method == "POST":
+        primary = request.form.get("primary_color", "").strip()
+        secondary = request.form.get("secondary_color", "").strip()
+
+        if (
+            not _HEX_COLOR_RE.fullmatch(primary)
+            or not _HEX_COLOR_RE.fullmatch(secondary)
+        ):
+            flash(
+                "Please enter valid six-digit hexadecimal color values.",
+                "error",
+            )
+            return _render_appearance(settings)
+
+        settings.primary_color = primary.upper()
+        settings.secondary_color = secondary.upper()
+        settings.updated_by = current_user.id
+        settings.updated_at = utcnow()
+
+        _log(
+            "SYSTEM_THEME_UPDATED",
+            None,
+            f"Primary: {settings.primary_color}; "
+            f"Accent: {settings.secondary_color}",
+        )
+
+        try:
+            db.session.commit()
+        except Exception:
+            db.session.rollback()
+            current_app.logger.exception("Theme color update failed")
+            flash("System appearance settings could not be saved.", "error")
+            return redirect(url_for("admin.appearance_settings"))
+
+        flash(
+            "System appearance settings have been saved.",
+            "success",
+        )
+
+        return redirect(url_for("admin.appearance_settings"))
+
+    return _render_appearance(settings)
+
+
+@admin_bp.route(
+    "/settings/appearance/background",
+    methods=["POST"],
+)
+@admin_required
+def upload_background():
+    settings = _system_color()
+    new_file = None
+
+    try:
+        new_file, relative_path = _save_background_image(
+            request.files.get("background_image")
+        )
+
+    except ValueError as error:
+        flash(str(error), "error")
+        return redirect(url_for("admin.appearance_settings"))
+
+    except Exception:
+        current_app.logger.exception("Background image upload failed")
+        flash("The background image could not be uploaded.", "error")
+        return redirect(url_for("admin.appearance_settings"))
+
+    old_path = settings.background_image_path
+
+    try:
+        settings.background_image_path = relative_path
+        settings.updated_by = current_user.id
+        settings.updated_at = utcnow()
+
+        _log(
+            "LOGIN_BACKGROUND_UPDATED",
+            None,
+            "Authentication background image replaced.",
+        )
+
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+
+        if new_file and new_file.exists():
+            new_file.unlink()
+
+        current_app.logger.exception("Background image update failed")
+
+        flash(
+            "The background image could not be saved.",
+            "error",
+        )
+
+        return redirect(url_for("admin.appearance_settings"))
+
+    if old_path and old_path != relative_path:
+        try:
+            _delete_custom_background(old_path)
+        except OSError:
+            current_app.logger.exception(
+                "Unable to delete previous background image"
+            )
+
+    flash(
+        "Login and registration background image has been updated.",
+        "success",
+    )
+
+    return redirect(url_for("admin.appearance_settings"))
+
+
+@admin_bp.route(
+    "/settings/appearance/logo",
+    methods=["POST"],
+)
+@admin_required
+def upload_logo():
+    settings = _system_color()
+    new_file = None
+
+    try:
+        new_file, relative_path = _save_logo_image(
+            request.files.get("logo_image")
+        )
+
+    except ValueError as error:
+        flash(str(error), "error")
+        return redirect(url_for("admin.appearance_settings"))
+
+    except Exception:
+        current_app.logger.exception("System logo upload failed")
+        flash("The system logo could not be uploaded.", "error")
+        return redirect(url_for("admin.appearance_settings"))
+
+    old_path = settings.logo_image_path
+
+    try:
+        settings.logo_image_path = relative_path
+        settings.updated_by = current_user.id
+        settings.updated_at = utcnow()
+
+        _log(
+            "SYSTEM_LOGO_UPDATED",
+            None,
+            "System logo uploaded or replaced.",
+        )
+
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+
+        if new_file and new_file.exists():
+            new_file.unlink()
+
+        current_app.logger.exception("System logo update failed")
+
+        flash(
+            "The system logo could not be saved.",
+            "error",
+        )
+
+        return redirect(url_for("admin.appearance_settings"))
+
+    if old_path and old_path != relative_path:
+        try:
+            _delete_custom_logo(old_path)
+        except OSError:
+            current_app.logger.exception(
+                "Unable to delete previous system logo"
+            )
+
+    flash(
+        "The system logo has been updated successfully.",
+        "success",
+    )
+
+    return redirect(url_for("admin.appearance_settings"))
+
+
+@admin_bp.route(
+    "/settings/appearance/logo/reset",
+    methods=["POST"],
+)
+@admin_required
+def reset_logo():
+    settings = _system_color()
+    old_path = settings.logo_image_path
+
+    if not old_path:
+        flash(
+            "The default CCSFP logo is already active.",
+            "info",
+        )
+        return redirect(url_for("admin.appearance_settings"))
+
+    try:
+        settings.logo_image_path = None
+        settings.updated_by = current_user.id
+        settings.updated_at = utcnow()
+
+        _log(
+            "SYSTEM_LOGO_RESET",
+            None,
+            "System logo restored to the default CCSFP logo.",
+        )
+
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception("System logo reset failed")
+
+        flash(
+            "The default system logo could not be restored.",
+            "error",
+        )
+
+        return redirect(url_for("admin.appearance_settings"))
+
+    try:
+        _delete_custom_logo(old_path)
+    except OSError:
+        current_app.logger.exception(
+            "Unable to delete previous system logo"
+        )
+
+    flash(
+        "The default CCSFP logo has been restored.",
+        "success",
+    )
+
+    return redirect(url_for("admin.appearance_settings"))
+
+
+@admin_bp.route(
+    "/settings/appearance/background/reset",
+    methods=["POST"],
+)
+@admin_required
+def reset_background():
+    settings = _system_color()
+    old_path = settings.background_image_path
+
+    if not old_path:
+        flash(
+            "The default CCSFP background is already active.",
+            "info",
+        )
+        return redirect(url_for("admin.appearance_settings"))
+
+    try:
+        settings.background_image_path = None
+        settings.updated_by = current_user.id
+        settings.updated_at = utcnow()
+
+        _log(
+            "LOGIN_BACKGROUND_RESET",
+            None,
+            "Authentication background restored to the default CCSFP image.",
+        )
+
+        db.session.commit()
+
+    except Exception:
+        db.session.rollback()
+
+        current_app.logger.exception("Background reset failed")
+
+        flash(
+            "The default background could not be restored.",
+            "error",
+        )
+
+        return redirect(url_for("admin.appearance_settings"))
+
+    try:
+        _delete_custom_background(old_path)
+    except OSError:
+        current_app.logger.exception(
+            "Unable to delete previous background image"
+        )
+
+    flash(
+        "The default CCSFP background image has been restored.",
+        "success",
+    )
+
+    return redirect(url_for("admin.appearance_settings"))
+
+
+@admin_bp.route(
+    "/settings/appearance/reset",
+    methods=["POST"],
+)
+@admin_required
+def reset_appearance_settings():
+    settings = _system_color()
+
+    settings.primary_color = _THEME_DEFAULTS["primary_color"]
+    settings.secondary_color = _THEME_DEFAULTS["secondary_color"]
+    settings.updated_by = current_user.id
+    settings.updated_at = utcnow()
+
+    _log(
+        "SYSTEM_THEME_RESET",
+        None,
+        "System appearance restored to default CCSFP colors",
+    )
+
+    try:
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        current_app.logger.exception("Theme reset failed")
+        flash("System appearance could not be reset.", "error")
+        return redirect(url_for("admin.appearance_settings"))
+
+    flash(
+        "System appearance has been restored to the default settings.",
+        "success",
+    )
+
+    return redirect(url_for("admin.appearance_settings"))
+
+
+# The administrator's profile and password now live on the shared My Profile page.
+
+@admin_bp.route("/change-password")
+@admin_required
+def change_password():
+    return redirect(url_for("account.profile") + "#password")
+
+
+# Additional Administrator panels register their routes on the same blueprint.
+from . import configuration, notifications, overview, profile  # noqa: E402,F401

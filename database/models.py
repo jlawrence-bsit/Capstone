@@ -1,0 +1,1558 @@
+"""SQLAlchemy models for CCSFP authentication, administration, and procurement."""
+
+from datetime import datetime, timezone
+
+from flask import current_app
+from flask_login import UserMixin
+from sqlalchemy import (
+    CheckConstraint,
+    ForeignKeyConstraint,
+    FetchedValue,
+    Index,
+    UniqueConstraint,
+    func,
+    text,
+)
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from config import (
+    ACCOUNT_STATUSES,
+    STATUS_APPROVED,
+    STATUS_INACTIVE,
+    STATUS_PENDING,
+    STATUS_REJECTED,
+    STATUS_SUSPENDED,
+)
+from .connection import db
+
+
+def utcnow():
+    return datetime.now(timezone.utc)
+
+
+class User(UserMixin, db.Model):
+    __tablename__ = "users"
+
+    id = db.Column("user_id", db.BigInteger, primary_key=True)
+    first_name = db.Column(db.String(100), nullable=False)
+    middle_name = db.Column(db.String(100))
+    last_name = db.Column(db.String(100), nullable=False)
+    suffix = db.Column(db.String(20))
+    email = db.Column(db.String(255), nullable=False)
+    phone_number = db.Column(db.String(20))
+    account_role = db.Column(db.String(30), nullable=False, default="OPERATIONAL", server_default=text("'OPERATIONAL'"))
+    username = db.Column(db.String(50))
+    position = db.Column(db.String(100), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow, server_default=func.now())
+
+    authentication_record = db.relationship("UserAuthentication", uselist=False, back_populates="user", cascade="all, delete-orphan")
+    account_status_record = db.relationship("UserAccountStatus", uselist=False, back_populates="user", cascade="all, delete-orphan", foreign_keys="UserAccountStatus.user_id")
+    certificates = db.relationship("UserAppointmentCertificate", back_populates="user", cascade="all, delete-orphan", foreign_keys="UserAppointmentCertificate.user_id", order_by="UserAppointmentCertificate.uploaded_at.desc()")
+    otp_records = db.relationship("UserOTPRecord", back_populates="user", cascade="all, delete-orphan", order_by="UserOTPRecord.created_at.desc()")
+
+    __table_args__ = (Index("uq_users_email_lower", func.lower(email), unique=True),)
+
+    def _authentication(self, create=False):
+        if self.authentication_record is None and create:
+            self.authentication_record = UserAuthentication()
+        return self.authentication_record
+
+    def _account_status(self, create=False):
+        if self.account_status_record is None and create:
+            self.account_status_record = UserAccountStatus(account_status=STATUS_PENDING)
+        return self.account_status_record
+
+    def _certificate(self, create=False):
+        if not self.certificates and create:
+            self.certificates.append(UserAppointmentCertificate(file_path="", file_name="", verification_status="Pending"))
+        return self.certificates[0] if self.certificates else None
+
+    def _active_otp(self, create=False, purpose=None):
+        """The newest unused OTP, optionally restricted to one purpose (email and SMS codes are separate)."""
+        record = next(
+            (item for item in self.otp_records
+             if item.consumed_at is None and (purpose is None or item.otp_purpose == purpose)),
+            None,
+        )
+        if record is None and create:
+            record = UserOTPRecord(otp_hash="", otp_purpose=purpose or "registration", otp_expires_at=utcnow())
+            self.otp_records.insert(0, record)
+        return record
+
+    def active_otps(self):
+        return [item for item in self.otp_records if item.consumed_at is None]
+
+    @property
+    def password_hash(self):
+        record = self._authentication()
+        return record.password_hash if record else None
+
+    @password_hash.setter
+    def password_hash(self, value):
+        if value is not None:
+            self._authentication(True).password_hash = value
+
+    @property
+    def password_changed_at(self):
+        record = self._authentication()
+        return record.password_changed_at if record else None
+
+    @password_changed_at.setter
+    def password_changed_at(self, value):
+        if value is not None:
+            self._authentication(True).password_changed_at = value
+
+    @property
+    def email_verified_at(self):
+        record = self._authentication()
+        return record.email_verified_at if record else None
+
+    @email_verified_at.setter
+    def email_verified_at(self, value):
+        record = self._authentication(create=value is not None)
+        if record is not None:
+            record.email_verified_at = value
+
+    @property
+    def phone_verified_at(self):
+        record = self._authentication()
+        return record.phone_verified_at if record else None
+
+    @phone_verified_at.setter
+    def phone_verified_at(self, value):
+        record = self._authentication(create=value is not None)
+        if record is not None:
+            record.phone_verified_at = value
+
+    @property
+    def account_status(self):
+        record = self._account_status()
+        return record.account_status if record else STATUS_PENDING
+
+    @account_status.setter
+    def account_status(self, value):
+        self._account_status(True).account_status = value
+
+    @property
+    def rejection_reason(self):
+        record = self._account_status()
+        return record.rejection_reason if record else None
+
+    @rejection_reason.setter
+    def rejection_reason(self, value):
+        self._account_status(True).rejection_reason = value
+
+    @property
+    def approved_by(self):
+        record = self._account_status()
+        return record.approved_by if record else None
+
+    @approved_by.setter
+    def approved_by(self, value):
+        self._account_status(True).approved_by = value
+
+    @property
+    def approved_at(self):
+        record = self._account_status()
+        return record.approved_at if record else None
+
+    @approved_at.setter
+    def approved_at(self, value):
+        self._account_status(True).approved_at = value
+
+    @property
+    def appointment_certificate_path(self):
+        record = self._certificate()
+        return record.file_path if record else None
+
+    @appointment_certificate_path.setter
+    def appointment_certificate_path(self, value):
+        if value is not None:
+            self._certificate(True).file_path = value
+
+    @property
+    def appointment_certificate_name(self):
+        record = self._certificate()
+        return record.file_name if record else None
+
+    @appointment_certificate_name.setter
+    def appointment_certificate_name(self, value):
+        if value is not None:
+            self._certificate(True).file_name = value
+
+    @property
+    def certificate_verification_status(self):
+        record = self._certificate()
+        return record.verification_status if record else "Pending"
+
+    @certificate_verification_status.setter
+    def certificate_verification_status(self, value):
+        if value is not None:
+            self._certificate(True).verification_status = value
+
+    @property
+    def certificate_verified_by(self):
+        record = self._certificate()
+        return record.verified_by if record else None
+
+    @certificate_verified_by.setter
+    def certificate_verified_by(self, value):
+        self._certificate(True).verified_by = value
+
+    @property
+    def certificate_verified_at(self):
+        record = self._certificate()
+        return record.verified_at if record else None
+
+    @certificate_verified_at.setter
+    def certificate_verified_at(self, value):
+        self._certificate(True).verified_at = value
+
+    @property
+    def certificate_rejection_reason(self):
+        record = self._certificate()
+        return record.rejection_reason if record else None
+
+    @certificate_rejection_reason.setter
+    def certificate_rejection_reason(self, value):
+        self._certificate(True).rejection_reason = value
+
+    @property
+    def otp_hash(self):
+        record = self._active_otp()
+        return record.otp_hash if record else None
+
+    @otp_hash.setter
+    def otp_hash(self, value):
+        if value is not None:
+            self._active_otp(True).otp_hash = value
+
+    @property
+    def otp_purpose(self):
+        record = self._active_otp()
+        return record.otp_purpose if record else None
+
+    @otp_purpose.setter
+    def otp_purpose(self, value):
+        if value is not None:
+            self._active_otp(True).otp_purpose = value
+
+    @property
+    def otp_expires_at(self):
+        record = self._active_otp()
+        return record.otp_expires_at if record else None
+
+    @otp_expires_at.setter
+    def otp_expires_at(self, value):
+        if value is not None:
+            self._active_otp(True).otp_expires_at = value
+
+    @property
+    def otp_attempts(self):
+        record = self._active_otp()
+        return record.otp_attempts if record else 0
+
+    @otp_attempts.setter
+    def otp_attempts(self, value):
+        if value is not None:
+            self._active_otp(True).otp_attempts = value
+
+    @property
+    def otp_last_sent_at(self):
+        record = self._active_otp()
+        return record.otp_last_sent_at if record else None
+
+    @otp_last_sent_at.setter
+    def otp_last_sent_at(self, value):
+        if value is not None:
+            self._active_otp(True).otp_last_sent_at = value
+
+    @property
+    def otp_resend_count(self):
+        record = self._active_otp()
+        return record.otp_resend_count if record else 0
+
+    @otp_resend_count.setter
+    def otp_resend_count(self, value):
+        if value is not None:
+            self._active_otp(True).otp_resend_count = value
+
+    def set_password(self, raw_password):
+        self.password_hash = generate_password_hash(raw_password)
+        self.password_changed_at = utcnow()
+
+    def check_password(self, raw_password):
+        return bool(self.password_hash) and check_password_hash(self.password_hash, raw_password)
+
+    @property
+    def full_name(self):
+        return " ".join(part for part in (self.first_name, self.middle_name, self.last_name, self.suffix) if part)
+
+    @property
+    def is_super_admin(self):
+        return self.account_role == "SUPER_ADMINISTRATOR"
+
+    @property
+    def is_admin(self):
+        """A regular Administrator (never the Super Administrator). Decided by the stored role only."""
+        return self.account_role == "ADMINISTRATOR"
+
+    @property
+    def is_operational(self):
+        return not self.is_admin and not self.is_super_admin
+
+    @property
+    def is_approved(self):
+        return self.account_status == STATUS_APPROVED
+
+    @property
+    def is_pending(self):
+        return self.account_status == STATUS_PENDING
+
+    @property
+    def is_rejected(self):
+        return self.account_status == STATUS_REJECTED
+
+    @property
+    def is_inactive(self):
+        return self.account_status == STATUS_INACTIVE
+
+    @property
+    def is_suspended(self):
+        return self.account_status == STATUS_SUSPENDED
+
+    @property
+    def status_reason(self):
+        record = self._account_status()
+        return record.status_reason if record else None
+
+    @status_reason.setter
+    def status_reason(self, value):
+        self._account_status(True).status_reason = value
+
+    @property
+    def has_certificate(self):
+        return bool(self.appointment_certificate_path and self.appointment_certificate_name)
+
+    def __repr__(self):
+        return f"<User {self.email} ({self.account_status})>"
+
+
+class UserAuthentication(db.Model):
+    __tablename__ = "user_authentication"
+    user_id = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    email_verified_at = db.Column(db.DateTime(timezone=True))
+    phone_verified_at = db.Column(db.DateTime(timezone=True))
+    password_changed_at = db.Column(db.DateTime(timezone=True))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=utcnow)
+    user = db.relationship("User", back_populates="authentication_record")
+
+
+class UserAccountStatus(db.Model):
+    __tablename__ = "user_account_status"
+    user_id = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
+    account_status = db.Column(db.String(20), nullable=False, default=STATUS_PENDING, server_default=text("'Pending'"))
+    rejection_reason = db.Column(db.Text)
+    status_reason = db.Column(db.Text)
+    approved_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    approved_at = db.Column(db.DateTime(timezone=True))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=utcnow)
+    user = db.relationship("User", back_populates="account_status_record", foreign_keys=[user_id])
+    approver = db.relationship("User", foreign_keys=[approved_by])
+
+    __table_args__ = (
+        CheckConstraint(
+            "account_status IN (" + ", ".join(f"'{value}'" for value in ACCOUNT_STATUSES) + ")",
+            name="ck_user_account_status",
+        ),
+    )
+
+
+class UserOTPRecord(db.Model):
+    __tablename__ = "user_otp_records"
+    otp_id = db.Column(db.BigInteger, primary_key=True)
+    user_id = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
+    otp_hash = db.Column(db.String(64), nullable=False)
+    otp_purpose = db.Column(db.String(30), nullable=False)
+    otp_target = db.Column(db.String(255))
+    otp_expires_at = db.Column(db.DateTime(timezone=True), nullable=False)
+    otp_attempts = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    otp_last_sent_at = db.Column(db.DateTime(timezone=True))
+    otp_resend_count = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    consumed_at = db.Column(db.DateTime(timezone=True))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+    user = db.relationship("User", back_populates="otp_records")
+
+
+class UserAppointmentCertificate(db.Model):
+    __tablename__ = "user_appointment_certificates"
+    certificate_id = db.Column(db.BigInteger, primary_key=True)
+    user_id = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
+    file_path = db.Column(db.String(500), nullable=False)
+    file_name = db.Column(db.String(255), nullable=False)
+    verification_status = db.Column(db.String(20), nullable=False, default="Pending", server_default=text("'Pending'"))
+    verified_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    verified_at = db.Column(db.DateTime(timezone=True))
+    rejection_reason = db.Column(db.Text)
+    uploaded_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=utcnow)
+    user = db.relationship("User", back_populates="certificates", foreign_keys=[user_id])
+    verifier = db.relationship("User", foreign_keys=[verified_by])
+
+
+class AdminActivityLog(db.Model):
+    __tablename__ = "admin_activity_logs"
+
+    id = db.Column("activity_log_id", db.Integer, primary_key=True)
+
+    administrator_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+
+    target_user_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+
+    action = db.Column(db.String(50), nullable=False)
+    remarks = db.Column(db.Text)
+
+    # ADMIN = administrative action, SECURITY = authentication/security event,
+    # USER = other user activity, SYSTEM = maintenance and backup operations.
+    category = db.Column(db.String(20), nullable=False, default="ADMIN", server_default=text("'ADMIN'"))
+    ip_address = db.Column(db.String(45))
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now()
+    )
+
+    administrator = db.relationship(
+        "User",
+        foreign_keys=[administrator_id]
+    )
+
+    target_user = db.relationship(
+        "User",
+        foreign_keys=[target_user_id]
+    )
+
+    __table_args__ = (
+        Index("ix_admin_activity_logs_administrator_id", "administrator_id"),
+        Index("ix_admin_activity_logs_target_user_id", "target_user_id"),
+        Index("ix_admin_activity_logs_created_at", "created_at"),
+        Index("ix_admin_activity_logs_category", "category"),
+    )
+
+
+class SystemColor(db.Model):
+    __tablename__ = "system_color"
+
+    id = db.Column(
+        db.SmallInteger,
+        primary_key=True,
+        default=1
+    )
+
+    primary_color = db.Column(
+        db.String(7),
+        nullable=False,
+        default="#000034",
+        server_default=text("'#000034'")
+    )
+
+    secondary_color = db.Column(
+        db.String(7),
+        nullable=False,
+        default="#8B0000",
+        server_default=text("'#8B0000'")
+    )
+
+    background_image_path = db.Column(db.String(500))
+    logo_image_path = db.Column(db.String(500))
+    theme_mode = db.Column(db.String(10), nullable=False, default="system", server_default=text("'system'"))
+    system_name = db.Column(db.String(100))
+
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        onupdate=utcnow,
+        server_default=func.now()
+    )
+
+    updated_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_system_color_singleton"),
+        CheckConstraint(
+            "primary_color ~ '^#[0-9A-Fa-f]{6}$'",
+            name="ck_system_color_primary_hex"
+        ),
+        CheckConstraint(
+            "secondary_color ~ '^#[0-9A-Fa-f]{6}$'",
+            name="ck_system_color_secondary_hex"
+        ),
+    )
+
+    updater = db.relationship("User", foreign_keys=[updated_by])
+
+
+class Department(db.Model):
+    __tablename__ = "departments"
+
+    department_id = db.Column(db.BigInteger, primary_key=True)
+    department_name = db.Column(db.String(150), nullable=False, unique=True)
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "btrim(department_name) <> ''",
+            name="ck_departments_department_name",
+        ),
+    )
+
+
+class SharedDocument(db.Model):
+    __tablename__ = "shared_documents"
+
+    document_id = db.Column(db.BigInteger, primary_key=True)
+    file_name = db.Column(db.String(255), nullable=False)
+    file_path = db.Column(db.String(500), nullable=False)
+    uploaded_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.current_timestamp(),
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "btrim(file_name) <> ''",
+            name="ck_shared_documents_file_name",
+        ),
+        CheckConstraint(
+            "btrim(file_path) <> ''",
+            name="ck_shared_documents_file_path",
+        ),
+    )
+
+
+# Procurement Officer models
+
+
+class ProgramEvent(db.Model):
+    __tablename__ = "program_events"
+
+    event_id = db.Column(db.BigInteger, primary_key=True)
+    # Event ID shown to people (e.g. 2026-0001); filled in by a database trigger.
+    event_code = db.Column(db.String(9), nullable=False, server_default=FetchedValue())
+    event_title = db.Column(db.String(200), nullable=False)
+    event_description = db.Column(db.Text)
+    event_type = db.Column(db.String(50))
+    department_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("departments.department_id", ondelete="SET NULL")
+    )
+    start_date = db.Column(db.Date, nullable=False)
+    end_date = db.Column(db.Date, nullable=False)
+    academic_year = db.Column(db.String(20))
+    proposal_lead_days = db.Column(db.Integer)
+    submission_status = db.Column(
+        db.String(20), nullable=False, default="PENDING", server_default=text("'PENDING'")
+    )
+    submitted_at = db.Column(db.DateTime(timezone=True))
+    submitted_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    notification_schedules = db.relationship(
+        "ProcurementEventNotificationSchedule",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ProcurementEventNotificationSchedule.days_offset",
+    )
+    event_documents = db.relationship(
+        "ProcurementEventDocument",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ProcurementEventDocument.event_document_id",
+    )
+
+    # Archive (soft delete)
+    is_deleted = db.Column(db.Boolean, nullable=False, server_default=text("FALSE"))
+    deleted_at = db.Column(db.DateTime(timezone=True))
+    deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    deleted_by_name = db.Column(db.String(255))
+
+    __table_args__ = (
+        CheckConstraint("is_deleted = (deleted_at IS NOT NULL)", name="ck_program_event_deleted"),
+        UniqueConstraint("event_code", name="uq_program_event_code"),
+        CheckConstraint(
+            "event_code ~ '^[0-9]{4}-[0-9]{4}$'", name="ck_program_event_code"
+        ),
+        CheckConstraint(
+            "end_date >= start_date",
+            name="ck_program_event_dates"
+        ),
+        CheckConstraint(
+            "proposal_lead_days IS NULL OR proposal_lead_days BETWEEN 0 AND 365",
+            name="ck_program_event_lead_days"
+        ),
+        CheckConstraint(
+            "submission_status IN ('PENDING', 'SUBMITTED')",
+            name="ck_program_event_submission_status"
+        ),
+        CheckConstraint(
+            "submission_status = 'PENDING' OR submitted_at IS NOT NULL",
+            name="ck_program_event_submitted_at"
+        ),
+        Index("idx_program_events_dates", "start_date", "end_date"),
+        Index("idx_program_events_submission_status", "submission_status"),
+    )
+
+
+class ProcurementEventNotificationSchedule(db.Model):
+    """One SMS reminder relative to the event's submission deadline (<0 before, 0 on, >0 after)."""
+
+    __tablename__ = "procurement_event_notification_schedules"
+
+    schedule_id = db.Column(db.BigInteger, primary_key=True)
+    event_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("program_events.event_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    days_offset = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint("event_id", "days_offset", name="uq_event_notification_offset"),
+        CheckConstraint("days_offset BETWEEN -365 AND 365", name="ck_event_notification_offset"),
+        Index("idx_event_notification_schedules_event", "event_id"),
+    )
+
+
+class ProcurementEventDocument(db.Model):
+    """Links an event to a proposal document stored in shared_documents."""
+
+    __tablename__ = "procurement_event_documents"
+
+    event_document_id = db.Column(db.BigInteger, primary_key=True)
+    event_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("program_events.event_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    document_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("shared_documents.document_id", ondelete="RESTRICT"),
+        nullable=False,
+        unique=True,
+    )
+    uploaded_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+
+    __table_args__ = (
+        UniqueConstraint("event_document_id", "event_id", name="uq_event_document_event"),
+    )
+
+    document = db.relationship("SharedDocument")
+
+    __table_args__ = (
+        Index("idx_event_documents_event", "event_id"),
+    )
+
+
+class ProcurementActivity(db.Model):
+    __tablename__ = "procurement_activities"
+
+    activity_id = db.Column(db.BigInteger, primary_key=True)
+    event_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("program_events.event_id", ondelete="SET NULL")
+    )
+    activity_title = db.Column(db.String(200), nullable=False)
+    activity_description = db.Column(db.Text)
+    proposal_lead_days = db.Column(db.Integer)
+    submission_deadline = db.Column(db.DateTime(timezone=True))
+    deadline_is_manual = db.Column(
+        db.Boolean, nullable=False, server_default=text("false")
+    )
+    deadline_needs_review = db.Column(
+        db.Boolean, nullable=False, server_default=text("false")
+    )
+    reminder_days_before = db.Column(
+        db.ARRAY(db.Integer),
+        nullable=False,
+        server_default=text("ARRAY[]::INTEGER[]")
+    )
+    activity_status = db.Column(
+        db.String(30), nullable=False, server_default=text("'DRAFT'")
+    )
+    created_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "activity_status IN ('DRAFT', 'ACTIVE', 'COMPLETED', 'CANCELLED')",
+            name="ck_activity_status"
+        ),
+        CheckConstraint(
+            "proposal_lead_days IS NULL OR proposal_lead_days >= 0",
+            name="ck_activity_lead_days"
+        ),
+        CheckConstraint(
+            "0 <= ALL(reminder_days_before)",
+            name="ck_activity_reminder_days"
+        ),
+        Index("idx_activities_deadline", "submission_deadline"),
+        Index("idx_activities_status", "activity_status"),
+    )
+
+
+class ProcurementActivityDepartment(db.Model):
+    __tablename__ = "procurement_activity_departments"
+
+    activity_department_id = db.Column(db.BigInteger, primary_key=True)
+    activity_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("procurement_activities.activity_id", ondelete="CASCADE"),
+        nullable=False
+    )
+    department_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("departments.department_id", ondelete="RESTRICT"),
+        nullable=False
+    )
+    event_head_name = db.Column(db.String(150))
+    event_head_email = db.Column(db.String(255))
+    proposal_required = db.Column(
+        db.Boolean, nullable=False, server_default=text("true")
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "activity_id",
+            "department_id",
+            name="uq_activity_department"
+        ),
+        Index("idx_activity_departments_department", "department_id"),
+    )
+
+
+class ProcurementActivityHistory(db.Model):
+    __tablename__ = "procurement_activity_history"
+
+    history_id = db.Column(db.BigInteger, primary_key=True)
+    activity_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("procurement_activities.activity_id", ondelete="CASCADE"),
+        nullable=False
+    )
+    changed_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    action_type = db.Column(db.String(50), nullable=False)
+    field_name = db.Column(db.String(100))
+    old_value = db.Column(db.Text)
+    new_value = db.Column(db.Text)
+    remarks = db.Column(db.Text)
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("idx_activity_history_activity", "activity_id"),
+    )
+
+
+class ProcurementProposal(db.Model):
+    __tablename__ = "procurement_proposals"
+
+    proposal_id = db.Column(db.BigInteger, primary_key=True)
+    # PO ID shown to people (e.g. 2026-0001); filled in by a database trigger.
+    po_code = db.Column(db.String(9), nullable=False, server_default=FetchedValue())
+    activity_department_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey(
+            "procurement_activity_departments.activity_department_id",
+            ondelete="RESTRICT"
+        ),
+        nullable=True
+    )
+    # Set when the proposal was created automatically by submitting a Program and Activity Schedule event.
+    event_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("program_events.event_id", ondelete="RESTRICT")
+    )
+    # One proposal per uploaded document of a submitted event.
+    event_document_id = db.Column(db.BigInteger)
+    office_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("procurement_offices.office_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    # Time of the latest tracking entry; always set together with that entry.
+    tracked_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    current_version_id = db.Column(db.BigInteger)
+    proposal_status = db.Column(
+        db.String(30), nullable=False, server_default=text("'PENDING'")
+    )
+    submitted_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    submitted_at = db.Column(db.DateTime(timezone=True))
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    # Archive (soft delete)
+    is_deleted = db.Column(db.Boolean, nullable=False, server_default=text("FALSE"))
+    deleted_at = db.Column(db.DateTime(timezone=True))
+    deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    deleted_by_name = db.Column(db.String(255))
+    deleted_with_event = db.Column(db.Boolean, nullable=False, server_default=text("FALSE"))
+
+    __table_args__ = (
+        CheckConstraint("is_deleted = (deleted_at IS NOT NULL)", name="ck_proposal_deleted"),
+        CheckConstraint("NOT deleted_with_event OR is_deleted", name="ck_proposal_deleted_with_event"),
+        UniqueConstraint("po_code", name="uq_proposal_po_code"),
+        CheckConstraint("po_code ~ '^[0-9]{4}-[0-9]{4}$'", name="ck_proposal_po_code"),
+        UniqueConstraint(
+            "activity_department_id",
+            name="uq_proposal_activity_department"
+        ),
+        CheckConstraint(
+            "activity_department_id IS NOT NULL OR event_id IS NOT NULL",
+            name="ck_proposal_source"
+        ),
+        ForeignKeyConstraint(
+            ["event_document_id", "event_id"],
+            ["procurement_event_documents.event_document_id",
+             "procurement_event_documents.event_id"],
+            ondelete="RESTRICT", name="fk_proposal_event_document"
+        ),
+        CheckConstraint(
+            "proposal_status IN ('PENDING', 'SUBMITTED', 'UNDER_REVIEW', "
+            "'FOR_REVISION', 'RESUBMITTED', 'ACCEPTED', 'REJECTED')",
+            name="ck_proposal_status"
+        ),
+        Index("idx_proposals_status", "proposal_status"),
+        Index(
+            "uq_proposal_event_document", "event_document_id", unique=True,
+            postgresql_where=text("event_document_id IS NOT NULL")
+        ),
+        Index("idx_proposals_event", "event_id"),
+        Index("idx_proposals_office", "office_id"),
+        Index("idx_proposals_tracked_at", "tracked_at"),
+    )
+
+    office = db.relationship("ProcurementOffice")
+    tracking = db.relationship(
+        "ProcurementProposalTracking",
+        order_by="ProcurementProposalTracking.tracking_id",
+        viewonly=True,
+    )
+
+
+class ProcurementOffice(db.Model):
+    """An office a proposal can be routed to (System Configuration > Offices)."""
+
+    __tablename__ = "procurement_offices"
+
+    office_id = db.Column(db.BigInteger, primary_key=True)
+    office_name = db.Column(db.String(150), nullable=False)
+    is_active = db.Column(db.Boolean, nullable=False, server_default=text("TRUE"))
+    is_default = db.Column(db.Boolean, nullable=False, server_default=text("FALSE"))
+    sort_order = db.Column(db.Integer, nullable=False, server_default=text("0"))
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint("BTRIM(office_name) <> ''", name="ck_procurement_office_name"),
+        Index(
+            "uq_procurement_office_name",
+            text("LOWER(REGEXP_REPLACE(BTRIM(office_name), '\\s+', ' ', 'g'))"),
+            unique=True,
+        ),
+        Index(
+            "uq_procurement_office_default", "is_default", unique=True,
+            postgresql_where=text("is_default")
+        ),
+    )
+
+
+class ProcurementProposalTracking(db.Model):
+    """Append-only office history of a proposal (immutable by database trigger)."""
+
+    __tablename__ = "procurement_proposal_tracking"
+
+    tracking_id = db.Column(db.BigInteger, primary_key=True)
+    proposal_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("procurement_proposals.proposal_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    previous_office_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("procurement_offices.office_id", ondelete="RESTRICT"),
+    )
+    previous_office_name = db.Column(db.String(150))
+    new_office_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("procurement_offices.office_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    new_office_name = db.Column(db.String(150), nullable=False)
+    updated_by = db.Column(
+        db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    updated_by_name = db.Column(
+        db.String(255), nullable=False, server_default=text("'System'")
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "(previous_office_id IS NULL) = (previous_office_name IS NULL)",
+            name="ck_tracking_previous_pair"
+        ),
+        CheckConstraint(
+            "previous_office_id IS NULL OR previous_office_id <> new_office_id",
+            name="ck_tracking_office_changed"
+        ),
+        Index("idx_proposal_tracking_proposal", "proposal_id", "tracking_id"),
+    )
+
+
+class ProcurementProposalVersion(db.Model):
+    __tablename__ = "procurement_proposal_versions"
+
+    version_id = db.Column(db.BigInteger, primary_key=True)
+    proposal_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("procurement_proposals.proposal_id", ondelete="CASCADE"),
+        nullable=False
+    )
+    document_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("shared_documents.document_id", ondelete="RESTRICT"),
+        nullable=False
+    )
+    version_number = db.Column(db.Integer, nullable=False)
+    submitted_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    submission_remarks = db.Column(db.Text)
+    submitted_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "proposal_id", "version_number",
+            name="uq_proposal_version_number"
+        ),
+        UniqueConstraint(
+            "proposal_id", "version_id",
+            name="uq_proposal_version_pair"
+        ),
+        CheckConstraint(
+            "version_number > 0",
+            name="ck_proposal_version_number"
+        ),
+        Index("idx_proposal_versions_proposal", "proposal_id"),
+    )
+
+
+class ProcurementProposalReview(db.Model):
+    __tablename__ = "procurement_proposal_reviews"
+
+    review_id = db.Column(db.BigInteger, primary_key=True)
+    proposal_id = db.Column(db.BigInteger, nullable=False)
+    version_id = db.Column(db.BigInteger, nullable=False)
+    reviewed_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    review_status = db.Column(db.String(30), nullable=False)
+    review_remarks = db.Column(db.Text)
+    reviewed_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["proposal_id", "version_id"],
+            [
+                "procurement_proposal_versions.proposal_id",
+                "procurement_proposal_versions.version_id"
+            ],
+            ondelete="CASCADE",
+            name="fk_review_proposal_version"
+        ),
+        CheckConstraint(
+            "review_status IN ('ACCEPTED', 'FOR_REVISION', 'REJECTED')",
+            name="ck_review_status"
+        ),
+        Index("idx_proposal_reviews_proposal", "proposal_id"),
+    )
+
+
+class ProcurementProposalForwarding(db.Model):
+    __tablename__ = "procurement_proposal_forwardings"
+
+    forwarding_id = db.Column(db.BigInteger, primary_key=True)
+    proposal_id = db.Column(db.BigInteger, nullable=False)
+    version_id = db.Column(db.BigInteger, nullable=False)
+    destination = db.Column(db.String(200), nullable=False)
+    forwarded_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    forwarded_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+    reference_number = db.Column(db.String(100))
+    remarks = db.Column(db.Text)
+    proof_document_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("shared_documents.document_id", ondelete="SET NULL")
+    )
+
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["proposal_id", "version_id"],
+            [
+                "procurement_proposal_versions.proposal_id",
+                "procurement_proposal_versions.version_id"
+            ],
+            ondelete="CASCADE",
+            name="fk_forwarding_proposal_version"
+        ),
+        Index("idx_proposal_forwardings_proposal", "proposal_id"),
+    )
+
+
+class ApprovedAIP(db.Model):
+    __tablename__ = "approved_aip"
+
+    approved_aip_id = db.Column(db.BigInteger, primary_key=True)
+    budget_year = db.Column(db.Integer, nullable=False)
+    document_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("shared_documents.document_id", ondelete="RESTRICT"),
+        nullable=False
+    )
+    reference_number = db.Column(db.String(100))
+    approval_date = db.Column(db.Date)
+    uploaded_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint("budget_year", name="uq_approved_aip_budget_year"),
+        CheckConstraint("budget_year >= 2000", name="ck_approved_aip_year"),
+    )
+
+
+class SupplementalAIP(db.Model):
+    __tablename__ = "supplemental_aip"
+
+    supplemental_aip_id = db.Column(db.BigInteger, primary_key=True)
+    approved_aip_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("approved_aip.approved_aip_id", ondelete="SET NULL")
+    )
+    budget_year = db.Column(db.Integer, nullable=False)
+    document_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("shared_documents.document_id", ondelete="RESTRICT"),
+        nullable=False
+    )
+    reference_number = db.Column(db.String(100))
+    approval_date = db.Column(db.Date)
+    uploaded_by = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "budget_year >= 2000",
+            name="ck_supplemental_aip_year"
+        ),
+        Index("idx_supplemental_aip_year", "budget_year"),
+    )
+
+
+class AIPActivity(db.Model):
+    __tablename__ = "aip_activities"
+
+    aip_activity_id = db.Column(db.BigInteger, primary_key=True)
+    approved_aip_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("approved_aip.approved_aip_id", ondelete="CASCADE")
+    )
+    supplemental_aip_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("supplemental_aip.supplemental_aip_id", ondelete="CASCADE")
+    )
+    activity_code = db.Column(db.String(50))
+    activity_name = db.Column(db.String(255), nullable=False)
+    description = db.Column(db.Text)
+    department_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("departments.department_id", ondelete="SET NULL")
+    )
+    allocated_budget = db.Column(
+        db.Numeric(14, 2),
+        nullable=False,
+        server_default=text("0")
+    )
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "(approved_aip_id IS NOT NULL AND supplemental_aip_id IS NULL) "
+            "OR (approved_aip_id IS NULL AND supplemental_aip_id IS NOT NULL)",
+            name="ck_aip_activity_source"
+        ),
+        CheckConstraint(
+            "allocated_budget >= 0",
+            name="ck_aip_allocated_budget"
+        ),
+        Index("idx_aip_activities_department", "department_id"),
+    )
+
+
+class ProcurementProposalAIPAllocation(db.Model):
+    __tablename__ = "procurement_proposal_aip_allocations"
+
+    allocation_id = db.Column(db.BigInteger, primary_key=True)
+    proposal_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("procurement_proposals.proposal_id", ondelete="CASCADE"),
+        nullable=False
+    )
+    aip_activity_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("aip_activities.aip_activity_id", ondelete="RESTRICT"),
+        nullable=False
+    )
+    allocated_amount = db.Column(db.Numeric(14, 2), nullable=False)
+    remarks = db.Column(db.Text)
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "proposal_id", "aip_activity_id",
+            name="uq_proposal_aip_activity"
+        ),
+        CheckConstraint(
+            "allocated_amount >= 0",
+            name="ck_proposal_aip_amount"
+        ),
+    )
+
+
+class ProcurementNotificationSetting(db.Model):
+    __tablename__ = "procurement_notification_settings"
+
+    setting_id = db.Column(db.BigInteger, primary_key=True)
+
+    activity_department_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey(
+            "procurement_activity_departments.activity_department_id",
+            ondelete="CASCADE"
+        ),
+        nullable=False,
+        unique=True
+    )
+
+    email_notifications_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true")
+    )
+
+    deadline_reminders_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true")
+    )
+
+    overdue_notifications_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true")
+    )
+
+    deadline_change_notifications_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true")
+    )
+
+    proposal_requirement_change_notifications_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true")
+    )
+
+    proposal_submission_notifications_enabled = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true")
+    )
+
+    notify_procurement_officer = db.Column(
+        db.Boolean,
+        nullable=False,
+        default=False,
+        server_default=text("false")
+    )
+
+    reminder_days_before = db.Column(
+        db.ARRAY(db.Integer),
+        nullable=False,
+        server_default=text("ARRAY[]::INTEGER[]")
+    )
+
+    overdue_reminder_interval_days = db.Column(
+        db.Integer,
+        nullable=True
+    )
+
+    procurement_officer_emails = db.Column(
+        db.ARRAY(db.String(255)),
+        nullable=False,
+        server_default=text("ARRAY[]::VARCHAR[]")
+    )
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        server_default=func.now()
+    )
+
+    updated_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        default=utcnow,
+        onupdate=utcnow,
+        server_default=func.now()
+    )
+
+    activity_department = db.relationship(
+        "ProcurementActivityDepartment",
+        backref=db.backref(
+            "notification_setting",
+            uselist=False,
+            cascade="all, delete-orphan"
+        )
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            "overdue_reminder_interval_days IS NULL "
+            "OR overdue_reminder_interval_days > 0",
+            name="ck_notification_setting_overdue_interval"
+        ),
+        CheckConstraint(
+            "0 <= ALL(reminder_days_before)",
+            name="ck_notification_setting_reminder_days"
+        ),
+        Index(
+            "idx_procurement_notification_settings_assignment",
+            "activity_department_id"
+        ),
+    )
+
+
+class Notification(db.Model):
+    __tablename__ = "notifications"
+
+    notification_id = db.Column(db.BigInteger, primary_key=True)
+
+    recipient_user_id = db.Column(
+        db.BigInteger,
+        db.ForeignKey("users.user_id", ondelete="CASCADE")
+    )
+
+    recipient_email = db.Column(db.String(255))
+
+    channel = db.Column(db.String(20), nullable=False)
+
+    event_trigger = db.Column(db.String(100), nullable=False)
+
+    reference_type = db.Column(db.String(50))
+    reference_id = db.Column(db.BigInteger)
+
+    title = db.Column(db.String(200), nullable=False)
+    message = db.Column(db.Text, nullable=False)
+
+    is_read = db.Column(
+        db.Boolean,
+        nullable=False,
+        server_default=text("false")
+    )
+
+    read_at = db.Column(db.DateTime(timezone=True))
+
+    delivery_status = db.Column(
+        db.String(20),
+        nullable=False,
+        server_default=text("'PENDING'")
+    )
+
+    scheduled_for = db.Column(db.DateTime(timezone=True))
+
+    sent_at = db.Column(db.DateTime(timezone=True))
+
+    error_message = db.Column(db.Text)
+
+    attempt_count = db.Column(
+        db.Integer,
+        nullable=False,
+        default=0,
+        server_default=text("0")
+    )
+
+    last_attempt_at = db.Column(db.DateTime(timezone=True))
+
+    next_attempt_at = db.Column(db.DateTime(timezone=True))
+
+    deduplication_key = db.Column(db.String(255))
+
+    provider_message_id = db.Column(db.String(255))
+
+    created_at = db.Column(
+        db.DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )
+
+    # Archive (soft delete)
+    is_deleted = db.Column(db.Boolean, nullable=False, server_default=text("FALSE"))
+    deleted_at = db.Column(db.DateTime(timezone=True))
+    deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    deleted_by_name = db.Column(db.String(255))
+
+    __table_args__ = (
+        CheckConstraint("is_deleted = (deleted_at IS NOT NULL)", name="ck_notification_deleted"),
+        CheckConstraint(
+            "channel IN ('IN_SYSTEM', 'EMAIL', 'SMS')",
+            name="ck_notification_channel"
+        ),
+        CheckConstraint(
+            "delivery_status IN ('PENDING', 'SENT', 'FAILED')",
+            name="ck_notification_delivery_status"
+        ),
+        CheckConstraint(
+            "(channel = 'IN_SYSTEM' AND recipient_user_id IS NOT NULL) "
+            "OR (channel = 'EMAIL' AND recipient_email IS NOT NULL) "
+            "OR (channel = 'SMS' AND recipient_user_id IS NOT NULL)",
+            name="ck_notification_recipient"
+        ),
+        CheckConstraint(
+            "attempt_count >= 0",
+            name="ck_notification_attempt_count"
+        ),
+        Index(
+            "idx_notifications_user_unread",
+            "recipient_user_id",
+            "is_read",
+            "created_at",
+            postgresql_where=text("channel = 'IN_SYSTEM'")
+        ),
+        Index(
+            "idx_notifications_email_status",
+            "delivery_status",
+            "scheduled_for",
+            postgresql_where=text("channel = 'EMAIL'")
+        ),
+        Index(
+            "idx_notifications_email_retry",
+            "delivery_status",
+            "next_attempt_at",
+            postgresql_where=text(
+                "channel = 'EMAIL' AND delivery_status IN ('PENDING', 'FAILED')"
+            )
+        ),
+        Index(
+            "uq_notifications_deduplication_key",
+            "deduplication_key",
+            unique=True,
+            postgresql_where=text("deduplication_key IS NOT NULL")
+        ),
+    )
+
+
+class TermsAndConditions(db.Model):
+    __tablename__ = "terms_and_conditions"
+
+    id = db.Column("terms_id", db.BigInteger, primary_key=True)
+    record_type = db.Column(db.String(20), nullable=False)
+    version_number = db.Column(db.Integer)
+    title = db.Column(db.String(255))
+    content = db.Column(db.Text, nullable=False)
+    published_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    published_at = db.Column(db.DateTime(timezone=True))
+    accepted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="CASCADE"))
+    accepted_version_id = db.Column(db.BigInteger, db.ForeignKey("terms_and_conditions.terms_id", ondelete="RESTRICT"))
+    accepted_at = db.Column(db.DateTime(timezone=True))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=utcnow)
+
+    __mapper_args__ = {"polymorphic_on": record_type, "polymorphic_identity": "BASE"}
+
+
+class TermsAndConditionsVersion(TermsAndConditions):
+    publisher = db.relationship("User", foreign_keys=[TermsAndConditions.published_by])
+    __mapper_args__ = {"polymorphic_identity": "PUBLISHED"}
+
+
+class TermsAndConditionsDraft(TermsAndConditions):
+    __mapper_args__ = {"polymorphic_identity": "DRAFT"}
+
+
+class TermsAndConditionsAcceptance(TermsAndConditions):
+    accepter = db.relationship("User", foreign_keys=[TermsAndConditions.accepted_by])
+    accepted_version = db.relationship("TermsAndConditions", remote_side=[TermsAndConditions.id], foreign_keys=[TermsAndConditions.accepted_version_id])
+    __mapper_args__ = {"polymorphic_identity": "ACCEPTANCE"}
+
+
+class RegistrationPosition(db.Model):
+    """Positions offered on the registration form. users.position keeps the chosen name as text,
+    so deactivating or deleting a row never alters an existing account or historical record."""
+
+    __tablename__ = "registration_positions"
+
+    position_id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(100), nullable=False)
+    color = db.Column(db.String(7), nullable=False, default="#475569", server_default=text("'#475569'"))
+    is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=text("true"))
+    sort_order = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow, server_default=func.now())
+
+    __table_args__ = (
+        Index("uq_registration_positions_name_lower", func.lower(name), unique=True),
+        CheckConstraint("NULLIF(BTRIM(name), '') IS NOT NULL", name="ck_registration_position_name"),
+        CheckConstraint("color ~ '^#[0-9A-Fa-f]{6}$'", name="ck_registration_position_color"),
+    )

@@ -1,0 +1,118 @@
+"""Registration positions: single source of truth for the registration form and colour coding."""
+import re
+
+from flask import current_app, g
+from sqlalchemy import func
+
+from config import DEFAULT_POSITION_COLORS, POSITIONS
+from database.connection import db
+from database.models import RegistrationPosition, User
+
+HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
+FALLBACK_COLOR = "#475569"
+
+
+def ensure_default_positions():
+    """Seed the three built-in positions when the table is empty (fresh install)."""
+    if RegistrationPosition.query.count():
+        return
+    for order, name in enumerate(POSITIONS, start=1):
+        db.session.add(RegistrationPosition(name=name, color=DEFAULT_POSITION_COLORS.get(name, FALLBACK_COLOR), sort_order=order))
+    db.session.commit()
+
+
+def active_position_names():
+    """Every position is offered on the registration form; administrators only choose colours.
+    (registration_positions.is_active is retained in the table but no longer used.)"""
+    rows = (
+        RegistrationPosition.query
+        .order_by(RegistrationPosition.sort_order, func.lower(RegistrationPosition.name))
+        .all()
+    )
+    return [row.name for row in rows] or list(current_app.config["POSITIONS"])
+
+
+def color_map():
+    """{lowercase name: colour} for every position, active or not, cached for the request."""
+    if "position_colors" not in g:
+        g.position_colors = {
+            row.name.lower(): row.color
+            for row in RegistrationPosition.query.with_entities(RegistrationPosition.name, RegistrationPosition.color)
+        }
+    return g.position_colors
+
+
+def position_color(name):
+    return color_map().get((name or "").strip().lower(), FALLBACK_COLOR)
+
+
+def page_primary(user):
+    """The primary colour for a signed-in user's pages: their position's colour, or None to use the system theme.
+    Administrators and the Super Administrator are not registration positions and keep the system colour."""
+    if not getattr(user, "is_authenticated", False) or user.is_admin or user.is_super_admin:
+        return None
+    color = color_map().get((user.position or "").strip().lower())
+    return color if valid_color(color) else None
+
+
+def usage_counts():
+    """{lowercase name: number of accounts holding the position}."""
+    rows = (
+        db.session.query(func.lower(User.position), func.count(User.id))
+        .group_by(func.lower(User.position))
+        .all()
+    )
+    return {name: count for name, count in rows}
+
+
+def valid_color(value):
+    return bool(value and HEX_COLOR.match(value))
+
+
+# ------------------------------------------------------------------ colour rules
+def _rgb(value):
+    value = value.lstrip("#")
+    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def contrast_with_white(value):
+    """WCAG contrast ratio of a colour against white."""
+    def channel(c):
+        c = c / 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (channel(c) for c in _rgb(value))
+    luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return 1.05 / (luminance + 0.05)
+
+
+def colors_similar(first, second, threshold=60):
+    """True when two colours are too close to tell apart at a glance (Euclidean RGB distance)."""
+    a, b = _rgb(first), _rgb(second)
+    return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5 < threshold
+
+
+def color_problem(value, exclude_id=None):
+    """Return a user-presentable problem with a proposed colour, or None when it is acceptable."""
+    if not valid_color(value):
+        return "Choose a valid colour."
+    if contrast_with_white(value) < 3.0:
+        return "That colour is too light to read on a white background. Choose a darker colour."
+    query = RegistrationPosition.query
+    if exclude_id is not None:
+        query = query.filter(RegistrationPosition.position_id != exclude_id)
+    for other in query.all():
+        if colors_similar(value, other.color):
+            return f"Too similar to the colour of \"{other.name}\". Each position needs its own distinct colour."
+    return None
+
+
+SUGGESTED_COLORS = ("#0F766E", "#B45309", "#1D4ED8", "#7C3AED", "#BE123C", "#15803D", "#0E7490", "#A16207", "#9D174D", "#4338CA")
+
+
+def suggest_color():
+    existing = [row.color for row in RegistrationPosition.query.all()]
+    for candidate in SUGGESTED_COLORS:
+        if not any(colors_similar(candidate, other) for other in existing):
+            return candidate
+    return "#475569"

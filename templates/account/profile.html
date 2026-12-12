@@ -1,0 +1,194 @@
+{% extends profile_base %}
+{% import "macros.html" as m %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/account.css') }}">{% endblock %}
+{% block title %}My Profile{% endblock %}
+{% block page_heading %}My Profile{% endblock %}
+
+{% macro status(verified_at) -%}
+    {% if verified_at %}<span class="acct-badge acct-badge-ok">{{ m.icon('check', 12) }} Verified</span>{% else %}<span class="acct-badge">Not verified</span>{% endif %}
+{%- endmacro %}
+
+{% macro contact(channel, title, description, icon, value, verified_at, new_label, input_html) %}
+<section class="acct-card" id="{{ channel }}">
+    <header class="acct-card-head">
+        <div class="acct-card-title">
+            <h3>{{ title }}</h3>
+            <p>{{ description }}</p>
+        </div>
+        {{ status(verified_at) if value else '' }}
+    </header>
+
+    {% set wait = pending[channel] %}
+    <div class="acct-card-body">
+        <div class="acct-contact {{ 'has-toggle' if not wait }}">
+            <span class="acct-contact-icon">{{ m.icon(icon, 16) }}</span>
+            <span class="acct-contact-value">{% if value and channel == 'email' and '@' in value %}{{ value.split('@', 1)[0] }}<wbr>@{{ value.split('@', 1)[1] }}{% else %}{{ value or 'Not on file' }}{% endif %}</span>
+
+            {% if not wait %}
+            <details class="acct-change">
+                <summary class="acct-btn acct-btn-sm">
+                    <span class="when-closed">{{ m.icon('edit', 14) }} Change</span>
+                    <span class="when-open">Cancel</span>
+                </summary>
+                <form method="post" action="{{ url_for('account.request_change', channel=channel) }}" class="acct-change-form" novalidate>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="acct-grid">
+                        <div class="acct-field">
+                            <label for="{{ channel }}-new">{{ new_label }}</label>
+                            {{ input_html|safe }}
+                        </div>
+                        <div class="acct-field">
+                            <label for="{{ channel }}-password">Current password</label>
+                            <input id="{{ channel }}-password" name="current_password" type="password" autocomplete="current-password" required>
+                        </div>
+                    </div>
+                    <div class="acct-form-foot">
+                        <small class="acct-muted">We will send a code to the new {{ 'address' if channel == 'email' else 'number' }} to confirm it.</small>
+                        <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Sending...">Send code</button>
+                    </div>
+                </form>
+            </details>
+            {% endif %}
+        </div>
+
+        {% if wait %}
+        <div class="acct-verify">
+            <form method="post" action="{{ url_for('account.verify_change', channel=channel) }}" class="acct-verify-form" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="{{ channel }}-code">Enter the code sent to <strong>{{ wait.shown }}</strong></label>
+                <div class="acct-code-row">
+                    <input id="{{ channel }}-code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code"
+                           maxlength="{{ code_length }}" pattern="\d{{ '{' }}{{ code_length }}{{ '}' }}" placeholder="{{ '0' * code_length }}" required data-code-input>
+                    <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Verifying...">Verify</button>
+                </div>
+                <small class="acct-timer" data-expires="{{ wait.expires }}">Code expires in <span data-expires-text></span></small>
+            </form>
+            <div class="acct-inline-actions">
+                <form method="post" action="{{ url_for('account.resend_change', channel=channel) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="acct-btn acct-btn-sm" data-cooldown="{{ wait.cooldown }}">Resend code</button>
+                </form>
+                <form method="post" action="{{ url_for('account.cancel_change', channel=channel) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="acct-btn acct-btn-sm acct-btn-quiet">Cancel change</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endmacro %}
+
+{% block content %}
+<div class="acct-page">
+
+    <!-- Summary -->
+    <section class="acct-card acct-summary">
+        <span class="acct-avatar" aria-hidden="true">{{ (current_user.first_name or current_user.full_name or '?')[:1]|upper }}</span>
+        <div class="acct-summary-text">
+            <h2>{{ current_user.full_name }}</h2>
+            <p>
+                <span class="acct-role">{{ current_user.position }}</span>
+                <span class="acct-summary-email">{{ current_user.email }}</span>
+            </p>
+        </div>
+    </section>
+
+    <!-- Personal information -->
+    <section class="acct-card" id="personal">
+        <header class="acct-card-head">
+            <div class="acct-card-title">
+                <h3>Personal information</h3>
+                <p>Your name as it appears across the system.</p>
+            </div>
+        </header>
+        <form method="post" action="{{ url_for('account.update_name') }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="acct-card-body">
+                <div class="acct-grid acct-grid-4">
+                    {% for key, label, required in [('first_name','First name',true),('middle_name','Middle name',false),('last_name','Last name',true),('suffix','Suffix',false)] %}
+                    <div class="acct-field">
+                        <label for="{{ key }}">{{ label }}{% if not required %} <span class="acct-muted">(optional)</span>{% endif %}</label>
+                        <input id="{{ key }}" name="{{ key }}" type="text" value="{{ form[key] }}" maxlength="{{ 20 if key == 'suffix' else 100 }}"
+                               {{ 'required' if required }} aria-invalid="{{ 'true' if errors.get(key) else 'false' }}">
+                        {% if errors.get(key) %}<span class="acct-error">{{ errors[key] }}</span>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            <footer class="acct-card-foot">
+                <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Saving...">Save changes</button>
+            </footer>
+        </form>
+    </section>
+
+    <!-- Email and mobile -->
+    {% set email_input %}<input id="email-new" name="new_value" type="email" autocomplete="email" placeholder="name@example.com" required>{% endset %}
+    {{ contact('email', 'Email address', 'Used for sign-in, password recovery and notices.', 'mail', current_user.email, current_user.email_verified_at, 'New email address', email_input) }}
+
+    {% set phone_input %}<input id="phone-new" name="new_value" type="tel" autocomplete="tel" inputmode="tel" value="+63 " maxlength="17" data-phone-mask required>{% endset %}
+    {{ contact('phone', 'Mobile number', 'Used for SMS codes and reminders.', 'phone', phone_display, current_user.phone_verified_at, 'New mobile number', phone_input) }}
+
+    <!-- Password -->
+    <section class="acct-card" id="password">
+        <header class="acct-card-head">
+            <div class="acct-card-title">
+                <h3>Password</h3>
+                <p>Last changed {{ current_user.password_changed_at.astimezone().strftime('%b %d, %Y') if current_user.password_changed_at else 'never' }}.</p>
+            </div>
+        </header>
+        <form method="post" action="{{ url_for('account.change_password') }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="acct-card-body">
+                <div class="acct-grid acct-grid-3">
+                    <div class="acct-field acct-field-full">
+                        <label for="pw-current">Current password</label>
+                        <input id="pw-current" name="current_password" type="password" autocomplete="current-password" required>
+                    </div>
+                    <div class="acct-field">
+                        <label for="pw-new">New password</label>
+                        <input id="pw-new" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
+                    </div>
+                    <div class="acct-field">
+                        <label for="pw-confirm">Confirm new password</label>
+                        <input id="pw-confirm" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required>
+                    </div>
+                </div>
+            </div>
+            <footer class="acct-card-foot">
+                <small class="acct-muted">At least 8 characters, with letters and numbers.</small>
+                <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Updating...">Update password</button>
+            </footer>
+        </form>
+    </section>
+
+    <!-- History -->
+    <section class="acct-card" id="history">
+        <header class="acct-card-head">
+            <div class="acct-card-title">
+                <h3>Recent account changes</h3>
+                <p>Changes to your name, contact details and password.</p>
+            </div>
+        </header>
+        <div class="acct-card-body">
+            {% if history %}
+            <ul class="acct-history">
+                {% for item in history %}
+                <li>
+                    <span class="acct-history-action">{{ action_label(item.action) }}</span>
+                    <span class="acct-history-remarks">{{ item.remarks or '' }}</span>
+                    <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</time>
+                </li>
+                {% endfor %}
+            </ul>
+            {% else %}
+            <p class="acct-muted acct-empty">No changes recorded yet.</p>
+            {% endif %}
+        </div>
+    </section>
+
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/account.js') }}"></script>{% endblock %}

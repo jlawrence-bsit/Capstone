@@ -1,0 +1,24 @@
+/* Administrator: activity logs */
+
+.table-wrap .nowrap {
+  white-space: nowrap;
+}
+
+.table-wrap .details-cell {
+  min-width: 200px;
+  max-width: 340px;
+  color: #3d4f66;
+  overflow-wrap: anywhere;
+}
+
+.table-wrap td .muted {
+  font-size: 0.76rem;
+}
+
+.table-wrap .action-name {
+  white-space: nowrap;
+}
+
+.table-wrap td .pill-rejected {
+  margin-top: 4px;
+}

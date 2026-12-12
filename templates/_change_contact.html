@@ -1,0 +1,17 @@
+    <details class="change-contact">
+        <summary>{{ 'Wrong email address? Change it' if channel == 'email' else 'Wrong mobile number? Change it' }}</summary>
+        <form method="post" action="{{ change_endpoint }}" novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="field">
+                <label for="new_value">{{ 'New email address' if channel == 'email' else 'New mobile number' }}</label>
+                <div class="input-wrap">
+                    <span class="input-icon">{{ m.icon('mail' if channel == 'email' else 'user', 16) }}</span>
+                    <input id="new_value" name="new_value" type="{{ 'email' if channel == 'email' else 'tel' }}" required
+                           autocomplete="{{ 'email' if channel == 'email' else 'tel' }}"
+                           placeholder="{{ 'name@example.com' if channel == 'email' else '0917 123 4567' }}">
+                </div>
+                <p class="help-text">The new {{ 'address' if channel == 'email' else 'number' }} will need to be verified again.</p>
+            </div>
+            <button class="btn btn-primary" type="submit">Update and send a new code</button>
+        </form>
+    </details>

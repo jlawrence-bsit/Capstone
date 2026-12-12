@@ -1,0 +1,585 @@
+
+{% extends "admin/base.html" %}
+{% set nav = 'settings' %}
+{% set sub_nav = 'appearance' %}
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/appearance.css') }}">{% endblock %}
+{% block title %}Appearance &amp; Theme{% endblock %}
+
+{% block content %}
+<section class="appearance-page">
+
+  <header class="appearance-heading">
+    <a
+      class="appearance-back-button"
+      href="{{ url_for('admin.settings') }}"
+      aria-label="Back to Settings"
+      title="Back to Settings"
+    >
+      <span class="appearance-back-chevron" aria-hidden="true"></span>
+    </a>
+
+    <div class="appearance-heading-content">
+      <h2>Appearance &amp; Theme</h2>
+    </div>
+  </header>
+
+  <div class="appearance-layout">
+
+    <section class="appearance-panel theme-panel">
+
+      <form method="POST" action="{{ url_for('admin.appearance_settings') }}">
+        {% if csrf_token is defined %}
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% endif %}
+
+        <div class="theme-colors-section">
+
+          <div class="appearance-panel-heading">
+            <h3>Theme Colors</h3>
+          </div>
+
+          {% set theme_presets = [
+            ('Institutional', '#000034', '#8B0000'),
+            ('Royal Blue', '#1E3A8A', '#B45309'),
+            ('Forest', '#14532D', '#92400E'),
+            ('Slate', '#1E293B', '#0E7490'),
+            ('Plum', '#3B0764', '#BE123C'),
+            ('Teal', '#134E4A', '#9A3412')
+          ] %}
+
+          <div class="theme-presets" role="group" aria-label="Theme presets">
+            <span class="theme-presets-label">Presets</span>
+
+            {% for name, primary, accent in theme_presets %}
+              <button
+                type="button"
+                class="theme-preset"
+                data-theme-preset
+                data-primary="{{ primary }}"
+                data-accent="{{ accent }}"
+                aria-label="Apply the {{ name }} theme"
+              >
+                <span class="preset-swatch" style="--primary: {{ primary }}; --accent: {{ accent }}"></span>
+                {{ name }}
+              </button>
+            {% endfor %}
+          </div>
+
+          <div class="theme-fields">
+
+            <div class="theme-field">
+              <div class="theme-field-info">
+                <label for="primary_color">Primary Color</label>
+                <span>Used for the main interface and buttons.</span>
+              </div>
+
+              <div class="color-input-group">
+                <input
+                  type="color"
+                  id="primary_color_picker"
+                  value="{{ system_theme.primary_color|default('#000034') }}"
+                  aria-label="Choose primary color"
+                >
+
+                <input
+                  type="text"
+                  id="primary_color"
+                  name="primary_color"
+                  value="{{ system_theme.primary_color|default('#000034') }}"
+                  maxlength="7"
+                  pattern="^#[0-9A-Fa-f]{6}$"
+                  required
+                >
+              </div>
+            </div>
+
+            <div class="theme-field">
+              <div class="theme-field-info">
+                <label for="secondary_color">Accent Color</label>
+                <span>Used for highlights and selected elements.</span>
+              </div>
+
+              <div class="color-input-group">
+                <input
+                  type="color"
+                  id="secondary_color_picker"
+                  value="{{ system_theme.secondary_color|default('#8B0000') }}"
+                  aria-label="Choose accent color"
+                >
+
+                <input
+                  type="text"
+                  id="secondary_color"
+                  name="secondary_color"
+                  value="{{ system_theme.secondary_color|default('#8B0000') }}"
+                  maxlength="7"
+                  pattern="^#[0-9A-Fa-f]{6}$"
+                  required
+                >
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <div class="appearance-actions">
+          <button type="submit" class="appearance-save-button">
+            Save Changes
+          </button>
+        </div>
+      </form>
+
+      <form
+        method="POST"
+        action="{{ url_for('admin.reset_appearance_settings') }}"
+        class="appearance-reset-form"
+        data-confirm="Restore the default appearance settings? Your current colours and system name will be replaced." data-confirm-title="Restore default appearance?" data-confirm-label="Restore"
+      >
+        {% if csrf_token is defined %}
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% endif %}
+
+        <button type="submit" class="appearance-reset-button">
+          Restore Default Appearance
+        </button>
+      </form>
+
+    </section>
+
+    <section class="appearance-panel preview-panel">
+
+      <div class="appearance-panel-heading">
+        <h3>Live Preview</h3>
+      </div>
+
+      <div class="theme-preview appearance-live-preview" id="themePreview">
+
+        <aside class="appearance-preview-sidebar">
+
+          <div class="appearance-preview-brand">
+
+            <img
+              id="livePreviewLogo"
+              src="{{ url_for('static', filename=system_theme.logo_image_path or 'images/ccsfp_logo.png') }}"
+              alt="CCSFP Logo"
+              class="appearance-preview-logo-image"
+             
+            >
+
+            <div>
+              <strong>CCSFP</strong>
+              <span>Property Management</span>
+            </div>
+          </div>
+
+          <nav class="appearance-preview-nav">
+
+            <div class="appearance-preview-nav-item">
+              <span>▦</span>
+              <span>Dashboard</span>
+            </div>
+
+            <div class="appearance-preview-nav-item">
+              <span>♟</span>
+              <span>Users</span>
+            </div>
+
+            <div class="appearance-preview-nav-item">
+              <span>▤</span>
+              <span>Activity Log</span>
+            </div>
+
+            <div class="appearance-preview-nav-item active">
+              <span>⚙</span>
+              <span>Settings</span>
+            </div>
+
+          </nav>
+
+          <div class="appearance-preview-user">
+            <div class="appearance-preview-avatar">S</div>
+
+            <div>
+              <strong>Super Administrator</strong>
+              <span>Administrator</span>
+            </div>
+          </div>
+
+        </aside>
+
+        <div class="appearance-preview-workspace">
+
+          <header class="appearance-preview-topbar">
+            <strong>Settings</strong>
+
+            <div class="appearance-preview-profile">
+              <span class="appearance-preview-notification">♧</span>
+
+              <div class="appearance-preview-avatar">S</div>
+
+              <div>
+                <strong>Admin</strong>
+                <small>Administrator</small>
+              </div>
+            </div>
+          </header>
+
+          <main class="appearance-preview-content">
+
+            <div class="appearance-preview-back">
+              <span aria-hidden="true">&lt;</span>
+              <span>Back</span>
+            </div>
+
+            <div class="appearance-preview-heading">
+              <h4>Appearance &amp; Theme</h4>
+            </div>
+
+            <div class="appearance-preview-panels">
+
+              <section class="appearance-preview-card">
+
+                <div class="appearance-preview-card-heading">
+                  <strong>Theme Colors</strong>
+                  <span>Customize the system's primary and accent colors.</span>
+                </div>
+
+                <div class="appearance-preview-color-row">
+                  <div>
+                    <strong>Primary Color</strong>
+                  </div>
+
+                  <div class="appearance-preview-color-value">
+                    <span class="appearance-preview-color-swatch primary-swatch"></span>
+                    <span class="primary-preview-hex">
+                      {{ system_theme.primary_color|default('#000034') }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="appearance-preview-color-row">
+                  <div>
+                    <strong>Accent Color</strong>
+                  </div>
+
+                  <div class="appearance-preview-color-value">
+                    <span class="appearance-preview-color-swatch accent-swatch"></span>
+                    <span class="accent-preview-hex">
+                      {{ system_theme.secondary_color|default('#8B0000') }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="appearance-preview-actions">
+                  <span>Restore Default Appearance</span>
+                  <span class="appearance-preview-save">Save Changes</span>
+                </div>
+
+              </section>
+
+              <section class="appearance-preview-card">
+
+                <div class="appearance-preview-card-heading">
+                  <strong>System Logo</strong>
+                  <span>Customize the logo displayed throughout the system.</span>
+                </div>
+
+                <div class="appearance-logo-stage">
+                  <img
+                    id="previewLogoImage"
+                    src="{{ url_for('static', filename=system_theme.logo_image_path or 'images/ccsfp_logo.png') }}"
+                    alt="System logo preview"
+                    class="appearance-logo-stage-image"
+                  >
+                </div>
+
+                <div class="appearance-preview-upload">
+                  <span aria-hidden="true">↑</span>
+                  <strong>Choose a logo</strong>
+                  <small>JPG, PNG, or WebP · Maximum 5 MB</small>
+                </div>
+
+                <div class="appearance-preview-upload-button">
+                  Upload Logo
+                </div>
+
+              </section>
+
+              <section class="appearance-preview-card appearance-preview-background-card">
+
+                <div class="appearance-preview-card-heading">
+                  <strong>Login &amp; Registration Background</strong>
+                  <span>Choose the image displayed on the login and registration pages.</span>
+                </div>
+
+                <div class="appearance-preview-background-image">
+
+                  {% if system_theme.background_image_path %}
+                    <img
+                      id="previewBackgroundImage"
+                      src="{{ url_for('static', filename=system_theme.background_image_path) }}"
+                      alt="Current background preview"
+                    >
+                  {% else %}
+                    <img
+                      id="previewBackgroundImage"
+                      src="{{ url_for('static', filename='images/ccsfp_building.jpg') }}"
+                      alt="Default CCSFP background preview"
+                    >
+                  {% endif %}
+
+                  <div class="appearance-preview-background-overlay"></div>
+
+                  <div class="appearance-preview-background-label">
+                    <strong>CCSFP</strong>
+                    <span>Property Management System</span>
+                  </div>
+
+                </div>
+
+                <div class="appearance-preview-upload">
+                  <span aria-hidden="true">↑</span>
+                  <strong>Choose an image</strong>
+                  <small>JPG, PNG, or WebP · Maximum 5 MB</small>
+                </div>
+
+                <div class="appearance-preview-upload-button">
+                  Upload Background
+                </div>
+
+                <div class="appearance-preview-reset">
+                  Restore Default Background
+                </div>
+
+              </section>
+
+            </div>
+          </main>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- System Logo -->
+
+  <section class="appearance-panel logo-panel">
+
+    <div class="appearance-panel-heading">
+      <h3>System Logo</h3>
+    </div>
+
+    <div class="background-layout">
+
+      <div class="background-preview-wrap">
+
+        <div
+          class="logo-preview"
+          id="logoPreview"
+        >
+
+          <img
+            id="currentLogoImage"
+            src="{{ url_for('static', filename=system_theme.logo_image_path or 'images/ccsfp_logo.png') }}"
+            alt="Current CCSFP system logo"
+            class="logo-preview-image"
+          >
+
+        </div>
+
+        <p class="logo-preview-caption">
+          Current system logo
+        </p>
+
+      </div>
+
+      <div class="background-controls">
+
+        <form
+          method="POST"
+          action="{{ url_for('admin.upload_logo') }}"
+          enctype="multipart/form-data"
+          id="logoUploadForm"
+        >
+          {% if csrf_token is defined %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% endif %}
+
+          <label class="upload-area" for="logo_image">
+            <span class="upload-icon" aria-hidden="true">&#8593;</span>
+            <span class="upload-title">Choose a logo</span>
+            <span class="upload-subtitle">
+              JPG, PNG, or WebP · Maximum 5 MB
+            </span>
+          </label>
+
+          <input
+            type="file"
+            id="logo_image"
+            name="logo_image"
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+            hidden
+          >
+
+          <div class="selected-file" id="selectedLogoFile" hidden>
+            <span id="selectedLogoFileName"></span>
+
+            <button
+              type="button"
+              id="removeSelectedLogo"
+              class="remove-file"
+              aria-label="Remove selected logo"
+            >
+              Remove
+            </button>
+          </div>
+
+          <div class="background-actions">
+            <button
+              type="submit"
+              class="background-upload-button"
+              id="uploadLogoButton"
+              disabled
+            >
+              Upload Logo
+            </button>
+          </div>
+
+        </form>
+
+        <form
+          method="POST"
+          action="{{ url_for('admin.reset_logo') }}"
+          class="background-reset-form"
+          data-confirm="Restore the default CCSFP system logo? The uploaded logo will be removed." data-confirm-title="Restore default logo?" data-confirm-label="Restore"
+        >
+          {% if csrf_token is defined %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% endif %}
+
+          <button type="submit" class="appearance-reset-button">
+            Restore Default Logo
+          </button>
+        </form>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- Login and Registration Background -->
+
+  <section class="appearance-panel background-panel">
+
+    <div class="appearance-panel-heading">
+      <h3>Login &amp; Registration Background</h3>
+    </div>
+
+    <div class="background-layout">
+
+      <div class="background-preview-wrap">
+
+        <div class="background-preview" id="backgroundPreview">
+
+          {% if system_theme.background_image_path %}
+            <img
+              id="currentBackgroundImage"
+              src="{{ url_for('static', filename=system_theme.background_image_path) }}"
+              alt="Current login and registration background"
+            >
+          {% else %}
+            <img
+              id="currentBackgroundImage"
+              src="{{ url_for('static', filename='images/ccsfp_building.jpg') }}"
+              alt="Default CCSFP background"
+            >
+          {% endif %}
+
+          <div class="background-preview-overlay"></div>
+
+          <div class="background-preview-label">
+            <strong>CCSFP</strong>
+            <span>Property Management System</span>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="background-controls">
+
+        <form
+          method="POST"
+          action="{{ url_for('admin.upload_background') }}"
+          enctype="multipart/form-data"
+          id="backgroundUploadForm"
+        >
+          {% if csrf_token is defined %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% endif %}
+
+          <label class="upload-area" for="background_image">
+            <span class="upload-icon" aria-hidden="true">&#8593;</span>
+            <span class="upload-title">Choose an image</span>
+            <span class="upload-subtitle">
+              JPG, PNG, or WebP · Maximum 5 MB
+            </span>
+          </label>
+
+          <input
+            type="file"
+            id="background_image"
+            name="background_image"
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+            hidden
+          >
+
+          <div class="selected-file" id="selectedFile" hidden>
+            <span id="selectedFileName"></span>
+
+            <button
+              type="button"
+              id="removeSelectedFile"
+              class="remove-file"
+              aria-label="Remove selected image"
+            >
+              Remove
+            </button>
+          </div>
+
+          <div class="background-actions">
+            <button
+              type="submit"
+              class="background-upload-button"
+              id="uploadBackgroundButton"
+              disabled
+            >
+              Upload Background
+            </button>
+          </div>
+
+        </form>
+
+        <form
+          method="POST"
+          action="{{ url_for('admin.reset_background') }}"
+          class="background-reset-form"
+          data-confirm="Restore the default login and registration background? The uploaded image will be removed." data-confirm-title="Restore default background?" data-confirm-label="Restore"
+        >
+          {% if csrf_token is defined %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {% endif %}
+
+          <button type="submit" class="appearance-reset-button">
+            Restore Default Background
+          </button>
+        </form>
+
+      </div>
+    </div>
+  </section>
+
+</section>
+
+<script src="{{ url_for('static', filename='admin/appearance.js') }}"
+  data-saved-background="{{ url_for('static', filename=system_theme.background_image_path or 'images/ccsfp_building.jpg') }}"
+  data-saved-logo="{{ url_for('static', filename=system_theme.logo_image_path or 'images/ccsfp_logo.png') }}"></script>
+{% endblock %}
