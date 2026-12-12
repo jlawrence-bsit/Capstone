@@ -21,6 +21,12 @@
   margin-bottom: 16px;
 }
 
+/* A panel with a filter bar must not clip the calendar or dropdown menus that open below it
+   (the table keeps its own horizontal scroll in .table-wrap). */
+.schedule-panel:has(.filter-toolbar) {
+  overflow: visible;
+}
+
 
 
 .schedule-table th,
