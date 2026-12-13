@@ -16,23 +16,6 @@
   overflow: hidden;
 }
 
-.reg-panel-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 14px 20px;
-  border-bottom: 1px solid #e8edf3;
-  background: #fbfcfe;
-}
-
-.reg-panel-head h2 {
-  margin: 0;
-  color: color-mix(in srgb, var(--theme-primary, #000034) 75%, #18385f);
-  font-size: .95rem;
-  font-weight: 700;
-}
-
 .reg-count {
   min-width: 24px;
   padding: 2px 8px;

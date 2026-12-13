@@ -51,14 +51,6 @@
   }
 }
 
-.settings-intro h2 {
-  margin: 0;
-  color: var(--ink);
-  font-size: 1.65rem;
-  font-weight: 800;
-  letter-spacing: -.035em;
-}
-
 .settings-section-heading {
   margin-bottom: 15px;
 }
@@ -82,10 +74,6 @@
 @media (max-width: 700px) {
   .settings-intro {
     margin-bottom: 25px;
-  }
-
-  .settings-intro h2 {
-    font-size: 1.4rem;
   }
 
   .settings-section {
@@ -123,16 +111,6 @@
   font-size: 1.55rem;
   font-weight: 750;
   letter-spacing: -.035em;
-}
-
-.appearance-panel-heading h3 {
-  margin: 0;
-  color: var(--ink);
-}
-
-.appearance-panel-heading p {
-  color: var(--muted);
-  font-size: .76rem;
 }
 
 .background-reset-form .appearance-reset-button {
@@ -197,10 +175,6 @@
 }
 
 @media (max-width: 600px) {
-  .terms-admin-page .settings-intro h2 {
-    font-size: 1.4rem;
-  }
-
   .terms-editor-actions .btn,
   .terms-admin-page .terms-editor-panel > form + form .btn {
     width: 100%;
@@ -259,12 +233,6 @@
   justify-content: space-between;
   gap: 18px;
   margin-bottom: 20px;
-}
-
-.appearance-panel-heading h3 {
-  font-size: .96rem;
-  font-weight: 700;
-  letter-spacing: -.015em;
 }
 
 .appearance-panel-heading p {

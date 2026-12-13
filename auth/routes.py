@@ -327,7 +327,7 @@ def login():
                         )
 
                 else:
-                    start_session(user, remember=request.form.get("remember") == "1")
+                    start_session(user)
                     return redirect(home_for(user))
 
             except SQLAlchemyError:

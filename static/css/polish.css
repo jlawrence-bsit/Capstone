@@ -59,23 +59,6 @@ html { scroll-behavior: smooth; }
   min-width: 0;
 }
 
-.page-head-text h2 {
-  margin: 0;
-  color: var(--ink, #172033);
-  font-size: 1.45rem;
-  font-weight: 750;
-  line-height: 1.2;
-  letter-spacing: -.03em;
-  overflow-wrap: anywhere;
-}
-
-.page-head-text p {
-  margin: 4px 0 0;
-  color: #6b778c;
-  font-size: .84rem;
-  line-height: 1.45;
-}
-
 .page-head-actions {
   margin-left: auto;
   display: flex;
@@ -85,7 +68,6 @@ html { scroll-behavior: smooth; }
 
 @media (max-width: 640px) {
   .page-head { gap: 12px; flex-wrap: wrap; }
-  .page-head-text h2 { font-size: 1.25rem; }
   .page-head-actions { width: 100%; margin-left: 0; }
   .page-head-actions > * { flex: 1 1 auto; text-align: center; }
   .appearance-back-button { width: 42px; height: 42px; min-width: 42px; }

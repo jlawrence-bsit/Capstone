@@ -17,30 +17,6 @@
   border-radius: 10px;
 }
 
-.panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 18px 20px;
-  border-bottom: 1px solid #edf0f4;
-}
-
-.panel-heading h3 {
-  margin: 0;
-  color: #172033;
-  font-size: 14px;
-  font-weight: 750;
-}
-
-.panel-heading p {
-  margin: 5px 0 0;
-  color: #8993a4;
-  font-size: 11px;
-  line-height: 1.5;
-}
-
 .header-actions {
   display: flex;
   align-items: center;

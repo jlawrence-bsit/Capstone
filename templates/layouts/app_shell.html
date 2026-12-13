@@ -21,6 +21,8 @@
     {% block role_css %}{% endblock %}
     {% block page_css %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/polish.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/headers.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tables.css') }}">
 </head>
 
 <body class="admin-body" data-theme-endpoint="{{ url_for('system_theme_api') }}">
@@ -117,7 +119,7 @@
                 </div>
                 {% endblock %}
 
-                <div class="topbar-divider"></div>
+                {% block topbar_divider %}<div class="topbar-divider"></div>{% endblock %}
 
                 {% set profile_href = url_for('account.profile') if not current_user.is_super_admin else None %}
                 <{{ 'a' if profile_href else 'div' }} class="topbar-account{{ ' is-link' if profile_href }}"

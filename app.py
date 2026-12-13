@@ -735,10 +735,6 @@ def create_app(config_class=Config) -> Flask:
 
         return user
 
-    # "Remember me": when there is no session, sign the user back in from the remember-me cookie.
-    from auth.authentication import load_remembered_user
-    login_manager.request_loader(load_remembered_user)
-
     @app.context_processor
     def inject_system_theme():
         """Expose saved appearance settings to every rendered template."""

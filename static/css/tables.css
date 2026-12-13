@@ -1,0 +1,26 @@
+/* ==========================================================================
+   Global table alignment standard
+   --------------------------------------------------------------------------
+   Every data table in the system, for every role, centres its column headings and centres each value directly
+   underneath its heading. This file is loaded last by the shared page layout (templates/layouts/app_shell.html),
+   after every page stylesheet, so one rule set covers all panels; pages do not set table alignment themselves.
+   Searching, filtering, sorting and paging re-render rows with the same markup, so they keep the same alignment.
+   ========================================================================== */
+
+table th,
+table td {
+  text-align: center !important;
+}
+
+/* Cell content that is laid out as a block or flex box (button groups, inline edit forms, clamped text boxes)
+   is centred as a whole, so it sits under the heading like plain text does. justify-content only affects
+   flex and grid boxes and margin-inline only affects block boxes, so these rules change nothing else. */
+table :is(th, td) > :is(div, form, ul, ol, nav, p, section) {
+  margin-inline: auto;
+  justify-content: center;
+}
+
+table :is(th, td) [class*="actions"],
+table :is(th, td) .row-form {
+  justify-content: center;
+}
