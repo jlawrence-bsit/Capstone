@@ -1482,3 +1482,24 @@ body.auth-body .flash {
 .auth-hero {
   background-image: var(--auth-hero-image);
 }
+
+/* Sign-in: "Remember me" checkbox under the password field */
+.remember-row {
+  margin: -4px 0 18px;
+}
+
+.remember-row .terms-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: .82rem;
+  font-weight: 500;
+  user-select: none;
+}
+
+.remember-row .terms-checkbox-label input[type="checkbox"] {
+  margin: 0;
+}
+
+body.auth-body .remember-row input[type="checkbox"] {
+  accent-color: var(--auth-primary);
+}

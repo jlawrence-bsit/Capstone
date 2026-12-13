@@ -5,8 +5,9 @@ from datetime import timedelta
 from functools import wraps
 from pathlib import Path
 from email_validator import EmailNotValidError, validate_email
-from flask import abort, current_app, redirect, session, url_for
+from flask import abort, after_this_request, current_app, redirect, request, session, url_for
 from flask_login import current_user, login_user
+from itsdangerous import BadData, URLSafeTimedSerializer
 from werkzeug.utils import secure_filename
 from config import ALLOWED_CERT_EXTENSIONS, MAX_UPLOAD_BYTES, STATUS_APPROVED
 from database.connection import db
@@ -228,11 +229,14 @@ def mask_email(email):
     return f"{local[:2]}{'•' * max(len(local) - 2, 3)}@{domain}"
 
 
-def start_session(user, method="password"):
+def start_session(user, method="password", remember=False):
     session.clear()
     login_user(user, remember=False)
     session.permanent = True
     session["signed_in_at"] = utcnow().timestamp()
+
+    if remember:
+        _set_remember_cookie(user, session["signed_in_at"])
 
     from services.audit import record_event
 
@@ -241,8 +245,113 @@ def start_session(user, method="password"):
         category="SECURITY",
         actor_id=user.id,
         target_id=user.id,
-        remarks=f"{'Google' if method == 'google' else 'Password'} sign-in",
+        remarks=f"{'Google' if method == 'google' else 'Password'} sign-in"
+                + (" (remember me)" if remember else ""),
     )
+
+
+# ------------------------------------------------------------------ remember me
+# "Remember me" keeps a signed cookie for REMEMBER_DAYS. When the normal session has ended, the
+# cookie signs the user back in, but only if the account is still approved, its status and its
+# password have not changed since the original sign-in, and the browser is the same one.
+# Flask-Login's own remember cookie is not used because it would skip those checks.
+REMEMBER_COOKIE = "ccsfp_remember"
+REMEMBER_DAYS = 30
+
+
+def _remember_serializer():
+    return URLSafeTimedSerializer(current_app.secret_key, salt="ccsfp-remember-me")
+
+
+def _browser_fingerprint():
+    agent = request.headers.get("User-Agent", "")
+    return hashlib.sha256(agent.encode("utf-8")).hexdigest()[:24]
+
+
+def _set_remember_cookie(user, signed_in_at):
+    token = _remember_serializer().dumps(
+        {"uid": user.id, "at": signed_in_at, "ua": _browser_fingerprint()}
+    )
+
+    @after_this_request
+    def _store(response):
+        response.set_cookie(
+            REMEMBER_COOKIE,
+            token,
+            max_age=REMEMBER_DAYS * 24 * 3600,
+            httponly=True,
+            samesite="Lax",
+            secure=current_app.config.get("SESSION_COOKIE_SECURE", False),
+            path="/",
+        )
+        return response
+
+
+def clear_remember_cookie():
+    """Delete the remember-me cookie in the response to this request (sign-out, refused token)."""
+    if not request.cookies.get(REMEMBER_COOKIE):
+        return
+
+    @after_this_request
+    def _delete(response):
+        response.delete_cookie(REMEMBER_COOKIE, path="/")
+        return response
+
+
+def _changed_after(moment, signed_in_at):
+    if not moment:
+        return False
+    if moment.tzinfo is None:
+        from datetime import timezone
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.timestamp() > signed_in_at + 1
+
+
+def load_remembered_user(_request):
+    """Flask-Login request_loader: restore a session from a valid remember-me cookie."""
+    token = request.cookies.get(REMEMBER_COOKIE)
+
+    if not token:
+        return None
+
+    try:
+        data = _remember_serializer().loads(token, max_age=REMEMBER_DAYS * 24 * 3600)
+        user_id, signed_in_at = int(data["uid"]), float(data["at"])
+        same_browser = hmac.compare_digest(str(data.get("ua", "")), _browser_fingerprint())
+    except (BadData, KeyError, TypeError, ValueError):
+        clear_remember_cookie()
+        return None
+
+    user = db.session.get(User, user_id) if same_browser else None
+    record = user.account_status_record if user else None
+
+    if (
+        not user
+        or not user.is_approved
+        or (record and _changed_after(record.updated_at, signed_in_at))
+        or _changed_after(user.password_changed_at, signed_in_at)
+    ):
+        clear_remember_cookie()
+        return None
+
+    # Rebuild the normal session, keeping the original sign-in time so load_user's status check
+    # and the 30-day limit both still count from the moment the user actually signed in.
+    session.clear()
+    login_user(user, remember=False)
+    session.permanent = True
+    session["signed_in_at"] = signed_in_at
+
+    from services.audit import record_event
+
+    record_event(
+        "LOGIN_SUCCESS",
+        category="SECURITY",
+        actor_id=user.id,
+        target_id=user.id,
+        remarks="Restored from remember me",
+    )
+
+    return user
 
 
 def home_for(user):

@@ -30,7 +30,7 @@ from database.models import (
 from extensions import limiter, oauth
 from services import email_service, sms_service
 from .authentication import (
-    approved_user_required, clear_otp, delete_certificate_file,
+    approved_user_required, clear_otp, clear_remember_cookie, delete_certificate_file,
     generate_otp, home_for, mask_email, normalize_email, normalize_name,
     normalize_phone, save_certificate, set_otp, start_session,
     validate_certificate, validate_password, verify_otp
@@ -327,7 +327,7 @@ def login():
                         )
 
                 else:
-                    start_session(user)
+                    start_session(user, remember=request.form.get("remember") == "1")
                     return redirect(home_for(user))
 
             except SQLAlchemyError:
@@ -365,6 +365,7 @@ def logout():
     record_event("LOGOUT", category="SECURITY", actor_id=current_user.id, target_id=current_user.id)
     logout_user()
     session.clear()
+    clear_remember_cookie()
 
     flash("You have been securely logged out of your account.", "success")
 
