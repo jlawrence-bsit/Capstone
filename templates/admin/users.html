@@ -4,7 +4,7 @@
 {% set nav = 'users' %}
 
 {% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/users.css') }}">{% endblock %}
-{% block title %}Users{% endblock %}
+{% block title %}User Management{% endblock %}
 
 {# Sortable column header: clicking toggles between the ascending and descending sort. #}
 {% macro sort_th(label, asc, desc) -%}
@@ -23,7 +23,7 @@
 
     <div class="page-header">
         <div>
-            <h2>Users</h2>
+            <h2>User Management</h2>
             <p>
                 {{ counts.total }} {{ 'account' if counts.total == 1 else 'accounts' }} in total.
                 

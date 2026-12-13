@@ -87,17 +87,20 @@
             <tbody>
                 {% for entry, actor, target in pagination.items %}
                     <tr>
-                        <td class="nowrap">{{ entry.created_at.astimezone().strftime('%b %d, %Y') }}<br><span class="muted">{{ entry.created_at.astimezone().strftime('%I:%M:%S %p') }}</span></td>
+                        <td class="nowrap">{{ entry.created_at|log_date }}<br><span class="muted">{{ entry.created_at|log_time }}</span></td>
                         <td>
                             <strong class="action-name">{{ action_label(entry.action) }}</strong>
                             {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}
                         </td>
                         <td>
                             {% if actor %}{{ actor.full_name }}<br><span class="muted">{{ actor.email }}</span>
+                                <br>{{ m.user_badge(actor) }}
+                            {% elif target %}{{ target.full_name }}<br><span class="muted">{{ target.email }}</span>
+                                <br>{{ m.user_badge(target) }}
                             {% else %}<span class="muted">Not signed in</span>{% endif %}
                         </td>
                         <td class="nowrap"><span class="muted">{{ entry.ip_address or '' }}</span></td>
-                        <td class="details-cell">{{ entry.remarks or '' }}</td>
+                        <td class="details-cell">{{ activity_details(entry, target) }}</td>
                     </tr>
                 {% else %}
                     <tr><td colspan="5" class="empty">{% if has_filters %}No security events match these filters. <a href="{{ url_for('superadmin.security') }}">Clear filters</a>.{% else %}No security events have been recorded yet.{% endif %}</td></tr>

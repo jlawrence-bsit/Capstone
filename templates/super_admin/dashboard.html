@@ -31,10 +31,10 @@
                                 <strong>{{ action_label(entry.action) }}</strong>
                                 <span class="activity-remarks">
                                     {{ actor.full_name if actor else 'System' }}{% if target and (not actor or target.id != actor.id) %} &rarr; {{ target.full_name }}{% endif %}
-                                    {% if entry.remarks %}&middot; {{ entry.remarks }}{% endif %}
+                                    &middot; {{ activity_details(entry, target) }}
                                 </span>
                             </div>
-                            <time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at.astimezone().strftime('%b %d, %I:%M %p') }}</time>
+                            <time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at|log_datetime }}</time>
                         </li>
                     {% endfor %}
                 </ul>

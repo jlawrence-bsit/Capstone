@@ -195,7 +195,7 @@ def reminder_message(title, event_id, deadline, offset):
     if len(title) > 45:
         title = title[:42].rstrip() + "..."
     when = f"{deadline.strftime('%b')} {deadline.day}, {deadline.year}"
-    head = f'CCSFP Reminder: Collect and submit the proposal for "{title}" (Event ID {event_id}).'
+    head = f'CCSFP Reminder: Obtain and submit the proposal for "{title}" (Event ID {event_id}).'
 
     if offset < 0:
         days = abs(offset)
@@ -203,6 +203,35 @@ def reminder_message(title, event_id, deadline, offset):
     if offset == 0:
         return f"{head} It is due today, {when}. Submit it today."
     return f"{head} It was due {when} - {offset} day{'s' if offset != 1 else ''} overdue. Submit it now."
+
+
+def in_app_reminder_text(title, event_code, deadline, offset):
+    """(title, message) for the reminder in the officer's notification panel. Written for the screen, so it is
+    fuller than the SMS: the event, its ID, the full deadline date and what to do."""
+    name = " ".join((title or "").split()) or "this event"
+    event = f"{name} (Event ID {event_code})" if event_code else name
+    when = f"{deadline.strftime('%A, %B')} {deadline.day}, {deadline.year}"
+    days = abs(offset)
+    plural = "s" if days != 1 else ""
+
+    if offset < -1:
+        heading = f"Proposal due in {days} days: {name}"
+        message = (f"The proposal for {event} is due on {when}, {days} days from now. "
+                   "Obtain it from the event head and submit it before the deadline.")
+    elif offset == -1:
+        heading = f"Proposal due tomorrow: {name}"
+        message = (f"The proposal for {event} is due tomorrow, {when}. "
+                   "Obtain it from the event head and submit it before the deadline.")
+    elif offset == 0:
+        heading = f"Proposal due today: {name}"
+        message = (f"The proposal for {event} is due today, {when}. "
+                   "Obtain it from the event head and submit it before the end of the day.")
+    else:
+        heading = f"Proposal overdue: {name}"
+        message = (f"The proposal for {event} was due on {when} and is now {days} day{plural} overdue. "
+                   "Obtain it from the event head and submit it as soon as possible.")
+
+    return heading[:200], message
 
 
 def deadline_state(deadline, today, submitted):

@@ -13,6 +13,7 @@
     <div class="page-header">
         <div>
             <h2>Activity logs</h2>
+            <p class="muted">Operational activity of every user across the system. Sign-ins, sign-outs and other security events are in <a href="{{ url_for('superadmin.security') }}">Security Monitoring</a>.</p>
         </div>
 
         <div class="page-actions">
@@ -66,7 +67,7 @@
             <tbody>
                 {% for entry, actor, target in pagination.items %}
                     <tr>
-                        <td class="nowrap">{{ entry.created_at.astimezone().strftime('%b %d, %Y') }}<br><span class="muted">{{ entry.created_at.astimezone().strftime('%I:%M:%S %p') }}</span></td>
+                        <td class="nowrap">{{ entry.created_at|log_date }}<br><span class="muted">{{ entry.created_at|log_time }}</span></td>
                         <td>
                             <span class="pill {{ {'ADMIN': 'pill-navy', 'SECURITY': 'pill-pending', 'SYSTEM': 'pill-green', 'USER': 'pill-info'}.get(entry.category, 'pill-navy') }}">
                                 {{ categories.get(entry.category, entry.category) }}
@@ -80,7 +81,7 @@
                             {% if actor %}
                                 {{ actor.full_name }}<br>
                                 <span class="muted">{{ actor.email }}</span>
-                                <br>{% if actor.is_super_admin %}<span class="pill pill-navy">Super Administrator</span>{% elif actor.account_role == 'ADMINISTRATOR' %}<span class="pill pill-navy">Administrator</span>{% else %}{{ m.position_badge(actor.position) }}{% endif %}
+                                <br>{{ m.user_badge(actor) }}
                             {% else %}
                                 <span class="muted">Unknown / not signed in</span>
                             {% endif %}
@@ -89,11 +90,12 @@
                             {% if target %}
                                 {% if target.is_super_admin %}{{ target.full_name }}{% else %}<a href="{{ url_for('superadmin.registration_details', user_id=target.id) }}">{{ target.full_name }}</a>{% endif %}<br>
                                 <span class="muted">{{ target.email }}</span>
+                                <br>{{ m.user_badge(target) }}
                             {% else %}
                                 <span class="muted">&mdash;</span>
                             {% endif %}
                         </td>
-                        <td class="details-cell">{{ entry.remarks or '' }}</td>
+                        <td class="details-cell">{{ activity_details(entry, target) }}</td>
                         <td class="nowrap"><span class="muted">{{ entry.ip_address or '' }}</span></td>
                     </tr>
                 {% else %}

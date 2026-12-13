@@ -123,6 +123,11 @@ class Config:
     SMS_OTP_RESEND_COOLDOWN = int(os.getenv("SMS_OTP_RESEND_COOLDOWN", "60"))
     SMS_OTP_MAX_ATTEMPTS = int(os.getenv("SMS_OTP_MAX_ATTEMPTS", "5"))
 
+    # Event proposal reminders (services/event_reminders.py). The web process sends due SMS reminders and
+    # creates the on-screen ones on its own every REMINDER_SCHEDULER_INTERVAL_SECONDS, so no cron job is needed.
+    REMINDER_SCHEDULER_ENABLED = os.getenv("REMINDER_SCHEDULER_ENABLED", "True").strip().lower() in ("1", "true", "yes", "on")
+    REMINDER_SCHEDULER_INTERVAL_SECONDS = int(os.getenv("REMINDER_SCHEDULER_INTERVAL_SECONDS", "300"))
+
     # Bootstrap credentials for the Super Administrator (developer account). Values come from the
     # environment only and are never stored in plain text or logged.
     SUPER_ADMIN_USERNAME = (os.getenv("SUPER_ADMIN_USERNAME") or "").strip()

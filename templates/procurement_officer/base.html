@@ -90,25 +90,51 @@
 
 {% block role_dialogs %}
 <dialog
-    class="logout-dialog reminder-dialog"
+    class="reminder-dialog"
     id="reminder-dialog"
+    data-urgency="upcoming"
     aria-labelledby="reminder-title"
     aria-describedby="reminder-message"
     role="alertdialog"
+    tabindex="-1"
     data-due-url="{{ url_for('procurement.due_reminders') }}"
     data-ack-url="{{ url_for('procurement.acknowledge_reminder', notification_id=0) }}"
     data-csrf="{{ csrf_token() }}"
 >
-    <div class="logout-dialog-content">
-        <div class="logout-dialog-icon reminder-icon">{{ m.icon('bell', 22) }}</div>
-        <span class="reminder-tag" id="reminder-count" hidden></span>
-        <h3 id="reminder-title">Proposal reminder</h3>
-        <p id="reminder-message"></p>
-        <div class="logout-dialog-actions">
-            <button type="button" class="logout-cancel" id="reminder-dismiss">Got it</button>
-            <a class="logout-confirm reminder-open" id="reminder-open" href="#">Open event</a>
+    <header class="rpop-head">
+        <span class="rpop-badge" aria-hidden="true">{{ m.icon('bell', 18) }}</span>
+        <div class="rpop-heading">
+            <span class="rpop-eyebrow">Proposal submission reminder</span>
+            <h3 id="reminder-title">Proposal reminder</h3>
         </div>
-    </div>
+        <span class="rpop-count" id="reminder-count" hidden></span>
+    </header>
+    <p class="rpop-body" id="reminder-message"></p>
+    <dl class="rpop-details">
+        <div class="rpop-row">
+            <dt>Event</dt>
+            <dd id="reminder-event"></dd>
+        </div>
+        <div class="rpop-row">
+            <dt>Event ID</dt>
+            <dd id="reminder-code"></dd>
+        </div>
+        <div class="rpop-row">
+            <dt>Event period</dt>
+            <dd id="reminder-period"></dd>
+        </div>
+        <div class="rpop-row">
+            <dt>Deadline</dt>
+            <dd>
+                <span id="reminder-deadline"></span>
+                <span class="rpop-status" id="reminder-status"></span>
+            </dd>
+        </div>
+    </dl>
+    <footer class="rpop-actions">
+        <button type="button" class="rpop-dismiss" id="reminder-dismiss">Dismiss</button>
+        <a class="rpop-open" id="reminder-open" href="#">View event</a>
+    </footer>
 </dialog>
 {% endblock %}
 

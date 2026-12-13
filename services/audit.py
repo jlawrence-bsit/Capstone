@@ -15,7 +15,21 @@ CATEGORY_LABELS = {
 # Events that should surface as security alerts on the Dashboard.
 SECURITY_ALERT_ACTIONS = ("LOGIN_FAILED", "LOGIN_BLOCKED", "ACCESS_DENIED")
 
+# Sign-in and access events. They are monitored centrally on the Administrator and Super Administrator Activity
+# Logs, and kept out of an officer's own Activity Logs, which list only the work the officer did.
+SIGN_IN_ACTIONS = ("LOGIN_SUCCESS", "LOGIN_FAILED", "LOGIN_BLOCKED", "LOGOUT", "ACCESS_DENIED")
+
+ADMIN_ROLES = ("ADMINISTRATOR", "SUPER_ADMINISTRATOR")
+
+# Activity names: the record, then what was done to it, in the past tense ("Event created", "Proposal archived").
 ACTION_LABELS = {
+    # Sign-in and access
+    "LOGIN_SUCCESS": "Signed in",
+    "LOGIN_FAILED": "Sign-in failed",
+    "LOGIN_BLOCKED": "Sign-in blocked",
+    "LOGOUT": "Signed out",
+    "ACCESS_DENIED": "Access denied",
+    # Accounts and registration
     "ACCOUNT_APPROVED": "Account approved",
     "ACCOUNT_REJECTED": "Registration rejected",
     "ACCOUNT_SUSPENDED": "Account suspended",
@@ -23,68 +37,78 @@ ACTION_LABELS = {
     "ACCOUNT_REACTIVATED": "Account reactivated",
     "CERTIFICATE_VERIFIED": "Certificate verified",
     "CERTIFICATE_REJECTED": "Certificate rejected",
-    "LOGIN_SUCCESS": "Signed in",
-    "LOGIN_FAILED": "Failed sign-in",
-    "LOGIN_BLOCKED": "Sign-in blocked",
-    "LOGOUT": "Signed out",
-    "ACCESS_DENIED": "Access denied",
+    "REGISTRATION_SUBMITTED": "Registration submitted",
+    "EMAIL_VERIFIED": "Email address verified",
+    "MOBILE_VERIFIED": "Mobile number verified",
+    "REGISTRATION_CONTACT_CHANGED": "Registration contact updated",
+    # Profile and password
     "PASSWORD_CHANGED": "Password changed",
     "PASSWORD_RESET_COMPLETED": "Password reset",
-    "REGISTRATION_SUBMITTED": "Registration submitted",
-    "EMAIL_VERIFIED": "Email verified",
-    "MOBILE_VERIFIED": "Mobile number verified",
-    "REGISTRATION_CONTACT_CHANGED": "Contact detail changed",
     "PROFILE_UPDATED": "Profile updated",
-    "PROFILE_EMAIL_CODE_SENT": "Email change code sent",
-    "PROFILE_EMAIL_CHANGED": "Email address changed",
-    "PROFILE_PHONE_CODE_SENT": "Mobile number change code sent",
-    "PROFILE_PHONE_CHANGED": "Mobile number changed",
-    "PROFILE_CHANGE_FAILED": "Profile change failed",
+    "PROFILE_EMAIL_CODE_SENT": "Email verification code sent",
+    "PROFILE_EMAIL_CHANGED": "Email address updated",
+    "PROFILE_PHONE_CODE_SENT": "Mobile verification code sent",
+    "PROFILE_PHONE_CHANGED": "Mobile number updated",
+    "PROFILE_CHANGE_FAILED": "Profile update failed",
+    "ACCOUNT_CANCEL_CHANGE": "Contact change cancelled",
+    # System settings
     "SYSTEM_NAME_UPDATED": "System name updated",
     "SYSTEM_THEME_UPDATED": "Theme updated",
     "SYSTEM_THEME_RESET": "Theme reset",
     "SYSTEM_LOGO_UPDATED": "Logo updated",
     "SYSTEM_LOGO_RESET": "Logo reset",
-    "LOGIN_BACKGROUND_UPDATED": "Login background updated",
-    "LOGIN_BACKGROUND_RESET": "Login background reset",
-    "POSITION_CREATED": "Position added",
+    "LOGIN_BACKGROUND_UPDATED": "Sign-in background updated",
+    "LOGIN_BACKGROUND_RESET": "Sign-in background reset",
+    "POSITION_CREATED": "Position created",
     "POSITION_UPDATED": "Position updated",
     "POSITION_DEACTIVATED": "Position deactivated",
     "POSITION_ACTIVATED": "Position activated",
     "POSITION_DELETED": "Position deleted",
-    "TERMS_DRAFT_SAVED": "Terms draft saved",
-    "TERMS_VERSION_PUBLISHED": "Terms version published",
-    "TERMS_VERSION_RESTORED": "Terms version restored",
+    "OFFICE_CREATED": "Office created",
+    "OFFICE_RENAMED": "Office renamed",
+    "OFFICE_ACTIVATED": "Office activated",
+    "OFFICE_DEACTIVATED": "Office deactivated",
+    "TERMS_DRAFT_SAVED": "Terms and Conditions draft saved",
+    "TERMS_VERSION_PUBLISHED": "Terms and Conditions published",
+    "TERMS_VERSION_RESTORED": "Terms and Conditions version restored",
+    # Maintenance and reports
     "BACKUP_CREATED": "Backup created",
     "BACKUP_DOWNLOADED": "Backup downloaded",
     "BACKUP_DELETED": "Backup deleted",
     "BACKUP_RESTORED": "Database restored",
-    "BACKUP_FAILED": "Backup or restore failed",
+    "BACKUP_FAILED": "Backup operation failed",
     "REPORT_EXPORTED": "Report exported",
+    "SUPERADMIN_MARK_ALERTS_READ": "Security alerts marked as read",
+    # Procurement: events
     "PROCUREMENT_EVENT_CREATED": "Event created",
     "PROCUREMENT_EVENT_UPDATED": "Event updated",
     "PROCUREMENT_EVENT_SUBMITTED": "Event proposal submitted",
     "PROCUREMENT_EVENT_DOCUMENTS_ADDED": "Event documents uploaded",
-    "PROCUREMENT_EVENT_DOCUMENT_REMOVED": "Event document removed",
-    "PROCUREMENT_PROPOSAL_REVIEWED": "Proposal reviewed",
-    "PROCUREMENT_PROPOSAL_CREATED": "Proposal created from submitted event",
-    "PROCUREMENT_PROPOSAL_OFFICE_UPDATED": "Proposal office updated",
-    "PROCUREMENT_DELIVERY_ITEM_CREATED": "Delivery item added",
-    "PROCUREMENT_DELIVERY_ITEM_UPDATED": "Delivery item updated",
-    "PROCUREMENT_DELIVERY_ITEM_REMOVED": "Delivery item removed",
-    "OFFICE_CREATED": "Office added",
-    "PROCUREMENT_EVENT_ARCHIVED": "Event moved to Archive",
-    "PROCUREMENT_EVENT_RESTORED": "Event restored from Archive",
+    "PROCUREMENT_EVENT_DOCUMENT_REMOVED": "Event document deleted",
+    "PROCUREMENT_EVENT_ARCHIVED": "Event archived",
+    "PROCUREMENT_EVENT_RESTORED": "Event restored",
     "PROCUREMENT_EVENT_PURGED": "Event permanently deleted",
-    "PROCUREMENT_PROPOSAL_ARCHIVED": "Proposal moved to Archive",
-    "PROCUREMENT_PROPOSAL_RESTORED": "Proposal restored from Archive",
+    "PROCUREMENT_EVENT_MANAGEMENT": "Event updated",
+    # Procurement: proposals
+    "PROCUREMENT_PROPOSAL_CREATED": "Proposal created",
+    "PROCUREMENT_PROPOSAL_REVIEWED": "Proposal reviewed",
+    "PROCUREMENT_PROPOSAL_OFFICE_UPDATED": "Proposal office updated",
+    "PROCUREMENT_PROPOSAL_ARCHIVED": "Proposal archived",
+    "PROCUREMENT_PROPOSAL_RESTORED": "Proposal restored",
     "PROCUREMENT_PROPOSAL_PURGED": "Proposal permanently deleted",
-    "PROCUREMENT_NOTIFICATION_ARCHIVED": "Notification moved to Archive",
-    "PROCUREMENT_NOTIFICATION_RESTORED": "Notification restored from Archive",
+    # Procurement: delivery and notifications
+    "PROCUREMENT_DELIVERY_ITEM_CREATED": "Delivery item created",
+    "PROCUREMENT_DELIVERY_ITEM_UPDATED": "Delivery item updated",
+    "PROCUREMENT_DELIVERY_ITEM_REMOVED": "Delivery item deleted",
+    "PROCUREMENT_NOTIFICATION_ARCHIVED": "Notification archived",
+    "PROCUREMENT_NOTIFICATION_RESTORED": "Notification restored",
     "PROCUREMENT_NOTIFICATION_PURGED": "Notification permanently deleted",
-    "OFFICE_RENAMED": "Office renamed",
-    "OFFICE_ACTIVATED": "Office activated",
-    "OFFICE_DEACTIVATED": "Office deactivated",
+    "PROCUREMENT_MARK_NOTIFICATION": "Notification marked as read",
+    "PROCUREMENT_OPEN_NOTIFICATION": "Notification opened",
+    "ADMIN_MARK_NOTIFICATION": "Notification marked as read",
+    "ADMIN_OPEN_NOTIFICATION": "Notification opened",
+    "ADMIN_DELETE_NOTIFICATION": "Notification deleted",
+    "ADMIN_BULK_NOTIFICATIONS": "Notifications updated",
 }
 
 # Actions recorded by the Procurement Officer module (also listed in the Procurement Officer's own Activity Logs).
@@ -104,11 +128,13 @@ def action_label(action):
     if action in ACTION_LABELS:
         return ACTION_LABELS[action]
 
-    for prefix, area in _AREA_PREFIXES:
+    # Activity recorded automatically from a page request: name it after the page, without the module prefix.
+    for prefix, _area in _AREA_PREFIXES:
         if action.startswith(prefix):
-            return f"{area}: {action[len(prefix):].replace('_', ' ').lower()}"
+            action = action[len(prefix):]
+            break
 
-    return action.replace("_", " ").capitalize()
+    return action.replace("_", " ").strip().capitalize() or "Activity recorded"
 
 
 def client_ip():

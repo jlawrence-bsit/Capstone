@@ -162,6 +162,13 @@
 {%- endmacro %}
 
 
+{# Colour-coded role of any account: Super Administrator, Administrator, or the registration position. #}
+{% macro user_badge(user) -%}
+{%- set name = role_name(user) -%}
+{%- if name %}{{ position_badge(name) }}{% endif -%}
+{%- endmacro %}
+
+
 {# Account status label: Pending, Approved, Rejected, Inactive, Suspended #}
 {% macro status_pill(status) -%}
 <span class="pill pill-{{ status|lower }}">{{ status }}</span>

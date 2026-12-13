@@ -177,8 +177,8 @@
                 {% for item in history %}
                 <li>
                     <span class="acct-history-action">{{ action_label(item.action) }}</span>
-                    <span class="acct-history-remarks">{{ item.remarks or '' }}</span>
-                    <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</time>
+                    <span class="acct-history-remarks">{{ activity_details(item) }}</span>
+                    <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at|log_datetime }}</time>
                 </li>
                 {% endfor %}
             </ul>

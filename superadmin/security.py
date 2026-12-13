@@ -20,6 +20,7 @@ from auth.authentication import super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, utcnow
 from services import audit, reports
+from services import activity_text
 
 from . import superadmin_bp
 
@@ -94,13 +95,13 @@ def security_export():
 
     for entry, actor, target in _activity_query(filters, only="SECURITY").limit(reports.MAX_ROWS).all():
         rows.append([
-            entry.created_at,
+            activity_text.timestamp(entry.created_at),
             audit.action_label(entry.action),
             actor.full_name if actor else "",
             actor.email if actor else "",
             target.email if target else "",
             entry.ip_address or "",
-            entry.remarks or "",
+            activity_text.describe(entry.action, entry.remarks, target),
         ])
 
     summary = [(label, filters[key]) for key, label in (("q", "Search"), ("action", "Event")) if filters[key]]

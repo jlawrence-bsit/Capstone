@@ -40,6 +40,7 @@ from database.models import (
     utcnow,
 )
 from services import audit, email_service, reports, sms_service
+from services import activity_text
 
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -656,8 +657,8 @@ def users_export():
 
 STATUS_ACTIONS = {
     # action: (allowed current statuses, new status, audit action, reason required)
+    # Deactivation was removed: accounts are only suspended. Accounts deactivated earlier can still be reactivated.
     "suspend": ((STATUS_APPROVED,), STATUS_SUSPENDED, "ACCOUNT_SUSPENDED", True),
-    "deactivate": ((STATUS_APPROVED,), STATUS_INACTIVE, "ACCOUNT_DEACTIVATED", False),
     "reactivate": ((STATUS_SUSPENDED, STATUS_INACTIVE), STATUS_APPROVED, "ACCOUNT_REACTIVATED", False),
 }
 
@@ -690,7 +691,6 @@ def change_account_status(user_id):
 
         flash({
             "suspend": f"{user.full_name} has been suspended and can no longer sign in.",
-            "deactivate": f"{user.full_name} has been deactivated.",
             "reactivate": f"{user.full_name} can sign in again.",
         }[action], "success")
 
@@ -716,29 +716,55 @@ def registration_details(user_id):
         nav="users",
         user=user,
         logs=logs,
+        certificate=_certificate_info(user),
         action_label=audit.action_label,
     )
 
 
 # Appointment certificate
 
+CERTIFICATE_FORMATS = {".pdf": "PDF", ".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".webp": "WEBP"}
+
+
+def _certificate_path(user):
+    """The stored certificate file inside the upload folder, or None when it is missing or outside it."""
+    if not user.appointment_certificate_path:
+        return None
+
+    root = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
+    path = (root / Path(user.appointment_certificate_path).name).resolve()
+
+    if root not in path.parents or not path.is_file():
+        return None
+
+    return path
+
+
+def _certificate_info(user):
+    """What the details page shows about the certificate (read-only: the file is never touched)."""
+    if not user.has_certificate:
+        return None
+
+    path = _certificate_path(user)
+    suffix = Path(user.appointment_certificate_path).suffix.lower()
+    size = path.stat().st_size if path else None
+
+    return {
+        "name": user.appointment_certificate_name or "Appointment certificate",
+        "format": CERTIFICATE_FORMATS.get(suffix, suffix.lstrip(".").upper() or "File"),
+        "is_pdf": suffix == ".pdf",
+        "size": size,
+        "available": path is not None,
+    }
+
+
 @admin_bp.route("/registrations/<int:user_id>/certificate")
 @staff_required
 def certificate(user_id):
     user = _get_user(user_id)
+    path = _certificate_path(user)
 
-    if not user.appointment_certificate_path:
-        abort(404)
-
-    root = Path(
-        current_app.config["UPLOAD_FOLDER"]
-    ).resolve()
-
-    path = (
-        root / Path(user.appointment_certificate_path).name
-    ).resolve()
-
-    if root not in path.parents or not path.is_file():
+    if path is None:
         abort(404)
 
     response = send_file(
@@ -1076,7 +1102,7 @@ def _activity_filters(allow_alerts=False, all_categories=False):
 ACTIVITY_HIDDEN_CATEGORIES = ("SYSTEM",)
 
 
-def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, actor_id=None):
+def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, actor_id=None, exclude_actions=()):
     actor, target = aliased(User), aliased(User)
     query = (
         db.session.query(AdminActivityLog, actor, target)
@@ -1087,11 +1113,19 @@ def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, acto
     if actor_id is not None:
         query = query.filter(AdminActivityLog.administrator_id == actor_id)
 
+    if exclude_actions:
+        query = query.filter(AdminActivityLog.action.notin_(exclude_actions))
+
     if hide_super_admin:
         query = query.filter(
             or_(actor.id.is_(None), actor.account_role != "SUPER_ADMINISTRATOR"),
             or_(target.id.is_(None), target.account_role != "SUPER_ADMINISTRATOR"),
-            AdminActivityLog.action.notin_(audit.SECURITY_ALERT_ACTIONS),
+            # Security alerts stay with the Super Administrator, except those about an officer's own sign-in or
+            # access, which the Administrator monitors together with the officers' other sign-ins.
+            or_(
+                AdminActivityLog.action.notin_(audit.SECURITY_ALERT_ACTIONS),
+                and_(actor.id.isnot(None), actor.account_role.notin_(audit.ADMIN_ROLES)),
+            ),
         )
 
     if filters["q"]:
@@ -1157,8 +1191,7 @@ def activity():
     )
     known_actions = [
         row[0] for row in db.session.query(AdminActivityLog.action)
-        .filter(AdminActivityLog.category.notin_(ACTIVITY_HIDDEN_CATEGORIES),
-                AdminActivityLog.action.notin_(audit.SECURITY_ALERT_ACTIONS))
+        .filter(AdminActivityLog.category.notin_(ACTIVITY_HIDDEN_CATEGORIES))
         .distinct().order_by(AdminActivityLog.action)
     ]
 
@@ -1192,7 +1225,7 @@ def activity_export():
     rows = []
     for entry, actor, target in _activity_query(filters, exclude=ACTIVITY_HIDDEN_CATEGORIES, hide_super_admin=True).limit(reports.MAX_ROWS).all():
         rows.append([
-            entry.created_at,
+            activity_text.timestamp(entry.created_at),
             ACTIVITY_CATEGORIES.get(entry.category, entry.category),
             audit.action_label(entry.action),
             actor.full_name if actor else "",
@@ -1200,7 +1233,7 @@ def activity_export():
             actor.position if actor else "",
             target.full_name if target else "",
             target.email if target else "",
-            entry.remarks or "",
+            activity_text.describe(entry.action, entry.remarks, target),
             entry.ip_address or "",
         ])
 

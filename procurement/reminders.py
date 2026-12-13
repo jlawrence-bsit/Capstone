@@ -1,21 +1,70 @@
 """On-screen reminders for the Procurement Officer.
 
-The browser asks /reminders/due every minute. Any reminder that is due and not yet acknowledged comes back and
-is shown as a pop-up that stays until the officer acknowledges it. Asking also creates the due reminders for
-this officer, so the pop-up does not depend on the scheduled job. No schema change: these are rows of the
-shared notifications table with trigger EVENT_REMINDER."""
-from flask import current_app, g, jsonify, url_for
+The pop-up appears once per login. The first page the officer opens after signing in asks /reminders/due; every
+event that is currently being reminded (see services.event_reminders.active_reminders: from its first reminder
+until its last reminder's window closes, or until the proposal is submitted) comes back and pops up in the centre
+of the screen, one after another. The answer is given once: a flag in the Flask session makes every later call
+in the same login return nothing, so the pop-up does not come back while the officer stays signed in. The session
+is cleared at every login and logout, so the next login shows it again for as long as the event is still being
+reminded. "Got it" marks the reminder read in the shared notifications table (trigger EVENT_REMINDER) so the bell
+count goes down; that does not decide whether the pop-up shows."""
+from datetime import datetime
+
+from flask import current_app, g, jsonify, session, url_for
 from flask_login import current_user
 
 from auth.authentication import procurement_officer_required
 from database.connection import db
-from database.models import ProgramEvent, Notification, utcnow
+from database.models import Notification, utcnow
 from services import event_reminders
+from services import event_schedule as rules
 
 from . import procurement_bp
 
 TRIGGER = "EVENT_REMINDER"
 MAX_SHOWN = 10
+CHECKED_KEY = "event_reminders_checked"  # set once the pop-up has been offered in this login
+
+
+def _plural(count, word):
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+def _popup_content(event, deadline, today):
+    """What the pop-up says, worked out from today's date so the count is always current."""
+    remaining = (deadline - today).days
+
+    if remaining == 1:
+        urgency = "upcoming"
+        heading = "Proposal due tomorrow"
+        status = "Due tomorrow"
+        body = "Obtain the proposal for this event from the event head and submit it by tomorrow."
+    elif remaining > 0:
+        urgency = "upcoming"
+        heading = f"Proposal due in {_plural(remaining, 'day')}"
+        status = f"{_plural(remaining, 'day')} left"
+        body = "Obtain the proposal for this event from the event head and submit it before the deadline."
+    elif remaining == 0:
+        urgency = "today"
+        heading = "Proposal due today"
+        status = "Due today"
+        body = "The submission deadline is today. Obtain the proposal for this event and submit it before the day ends."
+    else:
+        urgency = "overdue"
+        heading = f"Proposal {_plural(-remaining, 'day')} overdue"
+        status = f"{_plural(-remaining, 'day')} overdue"
+        body = "The submission deadline has passed. Obtain the proposal for this event and submit it as soon as possible."
+
+    return {
+        "urgency": urgency,
+        "heading": heading,
+        "body": body,
+        "status": status,
+        "event_title": " ".join((event.event_title or "").split()),
+        "event_code": event.event_code or "—",
+        "period": rules.period_label(event.start_date, event.end_date),
+        "deadline": f"{deadline.strftime('%A, %B')} {deadline.day}, {deadline.year}",
+    }
 
 
 def _no_store(response):
@@ -26,45 +75,55 @@ def _no_store(response):
 @procurement_bp.route("/reminders/due")
 @procurement_officer_required
 def due_reminders():
-    try:
-        event_reminders.create_in_app_reminders(users=[current_user._get_current_object()])
-    except Exception:  # noqa: BLE001 - showing what already exists matters more than creating new ones
-        db.session.rollback()
-        current_app.logger.exception("Could not create on-screen reminders")
+    if session.get(CHECKED_KEY):
+        return _no_store(jsonify({"reminders": []}))
 
+    user = current_user._get_current_object()
+
+    try:
+        active = event_reminders.active_reminders()
+        event_reminders.create_in_app_reminders(users=[user])
+    except Exception:  # noqa: BLE001 - a failed check must not break the page
+        db.session.rollback()
+        current_app.logger.exception("Could not work out the on-screen reminders")
+        return _no_store(jsonify({"reminders": []}))
+
+    session[CHECKED_KEY] = True  # from here on, nothing more pops up until the next login
+
+    if not active:
+        return _no_store(jsonify({"reminders": []}))
+
+    keys = {
+        event_reminders.in_app_dedup_key(event.event_id, offset, deadline, user.id): (event, deadline)
+        for event, offset, deadline, _message in active
+    }
     items = (
         Notification.query
-        .filter_by(recipient_user_id=current_user.id, event_trigger=TRIGGER, channel="IN_SYSTEM", is_read=False, is_deleted=False)
+        .filter(
+            Notification.recipient_user_id == user.id,
+            Notification.event_trigger == TRIGGER,
+            Notification.channel == "IN_SYSTEM",
+            Notification.deduplication_key.in_(list(keys)),
+        )
         .order_by(Notification.created_at.asc())
-        .limit(MAX_SHOWN)
         .all()
     )
 
-    events = {
-        e.event_id: e for e in ProgramEvent.query.filter(
-            ProgramEvent.event_id.in_([i.reference_id for i in items if i.reference_id])
-        )
-    } if items else {}
-
-    shown, closed = [], False
+    today = datetime.now(event_reminders.MANILA).date()
+    found = []
     for item in items:
-        event = events.get(item.reference_id)
-        if event is None or event.submission_status != "PENDING":
-            # The proposal was submitted (or the event removed) after the reminder: nothing left to remind.
-            item.is_read, item.read_at, closed = True, utcnow(), True
-            continue
-        shown.append({
+        event, deadline = keys[item.deduplication_key]
+        found.append((deadline, item.notification_id, {
             "id": item.notification_id,
-            "title": item.title,
-            "message": item.message,
             "event_id": event.event_id,
             "url": url_for("procurement.event_details", event_id=event.event_id),
-        })
+            **_popup_content(event, deadline, today),
+        }))
 
-    if closed:
-        db.session.commit()
+    # Most pressing first: the earliest deadline (so overdue ones lead).
+    shown = [entry for _deadline, _id, entry in sorted(found, key=lambda f: (f[0], f[1]))]
 
-    return _no_store(jsonify({"reminders": shown}))
+    return _no_store(jsonify({"reminders": shown[:MAX_SHOWN]}))
 
 
 @procurement_bp.route("/reminders/<int:notification_id>/acknowledge", methods=["POST"])

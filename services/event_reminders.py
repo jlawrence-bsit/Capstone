@@ -12,12 +12,14 @@ How it works (and why it is safe to run often, restart, or run twice at once):
   * A failed send is retried up to MAX_ATTEMPTS times with a growing delay, inside the reminder's window.
   * Reminders stop once the event is Submitted.
   * Recipients of the SMS are the approved Procurement Officer accounts that have a registered mobile number.
-  * Every approved Procurement Officer also gets an in-system reminder (a notification that pops up on screen
-    until acknowledged). It does not depend on SMS, and it is also created when the officer's browser asks for
-    pending reminders, so the pop-up works even when the scheduled job has not run yet.
+  * Every approved Procurement Officer also gets an in-system reminder that pops up in the centre of the screen.
+    It shows at every login for as long as the event is being reminded (see active_reminders) and does not
+    depend on SMS. It is also created when the officer's browser asks for pending reminders.
 
-Run it from cron, for example every 15 minutes:   flask send-event-sms-reminders
+The web process runs this by itself every few minutes (start_background_sender, REMINDER_SCHEDULER_* settings).
+It can also be run from cron:   flask send-event-sms-reminders
 """
+import threading
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -37,6 +39,7 @@ RETRY_DELAYS_MINUTES = (15, 60)
 STALE_CLAIM_MINUTES = 10  # a PENDING row older than this was abandoned by a crashed run
 REFERENCE_TYPE = "EVENT"
 TRIGGER_PREFIX = "EVENT_SMS_"
+_SENDER_LOCK = threading.Lock()
 
 
 def _aware(value):
@@ -100,15 +103,15 @@ def in_app_recipients():
     ]
 
 
-def create_in_app_reminders(now=None, users=None):
-    """Create the on-screen reminder for every reminder that is due, for each officer. Safe to repeat: one
-    notification per event + reminder + deadline + officer (unique deduplication key). Returns how many were created."""
-    now = now or datetime.now(timezone.utc)
-    users = in_app_recipients() if users is None else users
-    created = 0
+def active_reminders(now=None):
+    """The reminder each pending event is currently showing, as (event, offset, deadline, message).
 
-    if not users:
-        return created
+    An event is "being reminded" from its first reminder (SEND_HOUR on that date) until the window of its last
+    reminder closes, or until the proposal is submitted. While that is true, the reminder shown is the most
+    recent one that has become due, so the officer always sees the latest wording ("3 days remaining", then
+    "due today", ...)."""
+    now = now or datetime.now(timezone.utc)
+    active = []
 
     events = (
         ProgramEvent.query
@@ -122,28 +125,94 @@ def create_in_app_reminders(now=None, users=None):
 
     for event in events:
         deadline = rules.submission_deadline(event.start_date, event.proposal_lead_days)
+        if deadline is None:
+            continue
 
-        for schedule in list(event.notification_schedules):
-            offset = schedule.days_offset
+        offsets = sorted({schedule.days_offset for schedule in event.notification_schedules})
+        if not offsets:
+            continue
 
-            if not in_window(due_at(deadline, offset), now):
-                continue
+        last_window_end = due_at(deadline, offsets[-1]) + timedelta(hours=GRACE_HOURS)
+        due_offsets = [offset for offset in offsets if due_at(deadline, offset) <= now]
 
-            message = rules.reminder_message(event.event_title, event.event_code, deadline, offset)
+        if not due_offsets or now > last_window_end:
+            continue
 
-            for user in users:
-                item = notification_service.notify_user(
-                    user.id, "EVENT_REMINDER", f"Collect and submit the proposal: {event.event_title}"[:200], message,
-                    reference_type=REFERENCE_TYPE, reference_id=event.event_id,
-                    dedup_key=dedup_key(event.event_id, offset, deadline, user.id) + ":INAPP",
-                )
-                if item is not None:
-                    created += 1
+        offset = due_offsets[-1]
+        message = rules.reminder_message(event.event_title, event.event_code, deadline, offset)
+        active.append((event, offset, deadline, message))
+
+    return active
+
+
+def in_app_dedup_key(event_id, offset, deadline, user_id):
+    return dedup_key(event_id, offset, deadline, user_id) + ":INAPP"
+
+
+def create_in_app_reminders(now=None, users=None):
+    """Create the on-screen reminder for every event that is currently being reminded, for each officer. Safe
+    to repeat: one notification per event + reminder + deadline + officer (unique deduplication key). Returns
+    how many were created."""
+    users = in_app_recipients() if users is None else users
+    created = 0
+
+    if not users:
+        return created
+
+    for event, offset, deadline, _sms_text in active_reminders(now):
+        title, message = rules.in_app_reminder_text(event.event_title, event.event_code, deadline, offset)
+        for user in users:
+            item = notification_service.notify_user(
+                user.id, "EVENT_REMINDER", title, message,
+                reference_type=REFERENCE_TYPE, reference_id=event.event_id,
+                dedup_key=in_app_dedup_key(event.event_id, offset, deadline, user.id),
+            )
+            if item is not None:
+                created += 1
 
     if created:
         db.session.commit()
 
     return created
+
+
+def start_background_sender(app):
+    """Run process_event_sms_reminders every REMINDER_SCHEDULER_INTERVAL_SECONDS inside the web process, so
+    SMS reminders go out without a cron job. Started once per process. Running it in several processes at once
+    (or alongside cron) is safe: the unique deduplication key lets only one of them send each SMS."""
+    if getattr(app, "_event_reminder_thread", None) is not None:
+        return
+    if not app.config.get("REMINDER_SCHEDULER_ENABLED", True):
+        return
+
+    with _SENDER_LOCK:
+        if getattr(app, "_event_reminder_thread", None) is not None:
+            return
+        _start_sender_thread(app)
+
+
+def _start_sender_thread(app):
+    interval = max(60, int(app.config.get("REMINDER_SCHEDULER_INTERVAL_SECONDS", 300)))
+    stop = threading.Event()
+
+    def run():
+        delay = 15  # first run shortly after start-up, then every `interval` seconds
+        while not stop.wait(delay):
+            delay = interval
+            with app.app_context():
+                try:
+                    stats = process_event_sms_reminders()
+                    if stats.get("sent") or stats.get("failed"):
+                        app.logger.info("Event reminders: %s", stats)
+                except Exception:  # noqa: BLE001 - keep the loop alive
+                    db.session.rollback()
+                    app.logger.exception("Background event reminder run failed")
+                finally:
+                    db.session.remove()
+
+    thread = threading.Thread(target=run, name="event-reminder-sender", daemon=True)
+    app._event_reminder_thread = thread
+    thread.start()
 
 
 def _attempt(row, user, message, now):
@@ -175,9 +244,16 @@ def _tell_officer(row, user, accepted):
         if accepted:
             return  # the on-screen reminder is created separately and does not wait for the SMS
         elif row.attempt_count >= MAX_ATTEMPTS:
+            event = db.session.get(ProgramEvent, row.reference_id) if row.reference_id else None
+            name = " ".join((event.event_title or "").split()) if event else "an event"
+            about = f"{name} (Event ID {event.event_code})" if event and event.event_code else name
+            masked = sms_service.mask_phone(user.phone_number)
+            number = f" ({masked})" if masked.startswith("+") else ""
             notification_service.notify_user(
-                user.id, "EVENT_REMINDER_FAILED", f"Reminder not delivered: {row.title}"[:200],
-                f"The SMS reminder could not be sent after {row.attempt_count} attempts. {row.message}",
+                user.id, "EVENT_REMINDER_FAILED", f"SMS reminder not delivered: {name}"[:200],
+                f"The text message reminder for {about} could not be sent to your registered mobile number"
+                f"{number} after {row.attempt_count} attempts. "
+                "Check that the mobile number in My Profile is correct. The proposal still needs to be submitted.",
                 reference_type=row.reference_type, reference_id=row.reference_id,
                 dedup_key=f"{row.deduplication_key}:INAPP-FAILED",
             )
