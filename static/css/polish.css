@@ -204,14 +204,40 @@ table tbody tr:has(td.empty):hover {
   white-space: nowrap;
 }
 
-/* ---- Content enters smoothly ---- */
-@keyframes page-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to   { opacity: 1; transform: none; }
+/* ---- Page content is shown as soon as it arrives ----
+   (No entrance animation: every navigation, tab and filter used to restart a fade-in from opacity 0,
+   which made the whole content area blink.) */
+
+/* ---- In-place updates (filters, tabs, pages of a list; see js/app.js "SOFT NAVIGATION") ----
+   The current results stay on screen, slightly dimmed, until the new ones replace them in one step.
+   The dim only appears when an update takes longer than a moment, so quick updates show no flash. */
+.content.is-updating { cursor: progress; }
+.content.is-updating .table-wrap,
+.content.is-updating table,
+.content.is-updating .notification-list,
+.content.is-updating .pager,
+.content.is-updating .empty-panel,
+.content.is-updating .reference-empty {
+  opacity: .55;
+  transition: opacity .15s ease;
 }
 
-.content > *:not(dialog):not(.modal):not([role="dialog"]) {
-  animation: page-in .32s var(--ease) both;
+/* ---- Dropdowns look the same before and after their script runs (no size jump on load) ---- */
+select[data-menu]:not(.smenu-native) {
+  min-width: 190px;
+  max-width: 100%;
+  min-height: 43px;
+  padding: 0 38px 0 14px;
+  border: 1px solid #d5dde8;
+  border-radius: 10px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237b8798' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
+  color: #172033;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 /* ---- Scrollbars ---- */

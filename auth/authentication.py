@@ -445,6 +445,23 @@ def procurement_officer_required(view):
     return wrapped
 
 
+def property_officer_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not current_user.is_authenticated:
+            return redirect(url_for("auth.login"))
+
+        if not current_user.is_approved:
+            abort(403)
+
+        if (current_user.position or "").strip() != "Supply and Property Officer":
+            abort(403)
+
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
 
 USERNAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{2,49}$")
 

@@ -3,6 +3,13 @@
 (function () {
   "use strict";
   var uid = 0;
+  // One document listener closes every open dropdown on an outside click. Dropdowns removed by an
+  // in-place page update are dropped from the list, so repeated updates do not pile up listeners.
+  var outsideClosers = [];
+  document.addEventListener("click", function (e) {
+    outsideClosers = outsideClosers.filter(function (c) { return c.wrap.isConnected; });
+    outsideClosers.forEach(function (c) { if (!c.wrap.contains(e.target)) { c.close(); } });
+  });
 
   function enhance(select) {
     if (select.dataset.menuReady) { return; }
@@ -78,7 +85,7 @@
     }
 
     trigger.addEventListener("click", function () { if (list.hidden) { open(); } else { close(); } });
-    document.addEventListener("click", function (e) { if (!wrap.contains(e.target)) { close(); } });
+    outsideClosers.push({ wrap: wrap, close: close });
     trigger.addEventListener("keydown", function (e) {
       var k = e.key;
       if (k === "ArrowDown" || k === "ArrowUp") {
@@ -104,7 +111,11 @@
     paint();
   }
 
-  document.querySelectorAll("select[data-menu]").forEach(enhance);
+  // Also used after an in-place page update (js/app.js) for dropdowns in the new content.
+  window.enhanceSelectMenus = function (root) {
+    (root || document).querySelectorAll("select[data-menu]").forEach(enhance);
+  };
+  window.enhanceSelectMenus(document);
 
   // A form marked data-require-choice keeps its submit button off until its dropdown has a value.
   document.querySelectorAll("form[data-require-choice]").forEach(function (form) {

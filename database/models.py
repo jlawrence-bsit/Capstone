@@ -1556,3 +1556,36 @@ class RegistrationPosition(db.Model):
         CheckConstraint("NULLIF(BTRIM(name), '') IS NOT NULL", name="ck_registration_position_name"),
         CheckConstraint("color ~ '^#[0-9A-Fa-f]{6}$'", name="ck_registration_position_color"),
     )
+
+
+class DeliveryItem(db.Model):
+    """A property or supply item tracked in Delivery Monitoring (Bidding, then On Delivery)."""
+
+    __tablename__ = "delivery_items"
+
+    item_id = db.Column(db.BigInteger, primary_key=True)
+    item_name = db.Column(db.String(200), nullable=False)
+    item_type = db.Column(db.String(20), nullable=False)
+    quantity = db.Column(db.Integer, nullable=False, server_default=text("1"))
+    unit = db.Column(db.String(30))
+    supplier = db.Column(db.String(200))
+    stage = db.Column(db.String(20), nullable=False, server_default=text("'BIDDING'"))
+    status = db.Column(db.String(30), nullable=False, server_default=text("'OPEN'"))
+    expected_date = db.Column(db.Date)
+    remarks = db.Column(db.Text)
+    created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    __table_args__ = (
+        CheckConstraint("BTRIM(item_name) <> ''", name="ck_delivery_item_name"),
+        CheckConstraint("item_type IN ('PROPERTY', 'SUPPLY')", name="ck_delivery_item_type"),
+        CheckConstraint("quantity > 0", name="ck_delivery_item_quantity"),
+        CheckConstraint(
+            "(stage = 'BIDDING' AND status IN ('OPEN', 'EVALUATION', 'AWARDED', 'FAILED')) "
+            "OR (stage = 'ON_DELIVERY' AND status IN ('IN_TRANSIT', 'DELAYED', 'PARTIAL', 'DELIVERED'))",
+            name="ck_delivery_item_stage_status",
+        ),
+        Index("idx_delivery_items_stage", "stage", text("updated_at DESC")),
+    )
