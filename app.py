@@ -42,6 +42,7 @@ from services import positions as positions_service
 from services.positions import ensure_default_positions, position_color
 from extensions import limiter, oauth
 from procurement import procurement_bp
+from property_office import property_bp
 from services import email_service
 
 
@@ -706,6 +707,7 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(admin_bp)
     app.register_blueprint(superadmin_bp)
     app.register_blueprint(procurement_bp)
+    app.register_blueprint(property_bp)
     app.register_blueprint(account_bp)
 
     @login_manager.user_loader

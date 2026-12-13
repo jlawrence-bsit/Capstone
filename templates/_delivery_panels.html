@@ -1,0 +1,105 @@
+{# Bidding and On Delivery panels, each split into Supplies and Properties.
+   Shared by the Procurement Officer (can_edit) and the Supply and Property Officer (read-only). #}
+{% import "macros.html" as m %}
+
+{% macro delivery_panels(grouped, stages, item_types, type_groups, tones, status_label, can_edit=False) %}
+{% set meta = {
+    'BIDDING': {'slug': 'bidding', 'icon': 'briefcase',
+                'text': 'Property and supply items that are open for bidding or awaiting award.',
+                'empty': 'No items in bidding', 'date': 'Bid Deadline'},
+    'ON_DELIVERY': {'slug': 'on-delivery', 'icon': 'package-check',
+                    'text': 'Awarded property and supply items that are on their way and waiting to be received.',
+                    'empty': 'No items on delivery', 'date': 'Expected Delivery'},
+} %}
+{% set type_icons = {'SUPPLY': 'clipboard-list', 'PROPERTY': 'building'} %}
+{% for stage, stage_label in stages.items() %}
+{% set info = meta[stage] %}
+{% set by_type = grouped.get(stage, {}) %}
+{% set total = by_type.values()|map('length')|sum %}
+<section class="schedule-panel" id="{{ info.slug }}">
+    <div class="panel-header">
+        <div class="panel-heading">
+            <h3>{{ stage_label }} <span class="reference-count">{{ total }}</span></h3>
+            <p>{{ info.text }}</p>
+        </div>
+        {% if can_edit %}
+        <div class="panel-actions">
+            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.create_delivery_item', stage=info.slug) }}">
+                {{ m.icon('plus', 15) }} Add item
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="panel-body">
+        {% if total %}
+        {% for item_type, group_label in type_groups.items() %}
+        {% set items = by_type.get(item_type, []) %}
+        <div class="delivery-group delivery-group-{{ item_type|lower }}">
+            <h4 class="delivery-group-title">
+                {{ m.icon(type_icons[item_type], 16) }} {{ group_label }}
+                <span class="reference-count">{{ items|length }}</span>
+            </h4>
+            {% if items %}
+            <div class="table-wrap">
+                <table class="event-table schedule-table delivery-table">
+                    <thead>
+                        <tr>
+                            <th>{{ 'Supply' if item_type == 'SUPPLY' else 'Property' }}</th>
+                            <th class="num">Quantity</th>
+                            <th>Unit of Measure</th>
+                            <th>Supplier</th>
+                            <th>{{ info.date }}</th>
+                            <th>Status</th>
+                            {% if can_edit %}<th class="col-actions">Action</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td>
+                                <strong>{{ item.item_name }}</strong>
+                                {% if item.remarks %}<div class="muted delivery-remarks" title="{{ item.remarks }}">{{ item.remarks }}</div>{% endif %}
+                            </td>
+                            <td class="num nowrap">{{ '{:,}'.format(item.quantity) }}</td>
+                            <td>{{ item.unit or '—' }}</td>
+                            <td>{{ item.supplier or '—' }}</td>
+                            <td class="nowrap">{{ item.expected_date.strftime('%b %d, %Y') if item.expected_date else '—' }}</td>
+                            <td><span class="pill pill-{{ tones.get(item.status, 'info') }}">{{ status_label(item) }}</span></td>
+                            {% if can_edit %}
+                            <td class="col-actions">
+                                <div class="row-actions">
+                                    <a class="schedule-btn" href="{{ url_for('procurement.edit_delivery_item', item_id=item.item_id) }}">{{ m.icon('edit', 15) }}<span>Edit</span></a>
+                                    <form method="post" action="{{ url_for('procurement.delete_delivery_item', item_id=item.item_id) }}"
+                                          data-confirm="Remove &ldquo;{{ item.item_name }}&rdquo; from {{ stage_label }}? This cannot be undone."
+                                          data-confirm-title="Remove item?" data-confirm-label="Remove">
+                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                        <button type="submit" class="schedule-btn schedule-btn-danger" aria-label="Remove {{ item.item_name }}">{{ m.icon('trash', 15) }}<span>Remove</span></button>
+                                    </form>
+                                </div>
+                            </td>
+                            {% endif %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="delivery-group-empty">No {{ group_label|lower }} in {{ stage_label }}.</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="empty-panel" role="status">
+            <div class="empty-panel-icon">{{ m.icon(info.icon, 26) }}</div>
+            <h4 class="empty-panel-title">{{ info.empty }}</h4>
+            <p class="empty-panel-text">
+                {% if can_edit %}Use <strong>Add item</strong> to list a property or supply item here.
+                {% else %}Items the Procurement Officer lists here will appear with their current status.{% endif %}
+            </p>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endfor %}
+{% endmacro %}

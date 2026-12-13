@@ -1,0 +1,16 @@
+{% extends "property_officer/base.html" %}
+{% from "_delivery_panels.html" import delivery_panels with context %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
+{% endblock %}
+{% block title %}Delivery Status{% endblock %}
+{% block page_heading %}Delivery Status{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+    {{ delivery_panels(grouped, stages, item_types, type_groups, tones, status_label, False) }}
+</div>
+{% endblock %}

@@ -15,6 +15,15 @@
             </a>
 
             <a
+                href="{{ url_for('property.delivery_status') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'delivery_status' else '' }}"
+                {% if nav|default('') == 'delivery_status' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('package-check', 18) }}
+                <span>Delivery Status</span>
+            </a>
+
+            <a
                 href="{{ url_for('account.profile') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
                 {% if nav|default('') == 'profile' %}aria-current="page"{% endif %}

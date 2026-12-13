@@ -1,0 +1,39 @@
+/* Delivery Monitoring (Bidding / On Delivery, split into Supplies and Properties) */
+.delivery-table td { vertical-align: middle; }
+.delivery-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.delivery-remarks {
+  max-width: 360px;
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.schedule-panel .empty-panel { margin: 12px auto; }
+
+.delivery-group + .delivery-group {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px dashed #e5e7eb;
+}
+.delivery-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: #172033;
+  font-size: 14px;
+  font-weight: 700;
+}
+.delivery-group-title svg { color: var(--theme-primary); }
+.delivery-group-empty {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #6b7280;
+  font-size: 13px;
+}
+
+/* Item form: the "Other" unit box and the per-type hints toggle with [hidden] */
+.field [hidden] { display: none !important; }
