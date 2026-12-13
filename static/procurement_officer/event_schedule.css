@@ -38,9 +38,22 @@
 
 .schedule-table .id-cell {
   width: 80px;
+  white-space: nowrap;
   color: #64748b;
   font-variant-numeric: tabular-nums;
 }
+
+/* Event schedule list: balanced column widths, so the space is shared evenly instead of the Actions column
+   taking most of it. The table stays full width; a column only grows past its share if its content needs it. */
+.event-list-table th:nth-child(1) { width: 12%; }
+.event-list-table th:nth-child(2) { width: 22%; }
+.event-list-table th:nth-child(3) { width: 20%; }
+.event-list-table th:nth-child(4) { width: 15%; }
+.event-list-table th:nth-child(5) { width: 13%; }
+.event-list-table th:nth-child(6) { width: 18%; }
+
+/* Both action buttons stay on one line, so every row keeps its height; the column widens to fit them if needed. */
+.event-list-table .row-actions { flex-wrap: nowrap; }
 
 .schedule-table .col-actions,
 .doc-table .col-actions {

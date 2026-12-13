@@ -83,15 +83,6 @@
 {% block account_name %}{{ current_user.username or current_user.first_name }}{% endblock %}
 {% block account_role %}Super Administrator{% endblock %}
 
-{% block notification_link %}
-    <a
-        class="topbar-notification"
-        href="{{ url_for('superadmin.dashboard') }}#alerts"
-        aria-label="Alerts{% if admin_unread_notifications %}, {{ admin_unread_notifications }} unread{% endif %}"
-    >
-        <span class="topbar-bell" aria-hidden="true">{{ m.icon('bell', 20) }}</span>
-        {% if admin_unread_notifications %}
-            <span class="notification-count">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>
-        {% endif %}
-    </a>
-{% endblock %}
+{# The Super Administrator page has no notification bell. #}
+{% block notification_link %}{% endblock %}
+{% block topbar_divider %}{% endblock %}

@@ -830,18 +830,6 @@ body.admin-body {
   box-shadow: 0 4px 16px rgba(15,35,65,.04);
 }
 
-.panel-title {
-  margin-bottom: 18px;
-  color: color-mix(in srgb, var(--theme-primary, #000034) 70%, #18385f);
-  font-size: 1rem;
-  font-weight: 750;
-  letter-spacing: -.015em;
-}
-
-.panel-title:not(:first-child) {
-  padding-top: 4px;
-}
-
 .toolbar {
   gap: 11px;
   margin-bottom: 20px;

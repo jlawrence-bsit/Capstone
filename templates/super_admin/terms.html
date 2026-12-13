@@ -10,6 +10,10 @@
   href="https://cdn.jsdelivr.net/npm/quill@2.0.3/dist/quill.snow.css"
   rel="stylesheet"
 >
+<link
+  href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Open+Sans:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap"
+  rel="stylesheet"
+>
 
 <section class="settings-page terms-admin-page">
 
@@ -19,20 +23,25 @@
     </div>
   </div>
 
-  <section class="panel terms-editor-panel">
+  <section class="panel terms-editor-panel" aria-labelledby="terms-draft-heading">
 
-    <div class="panel-heading">
-      <h3>Edit Draft</h3>
+    <header class="terms-panel-head">
+      <div class="terms-panel-titles">
+        <h3 id="terms-draft-heading">Edit Draft</h3>
+        <p>Changes stay in the draft until you publish a new version.</p>
+      </div>
 
-      <span class="pill pill-navy">
-        {{ 'Current version: v' ~ latest.version_number if latest else 'Not yet published' }}
+      <span class="terms-status {{ 'is-published' if latest else 'is-unpublished' }}">
+        <span class="terms-status-dot" aria-hidden="true"></span>
+        {% if latest %}Current version <strong>v{{ latest.version_number }}</strong>{% else %}Not yet published{% endif %}
       </span>
-    </div>
+    </header>
 
     <form
       method="post"
       action="{{ url_for('superadmin.save_terms_draft') }}"
       id="terms-draft-form"
+      class="terms-draft-form"
     >
       <input
         type="hidden"
@@ -40,54 +49,91 @@
         value="{{ csrf_token() }}"
       >
 
-      <label for="terms-editor">
+      <label for="terms-editor" class="terms-editor-label">
         Terms and Conditions Content
       </label>
 
-      <div id="terms-toolbar">
-        <span class="ql-formats">
-          <select class="ql-header">
-            <option selected></option>
-            <option value="1"></option>
-            <option value="2"></option>
-            <option value="3"></option>
-          </select>
+      <div class="doc-editor">
+        <div id="terms-toolbar" role="toolbar" aria-label="Formatting">
+          <div class="tb-row">
+            <span class="ql-formats tb-history">
+              <button type="button" class="ql-undo" aria-label="Undo" title="Undo (Ctrl+Z)">
+                <svg viewBox="0 0 18 18" aria-hidden="true"><path class="ql-stroke" d="M5 7h6.5a3.5 3.5 0 0 1 0 7H8"/><polyline class="ql-stroke" points="7.5 4.5 5 7 7.5 9.5"/></svg>
+              </button>
+              <button type="button" class="ql-redo" aria-label="Redo" title="Redo (Ctrl+Y)">
+                <svg viewBox="0 0 18 18" aria-hidden="true"><path class="ql-stroke" d="M13 7H6.5a3.5 3.5 0 0 0 0 7H10"/><polyline class="ql-stroke" points="10.5 4.5 13 7 10.5 9.5"/></svg>
+              </button>
+            </span>
 
-          <select class="ql-size">
-            <option value="small"></option>
-            <option selected></option>
-            <option value="large"></option>
-            <option value="huge"></option>
-          </select>
-        </span>
+            <span class="ql-formats tb-type">
+              <select class="ql-header" aria-label="Text style" title="Text style">
+                <option selected></option>
+                <option value="1"></option>
+                <option value="2"></option>
+                <option value="3"></option>
+              </select>
 
-        <span class="ql-formats">
-          <button type="button" class="ql-bold"></button>
-          <button type="button" class="ql-italic"></button>
-          <button type="button" class="ql-underline"></button>
-          <button type="button" class="ql-strike"></button>
-        </span>
+              <select class="ql-font" aria-label="Font" title="Font">
+                <option selected></option>
+              <option value="Inter, sans-serif"></option>
+              <option value="Arial, sans-serif"></option>
+              <option value="Roboto, sans-serif"></option>
+              <option value="Open Sans, sans-serif"></option>
+              <option value="Lato, sans-serif"></option>
+              <option value="Georgia, serif"></option>
+              <option value="Times New Roman, serif"></option>
+              <option value="Verdana, sans-serif"></option>
+              </select>
 
-        <span class="ql-formats">
-          <button type="button" class="ql-list" value="ordered"></button>
-          <button type="button" class="ql-list" value="bullet"></button>
-          <button type="button" class="ql-indent" value="-1"></button>
-          <button type="button" class="ql-indent" value="+1"></button>
-        </span>
+              <select class="ql-size" aria-label="Font size" title="Font size">
+                <option value="small"></option>
+                <option selected></option>
+                <option value="large"></option>
+                <option value="huge"></option>
+              </select>
+            </span>
 
-        <span class="ql-formats">
-          <select class="ql-align"></select>
-        </span>
+            <span class="ql-formats tb-clean">
+              <button type="button" class="ql-clean" aria-label="Clear formatting" title="Clear formatting"></button>
+            </span>
+          </div>
 
-        <span class="ql-formats">
-          <button type="button" class="ql-clean"></button>
-        </span>
+          <div class="tb-row">
+            <span class="ql-formats">
+              <button type="button" class="ql-bold" aria-label="Bold" title="Bold (Ctrl+B)"></button>
+              <button type="button" class="ql-italic" aria-label="Italic" title="Italic (Ctrl+I)"></button>
+              <button type="button" class="ql-underline" aria-label="Underline" title="Underline (Ctrl+U)"></button>
+              <button type="button" class="ql-strike" aria-label="Strikethrough" title="Strikethrough"></button>
+            </span>
+
+            <span class="ql-formats">
+              <select class="ql-color" aria-label="Text colour" title="Text colour"></select>
+              <select class="ql-background" aria-label="Highlight colour" title="Highlight colour"></select>
+            </span>
+
+            <span class="ql-formats">
+              <button type="button" class="ql-align" value="" aria-label="Align left" title="Align left"></button>
+              <button type="button" class="ql-align" value="center" aria-label="Align centre" title="Align centre"></button>
+              <button type="button" class="ql-align" value="right" aria-label="Align right" title="Align right"></button>
+              <button type="button" class="ql-align" value="justify" aria-label="Justify" title="Justify"></button>
+            </span>
+
+            <span class="ql-formats">
+              <button type="button" class="ql-list" value="bullet" aria-label="Bulleted list" title="Bulleted list"></button>
+              <button type="button" class="ql-list" value="ordered" aria-label="Numbered list" title="Numbered list"></button>
+              <button type="button" class="ql-indent" value="-1" aria-label="Decrease indent" title="Decrease indent"></button>
+              <button type="button" class="ql-indent" value="+1" aria-label="Increase indent" title="Increase indent"></button>
+            </span>
+          </div>
+        </div>
+
+        <div class="doc-canvas">
+          <div
+            id="terms-editor"
+            data-initial-content="{{ draft.content | e }}"
+          ></div>
+        </div>
       </div>
-
-      <div
-        id="terms-editor"
-        data-initial-content="{{ draft.content | e }}"
-      ></div>
 
       <input
         type="hidden"
@@ -105,6 +151,7 @@
     <form
       method="post"
       action="{{ url_for('superadmin.publish_terms') }}"
+      class="terms-publish-form"
       data-confirm-position="center" data-confirm="Publish this draft as a new Terms and Conditions version? Existing users will not be changed, and new registrations must accept this version." data-confirm-title="Publish Terms and Conditions?" data-confirm-label="Publish"
     >
       <input
@@ -112,6 +159,8 @@
         name="csrf_token"
         value="{{ csrf_token() }}"
       >
+
+      <p class="terms-publish-note">Publishing creates a new version that new registrations must accept. Existing users are not changed.</p>
 
       <button
         class="btn btn-primary"

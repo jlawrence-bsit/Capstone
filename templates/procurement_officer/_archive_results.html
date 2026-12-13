@@ -18,7 +18,7 @@
             {% set label = type_labels[r.record_type] %}
             <tr>
                 <td class="archive-record">
-                    <strong>{{ r.title }}</strong>
+                    <strong title="{{ r.title }}">{{ r.title }}</strong>
                     {% if r.code %}<small>{{ r.code }}</small>{% endif %}
                 </td>
                 <td><span class="type-badge type-{{ kind }}">{{ label }}</span></td>
