@@ -78,6 +78,13 @@
         {% endif %}
     </div>
 
+    <div class="remember-row">
+        <label class="terms-checkbox-label" for="remember">
+            <input type="checkbox" id="remember" name="remember" value="1" {{ 'checked' if request.form.get('remember') == '1' }}>
+            <span>Remember me for 30 days</span>
+        </label>
+    </div>
+
     {% if general_error %}
         <p class="error-text" role="alert">
             {{ general_error }}

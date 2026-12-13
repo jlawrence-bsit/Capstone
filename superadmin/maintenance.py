@@ -3,7 +3,7 @@ from flask import abort, current_app, flash, redirect, render_template, request,
 from flask_login import current_user, logout_user
 from sqlalchemy import func
 
-from auth.authentication import super_admin_required
+from auth.authentication import clear_remember_cookie, super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, User
 from extensions import limiter
@@ -160,6 +160,7 @@ def restore_backup(filename):
     # The restored database replaces every account, so end this session and record the event in the restored data.
     logout_user()
     session.clear()
+    clear_remember_cookie()
     ensure_default_positions()
 
     restorer = User.query.filter(func.lower(User.email) == admin_email.lower()).first()
