@@ -11,6 +11,10 @@ from database.models import RegistrationPosition, User
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 FALLBACK_COLOR = "#475569"
 
+# The two administrative roles are not registration positions, but the Activity Logs and Security Monitoring
+# colour-code them alongside the positions. A registration position of the same name would take precedence.
+ROLE_COLORS = {"administrator": "#1d4ed8", "super administrator": "#7c2d12"}
+
 
 def ensure_default_positions():
     """Seed the three built-in positions when the table is empty (fresh install)."""
@@ -43,7 +47,19 @@ def color_map():
 
 
 def position_color(name):
-    return color_map().get((name or "").strip().lower(), FALLBACK_COLOR)
+    key = (name or "").strip().lower()
+    return color_map().get(key) or ROLE_COLORS.get(key, FALLBACK_COLOR)
+
+
+def role_name(user):
+    """The label a user is colour-coded by: their administrative role, or their registration position."""
+    if user is None:
+        return ""
+    if getattr(user, "account_role", "") == "SUPER_ADMINISTRATOR":
+        return "Super Administrator"
+    if getattr(user, "account_role", "") == "ADMINISTRATOR":
+        return "Administrator"
+    return (user.position or "").strip()
 
 
 def page_primary(user):

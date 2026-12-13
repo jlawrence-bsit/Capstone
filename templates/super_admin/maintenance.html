@@ -184,8 +184,8 @@
             {% for e in history %}
                 <li>
                     <strong>{{ action_label(e.action) }}</strong>
-                    <span class="muted">{{ e.remarks or '' }}</span>
-                    <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</time>
+                    <span class="muted">{{ activity_details(e) }}</span>
+                    <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at|log_datetime }}</time>
                 </li>
             {% endfor %}
         </ul>

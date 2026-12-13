@@ -131,9 +131,9 @@
                                     {% if e.administrator %}by {{ e.administrator.full_name }}{% endif %}
                                     {% if e.target_user %}&middot; {{ e.target_user.full_name }}{% endif %}
                                 </span>
-                                {% if e.remarks %}<span class="activity-remarks">{{ e.remarks }}</span>{% endif %}
+                                <span class="activity-remarks">{{ activity_details(e, e.target_user) }}</span>
                             </div>
-                            <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at.astimezone().strftime('%b %d, %I:%M %p') }}</time>
+                            <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at|log_datetime }}</time>
                         </li>
                     {% endfor %}
                 </ul>

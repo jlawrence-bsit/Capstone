@@ -1,7 +1,9 @@
 """Procurement Officer: own Activity Logs and Notifications.
 
 Activity Logs read the shared audit table (admin_activity_logs): the same rows the Administrator and
-Super Administrator Activity Logs show, limited here to what the signed-in officer did. Notifications are the
+Super Administrator Activity Logs show, limited here to the work the signed-in officer did. Sign-in and access
+events (signed in, signed out, failed or blocked sign-ins, access denied) are left out: those are monitored on
+the Administrator and Super Administrator Activity Logs. Notifications are the
 in-system channel of the shared notifications table. Neither needs a schema change.
 """
 from flask import abort, flash, g, redirect, render_template, request, url_for
@@ -12,6 +14,7 @@ from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import AdminActivityLog, Notification, utcnow
 from services import archive as archive_service
+from services import activity_text
 from services import audit, reports
 
 from . import procurement_bp
@@ -30,7 +33,8 @@ def _filters():
 
 def _query(filters):
     return admin_routes._activity_query(
-        filters, exclude=admin_routes.ACTIVITY_HIDDEN_CATEGORIES, actor_id=current_user.id
+        filters, exclude=admin_routes.ACTIVITY_HIDDEN_CATEGORIES, actor_id=current_user.id,
+        exclude_actions=audit.SIGN_IN_ACTIONS,
     )
 
 
@@ -44,7 +48,8 @@ def activity():
     known_actions = [
         row[0] for row in db.session.query(AdminActivityLog.action)
         .filter(AdminActivityLog.administrator_id == current_user.id,
-                AdminActivityLog.category.notin_(admin_routes.ACTIVITY_HIDDEN_CATEGORIES))
+                AdminActivityLog.category.notin_(admin_routes.ACTIVITY_HIDDEN_CATEGORIES),
+                AdminActivityLog.action.notin_(audit.SIGN_IN_ACTIONS))
         .distinct().order_by(AdminActivityLog.action)
     ]
 
@@ -73,7 +78,8 @@ def activity():
 def activity_export():
     filters = _filters()
     rows = [
-        [entry.created_at, audit.action_label(entry.action), entry.remarks or ""]
+        [activity_text.timestamp(entry.created_at), audit.action_label(entry.action),
+         activity_text.describe(entry.action, entry.remarks)]
         for entry, _actor, _target in _query(filters).limit(reports.MAX_ROWS).all()
     ]
     summary = [(label, filters[key]) for key, label in (("q", "Search"), ("action", "Action")) if filters[key]]

@@ -25,7 +25,7 @@
                 {% if nav|default('') == 'users' %}aria-current="page"{% endif %}
             >
                 {{ m.icon('users', 18) }}
-                <span>Users</span>
+                <span>User Management</span>
             </a>
 
             <a
@@ -70,7 +70,7 @@
 {% block topbar_title %}
     {% set page_title = {
         'dashboard': 'Dashboard',
-        'users': 'Users',
+        'users': 'User Management',
         'activity': 'Activity Logs',
         'maintenance': 'System Maintenance',
         'terms': 'Terms & Conditions',

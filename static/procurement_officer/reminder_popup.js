@@ -1,4 +1,5 @@
-/* Pops a due proposal reminder up on screen and keeps it there until the officer acknowledges it. */
+/* Pops the due proposal reminders up on screen once per login (the server answers only the first request after
+   signing in). When several are due they are shown one after another, and none comes back until the next login. */
 (function () {
     "use strict";
 
@@ -11,11 +12,17 @@
     var titleEl = document.getElementById("reminder-title");
     var messageEl = document.getElementById("reminder-message");
     var countEl = document.getElementById("reminder-count");
+    var fields = {
+        event_title: document.getElementById("reminder-event"),
+        event_code: document.getElementById("reminder-code"),
+        period: document.getElementById("reminder-period"),
+        deadline: document.getElementById("reminder-deadline"),
+        status: document.getElementById("reminder-status")
+    };
     var dismissBtn = document.getElementById("reminder-dismiss");
     var openLink = document.getElementById("reminder-open");
-    var INTERVAL = 60000;
-    var current = null;
-    var checking = false;
+    var queue = [];
+    var total = 0;
 
     function acknowledge(id) {
         // keepalive lets the request finish even when the click navigates to the event page
@@ -27,52 +34,61 @@
         }).catch(function () {});
     }
 
-    function show(list) {
-        current = list[0];
-        titleEl.textContent = current.title;
-        messageEl.textContent = current.message;
+    function showNext() {
+        if (!queue.length) return;
+
+        // Do not stack on top of a confirmation or the logout prompt: wait until it is closed.
+        if (document.querySelector("dialog[open]")) {
+            window.setTimeout(showNext, 500);
+            return;
+        }
+
+        var current = queue[0];
+        dialog.setAttribute("data-urgency", current.urgency || "upcoming");
+        titleEl.textContent = current.heading;
+        messageEl.textContent = current.body;
+        Object.keys(fields).forEach(function (key) {
+            if (fields[key]) fields[key].textContent = current[key] || "";
+        });
         openLink.href = current.url;
 
-        if (list.length > 1) {
-            countEl.textContent = "1 of " + list.length + " reminders";
+        if (total > 1) {
+            countEl.textContent = (total - queue.length + 1) + " of " + total;
             countEl.hidden = false;
         } else {
             countEl.hidden = true;
         }
 
         dialog.showModal();
-        dismissBtn.focus();
-    }
-
-    function check() {
-        // Do not stack on top of a confirmation or the logout prompt.
-        if (checking || dialog.open || document.querySelector("dialog[open]")) return;
-        checking = true;
-
-        fetch(dueUrl, { credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } })
-            .then(function (response) { return response.ok ? response.json() : null; })
-            .then(function (data) {
-                if (data && data.reminders && data.reminders.length && !dialog.open) show(data.reminders);
-            })
-            .catch(function () {})
-            .then(function () { checking = false; });
+        dialog.focus(); // keyboard users can Tab to the buttons; no focus ring on open
     }
 
     // A reminder is an instruction to act: Escape does not dismiss it, only an explicit choice does.
     dialog.addEventListener("cancel", function (event) { event.preventDefault(); });
 
     dismissBtn.addEventListener("click", function () {
-        var done = current;
-        current = null;
+        var done = queue.shift();
         dialog.close();
-        if (done) acknowledge(done.id).then(function () { window.setTimeout(check, 250); });
+        if (done) acknowledge(done.id);
+        window.setTimeout(showNext, 250);
     });
 
     openLink.addEventListener("click", function () {
-        if (current) acknowledge(current.id);
+        // Opening the event counts as seen for every reminder in this pop-up.
+        queue.forEach(function (item) { acknowledge(item.id); });
+        queue = [];
     });
 
-    document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
-    window.setInterval(check, INTERVAL);
-    window.setTimeout(check, 1200);
+    window.setTimeout(function () {
+        fetch(dueUrl, { credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } })
+            .then(function (response) { return response.ok ? response.json() : null; })
+            .then(function (data) {
+                if (data && data.reminders && data.reminders.length) {
+                    queue = data.reminders.slice();
+                    total = queue.length;
+                    showNext();
+                }
+            })
+            .catch(function () {});
+    }, 600);
 })();

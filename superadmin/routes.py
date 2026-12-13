@@ -11,6 +11,7 @@ from auth.authentication import super_admin_required, validate_password
 from database.connection import db
 from database.models import AdminActivityLog, Notification, User, utcnow
 from services import audit, backup_service
+from services import activity_text
 
 from . import superadmin_bp
 
@@ -34,7 +35,8 @@ def dashboard():
         db.session.query(AdminActivityLog, actor, target)
         .outerjoin(actor, actor.id == AdminActivityLog.administrator_id)
         .outerjoin(target, target.id == AdminActivityLog.target_user_id)
-        .filter(or_(actor.account_role == "ADMINISTRATOR", target.account_role == "ADMINISTRATOR"))
+        .filter(or_(actor.account_role == "ADMINISTRATOR", target.account_role == "ADMINISTRATOR"),
+                AdminActivityLog.category.notin_(SECURITY_CATEGORIES))  # sign-ins are on Security Monitoring
         .order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
         .limit(8)
         .all()
@@ -248,17 +250,23 @@ def users_export():
     )
 
 
-# Activity Logs: everything done by every user, including Administrators and the Super Administrator.
+# Activity Logs: the centralized record of the operational work of every user in every role (Administrators,
+# officers, the Super Administrator). Sign-in, sign-out and other security events are not listed here: they
+# belong to Security Monitoring (superadmin/security.py). Both read the same audit table, so each entry is
+# stored once and shown in exactly one of the two places.
+SECURITY_CATEGORIES = ("SECURITY",)
 
 @superadmin_bp.route("/activity")
 @super_admin_required
 def activity():
     filters = _admin._activity_filters(all_categories=True)
-    pagination = _admin._activity_query(filters).paginate(
+    pagination = _admin._activity_query(filters, exclude=SECURITY_CATEGORIES).paginate(
         page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
     )
     known_actions = [
-        row[0] for row in db.session.query(AdminActivityLog.action).distinct().order_by(AdminActivityLog.action)
+        row[0] for row in db.session.query(AdminActivityLog.action)
+        .filter(AdminActivityLog.category.notin_(SECURITY_CATEGORIES))
+        .distinct().order_by(AdminActivityLog.action)
     ]
 
     return render_template(
@@ -266,7 +274,7 @@ def activity():
         nav="activity",
         pagination=pagination,
         filters=filters,
-        categories=_admin.ACTIVITY_CATEGORIES,
+        categories={k: v for k, v in _admin.ACTIVITY_CATEGORIES.items() if k not in SECURITY_CATEGORIES},
         position_options=_admin._activity_position_options(True),
         known_actions=known_actions,
         action_label=audit.action_label,
@@ -290,12 +298,12 @@ def activity_export():
     filters = _admin._activity_filters(all_categories=True)
     rows = []
 
-    for entry, actor, target in _admin._activity_query(filters).limit(reports.MAX_ROWS).all():
+    for entry, actor, target in _admin._activity_query(filters, exclude=SECURITY_CATEGORIES).limit(reports.MAX_ROWS).all():
         role = ""
         if actor:
             role = ("Super Administrator" if actor.is_super_admin else "Administrator" if actor.account_role == "ADMINISTRATOR" else actor.position)
         rows.append([
-            entry.created_at,
+            activity_text.timestamp(entry.created_at),
             _admin.ACTIVITY_CATEGORIES.get(entry.category, entry.category),
             audit.action_label(entry.action),
             actor.full_name if actor else "",
@@ -303,7 +311,7 @@ def activity_export():
             role,
             target.full_name if target else "",
             target.email if target else "",
-            entry.remarks or "",
+            activity_text.describe(entry.action, entry.remarks, target),
             entry.ip_address or "",
         ])
 

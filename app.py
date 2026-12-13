@@ -36,8 +36,9 @@ from database.models import (
 )
 from services.audit import record_event, register_request_audit
 from services.formatting import duration, filesize
+from services import activity_text
 from services.notification_service import as_utc, unread_count
-from services.event_reminders import process_event_sms_reminders
+from services.event_reminders import process_event_sms_reminders, start_background_sender
 from services import positions as positions_service
 from services.positions import ensure_default_positions, position_color
 from extensions import limiter, oauth
@@ -703,6 +704,12 @@ def create_app(config_class=Config) -> Flask:
     configure_google_oauth(app)
 
     register_request_audit(app)
+
+    @app.before_request
+    def _start_event_reminder_sender():
+        # Started by the first web request (not at import) so CLI commands such as "flask db upgrade" never run it.
+        start_background_sender(app)
+
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(superadmin_bp)
@@ -785,6 +792,7 @@ def create_app(config_class=Config) -> Flask:
         return resp
 
     app.jinja_env.globals["position_color"] = position_color
+    app.jinja_env.globals["role_name"] = positions_service.role_name
 
     def range_date_label(value):
         """2026-01-15 -> "Jan 15, 2026" (as static/js/date_range.js writes it); "" for an empty or bad value."""
@@ -796,6 +804,12 @@ def create_app(config_class=Config) -> Flask:
 
     app.jinja_env.globals["range_date_label"] = range_date_label
     app.jinja_env.filters["filesize"] = filesize
+    # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
+    app.jinja_env.globals["activity_details"] = activity_text.describe_entry
+    app.jinja_env.filters["log_date"] = activity_text.short_date
+    app.jinja_env.filters["log_time"] = activity_text.short_time
+    app.jinja_env.filters["log_datetime"] = activity_text.timestamp
+    app.jinja_env.filters["display_datetime"] = activity_text.friendly_datetime
     app.jinja_env.filters["duration"] = duration
 
     @app.context_processor

@@ -59,12 +59,12 @@
             <tbody>
                 {% for entry, actor, target in pagination.items %}
                     <tr>
-                        <td class="nowrap">{{ entry.created_at.astimezone().strftime('%b %d, %Y') }}<br><span class="muted">{{ entry.created_at.astimezone().strftime('%I:%M:%S %p') }}</span></td>
+                        <td class="nowrap">{{ entry.created_at|log_date }}<br><span class="muted">{{ entry.created_at|log_time }}</span></td>
                         <td>
                             <strong class="action-name">{{ action_label(entry.action) }}</strong>
                             {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}
                         </td>
-                        <td class="details-cell">{{ entry.remarks or '' }}</td>
+                        <td class="details-cell">{{ activity_details(entry, target) }}</td>
                     </tr>
                 {% else %}
                     <tr>
