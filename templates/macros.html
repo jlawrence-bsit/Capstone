@@ -199,8 +199,17 @@
     <input type="hidden" name="{{ name_from }}" value="{{ value_from or '' }}" data-range-from>
     <input type="hidden" name="{{ name_to }}" value="{{ value_to or '' }}" data-range-to>
     {% if preset_name %}<input type="hidden" name="{{ preset_name }}" value="{{ preset_value or '' }}" data-range-preset>{% endif %}
+    {#- Same text the script shows, rendered here so the button does not change after the page loads. -#}
+    {%- set ns = namespace(label="") -%}
+    {%- for p in presets if preset_name and preset_value and p[0] == preset_value -%}{%- set ns.label = p[1] -%}{%- endfor -%}
+    {%- if not ns.label and (value_from or value_to) -%}
+        {%- set a = range_date_label(value_from) -%}{%- set b = range_date_label(value_to) -%}
+        {%- if a and b -%}{%- set ns.label = a if a == b else a ~ " – " ~ b -%}
+        {%- elif a -%}{%- set ns.label = "From " ~ a -%}
+        {%- elif b -%}{%- set ns.label = "Until " ~ b -%}{%- endif -%}
+    {%- endif %}
     <button type="button" class="range-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="{{ placeholder }}">
-        {{ icon('calendar-days', 16) }}<span class="range-label" data-range-label>{{ placeholder }}</span>
+        {{ icon('calendar-days', 16) }}<span class="range-label{{ ' is-empty' if not ns.label }}" data-range-label>{{ ns.label or placeholder }}</span>
     </button>
     <div class="range-pop" role="dialog" aria-label="{{ placeholder }}" hidden></div>
 </div>

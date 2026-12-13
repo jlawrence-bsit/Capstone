@@ -6,7 +6,7 @@ Run locally: flask run (or) python app.py
 
 import os
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import click
@@ -785,6 +785,16 @@ def create_app(config_class=Config) -> Flask:
         return resp
 
     app.jinja_env.globals["position_color"] = position_color
+
+    def range_date_label(value):
+        """2026-01-15 -> "Jan 15, 2026" (as static/js/date_range.js writes it); "" for an empty or bad value."""
+        try:
+            parsed = date.fromisoformat(str(value or "")[:10])
+        except ValueError:
+            return ""
+        return f"{parsed:%b} {parsed.day}, {parsed.year}"
+
+    app.jinja_env.globals["range_date_label"] = range_date_label
     app.jinja_env.filters["filesize"] = filesize
     app.jinja_env.filters["duration"] = duration
 

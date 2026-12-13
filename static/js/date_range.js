@@ -15,6 +15,14 @@
   function parse(s) { var p = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ""); return p ? { y: +p[1], m: +p[2] - 1, d: +p[3] } : null; }
   function pretty(s) { var p = parse(s); return p ? SHORT[p.m] + " " + p.d + ", " + p.y : ""; }
 
+  // One document listener for every date field (see select_menu.js): fields replaced by an in-place
+  // page update are dropped, so their listeners do not pile up.
+  var outsideClosers = [];
+  document.addEventListener("click", function (e) {
+    outsideClosers = outsideClosers.filter(function (c) { return c.root.isConnected; });
+    outsideClosers.forEach(function (c) { if (!c.pop.hidden && !c.root.contains(e.target)) { c.close(); } });
+  });
+
   function init(root) {
     if (root.dataset.rangeReady) { return; }
     root.dataset.rangeReady = "1";
@@ -154,11 +162,15 @@
         close(); commit("", "", "");
       }
     });
-    document.addEventListener("click", function (e) { if (!pop.hidden && !root.contains(e.target)) { close(); } });
+    outsideClosers.push({ root: root, pop: pop, close: close });
     root.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pop.hidden) { close(); trigger.focus(); } });
     root.addEventListener("range-sync", text);
     text();
   }
 
-  document.querySelectorAll("[data-date-range]").forEach(init);
+  // Also used after an in-place page update (js/app.js) for date fields in the new content.
+  window.initDateRanges = function (root) {
+    (root || document).querySelectorAll("[data-date-range]").forEach(init);
+  };
+  window.initDateRanges(document);
 })();
