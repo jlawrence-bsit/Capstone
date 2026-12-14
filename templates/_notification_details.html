@@ -1,0 +1,77 @@
+{# One notification in full; shared by every panel's notification details page.
+   Needs: item (Notification), details (services.notification_view.details), back_url, back_label,
+   read_url (mark read/unread), status (services.notification_urgency.status: action and urgency) with
+   urgency_url (its live update), and optionally delete_url with delete_text (omit to offer no Delete). #}
+{% import "macros.html" as m %}
+{% set rel = details.related %}
+{% set urgency = status.urgency %}
+{% set received = item.created_at.astimezone() %}
+
+<div class="notif-page{{ m.urgency_class(urgency) }}" data-urgency-scope data-urgency-url="{{ urgency_url }}" data-notification-id="{{ item.notification_id }}">
+    <header class="page-head">
+        {{ m.back_button(back_url, back_label) }}
+        <div class="page-head-text">
+            <h2>{{ item.title }}</h2>
+            <p class="notif-head-meta">
+                <span class="notif-type">{{ m.icon('bell', 13) }} {{ details.type }}</span>
+                <span class="notif-state {{ 'is-read' if item.is_read else 'is-unread' }}">{{ 'Read' if item.is_read else 'Unread' }}</span>
+                <span class="urgency-slot" data-urgency-slot>{{ m.urgency_tag(urgency) }}</span>
+            </p>
+        </div>
+    </header>
+
+    <section class="panel notif-panel" aria-labelledby="notif-message-title">
+        <header class="notif-panel-head">
+            <h3 id="notif-message-title">Message</h3>
+            <time datetime="{{ item.created_at.isoformat() }}">{{ received.strftime('%B %d, %Y') }} &middot; {{ received.strftime('%I:%M %p') }}</time>
+        </header>
+
+        <div class="notif-panel-body">
+            <p class="notif-message">{{ item.message }}</p>
+
+            <dl class="notif-facts">
+                <div><dt>Type</dt><dd>{{ details.type }}</dd></div>
+                <div>
+                    <dt>Concerns</dt>
+                    <dd>{% if rel %}{{ rel.concern }}{% else %}<span class="notif-muted">No particular record</span>{% endif %}</dd>
+                </div>
+                <div><dt>Received</dt><dd>{{ received.strftime('%A, %B %d, %Y') }}<br><span class="notif-muted">{{ received.strftime('%I:%M %p') }}</span></dd></div>
+                {#- Shown only while something still needs doing; once done, the urgency mark simply goes away. #}
+                <div data-action-row {{ 'hidden' if status.action != 'open' }}>
+                    <dt>Action</dt>
+                    <dd data-action-note>{{ status.action_note or 'Action required' }}</dd>
+                </div>
+                <div>
+                    <dt>Urgency</dt>
+                    <dd><span data-urgency-slot>{{ m.urgency_tag(urgency) }}</span>{#- No mark: "Completed" once the concern is done, otherwise "Not urgent". -#}
+                        {%- set done = status.action == 'resolved' -%}
+                        <span class="{{ 'notif-completed' if done else 'notif-muted' }}" data-urgency-none {{ 'hidden' if urgency }}>{{ 'Completed' if done else 'Not urgent' }}</span></dd>
+                </div>
+                <div>
+                    <dt>Read</dt>
+                    <dd>{% if item.is_read and item.read_at %}{% set read = item.read_at.astimezone() %}{{ read.strftime('%B %d, %Y') }}<br><span class="notif-muted">{{ read.strftime('%I:%M %p') }}</span>
+                        {% elif item.is_read %}Yes{% else %}<span class="notif-muted">Not yet</span>{% endif %}</dd>
+                </div>
+            </dl>
+        </div>
+
+        <footer class="notif-panel-foot">
+            {% if rel and rel.url %}
+            <a class="notif-action" href="{{ rel.url }}">{{ m.icon(rel.icon or 'arrow', 15) }}<span>{{ rel.action }}</span></a>
+            {% endif %}
+            <div class="notif-foot-actions">
+                <form method="post" action="{{ read_url }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="read" value="{{ '0' if item.is_read else '1' }}">
+                    <button type="submit" class="btn-sm btn-view">{{ 'Mark as unread' if item.is_read else 'Mark as read' }}</button>
+                </form>
+                {% if delete_url %}
+                <form method="post" action="{{ delete_url }}" data-confirm="{{ delete_text }}" data-confirm-title="Delete notification?" data-confirm-label="Delete">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-sm btn-view btn-icon-delete" title="Delete" aria-label="Delete notification">{{ m.icon('trash', 15) }}</button>
+                </form>
+                {% endif %}
+            </div>
+        </footer>
+    </section>
+</div>

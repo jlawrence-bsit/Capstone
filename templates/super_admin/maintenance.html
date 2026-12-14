@@ -68,7 +68,6 @@
                 <dt>Uptime</dt><dd>{{ info.runtime.uptime_seconds|duration }}</dd>
                 <dt>Python / Flask</dt><dd>{{ info.runtime.python }} / {{ info.runtime.flask }}</dd>
                 <dt>Email service</dt><dd>{% if info.runtime.email == 'Configured' %}<span class="pill pill-approved">Active</span>{% else %}<span class="pill pill-pending">Not set up</span>{% endif %}</dd>
-                <dt>Google sign-in</dt><dd>{{ info.runtime.google }}</dd>
             </dl>
         </div>
     </div>

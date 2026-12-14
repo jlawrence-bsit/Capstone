@@ -1,7 +1,7 @@
 """Super Administrator: dashboard and first-login password change."""
 from datetime import timedelta
 
-from flask import flash, redirect, render_template, request, url_for
+from flask import abort, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import func, or_
 from sqlalchemy.orm import aliased
@@ -12,6 +12,7 @@ from database.connection import db
 from database.models import AdminActivityLog, Notification, User, utcnow
 from services import audit, backup_service
 from services import activity_text
+from services import notification_urgency, notification_view
 
 from . import superadmin_bp
 
@@ -59,13 +60,21 @@ def dashboard():
     except Exception:  # noqa: BLE001 - the dashboard must still load if the backup folder is unavailable
         pass
 
-    notifications = (
+    # Unread notifications, and read ones that are still urgent or whose action is still open: reading a
+    # notification never takes it off the dashboard while it needs attention. Urgent ones first.
+    latest = (
         Notification.query
-        .filter_by(recipient_user_id=current_user.id, channel="IN_SYSTEM", is_read=False)
-        .order_by(Notification.created_at.desc())
-        .limit(6)
+        .filter_by(recipient_user_id=current_user.id, channel="IN_SYSTEM")
+        .order_by(Notification.created_at.desc(), Notification.notification_id.desc())
+        .limit(100)
         .all()
     )
+    statuses = notification_urgency.for_items(latest)
+    rank = {"urgent": 0, "soon": 1}
+    shown = [n for n in latest if not n.is_read or statuses[n.notification_id]["urgency"] is not None
+             or statuses[n.notification_id]["action"] == notification_urgency.OPEN]
+    shown.sort(key=lambda n: rank.get((statuses[n.notification_id]["urgency"] or {}).get("level"), 2))  # stable: newest first within a rank
+    notifications = shown[:6]
 
     return render_template(
         "super_admin/dashboard.html",
@@ -74,9 +83,55 @@ def dashboard():
         recent=recent,
         alerts=alerts,
         notifications=notifications,
+        statuses=statuses,
         security={"failed": failed, "blocked": blocked, "denied": denied},
         action_label=audit.action_label,
     )
+
+
+def _own_notification(notification_id):
+    item = Notification.query.filter_by(
+        notification_id=notification_id, recipient_user_id=current_user.id, channel="IN_SYSTEM"
+    ).first()
+    if item is None:
+        abort(404)
+    return item
+
+
+@superadmin_bp.route("/notifications/<int:notification_id>")
+@super_admin_required
+def notification_details(notification_id):
+    """A dashboard notification in full, with a link to the record it is about. Opening it marks it read."""
+    item = _own_notification(notification_id)
+    if notification_view.mark_read(item, utcnow()):
+        db.session.commit()
+    return render_template(
+        "super_admin/notification_details.html",
+        nav="dashboard",
+        item=item,
+        details=notification_view.details(item, "superadmin"),
+        status=notification_urgency.status(item),
+        back_url=url_for("superadmin.dashboard") + "#alerts",
+    )
+
+
+@superadmin_bp.route("/notifications/urgency")
+@super_admin_required
+def notification_urgency_state():
+    """Live urgency marks for the notifications shown on a page (static/js/notification_urgency.js)."""
+    response = jsonify(notification_urgency.payload(current_user.id, notification_urgency.parse_ids(request.args.get("ids"))))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@superadmin_bp.route("/notifications/<int:notification_id>/read", methods=["POST"])
+@super_admin_required
+def mark_notification(notification_id):
+    item = _own_notification(notification_id)
+    read = request.form.get("read", "1") == "1"
+    item.is_read, item.read_at = read, (utcnow() if read else None)
+    db.session.commit()
+    return redirect(url_for("superadmin.dashboard") + "#alerts")
 
 
 @superadmin_bp.route("/alerts/read", methods=["POST"])

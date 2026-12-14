@@ -88,8 +88,8 @@
   color: #925d0b;
 }
 
-/* Event whose submission deadline is today and not yet submitted: a red edge on the row and a red tag
-   under the deadline (the same events the red count beside "Program & Activity Schedule" counts). */
+/* Event whose submission deadline is today or past and not yet submitted (and a delivery expected today or
+   overdue): a red edge on the row and a red tag under the date - the same items the red sidebar count counts. */
 .schedule-table tr.is-due-today > td:first-child {
   box-shadow: inset 3px 0 0 #dc2626;
 }
@@ -115,10 +115,13 @@
   white-space: nowrap;
 }
 
-/* Event details page of a due-today event: red edge on the overview panel; tags sit beside their text. */
+/* A panel holding (or showing) an item due today or overdue: red edge; tags sit beside their text. */
 .schedule-panel.is-due-today {
   border-left: 4px solid #dc2626;
 }
+
+/* "2 due today" "1 overdue" beside a panel title (attention_tags() macro). */
+.panel-heading h3 .due-summary { display: inline-flex; margin: 0 0 0 4px; vertical-align: middle; font-size: 11px; }
 
 .page-head-text p .due-today-tag,
 .overview dd .due-today-tag {

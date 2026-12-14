@@ -580,8 +580,20 @@ button.is-loading {
 .range-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid #eef2f7; color: #64748b; font-size: .74rem; }
 .range-foot button { border: 0; background: none; color: var(--theme-primary, #000034); font: inherit; font-weight: 700; cursor: pointer; }
 
-/* Panels that hold a filter bar must not clip its menus and calendar. */
-.panel:has(> .filter-toolbar), .panel:has(.filter-toolbar) { overflow: visible; }
+/* Single date field in forms (date_field() macro): the same calendar, with a trigger sized like the other inputs. */
+.range-field.date-field { flex: none; width: 100%; } /* not the filter bar sizing (narrow-screen rule below) */
+.date-field .range-trigger {
+  min-height: 43px; height: 43px; border-color: #dce5ef; border-radius: 10px; background: #fbfcfe;
+  color: #1f2a3d; font-size: .84rem; font-weight: 500; box-shadow: none;
+}
+.date-field .range-label { overflow: hidden; text-overflow: ellipsis; }
+.date-field .range-month { width: 238px; }
+.range-grid button:disabled { background: transparent; color: #c5cdd8; cursor: not-allowed; }
+.range-head button:disabled { background: transparent; opacity: .35; cursor: default; }
+.range-foot-actions { display: flex; gap: 14px; margin-left: auto; }
+
+/* Panels that hold a filter bar or a date field must not clip its menus and calendar. */
+.panel:has(> .filter-toolbar), .panel:has(.filter-toolbar), .panel:has(.date-field) { overflow: visible; }
 
 /* Tablets: search gets the whole first row, filters wrap underneath. */
 @media (max-width: 1100px) {

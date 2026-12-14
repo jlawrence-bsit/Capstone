@@ -444,6 +444,5 @@ def system_information():
         "sqlalchemy": _package_version("sqlalchemy"),
         "uptime_seconds": int(time.time() - _STARTED),
         "email": "Configured" if current_app.config.get("RESEND_API_KEY") else "Not configured",
-        "google": "Enabled" if current_app.config.get("GOOGLE_CLIENT_ID") else "Disabled",
     }
     return info

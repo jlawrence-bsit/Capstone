@@ -3,7 +3,8 @@
 
 {% set nav = 'notifications' %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/notifications.css') }}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/notifications.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}">{% endblock %}
 {% block title %}Notifications{% endblock %}
 {% block page_heading %}Notifications{% endblock %}
 
@@ -42,25 +43,24 @@
     </nav>
 
     {% if pagination.items %}
-        <ul class="notification-list">
+        <ul class="notification-list" data-urgency-scope data-urgency-url="{{ url_for('procurement.notification_urgency_state') }}">
             {% for n in pagination.items %}
-                <li class="notification {{ '' if n.is_read else 'is-unread' }}">
+                {#- The title link covers the whole row: clicking the row and Open both show the details page. #}
+                {% set details_url = url_for('procurement.notification_details', notification_id=n.notification_id, state=state or None, page=pagination.page if pagination.page > 1 else None) %}
+                {% set st = statuses.get(n.notification_id) %}{% set u = st.urgency if st else None %}
+                <li class="notification {{ '' if n.is_read else 'is-unread' }}{{ m.urgency_class(u) }}" data-notification-id="{{ n.notification_id }}">
                     <span class="notification-dot" aria-hidden="true"></span>
 
                     <div class="notification-body">
-                        <strong>{{ n.title }}</strong>
+                        <a class="notification-open" href="{{ details_url }}"><strong>{{ n.title }}</strong>{% if not n.is_read %}<span class="visually-hidden"> (unread)</span>{% endif %}</a>
                         {% if not n.is_read %}<span class="pill pill-info">New</span>{% endif %}
+                        <span class="urgency-slot" data-urgency-slot>{{ m.urgency_tag(u) }}</span>
                         <p>{{ n.message }}</p>
                         <time datetime="{{ n.created_at.isoformat() }}">{{ n.created_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</time>
                     </div>
 
                     <div class="row-actions">
-                        {% if n.reference_type in targets and n.reference_id %}
-                            <form method="post" action="{{ url_for('procurement.open_notification', notification_id=n.notification_id) }}">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn-sm btn-solid">Open</button>
-                            </form>
-                        {% endif %}
+                        <a class="btn-sm btn-solid" href="{{ details_url }}" aria-label="Open notification: {{ n.title }}">Open</a>
 
                         <form method="post" action="{{ url_for('procurement.mark_notification', notification_id=n.notification_id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

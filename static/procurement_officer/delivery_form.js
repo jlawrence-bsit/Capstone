@@ -35,9 +35,6 @@
       other.hidden = !isOther;
       other.required = isOther;
     }
-    document.querySelectorAll("[data-unit-help]").forEach(function (help) {
-      help.hidden = !type || help.getAttribute("data-unit-help") !== type.value;
-    });
   }
 
   linkGroups(type, unit, "type", syncUnitExtras);

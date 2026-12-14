@@ -168,9 +168,113 @@
     text();
   }
 
+  /* Single date field (date_field() macro): the same calendar with one month and one day to pick.
+     data-min / data-max (ISO) make the days outside them unselectable; a required field has no Clear.
+     The ISO date goes into the hidden input, which fires "input" and "change" so page scripts see it. */
+  function initSingle(root) {
+    if (root.dataset.rangeReady) { return; }
+    root.dataset.rangeReady = "1";
+
+    var input = root.querySelector("[data-date-value]");
+    var trigger = root.querySelector(".range-trigger");
+    var label = root.querySelector("[data-range-label]");
+    var pop = root.querySelector(".range-pop");
+    var placeholder = root.getAttribute("data-placeholder") || "Select a date";
+    var min = root.getAttribute("data-min") || "";
+    var max = root.getAttribute("data-max") || "";
+    var required = root.hasAttribute("data-required");
+    var now = new Date();
+    var today = isoDate(now);
+    var view = { y: now.getFullYear(), m: now.getMonth() };
+
+    function allowed(k) { return (!min || k >= min) && (!max || k <= max); }
+    function monthKey(y, m) { return y * 12 + m; }
+    function bound(s) { var p = parse(s); return p ? monthKey(p.y, p.m) : null; }
+
+    function text() {
+      var t = pretty(input.value) || placeholder;
+      label.textContent = t;
+      label.classList.toggle("is-empty", !input.value);
+    }
+
+    function render() {
+      var y = view.y, m = view.m, lead = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+      var lo = bound(min), hi = bound(max), here = monthKey(y, m);
+      var h = '<div class="range-month"><div class="range-head">' +
+        '<button type="button" data-nav="-1" aria-label="Previous month"' + (lo !== null && here <= lo ? " disabled" : "") + '>‹</button>' +
+        '<span>' + MONTHS[m] + " " + y + '</span>' +
+        '<button type="button" data-nav="1" aria-label="Next month"' + (hi !== null && here >= hi ? " disabled" : "") + '>›</button>' +
+        '</div><div class="range-grid">';
+      DOW.forEach(function (d) { h += '<span class="dow">' + d + '</span>'; });
+      for (var i = 0; i < lead; i++) { h += "<i></i>"; }
+      for (var d = 1; d <= days; d++) {
+        var k = iso(y, m, d), c = [];
+        if (k === input.value) { c.push("is-edge", "is-start", "is-end"); }
+        if (k === today) { c.push("is-today"); }
+        h += '<button type="button" data-day="' + k + '" class="' + c.join(" ") + '"' +
+          (k === input.value ? ' aria-pressed="true"' : "") + (allowed(k) ? "" : " disabled") +
+          ' aria-label="' + MONTHS[m] + " " + d + ", " + y + '">' + d + '</button>';
+      }
+      h += '</div></div>';
+      var actions = (allowed(today) ? '<button type="button" data-today>Today</button>' : "") +
+        (required ? "" : '<button type="button" data-reset>Clear</button>');
+      pop.innerHTML = h + '<div class="range-foot"><span>' + (input.value ? pretty(input.value) : "Pick a date") + '</span>' +
+        (actions ? '<span class="range-foot-actions">' + actions + '</span>' : "") + '</div>';
+    }
+
+    function place() {
+      pop.style.left = "0"; pop.style.right = "auto";
+      var r = pop.getBoundingClientRect();
+      if (r.right > window.innerWidth - 8) { pop.style.left = "auto"; pop.style.right = "0"; }
+    }
+
+    function open() {
+      var p = parse(input.value) || parse(max && today > max ? max : (min && today < min ? min : today));
+      view = { y: p.y, m: p.m };
+      render(); pop.hidden = false; trigger.setAttribute("aria-expanded", "true"); place();
+      var focus = pop.querySelector("[data-day][aria-pressed]") || pop.querySelector("[data-day].is-today:not(:disabled)") || pop.querySelector("[data-day]:not(:disabled)");
+      if (focus) { focus.focus(); }
+    }
+
+    function close() { pop.hidden = true; trigger.setAttribute("aria-expanded", "false"); }
+
+    function commit(k) {
+      var changed = input.value !== k;
+      input.value = k; text();
+      if (changed) {
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+
+    trigger.addEventListener("click", function () { if (pop.hidden) { open(); } else { close(); } });
+    pop.addEventListener("click", function (e) {
+      e.stopPropagation();
+      var nav = e.target.closest("[data-nav]"), day = e.target.closest("[data-day]");
+      if (nav) {
+        if (nav.disabled) { return; }
+        view.m += +nav.getAttribute("data-nav");
+        if (view.m < 0) { view.m = 11; view.y--; } else if (view.m > 11) { view.m = 0; view.y++; }
+        render();
+      } else if (day) {
+        if (day.disabled) { return; }
+        close(); commit(day.getAttribute("data-day")); trigger.focus();
+      } else if (e.target.closest("[data-today]")) {
+        close(); commit(today); trigger.focus();
+      } else if (e.target.closest("[data-reset]")) {
+        close(); commit(""); trigger.focus();
+      }
+    });
+    outsideClosers.push({ root: root, pop: pop, close: close });
+    root.addEventListener("keydown", function (e) { if (e.key === "Escape" && !pop.hidden) { e.preventDefault(); close(); trigger.focus(); } });
+    root.addEventListener("range-sync", text);
+    text();
+  }
+
   // Also used after an in-place page update (js/app.js) for date fields in the new content.
   window.initDateRanges = function (root) {
     (root || document).querySelectorAll("[data-date-range]").forEach(init);
+    (root || document).querySelectorAll("[data-date-single]").forEach(initSingle);
   };
   window.initDateRanges(document);
 })();

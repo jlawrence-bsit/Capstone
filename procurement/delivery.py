@@ -27,7 +27,7 @@ MAX_PROOF_BYTES = 10 * 1024 * 1024
 @procurement_bp.app_context_processor
 def _delivery_sidebar_counts():
     # A function, not a number: the query runs only where a sidebar asks for it (Procurement and Property Officer).
-    return {"deliveries_expected_today_count": rules.expected_today_count}
+    return {"delivery_attention_counts": rules.attention_counts}
 
 
 # ------------------------------------------------------------------ shared by both roles

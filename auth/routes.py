@@ -1,10 +1,8 @@
 
-"""Email/password login, Google OAuth, registration, OTP verification and recovery."""
+"""Email/password login, registration, OTP verification and recovery."""
 
-import time
 from datetime import timedelta
 
-from authlib.integrations.base_client.errors import OAuthError
 from flask import (
     Blueprint, abort, current_app, flash, jsonify, redirect, render_template,
     request, session, url_for
@@ -27,7 +25,7 @@ from database.models import (
     User,
     utcnow,
 )
-from extensions import limiter, oauth
+from extensions import limiter
 from services import email_service, sms_service
 from .authentication import (
     approved_user_required, clear_otp, clear_remember_cookie, delete_certificate_file,
@@ -37,50 +35,6 @@ from .authentication import (
 )
 
 auth_bp = Blueprint("auth", __name__)
-
-GOOGLE_REGISTRATION_SESSION_KEY = "pending_google_registration"
-GOOGLE_FLOW_SESSION_KEY = "google_flow"
-GOOGLE_REGISTRATION_SESSION_SECONDS = 600
-
-
-def _google_enabled():
-    return bool(
-        current_app.config.get("GOOGLE_CLIENT_ID")
-        and current_app.config.get("GOOGLE_CLIENT_SECRET")
-    )
-
-
-def _google_client():
-    if not _google_enabled():
-        return None
-
-    return oauth.create_client("google")
-
-
-def _get_pending_google_registration():
-    data = session.get(GOOGLE_REGISTRATION_SESSION_KEY)
-
-    if not isinstance(data, dict):
-        return None
-
-    created_at = data.get("created_at")
-
-    if not isinstance(created_at, (int, float)):
-        session.pop(GOOGLE_REGISTRATION_SESSION_KEY, None)
-        return None
-
-    if time.time() - created_at > GOOGLE_REGISTRATION_SESSION_SECONDS:
-        session.pop(GOOGLE_REGISTRATION_SESSION_KEY, None)
-        return None
-
-    email = data.get("email")
-
-    if not isinstance(email, str) or not email:
-        session.pop(GOOGLE_REGISTRATION_SESSION_KEY, None)
-        return None
-
-    return data
-
 
 def _find_user_by_email(email):
     """Find an account using a case-insensitive email comparison."""
@@ -168,60 +122,6 @@ def _status_message(user):
         )
 
     return None
-
-
-def _verify_google_profile(userinfo):
-    """Accept only a verified Google email and a valid identity profile."""
-    if not userinfo:
-        return None
-
-    email_verified = userinfo.get("email_verified")
-
-    if email_verified is not True:
-        return None
-
-    email, error = normalize_email(userinfo.get("email", ""))
-
-    if error or not email:
-        return None
-
-    google_sub = userinfo.get("sub")
-
-    if not isinstance(google_sub, str) or not google_sub.strip():
-        return None
-
-    given_name = normalize_name(userinfo.get("given_name", ""))
-    family_name = normalize_name(userinfo.get("family_name", ""))
-
-    if not given_name or not family_name:
-        full_name = normalize_name(userinfo.get("name", ""))
-        name_parts = full_name.split()
-
-        if not given_name and name_parts:
-            given_name = name_parts[0]
-
-        if not family_name and len(name_parts) > 1:
-            family_name = " ".join(name_parts[1:])
-
-    return {
-        "email": email,
-        "first_name": given_name[:100],
-        "last_name": family_name[:100],
-    }
-
-
-def _mark_google_email_verified(user):
-    """Record that Google has verified the account's matching email."""
-    if not user.email_verified_at:
-        user.email_verified_at = utcnow()
-
-    if user.otp_purpose == "registration":
-        clear_otp(user)
-
-
-def _google_error_redirect(message):
-    flash(message, "warning")
-    return redirect(url_for("auth.login"))
 
 
 @auth_bp.route("/")
@@ -355,7 +255,6 @@ def login():
         email_error=email_error,
         password_error=password_error,
         general_error=general_error,
-        google_enabled=_google_enabled()
     )
 
 
@@ -528,7 +427,6 @@ def _register_view():
     errors, form = {}, {}
     latest_terms = _latest_terms_version()
 
-    google_registration = _get_pending_google_registration()
     if request.method == "POST":
         keys = (
             "first_name", "middle_name", "last_name",
@@ -578,14 +476,6 @@ def _register_view():
             errors["email"] = (
                 "Email address must not exceed 255 characters."
             )
-
-        if google_registration and not errors.get("email"):
-            if email != google_registration["email"]:
-                errors["email"] = (
-                    "The email address must match the Google account "
-                    "you verified. Restart Google registration to use "
-                    "a different account."
-                )
 
         if not admin_application and form["position"] not in active_position_names():
             errors["position"] = "Select a valid institutional position."
@@ -711,9 +601,7 @@ def _register_view():
                             file_name=cert.filename[:255],
                             verification_status="Pending",
                         ))
-                    user.email_verified_at = (
-                        utcnow() if google_registration else None
-                    )
+                    user.email_verified_at = None
 
                     user.set_password(password)
                     clear_otp(user)
@@ -753,11 +641,9 @@ def _register_view():
                         content="",
                     ))
 
-                # Generate a fresh registration OTP for all non-Google
-                # registrations, including reused rejected accounts.
-                if not google_registration:
-                    code = generate_otp()
-                    set_otp(user, "registration", code)
+                # Generate a fresh registration OTP, including for reused rejected accounts.
+                code = generate_otp()
+                set_otp(user, "registration", code)
 
                 # The shared T&C lock remains held until this commit completes.
                 db.session.commit()
@@ -801,19 +687,6 @@ def _register_view():
                 )
 
                 session.clear()
-                if google_registration:
-                    session["registration_otp_user_id"] = user.id
-                    sms = _issue_sms_otp(user)
-                    flash(
-                        "Registration saved. Your email was verified through Google. "
-                        + (
-                            "Enter the code sent to your mobile number."
-                            if sms.accepted else
-                            "We could not send the mobile code yet. Use Resend Code on the next page."
-                        ),
-                        "success" if sms.accepted else "warning",
-                    )
-                    return redirect(url_for("auth.verify_mobile"))
                 session["registration_otp_user_id"] = user.id
 
                 result = email_service.send_otp_email(
@@ -838,16 +711,6 @@ def _register_view():
                     url_for("auth.verify_registration_otp")
                 )
 
-    else:
-        if google_registration:
-            form = {
-                "first_name": google_registration.get("first_name", ""),
-                "middle_name": "",
-                "last_name": google_registration.get("last_name", ""),
-                "suffix": "",
-                "email": google_registration.get("email", ""),
-                "position": ""
-            }
 
     step_one_errors = (
         "first_name",
@@ -888,8 +751,6 @@ def _register_view():
             str(latest_terms.version_number) if latest_terms else ""
         ),
         terms_content=latest_terms.content if latest_terms else "",
-        google_enabled=_google_enabled(),
-        google_registration=bool(google_registration),
         admin_position=ADMIN_POSITION
     )
 
@@ -1252,214 +1113,6 @@ def user_dashboard():
         template = "general_user/dashboard.html"
 
     return render_template(template, nav="dashboard")
-
-
-@auth_bp.route("/login/google", methods=["GET"])
-def google_login():
-    google = _google_client()
-
-    if not google:
-        return _google_error_redirect(
-            "Google Sign-In is not configured. Please use your email and password."
-        )
-
-    session.pop(GOOGLE_REGISTRATION_SESSION_KEY, None)
-    session[GOOGLE_FLOW_SESSION_KEY] = "login"
-
-    try:
-        return google.authorize_redirect(
-            current_app.config["GOOGLE_REDIRECT_URI"]
-        )
-    except Exception:
-        session.pop(GOOGLE_FLOW_SESSION_KEY, None)
-        current_app.logger.exception(
-            "Could not start Google login."
-        )
-
-        return _google_error_redirect(
-            "Google Sign-In could not be started. Please try again."
-        )
-
-
-@auth_bp.route("/register/google", methods=["GET"])
-def google_register():
-    google = _google_client()
-
-    if not google:
-        flash(
-            "Google registration is not configured yet. "
-            "Please register using the regular registration form.",
-            "warning"
-        )
-
-        return redirect(url_for("auth.register"))
-
-    session.pop(GOOGLE_REGISTRATION_SESSION_KEY, None)
-    session[GOOGLE_FLOW_SESSION_KEY] = "register"
-
-    try:
-        return google.authorize_redirect(
-            current_app.config["GOOGLE_REDIRECT_URI"]
-        )
-    except Exception:
-        session.pop(GOOGLE_FLOW_SESSION_KEY, None)
-        current_app.logger.exception(
-            "Could not start Google registration."
-        )
-
-        flash(
-            "Google registration could not be started. Please try again.",
-            "warning"
-        )
-
-        return redirect(url_for("auth.register"))
-
-
-@auth_bp.route("/google/callback", methods=["GET"])
-def google_callback():
-    flow = session.pop(GOOGLE_FLOW_SESSION_KEY, None)
-    google = _google_client()
-
-    if not google or flow not in ("login", "register"):
-        return _google_error_redirect(
-            "Your Google authentication session is invalid or expired. "
-            "Please try again."
-        )
-
-    try:
-        token = google.authorize_access_token()
-        userinfo = token.get("userinfo")
-        profile = _verify_google_profile(userinfo)
-
-    except OAuthError:
-        current_app.logger.warning(
-            "Google OAuth authorization was rejected or invalid."
-        )
-
-        return _google_error_redirect(
-            "Google authentication was cancelled or could not be verified. "
-            "Please try again."
-        )
-
-    except Exception:
-        current_app.logger.exception(
-            "Google OAuth callback failed."
-        )
-
-        return _google_error_redirect(
-            "We could not complete Google authentication. Please try again."
-        )
-
-    if not profile:
-        return _google_error_redirect(
-            "Google did not provide a verified email address. "
-            "Please use a verified Google account."
-        )
-
-    try:
-        user = _find_user_by_email(profile["email"])
-
-        if flow == "login":
-            if not user:
-                flash(
-                    "No account is registered with this Google email. "
-                    "Please register first.",
-                    "info"
-                )
-
-                return redirect(url_for("auth.login"))
-
-            if not user.is_rejected:
-                _mark_google_email_verified(user)
-                db.session.commit()
-
-            if not user.is_approved:
-                message = _status_message(user)
-
-                flash(
-                    message or (
-                        "Your account is not approved for access. "
-                        "Please contact the administrator."
-                    ),
-                    "warning"
-                )
-
-                return redirect(url_for("auth.login"))
-
-            start_session(user, method="google")
-
-            flash(
-                "You have successfully signed in with Google.",
-                "success"
-            )
-
-            return redirect(home_for(user))
-
-        # Google registration:
-        # Approved and pending accounts cannot register again.
-        # Rejected accounts may proceed with a new registration.
-        if user and not user.is_rejected:
-            if user.is_pending:
-                message = (
-                    "A registration with this Google email is already pending. "
-                    "Please wait for administrator review."
-                )
-            else:
-                message = (
-                    "An account with this Google email already exists. "
-                    "Please sign in instead."
-                )
-
-            flash(message, "info")
-            return redirect(url_for("auth.login"))
-
-        session[GOOGLE_REGISTRATION_SESSION_KEY] = {
-            "email": profile["email"],
-            "first_name": profile["first_name"],
-            "last_name": profile["last_name"],
-            "created_at": time.time()
-        }
-
-        flash(
-            "Google email verified. Complete your institutional information "
-            "and submit your appointment certificate to continue.",
-            "success"
-        )
-
-        return redirect(url_for("auth.register"))
-
-    except IntegrityError:
-        db.session.rollback()
-
-        flash(
-            "An account with this email may already exist. "
-            "Please try signing in.",
-            "warning"
-        )
-
-        return redirect(url_for("auth.login"))
-
-    except SQLAlchemyError:
-        db.session.rollback()
-
-        current_app.logger.exception(
-            "Database error during Google authentication."
-        )
-
-        return _google_error_redirect(
-            "The service is temporarily unavailable. Please try again later."
-        )
-
-    except Exception:
-        db.session.rollback()
-
-        current_app.logger.exception(
-            "Unexpected error during Google authentication."
-        )
-
-        return _google_error_redirect(
-            "Something went wrong. Please try again."
-        )
 
 
 # ------------------------------------------------------------------ mobile (SMS) verification

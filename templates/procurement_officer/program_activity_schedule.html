@@ -11,10 +11,12 @@
 {% block content %}
 <div class="schedule-page">
 
-    <section class="schedule-panel">
+    {#- Red edge while any event not submitted yet is due today or overdue, whatever the filters show. #}
+    {% set attention = event_attention_counts() %}
+    <section class="schedule-panel{{ ' is-due-today' if attention.total }}">
         <div class="panel-header">
             <div class="panel-heading">
-                <h3>Event schedule</h3>
+                <h3>Event schedule {{ m.attention_tags(attention) }}</h3>
             </div>
             <a class="schedule-btn schedule-btn-accent" href="{{ url_for('procurement.create_event') }}">+ Add Event</a>
         </div>
@@ -55,7 +57,7 @@
                     </thead>
                     <tbody>
                         {% for r in rows %}
-                        <tr{% if r.due_today %} class="is-due-today"{% endif %}>
+                        <tr{% if r.due_today or r.overdue %} class="is-due-today"{% endif %}>
                             <td class="id-cell">{{ r.event.event_code }}</td>
                             <td><a class="event-link" href="{{ url_for('procurement.event_details', event_id=r.event.event_id) }}">{{ r.event.event_title }}</a></td>
                             <td class="nowrap">{{ r.period }}</td>
@@ -63,7 +65,7 @@
                                 {% if r.deadline %}
                                     {{ r.deadline.strftime('%b %d, %Y') }}
                                     {% if r.due_today %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Due today</span>
-                                    {% elif r.state_class == 'overdue' %}<span class="deadline-note overdue">{{ r.state_text }}</span>{% endif %}
+                                    {% elif r.overdue %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ r.state_text|capitalize }}</span>{% endif %}
                                 {% else %}<span class="muted">Not set</span>{% endif %}
                             </td>
                             <td><span class="pill {{ 'pill-approved' if r.submitted else 'pill-pending' }}">{{ r.status_label }}</span></td>

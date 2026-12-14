@@ -161,6 +161,10 @@
 .acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
 .acct-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .acct-field-full { grid-column: 1 / -1; }
+/* One field per row, top to bottom (Personal Information). */
+.acct-grid.acct-grid-stack { grid-template-columns: minmax(0, 1fr); }
+/* A card only as wide as its fields need, not the full page. */
+.acct-card.acct-card-compact { width: 100%; max-width: 560px; }
 
 .acct-field label,
 .acct-verify-form label { color: #3c4a5e; font-size: .78rem; font-weight: 600; }

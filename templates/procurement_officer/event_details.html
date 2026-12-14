@@ -13,8 +13,8 @@
     <span class="pill {{ 'pill-approved' if row.submitted else 'pill-pending' }}">{{ row.status_label }}</span>
 {%- endmacro %}
 
-{% macro due_today_tag() -%}
-    <span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Due today</span>
+{% macro due_today_tag(text='Due today') -%}
+    <span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ text }}</span>
 {%- endmacro %}
 
 {% block content %}
@@ -24,12 +24,12 @@
         {{ m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}
         <div class="page-head-text">
             <h2>{{ event.event_title }}</h2>
-            <p>Event ID {{ event.event_code }} &middot; {{ status_pill(row) }}{% if row.due_today %} {{ due_today_tag() }}{% endif %}</p>
+            <p>Event ID {{ event.event_code }} &middot; {{ status_pill(row) }}{% if row.due_today %} {{ due_today_tag() }}{% elif row.overdue %} {{ due_today_tag(row.state_text|capitalize) }}{% endif %}</p>
         </div>
     </header>
 
     <!-- OVERVIEW -->
-    <section class="schedule-panel{{ ' is-due-today' if row.due_today }}" id="overview" {{ 'hidden' if editing }}>
+    <section class="schedule-panel{{ ' is-due-today' if row.due_today or row.overdue }}" id="overview" {{ 'hidden' if editing }}>
         <div class="panel-header">
             <div class="panel-heading">
                 <h3>Event overview</h3>
@@ -63,6 +63,7 @@
                     <dd>
                         {% if row.deadline %}{{ row.deadline.strftime('%B %d, %Y') }}
                             {% if row.due_today %}{{ due_today_tag() }}
+                            {% elif row.overdue %}{{ due_today_tag(row.state_text|capitalize) }}
                             {% else %}<span class="deadline-note {{ row.state_class }}">{{ row.state_text }}</span>{% endif %}
                         {% else %}Not set. Set a lead time below.{% endif %}
                     </dd>

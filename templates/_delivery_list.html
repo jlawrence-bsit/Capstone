@@ -3,11 +3,12 @@
    Needs the context from services.delivery.list_context plus can_edit, list_endpoint and details_endpoint. #}
 {% import "macros.html" as m %}
 
-<section class="schedule-panel delivery-panel">
+{#- Red edge while anything is expected today or overdue (not delivered yet), whatever the filters show. #}
+<section class="schedule-panel delivery-panel{{ ' is-due-today' if expected_today or counts.overdue }}">
     <div class="panel-header">
         <div class="panel-heading">
             <h3>Deliveries <span class="reference-count">{{ counts.total }}</span>
-                {% if expected_today %}<span class="due-today-tag delivery-due-summary"><span class="due-today-dot" aria-hidden="true"></span>{{ expected_today }} expected today</span>{% endif %}</h3>
+                {{ m.attention_tags({'today': expected_today, 'overdue': counts.overdue}, 'expected today') }}</h3>
         </div>
         {% if can_edit %}
         <div class="panel-actions">

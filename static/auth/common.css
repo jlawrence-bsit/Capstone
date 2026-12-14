@@ -319,11 +319,6 @@ h2 {
   margin-top: 8px;
 }
 
-.btn-google {
-  color: var(--ink);
-  border-color: var(--line);
-}
-
 .btn-outline {
   background: #fff;
   color: var(--navy);
@@ -367,39 +362,12 @@ textarea:focus-visible {
   box-shadow: none;
 }
 
-.divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0;
-  color: #9ca3af;
-  font-size: .7rem;
-}
-
-.divider::before,
-.divider::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--line);
-}
-
 .hint {
   margin: 12px 0 0;
 }
 
-.hint-icon {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .switch {
   text-align: center;
-}
-
-.google-register-bottom {
-  margin-top: 14px;
 }
 
 .step-indicator {
@@ -952,20 +920,6 @@ body.auth-body {
   transform: translateY(-1px);
 }
 
-.btn-google {
-  min-height: 46px;
-  border: 1px solid #dce4ed;
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 2px 6px rgba(15,35,65,.035);
-}
-
-.btn-google:hover {
-  background: #f8fafd;
-  border-color: #cbd8e7;
-  text-decoration: none;
-}
-
 .btn-outline,
 .btn-secondary {
   border-radius: 9px;
@@ -987,13 +941,6 @@ body.auth-body {
   color: #75849a;
   font-size: .74rem;
   line-height: 1.6;
-}
-
-.hint-icon {
-  padding: 11px 12px;
-  border: 1px solid #e4ebf3;
-  border-radius: 9px;
-  background: #f7f9fc;
 }
 
 .switch {
@@ -1061,13 +1008,6 @@ body.auth-body {
 .flash {
   border-radius: 11px;
   box-shadow: 0 8px 22px rgba(15,35,65,.10);
-}
-
-.google-verified-notice {
-  border: 1px solid #cce8dd;
-  border-radius: 10px;
-  background: #eff9f5;
-  color: #176b58;
 }
 
 @media (max-width: 960px) {

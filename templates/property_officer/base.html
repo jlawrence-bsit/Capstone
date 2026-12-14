@@ -21,8 +21,7 @@
             >
                 {{ m.icon('package-check', 18) }}
                 <span>Delivery Status</span>
-                {% set expected_today = deliveries_expected_today_count() %}
-                {% if expected_today %}<span class="nav-badge" title="{{ expected_today }} deliver{{ 'ies' if expected_today != 1 else 'y' }} expected today"><span aria-hidden="true">{{ expected_today if expected_today < 100 else '99+' }}</span><span class="visually-hidden">, {{ expected_today }} deliver{{ 'ies' if expected_today != 1 else 'y' }} expected today</span></span>{% endif %}
+                {{ m.attention_badge(delivery_attention_counts(), 'delivery', 'deliveries', 'expected today') }}
             </a>
 
             <a

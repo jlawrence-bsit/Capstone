@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from flask import abort, current_app, flash, redirect, render_template, request, send_from_directory, url_for
 from flask_login import current_user
-from sqlalchemy import or_
+from sqlalchemy import func, or_
 from werkzeug.utils import secure_filename
 
 from auth.authentication import procurement_officer_required
@@ -79,34 +79,38 @@ def _today():
     return datetime.now(MANILA).date()
 
 
-def events_due_today_count():
-    """Events whose proposal submission deadline is today (Manila time) and that are not submitted yet.
+def event_attention_counts():
+    """Events not submitted yet whose proposal submission deadline is today or already past (Manila time):
+    {"today": n, "overdue": n, "total": n}, in one query.
 
     The deadline is the first day of the event period minus the lead time, the same rule the schedule
-    list uses. Shown as a red count beside "Program & Activity Schedule" in the Procurement Officer sidebar.
+    list uses. Drives the red count beside "Program & Activity Schedule" in the Procurement Officer sidebar
+    and the red edge on the Event schedule panel.
     """
     E = ProgramEvent
+    deadline, on = E.start_date - E.proposal_lead_days, _today()  # date - integer = date
     try:
-        return (
-            E.query
+        due_today, overdue = (
+            db.session.query(func.count().filter(deadline == on), func.count().filter(deadline < on))
             .filter(
                 E.is_deleted.is_(False),
                 E.proposal_lead_days.isnot(None),
                 E.submission_status != STATUS_SUBMITTED,
-                E.start_date - E.proposal_lead_days == _today(),  # date - integer = date
+                deadline <= on,
             )
-            .count()
+            .one()
         )
     except Exception:  # noqa: BLE001 - a sidebar count must never stop a page from loading
         db.session.rollback()
-        current_app.logger.exception("Events due today could not be counted")
-        return 0
+        current_app.logger.exception("Events due today or overdue could not be counted")
+        return {"today": 0, "overdue": 0, "total": 0}
+    return {"today": due_today, "overdue": overdue, "total": due_today + overdue}
 
 
 @procurement_bp.app_context_processor
 def _sidebar_counts():
     # A function, not a number: the query runs only where the Procurement Officer sidebar asks for it.
-    return {"events_due_today_count": events_due_today_count}
+    return {"event_attention_counts": event_attention_counts}
 
 
 def _document_directory():
@@ -219,8 +223,9 @@ def _row(event):
         "state_class": css,
         "state_text": text,
         "submitted": submitted,
-        # Same rule as the red count in the sidebar: deadline is today and the proposal is not submitted.
+        # Same rules as the red count in the sidebar: deadline today or past, proposal not submitted.
         "due_today": deadline is not None and not submitted and deadline == _today(),
+        "overdue": deadline is not None and not submitted and deadline < _today(),
         "status_label": STATUS_LABELS.get(event.submission_status, event.submission_status),
     }
 

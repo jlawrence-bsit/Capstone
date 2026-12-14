@@ -3,7 +3,8 @@
 
 {% set nav = 'dashboard' %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}">{% endblock %}
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
@@ -61,18 +62,27 @@
             {% endif %}
 
             {% if notifications %}
-                <ul class="task-list">
+                <ul class="task-list" data-urgency-scope data-urgency-url="{{ url_for('superadmin.notification_urgency_state') }}">
                     {% for n in notifications %}
-                        <li class="task task-info">
+                        {#- The title link covers the whole row: clicking it and Open both show the details page. #}
+                        {% set details_url = url_for('superadmin.notification_details', notification_id=n.notification_id) %}
+                        {% set st = statuses.get(n.notification_id) %}{% set u = st.urgency if st else None %}
+                        <li class="task task-info is-notification{{ m.urgency_class(u) }}" data-notification-id="{{ n.notification_id }}">
                             {{ m.icon('bell', 16) }}
-                            <span><strong>{{ n.title }}</strong><br><span class="card-note">{{ n.message }}</span></span>
-                            <time class="card-note" datetime="{{ n.created_at.isoformat() }}">{{ n.created_at.astimezone().strftime('%b %d') }}</time>
+                            <span>
+                                <a class="notification-open" href="{{ details_url }}"><strong>{{ n.title }}</strong>{% if not n.is_read %}<span class="visually-hidden"> (unread)</span>{% endif %}</a>
+                                {% if not n.is_read %}<span class="pill pill-info">New</span>{% endif %}
+                                <span class="urgency-slot" data-urgency-slot>{{ m.urgency_tag(u) }}</span><br>
+                                <span class="card-note notification-excerpt">{{ n.message }}</span>
+                                <time class="card-note" datetime="{{ n.created_at.isoformat() }}">{{ n.created_at.astimezone().strftime('%b %d, %Y · %I:%M %p') }}</time>
+                            </span>
+                            <a class="btn-sm btn-view" href="{{ details_url }}" aria-label="Open notification: {{ n.title }}">Open</a>
                         </li>
                     {% endfor %}
                 </ul>
                 <form method="post" action="{{ url_for('superadmin.mark_alerts_read') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn-sm btn-view">Mark all as read</button>
+                    <button type="submit" class="btn-sm btn-view" {{ 'disabled' if not (notifications|selectattr('is_read', 'equalto', false)|list) }}>Mark all as read</button>
                 </form>
             {% endif %}
 

@@ -58,8 +58,6 @@
                     </select>
                     <input type="text" name="unit_other" value="{{ values.unit_other }}" maxlength="30" placeholder="Type the unit, e.g. Sachet"
                            aria-label="Other unit of measure" data-delivery-unit-other {{ 'hidden' if values.unit != other_unit }}>
-                    <small class="field-help" data-unit-help="SUPPLY" {{ 'hidden' if values.item_type != 'SUPPLY' }}>Supplies are counted in their own unit, e.g. bond paper per <strong>ream</strong>, ink per <strong>bottle</strong>.</small>
-                    <small class="field-help" data-unit-help="PROPERTY" {{ 'hidden' if values.item_type != 'PROPERTY' }}>Properties (equipment and furniture) are counted per <strong>unit</strong>, <strong>piece</strong> or <strong>set</strong>.</small>
                 </div>
 
                 <label class="field">
@@ -68,7 +66,6 @@
                         <option value="">Not linked</option>
                         {% for p in proposals %}<option value="{{ p.proposal_id }}" {{ 'selected' if values.proposal_id == p.proposal_id|string }}>PO {{ p.po_code }} · {{ p.proposal_status|replace('_', ' ')|title }}</option>{% endfor %}
                     </select>
-                    <small class="field-help">The proposal this delivery comes from, when there is one.</small>
                 </label>
             </div>
         </fieldset>
@@ -80,17 +77,14 @@
                 <label class="field">
                     <span class="field-label">Ordered Quantity <span class="form-required">*</span></span>
                     <input type="number" name="quantity" value="{{ values.quantity }}" min="{{ delivered + 1 if delivered else 1 }}" max="1000000" step="1" required data-ordered>
-                    <small class="field-help">As stated in the purchase order.</small>
                 </label>
                 <div class="field">
                     <span class="field-label">Delivered Quantity</span>
                     <output class="delivery-readout">{{ '{:,}'.format(delivered) }}</output>
-                    <small class="field-help">Updated by <strong>Record delivery</strong> on the details page.</small>
                 </div>
                 <div class="field">
                     <span class="field-label">Remaining Quantity</span>
                     <output class="delivery-readout" data-remaining>{{ '{:,}'.format([(values.quantity|int(0)) - delivered, 0]|max) }}</output>
-                    <small class="field-help">Ordered minus delivered, worked out automatically.</small>
                 </div>
             </div>
         </fieldset>
@@ -99,16 +93,15 @@
         <fieldset class="delivery-section">
             <legend class="delivery-section-title">{{ m.icon('calendar-days', 16) }} Delivery Details</legend>
             <div class="field-grid">
-                <label class="field">
-                    <span class="field-label">Expected Delivery Date</span>
-                    <input type="date" name="expected_date" value="{{ values.expected_date }}">
-                </label>
+                <div class="field">
+                    <span class="field-label" id="expected-date-label">Expected Delivery Date</span>
+                    {{ m.date_field('expected_date', values.expected_date, label_id='expected-date-label') }}
+                </div>
                 <label class="field">
                     <span class="field-label">Receiving Office or Department</span>
                     <input type="text" name="receiving_office" value="{{ values.receiving_office }}" maxlength="150" placeholder="e.g. Supply and Property Office">
                 </label>
             </div>
-            <p class="delivery-section-note">The actual delivery date, who received it, the delivery reference number and the proof of delivery are recorded when the delivery arrives, with <strong>Record delivery</strong>.</p>
         </fieldset>
 
         <!-- D. Status and remarks -->
@@ -123,12 +116,11 @@
                             {% if allowed %}<option value="{{ key }}" {{ 'selected' if values.status == key }}>{{ statuses[key] }}</option>{% endif %}
                         {% endfor %}
                     </select>
-                    <small class="field-help">Delivered is set only by confirming the final delivery.</small>
                 </label>
-                <label class="field" data-delay-field {{ 'hidden' if values.status != 'DELAYED' }}>
-                    <span class="field-label">Revised Expected Delivery Date</span>
-                    <input type="date" name="revised_expected_date" value="{{ values.revised_expected_date }}">
-                </label>
+                <div class="field" data-delay-field {{ 'hidden' if values.status != 'DELAYED' }}>
+                    <span class="field-label" id="revised-date-label">Revised Expected Delivery Date</span>
+                    {{ m.date_field('revised_expected_date', values.revised_expected_date, label_id='revised-date-label') }}
+                </div>
                 <label class="field field-wide" data-delay-field {{ 'hidden' if values.status != 'DELAYED' }}>
                     <span class="field-label">Reason for the Delay <span class="form-required">*</span></span>
                     <textarea name="delay_reason" rows="2" maxlength="2000" placeholder="e.g. Supplier reported a shortage; delivery moved to next week" data-delay-reason>{{ values.delay_reason }}</textarea>

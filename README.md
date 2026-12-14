@@ -103,7 +103,6 @@ To add another SMS gateway, write an `SmsProvider` subclass in `services/sms_ser
 - Sessions end when an account's status changes.
 - Flask-Limiter uses in-memory storage for development; configure a shared Redis storage URI for production.
 - Restoring a backup replaces all data in one transaction after a safety copy, signs everyone out, and requires typing `RESTORE` plus the administrator password.
-- Google Sign-In is shown as Coming Soon and is not active.
 
 ## Project structure
 

@@ -14,7 +14,6 @@
         <h2>{{ item.item_name }}</h2>
         <p>
             <span class="pill dstatus {{ status_class(item) }}">{{ status_label(item) }}</span>
-            {% if final %}<span class="delivery-locked">{{ m.icon('lock', 13) }} Confirmed and locked</span>{% endif %}
             {% if overdue %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Overdue</span>
             {% elif expected_today %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Expected today</span>{% endif %}
         </p>
@@ -103,10 +102,10 @@
                     <input type="number" name="quantity" value="{{ rv.quantity or '' }}" min="1" max="{{ item.remaining_quantity }}" step="1" required data-receipt-qty>
                     <small class="field-help" data-receipt-help>Up to {{ qty(item.remaining_quantity) }} {{ unit }} remaining.</small>
                 </label>
-                <label class="field">
-                    <span class="field-label">Actual Delivery Date <span class="form-required">*</span></span>
-                    <input type="date" name="delivery_date" value="{{ rv.delivery_date or today.isoformat() }}" max="{{ today.isoformat() }}" required data-receipt-date>
-                </label>
+                <div class="field">
+                    <span class="field-label" id="receipt-date-label">Actual Delivery Date <span class="form-required">*</span></span>
+                    {{ m.date_field('delivery_date', rv.delivery_date or today.isoformat(), label_id='receipt-date-label', max=today.isoformat(), required=True, hook='data-receipt-date') }}
+                </div>
                 <label class="field">
                     <span class="field-label">Received By <span class="form-required">*</span></span>
                     <input type="text" name="received_by" value="{{ rv.received_by or item.received_by or '' }}" maxlength="150" required placeholder="Name of the person who received it" data-receipt-receiver>

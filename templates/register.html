@@ -14,13 +14,6 @@
 <h2>Create your account</h2>
 <p class="subtitle">Register as authorized CCSFP personnel.</p>
 
-{% if google_registration %}
-<div class="google-verified-notice">
-    {{ m.icon('shield-check', 16) }}
-    <span>Your Google email has been verified. Complete the remaining registration details.</span>
-</div>
-{% endif %}
-
 <div class="step-indicator">
     <span class="{{ 'active' if start_step == 1 }}" data-step-indicator="1">Personal</span>
     <span class="{{ 'active' if start_step == 2 }}" data-step-indicator="2">Institutional</span>
@@ -75,7 +68,8 @@
                        type="text"
                        value="{{ form.get(key,'') }}"
                        maxlength="{{ 20 if key == 'suffix' else 100 }}"
-                       {% if required %}required{% endif %}>
+                       {% if required %}required{% endif %}
+                       {% if key == 'first_name' and start_step == 1 and not errors %}autofocus{% endif %}>
             </div>
 
             {% if errors.get(key) %}
@@ -95,16 +89,8 @@
                        type="email"
                        value="{{ form.get('email','') }}"
                        autocomplete="email"
-                       {% if google_registration %}readonly{% endif %}
                        required>
             </div>
-
-            {% if google_registration %}
-                <p class="help-text">
-                    {{ m.icon('shield-check',13) }}
-                    Verified through Google. This email address cannot be changed here.
-                </p>
-            {% endif %}
 
             {% if errors.get('email') %}
                 <p class="error-text" role="alert">{{ errors.email }}</p>
@@ -327,27 +313,6 @@
         </div>
     </section>
 </form>
-
-{% if google_enabled and not google_registration %}
-<div class="google-register-bottom">
-    <div class="divider">
-        <span>OR</span>
-    </div>
-
-    <a
-        href="{{ url_for('auth.google_register') }}"
-        class="btn btn-google"
-        aria-label="Register with Google"
-    >
-        {{ m.google_icon() }}
-        <span>Continue with Google</span>
-    </a>
-
-    <p class="hint">
-        Verify your email with Google, then complete your institutional registration.
-    </p>
-</div>
-{% endif %}
 
 <div class="switch">
     Already have an account?
