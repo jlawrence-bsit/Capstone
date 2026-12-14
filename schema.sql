@@ -1129,6 +1129,5 @@ CREATE TABLE IF NOT EXISTS delivery_items (
 
 CREATE INDEX IF NOT EXISTS idx_delivery_items_stage ON delivery_items (stage, updated_at DESC);
 
-UPDATE registration_positions
-SET color = '#0000FF'
-WHERE name = 'Procurement Officer';
+
+
