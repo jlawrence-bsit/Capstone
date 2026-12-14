@@ -1,39 +1,220 @@
-/* Delivery Monitoring (Bidding / On Delivery, split into Supplies and Properties) */
+/* Delivery Monitoring: one list of supplies and properties on delivery, with live filters */
+.schedule-page .delivery-panel { overflow: visible; }
+.delivery-table { table-layout: auto; width: 100%; }
 .delivery-table td { vertical-align: middle; }
-.delivery-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.delivery-remarks {
-  max-width: 360px;
-  margin-top: 2px;
+.delivery-item strong {
+  display: block;
+  max-width: 100%;
+  margin-inline: auto;
   overflow: hidden;
+  color: #172033;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.delivery-remarks {
+  display: block;
+  max-width: 100%;
+  margin: 3px auto 0;
+  overflow: hidden;
+  color: #7b8798;
   font-size: 12px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.schedule-panel .empty-panel { margin: 12px auto; }
+.delivery-qty { font-variant-numeric: tabular-nums; font-weight: 600; color: #172033; }
+.delivery-qty span { color: #64748b; font-weight: 500; }
+.delivery-table .row-actions { flex-wrap: nowrap; }
 
-.delivery-group + .delivery-group {
-  margin-top: 22px;
-  padding-top: 18px;
-  border-top: 1px dashed #e5e7eb;
-}
-.delivery-group-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 10px;
-  color: #172033;
-  font-size: 14px;
-  font-weight: 700;
-}
-.delivery-group-title svg { color: var(--theme-primary); }
-.delivery-group-empty {
-  margin: 0;
-  padding: 12px 14px;
-  border-radius: 10px;
-  background: #f8fafc;
-  color: #6b7280;
-  font-size: 13px;
-}
+.delivery-table .type-badge { display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+.type-supply { background: #eef0ff; color: #3b49b8; }
+.type-property { background: #fdf3e1; color: #925d0b; }
+
+.schedule-panel .empty-panel { margin: 12px auto; }
 
 /* Item form: the "Other" unit box and the per-type hints toggle with [hidden] */
 .field [hidden] { display: none !important; }
+
+/* Deliveries expected today (not delivered yet): the red row edge and tag come from event_schedule.css;
+   the panel title also shows how many. */
+.panel-heading h3 .delivery-due-summary { display: inline-flex; margin: 0 0 0 4px; vertical-align: middle; font-size: 11px; }
+
+/* ------------------------------------------------------------------ status colours
+   In Transit blue, Delayed red, Partially Delivered orange, Delivered green (badges and progress bars). */
+.pill.dstatus { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pill.dstatus::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.dstatus-transit { background: #e8f1fe; color: #1d5fc4; }
+.pill.dstatus-delayed { background: #fdecec; color: #b42318; }
+.pill.dstatus-partial { background: #fff1e0; color: #b45309; }
+.pill.dstatus-delivered { background: #e6f6ec; color: #157a3d; }
+.delivery-progress { --bar: #2f7be5; }
+.delivery-progress.dstatus-delayed { --bar: #dc3b2f; }
+.delivery-progress.dstatus-partial { --bar: #ee8a1c; }
+.delivery-progress.dstatus-delivered { --bar: #1f9d55; }
+
+/* ------------------------------------------------------------------ list cells */
+.delivery-item-meta { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; margin-top: 5px; }
+.delivery-po { color: #64748b; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.delivery-progress {
+  display: block;
+  width: 100%;
+  max-width: 180px;
+  height: 8px;
+  margin: 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: #edf0f5;
+  color: var(--bar);
+  overflow: hidden;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.delivery-progress::-webkit-progress-bar { border-radius: 999px; background: #edf0f5; }
+.delivery-progress::-webkit-progress-value { border-radius: 999px; background: var(--bar); }
+.delivery-progress::-moz-progress-bar { border-radius: 999px; background: var(--bar); }
+.delivery-progress-text { display: block; margin-top: 6px; color: #475569; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.delivery-revised { display: block; color: #b45309; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.delivery-table .due-today-tag { margin-top: 4px; }
+
+/* ------------------------------------------------------------------ item form sections */
+.delivery-form > .delivery-section { margin: 0 24px; }
+.delivery-form > .delivery-warning, .delivery-form > .delivery-errors { margin: 22px 24px 0; }
+.delivery-section { min-width: 0; margin: 0; padding: 22px 0; border: 0; }
+.delivery-section + .delivery-section { border-top: 1px solid #edf0f4; }
+.delivery-section-title {
+  float: left;  /* keeps the legend in the flow, under the divider instead of on it */
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 0;
+  color: var(--theme-primary, #1010CA);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: .01em;
+}
+.delivery-readout {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 14px;
+  border: 1px dashed #d5dbe5;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #172033;
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.delivery-section-title + * { clear: both; }
+.delivery-qty-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.delivery-section-note { margin: 12px 0 0; color: #64748b; font-size: 12.5px; }
+.field-help.is-invalid { color: #b42318; font-weight: 600; }
+
+/* ------------------------------------------------------------------ details page */
+.delivery-details-page .page-head-text p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.delivery-locked { display: inline-flex; align-items: center; gap: 5px; color: #157a3d; font-size: 12.5px; font-weight: 700; }
+.delivery-progress-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);
+  gap: 14px;
+  margin-bottom: 18px;
+}
+.delivery-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 18px;
+  border: 1px solid #e5e9f0;
+  border-radius: 12px;
+  background: #fff;
+}
+.delivery-figure > span { color: #64748b; font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+.delivery-figure strong { color: #172033; font-size: 24px; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.delivery-figure small { color: #64748b; font-size: 12px; }
+.delivery-figure-progress .delivery-progress { max-width: none; margin: 8px 0 0; height: 10px; }
+.delivery-details-page .schedule-panel + .schedule-panel { margin-top: 18px; }
+.delivery-errors { margin: 0 0 16px; padding: 12px 16px; border: 1px solid #f5c2c0; border-radius: 10px; background: #fdf2f1; color: #912018; font-size: 13.5px; }
+.delivery-errors ul { margin: 0; padding-left: 18px; }
+.delivery-warning { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 18px; padding: 12px 16px; border: 1px solid #f6d9a8; border-radius: 10px; background: #fff8ec; color: #7a4a06; font-size: 13.5px; }
+.delivery-warning p { margin: 0; }
+.delivery-warning svg { flex: none; margin-top: 1px; }
+
+/* History */
+.delivery-history-table { table-layout: auto; width: 100%; }
+.delivery-history-table td { vertical-align: middle; }
+.delivery-time { display: block; color: #64748b; font-size: 12px; }
+.delivery-arrow { margin: 0 4px; color: #94a3b8; }
+.delivery-action { font-weight: 700; color: #172033; white-space: nowrap; }
+.delivery-action-confirmed { color: #157a3d; }
+.delivery-action-corrected { color: #b45309; }
+.delivery-tx-details { display: table-cell; }
+.delivery-tx-details > span { display: block; color: #475569; font-size: 12.5px; }
+.delivery-tx-details .delivery-tx-remarks { color: #172033; white-space: pre-line; }
+.delivery-tx-details .file-chip { margin-top: 6px; }
+.table-wrap .delivery-history-table { min-width: 860px; }
+.file-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 240px; padding: 6px 11px; border: 1px solid #dfe3fb; border-radius: 8px; background: #f3f4ff; color: #172033; text-decoration: none; }
+.file-chip:hover { background: #e8ebff; border-color: #c7cdf7; }
+.file-chip svg { flex: none; color: #4f63d2; }
+.file-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 700; }
+
+/* Confirm Delivery Completion dialog */
+.delivery-confirm-dialog { width: min(480px, calc(100vw - 32px)); }
+.delivery-confirm-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 18px; margin: 16px 0 4px; padding: 14px 16px; border: 1px solid #e5e9f0; border-radius: 10px; background: #f8fafc; text-align: left; }
+.delivery-confirm-summary > div:first-child { grid-column: 1 / -1; }
+.delivery-confirm-summary dt { color: #64748b; font-size: 11px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.delivery-confirm-summary dd { margin: 2px 0 0; color: #172033; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+
+@media (max-width: 1100px) {
+  .delivery-progress-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .delivery-progress-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .delivery-figure-progress { grid-column: 1 / -1; }
+  .delivery-figure strong { font-size: 20px; }
+  .delivery-confirm-summary { grid-template-columns: 1fr; }
+  .delivery-qty-grid { grid-template-columns: 1fr; }
+  .delivery-form > .delivery-section { margin: 0 16px; }
+}
+
+/* ------------------------------------------------------------------ proof of delivery upload
+   The system's dropzone (event_schedule.css) for one file, then a card for the chosen file. */
+.proof-dropzone { padding: 22px 18px; }
+.proof-dropzone[hidden], .proof-card[hidden] { display: none !important; }
+.proof-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid #dfe3fb;
+  border-radius: 12px;
+  background: #f8f9ff;
+  animation: queue-in .18s ease both;
+}
+.proof-thumb {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #fdecec;
+  color: #b42318;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+}
+.proof-thumb-image { background: #eef0f5; }
+.proof-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.proof-info { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
+.proof-name { overflow: hidden; color: #172033; font-size: 13.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.proof-meta { color: #64748b; font-size: 12px; }
+.proof-card .schedule-btn { flex: none; gap: 6px; }
+.proof-field .upload-status { margin-top: 8px; }
+.delivery-confirm-summary .delivery-confirm-wide { grid-column: 1 / -1; }
+@media (max-width: 640px) {
+  .proof-card { flex-wrap: wrap; }
+  .proof-info { flex-basis: calc(100% - 60px); }
+}

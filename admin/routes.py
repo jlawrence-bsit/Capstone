@@ -209,8 +209,8 @@ def _get_user(user_id, manage=False):
 # Appearance and background helpers
 
 _THEME_DEFAULTS = {
-    "primary_color": "#000034",
-    "secondary_color": "#8B0000",
+    "primary_color": "#1010CA",
+    "secondary_color": "#D61616",
 }
 
 _HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")

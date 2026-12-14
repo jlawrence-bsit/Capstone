@@ -13,6 +13,10 @@
     <span class="pill {{ 'pill-approved' if row.submitted else 'pill-pending' }}">{{ row.status_label }}</span>
 {%- endmacro %}
 
+{% macro due_today_tag() -%}
+    <span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Due today</span>
+{%- endmacro %}
+
 {% block content %}
 <div class="schedule-page">
 
@@ -20,12 +24,12 @@
         {{ m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}
         <div class="page-head-text">
             <h2>{{ event.event_title }}</h2>
-            <p>Event ID {{ event.event_code }} &middot; {{ status_pill(row) }}</p>
+            <p>Event ID {{ event.event_code }} &middot; {{ status_pill(row) }}{% if row.due_today %} {{ due_today_tag() }}{% endif %}</p>
         </div>
     </header>
 
     <!-- OVERVIEW -->
-    <section class="schedule-panel" id="overview" {{ 'hidden' if editing }}>
+    <section class="schedule-panel{{ ' is-due-today' if row.due_today }}" id="overview" {{ 'hidden' if editing }}>
         <div class="panel-header">
             <div class="panel-heading">
                 <h3>Event overview</h3>
@@ -58,7 +62,8 @@
                     <dt>Submission deadline</dt>
                     <dd>
                         {% if row.deadline %}{{ row.deadline.strftime('%B %d, %Y') }}
-                            <span class="deadline-note {{ row.state_class }}">{{ row.state_text }}</span>
+                            {% if row.due_today %}{{ due_today_tag() }}
+                            {% else %}<span class="deadline-note {{ row.state_class }}">{{ row.state_text }}</span>{% endif %}
                         {% else %}Not set. Set a lead time below.{% endif %}
                     </dd>
                 </div>
@@ -155,7 +160,7 @@
 
             {% if documents %}
             <div class="table-wrap">
-                <table class="doc-table">
+                <table class="doc-table doc-files-table">
                     <thead><tr><th>File name</th><th>Type</th><th>Size</th><th>Uploaded</th><th class="col-actions">Actions</th></tr></thead>
                     <tbody>
                         {% for d in documents %}
@@ -174,7 +179,7 @@
                                     <form method="post" action="{{ url_for('procurement.delete_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) }}"
                                           data-confirm="&ldquo;{{ d.document.file_name }}&rdquo; will be removed from this event." data-confirm-title="Remove document?" data-confirm-label="Remove">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="schedule-btn schedule-btn-danger">Remove</button>
+                                        <button type="submit" class="schedule-btn schedule-btn-danger btn-icon-delete" title="Delete" aria-label="Delete {{ d.document.file_name }}">{{ m.icon('trash', 15) }}</button>
                                     </form>
                                     {% endif %}
                                 </div>
@@ -200,7 +205,7 @@
         </div>
         <div class="panel-body">
             <div class="table-wrap">
-                <table class="doc-table">
+                <table class="doc-table doc-reminders-table">
                     <thead><tr><th>Reminder</th><th>Scheduled for</th><th>Status</th><th>Last attempt</th><th>Note</th></tr></thead>
                     <tbody>
                         {% for n in history %}

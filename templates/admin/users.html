@@ -123,7 +123,7 @@
                             {% if u.account_status == 'Pending' and ready %}
                                 <a class="btn-sm btn-solid" href="{{ url_for(ns ~ '.registration_details', user_id=u.id) }}">Review</a>
                             {% else %}
-                                <a class="btn-sm btn-view" href="{{ url_for(ns ~ '.registration_details', user_id=u.id) }}">{{ 'Manage' if u.account_status in ('Approved', 'Suspended', 'Inactive') else 'View' }}</a>
+                                {{ m.view_button(url_for(ns ~ '.registration_details', user_id=u.id), 'account of ' ~ u.full_name) }}
                             {% endif %}
                         </td>
                     </tr>

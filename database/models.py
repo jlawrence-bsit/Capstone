@@ -464,15 +464,15 @@ class SystemColor(db.Model):
     primary_color = db.Column(
         db.String(7),
         nullable=False,
-        default="#000034",
-        server_default=text("'#000034'")
+        default="#1010CA",
+        server_default=text("'#1010CA'")
     )
 
     secondary_color = db.Column(
         db.String(7),
         nullable=False,
-        default="#8B0000",
-        server_default=text("'#8B0000'")
+        default="#D61616",
+        server_default=text("'#D61616'")
     )
 
     background_image_path = db.Column(db.String(500))
@@ -1559,7 +1559,8 @@ class RegistrationPosition(db.Model):
 
 
 class DeliveryItem(db.Model):
-    """A property or supply item tracked in Delivery Monitoring (Bidding, then On Delivery)."""
+    """A property or supply item tracked in Delivery Monitoring. `quantity` is the Ordered Quantity;
+    `delivered_quantity` is what has been received so far (migrations/manual/14_delivery_tracking.sql)."""
 
     __tablename__ = "delivery_items"
 
@@ -1573,10 +1574,44 @@ class DeliveryItem(db.Model):
     status = db.Column(db.String(30), nullable=False, server_default=text("'OPEN'"))
     expected_date = db.Column(db.Date)
     remarks = db.Column(db.Text)
+    delivered_quantity = db.Column(db.Integer, nullable=False, server_default=text("0"), default=0)
+    proposal_id = db.Column(db.BigInteger, db.ForeignKey("procurement_proposals.proposal_id", ondelete="SET NULL"))
+    receiving_office = db.Column(db.String(150))
+    delay_reason = db.Column(db.Text)
+    revised_expected_date = db.Column(db.Date)
+    actual_delivery_date = db.Column(db.Date)
+    received_by = db.Column(db.String(150))
+    reference_no = db.Column(db.String(100))
+    confirmed_at = db.Column(db.DateTime(timezone=True))
+    confirmed_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    proposal = db.relationship("ProcurementProposal", foreign_keys=[proposal_id])
+    confirmer = db.relationship("User", foreign_keys=[confirmed_by])
+    transactions = db.relationship(
+        "DeliveryTransaction", back_populates="item", cascade="all, delete-orphan", passive_deletes=True,
+        order_by="DeliveryTransaction.transaction_id.desc()",
+    )
+
+    @property
+    def remaining_quantity(self):
+        return max(0, (self.quantity or 0) - (self.delivered_quantity or 0))
+
+    @property
+    def progress_percent(self):
+        return 0 if not self.quantity else min(100, round((self.delivered_quantity or 0) * 100 / self.quantity))
+
+    @property
+    def due_date(self):
+        """The date the delivery is now expected: the revised date when a delay set one."""
+        return self.revised_expected_date or self.expected_date
+
+    @property
+    def is_final(self):
+        return self.status == "DELIVERED"
 
     __table_args__ = (
         CheckConstraint("BTRIM(item_name) <> ''", name="ck_delivery_item_name"),
@@ -1587,5 +1622,42 @@ class DeliveryItem(db.Model):
             "OR (stage = 'ON_DELIVERY' AND status IN ('IN_TRANSIT', 'DELAYED', 'PARTIAL', 'DELIVERED'))",
             name="ck_delivery_item_stage_status",
         ),
+        CheckConstraint("delivered_quantity >= 0 AND delivered_quantity <= quantity", name="ck_delivery_item_delivered"),
+        CheckConstraint("status <> 'DELIVERED' OR delivered_quantity = quantity", name="ck_delivery_item_final"),
+        CheckConstraint("status <> 'DELAYED' OR BTRIM(COALESCE(delay_reason, '')) <> ''", name="ck_delivery_item_delay_reason"),
         Index("idx_delivery_items_stage", "stage", text("updated_at DESC")),
+    )
+
+
+class DeliveryTransaction(db.Model):
+    """One step in a delivery item's history: created, updated, a delivery received, the final confirmation, or
+    a correction. Kept for accountability; never edited after it is written."""
+
+    __tablename__ = "delivery_transactions"
+
+    transaction_id = db.Column(db.BigInteger, primary_key=True)
+    item_id = db.Column(db.BigInteger, db.ForeignKey("delivery_items.item_id", ondelete="CASCADE"), nullable=False)
+    action = db.Column(db.String(20), nullable=False)
+    previous_status = db.Column(db.String(30))
+    new_status = db.Column(db.String(30), nullable=False)
+    quantity = db.Column(db.Integer, nullable=False, server_default=text("0"), default=0)
+    delivered_total = db.Column(db.Integer, nullable=False, server_default=text("0"), default=0)
+    delivery_date = db.Column(db.Date)
+    received_by = db.Column(db.String(150))
+    receiving_office = db.Column(db.String(150))
+    reference_no = db.Column(db.String(100))
+    remarks = db.Column(db.Text)
+    proof_file_name = db.Column(db.String(255))
+    proof_stored_name = db.Column(db.String(255))
+    proof_file_size = db.Column(db.BigInteger)
+    created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_by_name = db.Column(db.String(200))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    item = db.relationship("DeliveryItem", back_populates="transactions")
+
+    __table_args__ = (
+        CheckConstraint("action IN ('CREATED', 'UPDATED', 'RECEIVED', 'CONFIRMED', 'CORRECTED')", name="ck_delivery_tx_action"),
+        CheckConstraint("delivered_total >= 0", name="ck_delivery_tx_total"),
+        Index("idx_delivery_tx_item", "item_id", text("created_at DESC")),
     )

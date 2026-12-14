@@ -9,21 +9,38 @@
     {% if verified_at %}<span class="acct-badge acct-badge-ok">{{ m.icon('check', 12) }} Verified</span>{% else %}<span class="acct-badge">Not verified</span>{% endif %}
 {%- endmacro %}
 
-{% macro contact(channel, title, description, icon, value, verified_at, new_label, input_html) %}
-<section class="acct-card" id="{{ channel }}">
-    <header class="acct-card-head">
-        <div class="acct-card-title">
-            <h3>{{ title }}</h3>
-            <p>{{ description }}</p>
-        </div>
-        {{ status(verified_at) if value else '' }}
+{# Header of an opened section: Back to the overview, then the section title. #}
+{% macro section_head(title, aside='') -%}
+    <header class="acct-section-head">
+        <a class="acct-back" href="#" data-section-back aria-label="Back to My Profile" title="Back to My Profile">{{ m.icon('back', 18) }}</a>
+        <h3 tabindex="-1" data-section-title>{{ title }}</h3>
+        {% if aside %}<div class="acct-section-aside">{{ aside }}</div>{% endif %}
     </header>
+{%- endmacro %}
+
+{# One row of the overview: icon, title, short description, optional status and a chevron. #}
+{% macro menu_item(target, icon_name, title, text, note='') -%}
+    <a class="acct-menu-item" href="#{{ target }}" data-section-link="{{ target }}">
+        <span class="acct-menu-icon" aria-hidden="true">{{ m.icon(icon_name, 18) }}</span>
+        <span class="acct-menu-text"><strong>{{ title }}</strong><small>{{ text }}</small></span>
+        {% if note %}<span class="acct-menu-note">{{ note }}</span>{% endif %}
+        <span class="acct-menu-chevron" aria-hidden="true">{{ m.icon('chevron', 16) }}</span>
+    </a>
+{%- endmacro %}
+
+{% macro contact(channel, title, icon, value, verified_at, new_label, input_html) %}
+<section class="acct-card acct-section" id="{{ channel }}" data-section aria-label="{{ title }}">
+    {{ section_head(title) }}
 
     {% set wait = pending[channel] %}
     <div class="acct-card-body">
         <div class="acct-contact {{ 'has-toggle' if not wait }}">
             <span class="acct-contact-icon">{{ m.icon(icon, 16) }}</span>
-            <span class="acct-contact-value">{% if value and channel == 'email' and '@' in value %}{{ value.split('@', 1)[0] }}<wbr>@{{ value.split('@', 1)[1] }}{% else %}{{ value or 'Not on file' }}{% endif %}</span>
+            <span class="acct-contact-info">
+                <span class="acct-contact-label">Registered {{ 'email address' if channel == 'email' else 'mobile number' }}</span>
+                <span class="acct-contact-value">{% if value and channel == 'email' and '@' in value %}{{ value.split('@', 1)[0] }}<wbr>@{{ value.split('@', 1)[1] }}{% else %}{{ value or 'Not on file' }}{% endif %}</span>
+                {{ status(verified_at) if value else '' }}
+            </span>
 
             {% if not wait %}
             <details class="acct-change">
@@ -81,32 +98,34 @@
 {% endmacro %}
 
 {% block content %}
-<div class="acct-page">
+{# Progressive disclosure: the overview lists the four settings; choosing one shows only that section
+   (#personal, #email, #phone, #password; js/account.js). Without JavaScript every section is shown. #}
+<div class="acct-page" data-profile-sections data-initial="{{ 'personal' if errors }}">
 
-    <!-- Summary -->
-    <section class="acct-card acct-summary">
-        <span class="acct-avatar" aria-hidden="true">{{ (current_user.first_name or current_user.full_name or '?')[:1]|upper }}</span>
-        <div class="acct-summary-text">
-            <h2>{{ current_user.full_name }}</h2>
-            <p>
+    <!-- Overview: who is signed in, and the four settings -->
+    <section class="acct-card acct-overview" data-section-overview aria-label="My Profile">
+        <div class="acct-summary">
+            <span class="acct-avatar" aria-hidden="true">{{ (current_user.first_name or current_user.full_name or '?')[:1]|upper }}</span>
+            <div class="acct-summary-text">
+                <h2>{{ current_user.full_name }}</h2>
                 <span class="acct-role">{{ current_user.position }}</span>
-                <span class="acct-summary-email">{{ current_user.email }}</span>
-            </p>
+            </div>
         </div>
+        <nav class="acct-menu" aria-label="Profile settings">
+            {{ menu_item('personal', 'user', 'Personal Information', 'Manage your name and personal details') }}
+            {{ menu_item('email', 'mail', 'Email Address', 'View or update your email address', 'Code sent' if pending['email'] else '') }}
+            {{ menu_item('phone', 'phone', 'Mobile Number', 'Manage your contact number', 'Code sent' if pending['phone'] else '') }}
+            {{ menu_item('password', 'lock', 'Password', 'Change your account password') }}
+        </nav>
     </section>
 
     <!-- Personal information -->
-    <section class="acct-card" id="personal">
-        <header class="acct-card-head">
-            <div class="acct-card-title">
-                <h3>Personal information</h3>
-                <p>Your name as it appears across the system.</p>
-            </div>
-        </header>
+    <section class="acct-card acct-section" id="personal" data-section aria-label="Personal Information">
+        {{ section_head('Personal Information') }}
         <form method="post" action="{{ url_for('account.update_name') }}" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="acct-card-body">
-                <div class="acct-grid acct-grid-4">
+                <div class="acct-grid">
                     {% for key, label, required in [('first_name','First name',true),('middle_name','Middle name',false),('last_name','Last name',true),('suffix','Suffix',false)] %}
                     <div class="acct-field">
                         <label for="{{ key }}">{{ label }}{% if not required %} <span class="acct-muted">(optional)</span>{% endif %}</label>
@@ -118,30 +137,25 @@
                 </div>
             </div>
             <footer class="acct-card-foot">
-                <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Saving...">Save changes</button>
+                <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Saving...">Save Changes</button>
             </footer>
         </form>
     </section>
 
     <!-- Email and mobile -->
     {% set email_input %}<input id="email-new" name="new_value" type="email" autocomplete="email" placeholder="name@example.com" required>{% endset %}
-    {{ contact('email', 'Email address', 'Used for sign-in, password recovery and notices.', 'mail', current_user.email, current_user.email_verified_at, 'New email address', email_input) }}
+    {{ contact('email', 'Email Address', 'mail', current_user.email, current_user.email_verified_at, 'New email address', email_input) }}
 
     {% set phone_input %}<input id="phone-new" name="new_value" type="tel" autocomplete="tel" inputmode="tel" value="+63 " maxlength="17" data-phone-mask required>{% endset %}
-    {{ contact('phone', 'Mobile number', 'Used for SMS codes and reminders.', 'phone', phone_display, current_user.phone_verified_at, 'New mobile number', phone_input) }}
+    {{ contact('phone', 'Mobile Number', 'phone', phone_display, current_user.phone_verified_at, 'New mobile number', phone_input) }}
 
     <!-- Password -->
-    <section class="acct-card" id="password">
-        <header class="acct-card-head">
-            <div class="acct-card-title">
-                <h3>Password</h3>
-                <p>Last changed {{ current_user.password_changed_at.astimezone().strftime('%b %d, %Y') if current_user.password_changed_at else 'never' }}.</p>
-            </div>
-        </header>
+    <section class="acct-card acct-section" id="password" data-section aria-label="Password">
+        {{ section_head('Password', 'Last changed ' ~ (current_user.password_changed_at.astimezone().strftime('%b %d, %Y') if current_user.password_changed_at else 'never')) }}
         <form method="post" action="{{ url_for('account.change_password') }}" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="acct-card-body">
-                <div class="acct-grid acct-grid-3">
+                <div class="acct-grid acct-grid-password">
                     <div class="acct-field acct-field-full">
                         <label for="pw-current">Current password</label>
                         <input id="pw-current" name="current_password" type="password" autocomplete="current-password" required>
@@ -158,34 +172,9 @@
             </div>
             <footer class="acct-card-foot">
                 <small class="acct-muted">At least 8 characters, with letters and numbers.</small>
-                <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Updating...">Update password</button>
+                <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Updating...">Update Password</button>
             </footer>
         </form>
-    </section>
-
-    <!-- History -->
-    <section class="acct-card" id="history">
-        <header class="acct-card-head">
-            <div class="acct-card-title">
-                <h3>Recent account changes</h3>
-                <p>Changes to your name, contact details and password.</p>
-            </div>
-        </header>
-        <div class="acct-card-body">
-            {% if history %}
-            <ul class="acct-history">
-                {% for item in history %}
-                <li>
-                    <span class="acct-history-action">{{ action_label(item.action) }}</span>
-                    <span class="acct-history-remarks">{{ activity_details(item) }}</span>
-                    <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at|log_datetime }}</time>
-                </li>
-                {% endfor %}
-            </ul>
-            {% else %}
-            <p class="acct-muted acct-empty">No changes recorded yet.</p>
-            {% endif %}
-        </div>
     </section>
 
 </div>

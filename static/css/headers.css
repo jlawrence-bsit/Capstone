@@ -20,6 +20,7 @@
   --hdr-line: #e9eef5;
   --hdr-bar-bg: #fbfcfe;
 
+  --hdr-topbar-size: 1.125rem;
   --hdr-page-size: 1.375rem;
   --hdr-panel-size: 1rem;
   --hdr-dialog-size: 1.0625rem;
@@ -29,6 +30,22 @@
   --hdr-bar-pad-x: 22px;
   --hdr-bar-min-height: 64px;
   --hdr-gap: 12px;
+}
+
+/* --------------------------------------------------------------------------
+   0. Top bar title (the name of the current page, shown in the white bar at the top of every page)
+   -------------------------------------------------------------------------- */
+
+.topbar-page-title {
+  margin: 0;
+  overflow: hidden;
+  color: var(--hdr-ink) !important;
+  font-size: var(--hdr-topbar-size) !important;
+  font-weight: 700 !important;
+  line-height: 1.3;
+  letter-spacing: -.015em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* --------------------------------------------------------------------------
@@ -189,6 +206,7 @@
 
 @media (max-width: 760px) {
   :root {
+    --hdr-topbar-size: 1rem;
     --hdr-page-size: 1.25rem;
     --hdr-bar-pad-x: 16px;
     --hdr-bar-pad-y: 14px;

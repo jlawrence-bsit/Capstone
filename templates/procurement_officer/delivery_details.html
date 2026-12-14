@@ -1,0 +1,17 @@
+{% extends "procurement_officer/base.html" %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
+{% endblock %}
+{% block title %}{{ item.item_name }} · Delivery{% endblock %}
+{% block page_heading %}Delivery Monitoring{% endblock %}
+
+{% block content %}
+<div class="schedule-page delivery-details-page">
+    {% include "_delivery_details.html" %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/delivery_details.js') }}"></script>{% endblock %}

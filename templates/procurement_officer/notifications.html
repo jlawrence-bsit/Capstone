@@ -13,7 +13,7 @@
 
     <div class="page-header">
         <div>
-            <h2>Notifications</h2>
+            <h2>Inbox</h2>
             <p>{{ unread }} unread of {{ total }}</p>
         </div>
 
@@ -30,7 +30,7 @@
                   data-confirm-label="Delete">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="delete_read">
-                <button type="submit" class="btn-sm btn-view" {{ 'disabled' if total == unread }}>Delete read</button>
+                <button type="submit" class="btn-sm btn-view btn-icon-delete" {{ 'disabled' if total == unread }} title="Delete read notifications" aria-label="Delete read notifications">{{ m.icon('trash', 15) }} Read</button>
             </form>
         </div>
     </div>
@@ -74,7 +74,7 @@
                               data-confirm="Move this notification to the Archive? You can restore it there." data-confirm-title="Delete notification?" data-confirm-label="Delete">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="state" value="{{ state }}">
-                            <button type="submit" class="btn-sm btn-view" aria-label="Delete notification">Delete</button>
+                            <button type="submit" class="btn-sm btn-view btn-icon-delete" title="Delete" aria-label="Delete notification">{{ m.icon('trash', 15) }}</button>
                         </form>
                     </div>
                 </li>

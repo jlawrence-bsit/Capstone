@@ -70,8 +70,8 @@ MANILA_TZ = ZoneInfo("Asia/Manila")
 UTC_TZ = ZoneInfo("UTC")
 
 DEFAULT_THEME = {
-    "primary_color": "#000034",
-    "secondary_color": "#8B0000",
+    "primary_color": "#1010CA",
+    "secondary_color": "#D61616",
     "background_image_path": None,
     "logo_image_path": None,
     "theme_mode": "system",
@@ -716,6 +716,15 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(procurement_bp)
     app.register_blueprint(property_bp)
     app.register_blueprint(account_bp)
+
+    @app.url_defaults
+    def _static_cache_bust(endpoint, values):
+        """Add ?v=<file modified time> to static URLs so browsers fetch a CSS/JS file again as soon as it changes."""
+        if endpoint == "static" and "filename" in values and "v" not in values:
+            try:
+                values["v"] = int(os.path.getmtime(os.path.join(app.static_folder, values["filename"])))
+            except OSError:
+                pass
 
     @login_manager.user_loader
     def load_user(user_id):

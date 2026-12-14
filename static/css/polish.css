@@ -247,40 +247,19 @@ select[data-menu]:not(.smenu-native) {
 .panel-actions form { margin: 0; }
 
 
-/* Confirmation dialogs sit at the top of the screen, in the same spot as notifications. */
+/* Every confirmation dialog (delete, restore, remove, logout, Terms...) sits in the centre of the screen,
+   like the logout confirmation. */
 dialog.logout-dialog[open] {
   position: fixed;
-  top: 24px;
-  bottom: auto;
-  left: 0;
-  right: 0;
-  margin: 0 auto;
-}
-
-@media (max-width: 600px) {
-  dialog.logout-dialog[open] { top: 14px; }
+  inset: 0;
+  margin: auto;
+  height: fit-content;
 }
 
 /* Notification bell: real icon, themed */
 .topbar-notification { color: var(--theme-primary, #000034); }
 .topbar-notification .topbar-bell { display: inline-flex; line-height: 0; }
 .topbar-notification .topbar-bell svg { width: 20px; height: 20px; }
-
-/* Logout confirmation sits in the centre of the screen. */
-dialog#logout-dialog[open] {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  height: fit-content;
-}
-
-/* Terms and Conditions confirmations are centred like the logout confirmation. */
-dialog.confirm-dialog.is-centered[open] {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  height: fit-content;
-}
 
 /* Proposal reminder pop-up (Procurement Officer). The accent follows how urgent the deadline is. */
 dialog.reminder-dialog {

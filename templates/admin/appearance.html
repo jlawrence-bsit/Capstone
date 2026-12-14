@@ -39,7 +39,7 @@
           </div>
 
           {% set theme_presets = [
-            ('Institutional', '#000034', '#8B0000'),
+            ('Institutional', '#1010CA', '#D61616'),
             ('Royal Blue', '#1E3A8A', '#B45309'),
             ('Forest', '#14532D', '#92400E'),
             ('Slate', '#1E293B', '#0E7490'),
@@ -77,7 +77,7 @@
                 <input
                   type="color"
                   id="primary_color_picker"
-                  value="{{ system_theme.primary_color|default('#000034') }}"
+                  value="{{ system_theme.primary_color|default('#1010CA') }}"
                   aria-label="Choose primary color"
                 >
 
@@ -85,7 +85,7 @@
                   type="text"
                   id="primary_color"
                   name="primary_color"
-                  value="{{ system_theme.primary_color|default('#000034') }}"
+                  value="{{ system_theme.primary_color|default('#1010CA') }}"
                   maxlength="7"
                   pattern="^#[0-9A-Fa-f]{6}$"
                   required
@@ -103,7 +103,7 @@
                 <input
                   type="color"
                   id="secondary_color_picker"
-                  value="{{ system_theme.secondary_color|default('#8B0000') }}"
+                  value="{{ system_theme.secondary_color|default('#D61616') }}"
                   aria-label="Choose accent color"
                 >
 
@@ -111,7 +111,7 @@
                   type="text"
                   id="secondary_color"
                   name="secondary_color"
-                  value="{{ system_theme.secondary_color|default('#8B0000') }}"
+                  value="{{ system_theme.secondary_color|default('#D61616') }}"
                   maxlength="7"
                   pattern="^#[0-9A-Fa-f]{6}$"
                   required
@@ -252,7 +252,7 @@
                   <div class="appearance-preview-color-value">
                     <span class="appearance-preview-color-swatch primary-swatch"></span>
                     <span class="primary-preview-hex">
-                      {{ system_theme.primary_color|default('#000034') }}
+                      {{ system_theme.primary_color|default('#1010CA') }}
                     </span>
                   </div>
                 </div>
@@ -265,7 +265,7 @@
                   <div class="appearance-preview-color-value">
                     <span class="appearance-preview-color-swatch accent-swatch"></span>
                     <span class="accent-preview-hex">
-                      {{ system_theme.secondary_color|default('#8B0000') }}
+                      {{ system_theme.secondary_color|default('#D61616') }}
                     </span>
                   </div>
                 </div>

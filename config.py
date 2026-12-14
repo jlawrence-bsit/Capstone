@@ -41,7 +41,7 @@ ACCOUNT_STATUSES = (
 DEFAULT_POSITION_COLORS = {
     "Laboratory Custodian": "#0F766E",
     "Supply and Property Officer": "#B45309",
-    "Procurement Officer": "#1D4ED8",
+    "Procurement Officer": "#199AD6",
 }
 
 ALLOWED_CERT_EXTENSIONS = {"pdf", "jpg", "jpeg", "png"}

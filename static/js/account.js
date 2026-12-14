@@ -63,9 +63,47 @@
         tick();
     });
 
-    /* Land on the right panel and open the change form after an error. */
-    if (window.location.hash) {
-        var target = document.querySelector(window.location.hash);
-        if (target) target.scrollIntoView({ block: "start" });
+    /* My Profile shows one view at a time: the overview, or the section named in the address
+       (#personal, #email, #phone, #password). Links and Back change the hash, so the browser's Back button
+       also returns to the overview; after a save or an error the server sends the user back to the same
+       section. Without this script every section stays visible. */
+    var page = document.querySelector("[data-profile-sections]");
+    if (page) {
+        var overview = page.querySelector("[data-section-overview]");
+        var sections = Array.prototype.slice.call(page.querySelectorAll("[data-section]"));
+
+        function find(id) {
+            for (var i = 0; i < sections.length; i++) { if (sections[i].id === id) return sections[i]; }
+            return null;
+        }
+
+        function show(id, moveFocus) {
+            var current = find(id);
+            overview.classList.toggle("is-current", !current);
+            sections.forEach(function (section) { section.classList.toggle("is-current", section === current); });
+            window.scrollTo(0, 0);
+            if (!moveFocus) return;
+            var focusTarget = current ? current.querySelector("[data-section-title]") : overview.querySelector("[data-section-link]");
+            if (focusTarget) focusTarget.focus({ preventScroll: true });
+        }
+
+        function fromHash() { return window.location.hash.replace(/^#/, ""); }
+
+        page.classList.add("is-enhanced");
+        var start = fromHash() || page.getAttribute("data-initial") || "";
+        if (start && !fromHash() && find(start)) window.history.replaceState(null, "", "#" + start);
+        show(start, false);
+
+        window.addEventListener("hashchange", function () { show(fromHash(), true); });
+
+        page.querySelectorAll("[data-section-back]").forEach(function (link) {
+            link.addEventListener("click", function (event) {
+                event.preventDefault();
+                /* Back to the overview; the browser Back button then returns to this section. */
+                window.history.pushState(null, "", window.location.pathname + window.location.search);
+                show("", true);
+            });
+        });
+        window.addEventListener("popstate", function () { show(fromHash(), true); });
     }
 })();

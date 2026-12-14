@@ -98,25 +98,21 @@
 
         {% if toast_type in ['error', 'danger'] %}
           {% set toast_type = 'error' %}
-          {% set toast_icon = 'x' %}
           {% set toast_title = 'Something went wrong' %}
           {% set toast_role = 'alert' %}
 
         {% elif toast_type == 'success' %}
           {% set toast_type = 'success' %}
-          {% set toast_icon = 'check' %}
-          {% set toast_title = 'Success!' %}
+          {% set toast_title = 'Success' %}
           {% set toast_role = 'status' %}
 
         {% elif toast_type == 'warning' %}
           {% set toast_type = 'warning' %}
-          {% set toast_icon = 'clock' %}
           {% set toast_title = 'Attention required' %}
           {% set toast_role = 'status' %}
 
         {% else %}
           {% set toast_type = 'info' %}
-          {% set toast_icon = 'shield' %}
           {% set toast_title = 'Information' %}
           {% set toast_role = 'status' %}
         {% endif %}
@@ -130,22 +126,19 @@
         >
 
           <span class="flash-icon" aria-hidden="true">
-            {{ icon(toast_icon, 22) }}
+<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              {%- if toast_type == 'success' -%}<path d="M5 12.5l4.2 4.2L19 7"/>
+              {%- elif toast_type == 'error' -%}<path d="M7 7l10 10M17 7L7 17"/>
+              {%- elif toast_type == 'warning' -%}<path d="M12 6.5v7"/><path d="M12 17.6v.01"/>
+              {%- else -%}<path d="M12 10.5v7"/><path d="M12 6.6v.01"/>
+              {%- endif -%}
+            </svg>
           </span>
 
           <div class="flash-content">
             <strong class="flash-title">{{ toast_title }}</strong>
             <span class="flash-message">{{ message }}</span>
           </div>
-
-          <button
-            type="button"
-            class="flash-close"
-            aria-label="Dismiss notification"
-            title="Dismiss notification"
-          >
-            <span aria-hidden="true">&times;</span>
-          </button>
 
         </div>
 
@@ -177,16 +170,12 @@
 
 {# Pagination that keeps every active filter in the query string #}
 {% macro pager(pagination, endpoint, label="Pagination") -%}
-{% if pagination.total %}
+{% if pagination.pages > 1 %}
 <nav class="pager" aria-label="{{ label }}">
     {% if pagination.has_prev %}
         <a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.prev_num)) }}">&larr; Previous</a>
     {% endif %}
-    <span>
-        Showing {{ (pagination.page - 1) * pagination.per_page + 1 }}&ndash;{{ (pagination.page - 1) * pagination.per_page + pagination.items|length }}
-        of {{ pagination.total }}
-        {% if pagination.pages > 1 %}&middot; Page {{ pagination.page }} of {{ pagination.pages }}{% endif %}
-    </span>
+    <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
     {% if pagination.has_next %}
         <a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.next_num)) }}">Next &rarr;</a>
     {% endif %}
@@ -238,4 +227,10 @@
 <a class="appearance-back-button" href="{{ url }}" aria-label="Back to {{ label }}" title="Back to {{ label }}">
     <span class="appearance-back-chevron" aria-hidden="true"></span>
 </a>
+{%- endmacro %}
+
+{# The one View button of the system: opens a record's details page. Use it for every "View" row action;
+   `label` names the record for screen readers, e.g. view_button(url, "delivery details of Office chairs"). #}
+{% macro view_button(url, label=None) -%}
+<a class="view-btn" href="{{ url }}"{% if label %} aria-label="View {{ label }}"{% endif %}>{{ icon('eye', 15) }}<span>View</span></a>
 {%- endmacro %}

@@ -13,7 +13,6 @@
     <div class="page-header">
         <div>
             <h2>Activity logs</h2>
-            <p class="muted">Operational activity of every user across the system. Sign-ins, sign-outs and other security events are in <a href="{{ url_for('superadmin.security') }}">Security Monitoring</a>.</p>
         </div>
 
         <div class="page-actions">
@@ -52,7 +51,7 @@
 
 
     <div class="table-wrap">
-        <table>
+        <table class="activity-log-table">
             <thead>
                 <tr>
                     <th>Time</th>

@@ -55,26 +55,27 @@
                     </thead>
                     <tbody>
                         {% for r in rows %}
-                        <tr>
+                        <tr{% if r.due_today %} class="is-due-today"{% endif %}>
                             <td class="id-cell">{{ r.event.event_code }}</td>
                             <td><a class="event-link" href="{{ url_for('procurement.event_details', event_id=r.event.event_id) }}">{{ r.event.event_title }}</a></td>
                             <td class="nowrap">{{ r.period }}</td>
                             <td class="nowrap">
                                 {% if r.deadline %}
                                     {{ r.deadline.strftime('%b %d, %Y') }}
-                                    {% if r.state_class == 'overdue' %}<span class="deadline-note overdue">{{ r.state_text }}</span>{% endif %}
+                                    {% if r.due_today %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Due today</span>
+                                    {% elif r.state_class == 'overdue' %}<span class="deadline-note overdue">{{ r.state_text }}</span>{% endif %}
                                 {% else %}<span class="muted">Not set</span>{% endif %}
                             </td>
                             <td><span class="pill {{ 'pill-approved' if r.submitted else 'pill-pending' }}">{{ r.status_label }}</span></td>
                             <td class="col-actions">
                                 <div class="row-actions">
-                                    <a class="schedule-btn" href="{{ url_for('procurement.event_details', event_id=r.event.event_id) }}">View / Manage</a>
+                                    {{ m.view_button(url_for('procurement.event_details', event_id=r.event.event_id), 'event ' ~ r.event.event_title) }}
                                     <form method="post" action="{{ url_for('procurement.archive_event', event_id=r.event.event_id) }}"
                                           data-confirm="Delete Event {{ r.event.event_code }} &ldquo;{{ r.event.event_title }}&rdquo;? It moves to the Archive together with its proposals, and no longer appears here or in reminders. You can restore it from the Archive."
                                           data-confirm-title="Delete event?" data-confirm-label="Delete">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
-                                        <button type="submit" class="schedule-btn schedule-btn-danger" aria-label="Delete event {{ r.event.event_code }}">{{ m.icon('trash', 15) }}<span>Delete</span></button>
+                                        <button type="submit" class="schedule-btn schedule-btn-danger btn-icon-delete" title="Delete" aria-label="Delete event {{ r.event.event_code }}">{{ m.icon('trash', 15) }}</button>
                                     </form>
                                 </div>
                             </td>

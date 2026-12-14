@@ -79,6 +79,36 @@ def _today():
     return datetime.now(MANILA).date()
 
 
+def events_due_today_count():
+    """Events whose proposal submission deadline is today (Manila time) and that are not submitted yet.
+
+    The deadline is the first day of the event period minus the lead time, the same rule the schedule
+    list uses. Shown as a red count beside "Program & Activity Schedule" in the Procurement Officer sidebar.
+    """
+    E = ProgramEvent
+    try:
+        return (
+            E.query
+            .filter(
+                E.is_deleted.is_(False),
+                E.proposal_lead_days.isnot(None),
+                E.submission_status != STATUS_SUBMITTED,
+                E.start_date - E.proposal_lead_days == _today(),  # date - integer = date
+            )
+            .count()
+        )
+    except Exception:  # noqa: BLE001 - a sidebar count must never stop a page from loading
+        db.session.rollback()
+        current_app.logger.exception("Events due today could not be counted")
+        return 0
+
+
+@procurement_bp.app_context_processor
+def _sidebar_counts():
+    # A function, not a number: the query runs only where the Procurement Officer sidebar asks for it.
+    return {"events_due_today_count": events_due_today_count}
+
+
 def _document_directory():
     path = Path(current_app.root_path) / "uploads" / "event_proposals"
     path.mkdir(parents=True, exist_ok=True)
@@ -189,6 +219,8 @@ def _row(event):
         "state_class": css,
         "state_text": text,
         "submitted": submitted,
+        # Same rule as the red count in the sidebar: deadline is today and the proposal is not submitted.
+        "due_today": deadline is not None and not submitted and deadline == _today(),
         "status_label": STATUS_LABELS.get(event.submission_status, event.submission_status),
     }
 

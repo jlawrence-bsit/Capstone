@@ -1,0 +1,57 @@
+{# Delivery Monitoring panel: live search and filters, and one list of supplies and properties.
+   Shared by the Procurement Officer (can_edit) and the Supply and Property Officer (read-only).
+   Needs the context from services.delivery.list_context plus can_edit, list_endpoint and details_endpoint. #}
+{% import "macros.html" as m %}
+
+<section class="schedule-panel delivery-panel">
+    <div class="panel-header">
+        <div class="panel-heading">
+            <h3>Deliveries <span class="reference-count">{{ counts.total }}</span>
+                {% if expected_today %}<span class="due-today-tag delivery-due-summary"><span class="due-today-dot" aria-hidden="true"></span>{{ expected_today }} expected today</span>{% endif %}</h3>
+        </div>
+        {% if can_edit %}
+        <div class="panel-actions">
+            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.create_delivery_item') }}">
+                {{ m.icon('plus', 15) }} Add item
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="panel-body">
+        <form method="get" action="{{ url_for(list_endpoint) }}" class="filter-toolbar delivery-filters"
+              data-live-filters data-results="delivery-results" role="search" aria-label="Filter deliveries">
+            <div class="filter-search">
+                {{ m.icon('search', 16) }}
+                <input type="search" name="q" value="{{ filters.q }}" placeholder="Search item, PO ID, supplier or reference" maxlength="100"
+                       aria-label="Search by item, PO ID, supplier, reference number, receiver or remarks" data-keep-focus>
+                {{ m.filter_clear(url_for(list_endpoint), has_filters) }}
+            </div>
+            <select data-menu name="status" aria-label="Filter by Status">
+                <option value="" {{ 'selected' if not filters.status }}>All Statuses</option>
+                {% for key, label in statuses.items() %}<option value="{{ key }}" {{ 'selected' if filters.status == key }}>{{ label }} ({{ counts[key] }})</option>{% endfor %}
+                <option value="OVERDUE" {{ 'selected' if filters.status == 'OVERDUE' }}>Overdue ({{ counts.overdue }})</option>
+            </select>
+            <select data-menu name="type" aria-label="Filter by Type">
+                <option value="" {{ 'selected' if not filters.type }}>All Types</option>
+                {% for key, label in item_types.items() %}<option value="{{ key }}" {{ 'selected' if filters.type == key }}>{{ label }}</option>{% endfor %}
+            </select>
+            <select data-menu name="supplier" aria-label="Filter by Supplier">
+                <option value="" {{ 'selected' if not filters.supplier }}>All Suppliers</option>
+                {% for name in supplier_choices %}<option value="{{ name }}" {{ 'selected' if filters.supplier|lower == name|lower }}>{{ name }}</option>{% endfor %}
+            </select>
+            {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Expected Delivery", presets=date_presets) }}
+            <select data-menu name="sort" aria-label="Sort by">
+                {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
+            </select>
+            <select data-menu name="per_page" aria-label="Rows per page" data-not-a-filter>
+                {% for n in per_page_choices %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
+            </select>
+            <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Apply</button></noscript>
+        </form>
+
+        <div id="delivery-results" class="live-results" aria-live="polite">
+            {% include "_delivery_results.html" %}
+        </div>
+    </div>
+</section>

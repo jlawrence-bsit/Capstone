@@ -29,7 +29,7 @@ from sqlalchemy.exc import IntegrityError
 from database.connection import db
 from database.models import ProgramEvent, Notification, User, utcnow
 from services import event_schedule as rules
-from services import notification_service, sms_service
+from services import notification_service, proposal_reminders, sms_service
 
 MANILA = ZoneInfo("Asia/Manila")
 SEND_HOUR = 8
@@ -275,6 +275,12 @@ def process_event_sms_reminders(now=None):
     except Exception:  # noqa: BLE001 - the SMS run below must still happen
         db.session.rollback()
         current_app.logger.exception("Could not create the on-screen event reminders")
+
+    try:
+        proposal_reminders.create_stalled_notifications(now)
+    except Exception:  # noqa: BLE001 - the SMS run below must still happen
+        db.session.rollback()
+        current_app.logger.exception("Could not create the notifications for proposals that are not moving")
 
     available, reason = sms_service.availability()
     if not available:

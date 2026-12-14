@@ -1,0 +1,75 @@
+{# Results of the Delivery Monitoring list; reloaded on its own when the filters change. #}
+{% import "macros.html" as m %}
+{% if pagination.items %}
+<div class="table-wrap">
+    <table class="event-table schedule-table delivery-table{{ ' has-actions' if can_edit }}">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Supplier</th>
+                <th>Delivery Progress</th>
+                <th>Expected Delivery</th>
+                <th>Status</th>
+                <th class="col-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in pagination.items %}
+            {% set due = is_expected_today(item) %}
+            {% set late = is_overdue(item) %}
+            <tr class="{{ 'is-due-today' if due or late }}">
+                <td class="delivery-item">
+                    <strong title="{{ item.item_name }}">{{ item.item_name }}</strong>
+                    <span class="delivery-item-meta">
+                        <span class="type-badge type-{{ item.item_type|lower }}">{{ item_types.get(item.item_type, item.item_type) }}</span>
+                        {% if item.proposal %}<span class="delivery-po" title="Purchase order">PO {{ item.proposal.po_code }}</span>{% endif %}
+                    </span>
+                </td>
+                <td>{{ item.supplier or '—' }}</td>
+                <td>
+                    <progress class="delivery-progress {{ status_class(item) }}" max="100" value="{{ item.progress_percent }}" aria-label="{{ item.delivered_quantity }} of {{ item.quantity }} delivered">{{ item.progress_percent }}%</progress>
+                    <small class="delivery-progress-text">{{ '{:,}'.format(item.delivered_quantity) }} / {{ '{:,}'.format(item.quantity) }} {{ item.unit or '' }} &middot; {{ item.progress_percent }}%</small>
+                </td>
+                <td class="nowrap">
+                    {{ item.due_date.strftime('%b %d, %Y') if item.due_date else '—' }}
+                    {% if item.revised_expected_date %}<small class="delivery-revised">Revised</small>{% endif %}
+                    {% if late %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Overdue</span>
+                    {% elif due %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Expected today</span>{% endif %}
+                </td>
+                <td><span class="pill dstatus {{ status_class(item) }}">{{ status_label(item) }}</span></td>
+                <td class="col-actions">
+                    <div class="row-actions">
+                        {{ m.view_button(url_for(details_endpoint, item_id=item.item_id), 'delivery details of ' ~ item.item_name) }}
+                        <a class="schedule-btn btn-icon-delete" href="{{ url_for(details_endpoint, item_id=item.item_id) }}#history" title="Delivery history" aria-label="Delivery history of {{ item.item_name }}">{{ m.icon('clock', 15) }}</a>
+                        {% if can_edit and not item.is_final %}
+                        <form method="post" action="{{ url_for('procurement.delete_delivery_item', item_id=item.item_id) }}"
+                              data-confirm="Remove &ldquo;{{ item.item_name }}&rdquo; and its delivery history? This cannot be undone."
+                              data-confirm-title="Remove item?" data-confirm-label="Remove">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="schedule-btn schedule-btn-danger btn-icon-delete" title="Delete" aria-label="Delete {{ item.item_name }}">{{ m.icon('trash', 15) }}</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{{ m.pager(pagination, list_endpoint, 'Delivery pagination') }}
+{% elif has_filters %}
+<div class="empty-panel" role="status">
+    <div class="empty-panel-icon">{{ m.icon('search', 26) }}</div>
+    <h4 class="empty-panel-title">No matching deliveries</h4>
+    <p class="empty-panel-text">No delivery records match these filters. Try another search, or clear the filters.</p>
+</div>
+{% else %}
+<div class="empty-panel" role="status">
+    <div class="empty-panel-icon">{{ m.icon('package-check', 26) }}</div>
+    <h4 class="empty-panel-title">No delivery records yet</h4>
+    <p class="empty-panel-text">
+        {% if can_edit %}Use <strong>Add item</strong> to start monitoring a property or supply delivery.
+        {% else %}Deliveries the Procurement Officer records will appear here with their progress and status.{% endif %}
+    </p>
+</div>
+{% endif %}
