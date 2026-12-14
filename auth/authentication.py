@@ -229,7 +229,7 @@ def mask_email(email):
     return f"{local[:2]}{'•' * max(len(local) - 2, 3)}@{domain}"
 
 
-def start_session(user, method="password", remember=False):
+def start_session(user, remember=False):
     session.clear()
     login_user(user, remember=False)
     session.permanent = True
@@ -245,7 +245,7 @@ def start_session(user, method="password", remember=False):
         category="SECURITY",
         actor_id=user.id,
         target_id=user.id,
-        remarks=f"{'Google' if method == 'google' else 'Password'} sign-in"
+        remarks="Password sign-in"
                 + (" (remember me)" if remember else ""),
     )
 

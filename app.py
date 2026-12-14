@@ -41,7 +41,7 @@ from services.notification_service import as_utc, unread_count
 from services.event_reminders import process_event_sms_reminders, start_background_sender
 from services import positions as positions_service
 from services.positions import ensure_default_positions, position_color
-from extensions import limiter, oauth
+from extensions import limiter
 from procurement import procurement_bp
 from property_office import property_bp
 from services import email_service
@@ -169,34 +169,6 @@ def verify_database(app: Flask) -> None:
                 + ". Run the scripts in migrations/manual in numbered order (01_ to the last) in pgAdmin 4 > Query Tool "
                 "(existing database), or recreate the database from the supplied schema.sql."
             )
-
-
-def configure_google_oauth(app: Flask) -> None:
-    """Initialize and register Google OpenID Connect when credentials exist."""
-    oauth.init_app(app)
-
-    client_id = app.config.get("GOOGLE_CLIENT_ID")
-    client_secret = app.config.get("GOOGLE_CLIENT_SECRET")
-
-    if not client_id or not client_secret:
-        app.logger.warning(
-            "Google OAuth is disabled because its client credentials are missing."
-        )
-        return
-
-    oauth.register(
-        name="google",
-        client_id=client_id,
-        client_secret=client_secret,
-        server_metadata_url=(
-            "https://accounts.google.com/.well-known/openid-configuration"
-        ),
-        client_kwargs={
-            "scope": "openid email profile"
-        },
-    )
-
-    app.logger.info("Google OAuth client registered.")
 
 
 def get_deadline_date(deadline):
@@ -701,7 +673,6 @@ def create_app(config_class=Config) -> Flask:
     login_manager.init_app(app)
     limiter.init_app(app)
 
-    configure_google_oauth(app)
 
     register_request_audit(app)
 

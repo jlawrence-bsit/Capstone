@@ -72,16 +72,6 @@
 {%- endmacro %}
 
 
-{% macro google_icon() -%}
-<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-  <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/>
-  <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.2 7-17.6z"/>
-  <path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6z"/>
-  <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.1C6.500 42.600 14.600 48 24 48z"/>
-</svg>
-{%- endmacro %}
-
-
 {% macro flashes() -%}
 {% with messages = get_flashed_messages(with_categories=true) %}
   {% if messages %}
@@ -208,6 +198,52 @@
         {{ icon('calendar-days', 16) }}<span class="range-label{{ ' is-empty' if not ns.label }}" data-range-label>{{ ns.label or placeholder }}</span>
     </button>
     <div class="range-pop" role="dialog" aria-label="{{ placeholder }}" hidden></div>
+</div>
+{%- endmacro %}
+
+{# Red sidebar badge: items due today plus overdue ones, still open. counts is {"today", "overdue", "total"}
+   (services.delivery.attention_counts, procurement.schedule.event_attention_counts).
+   e.g. attention_badge(counts, 'delivery', 'deliveries', 'expected today') #}
+{% macro attention_badge(counts, noun, nouns, today_label='due today') -%}
+{%- if counts.total -%}
+{%- set parts = [] -%}
+{%- if counts.today %}{% set _ = parts.append(counts.today ~ ' ' ~ today_label) %}{% endif -%}
+{%- if counts.overdue %}{% set _ = parts.append(counts.overdue ~ ' overdue') %}{% endif -%}
+{%- set text = (counts.total ~ ' ' ~ (nouns if counts.total != 1 else noun) ~ (' need' if counts.total != 1 else ' needs') ~ ' attention: ' ~ parts|join(', ')) -%}
+<span class="nav-badge" title="{{ text }}"><span aria-hidden="true">{{ counts.total if counts.total < 100 else '99+' }}</span><span class="visually-hidden">, {{ text }}</span></span>
+{%- endif -%}
+{%- endmacro %}
+
+{# The same counts as tags beside a panel title, e.g. "2 due today" "1 overdue". #}
+{% macro attention_tags(counts, today_label='due today') -%}
+{%- if counts.today %}<span class="due-today-tag due-summary"><span class="due-today-dot" aria-hidden="true"></span>{{ counts.today }} {{ today_label }}</span>{% endif -%}
+{%- if counts.overdue %}<span class="due-today-tag due-summary"><span class="due-today-dot" aria-hidden="true"></span>{{ counts.overdue }} overdue</span>{% endif -%}
+{%- endmacro %}
+
+{# Urgency of a notification (services/notification_urgency.py): red = needs action now, orange = soon.
+   static/js/notification_urgency.js writes the same markup when the mark changes while the page is open. #}
+{% macro urgency_tag(u) -%}
+{%- if u -%}
+<span class="urgency-tag urgency-{{ 'red' if u.level == 'urgent' else 'orange' }}" data-urgency-tag><span class="urgency-dot" aria-hidden="true"></span>{{ u.label }}<span class="visually-hidden">, {{ 'needs action now' if u.level == 'urgent' else 'needs attention soon' }}</span></span>
+{%- endif -%}
+{%- endmacro %}
+
+{# Row class for the same mark: a red or orange edge. #}
+{% macro urgency_class(u) -%}{% if u %} has-urgency has-urgency-{{ 'red' if u.level == 'urgent' else 'orange' }}{% endif %}{%- endmacro %}
+
+{# Single date field for forms: the date_range calendar with one day to pick (static/js/date_range.js).
+   The ISO date is posted in a hidden input named `name`; label_id names the visible label for screen readers.
+   hook adds a data attribute to that input for page scripts (e.g. "data-receipt-date"). #}
+{% macro date_field(name, value="", label_id=None, placeholder="Select a date", min=None, max=None, required=False, hook=None) -%}
+{%- set text_id = "date-" ~ name ~ "-text" -%}
+<div class="range-field date-field" data-date-single data-placeholder="{{ placeholder }}"
+     {%- if min %} data-min="{{ min }}"{% endif %}{% if max %} data-max="{{ max }}"{% endif %}{% if required %} data-required{% endif %}>
+    <input type="hidden" name="{{ name }}" value="{{ value or '' }}" data-date-value{% if max %} max="{{ max }}"{% endif %}{% if min %} min="{{ min }}"{% endif %}{% if hook %} {{ hook }}{% endif %}>
+    {%- set shown = range_date_label(value) %}
+    <button type="button" class="range-trigger" aria-haspopup="dialog" aria-expanded="false"{% if label_id %} aria-labelledby="{{ label_id }} {{ text_id }}"{% endif %}>
+        {{ icon('calendar-days', 16) }}<span class="range-label{{ ' is-empty' if not shown }}" id="{{ text_id }}" data-range-label>{{ shown or placeholder }}</span>
+    </button>
+    <div class="range-pop" role="dialog" aria-label="Choose a date" hidden></div>
 </div>
 {%- endmacro %}
 

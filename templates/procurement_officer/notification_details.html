@@ -1,0 +1,14 @@
+{% extends "procurement_officer/base.html" %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}">{% endblock %}
+{% block title %}{{ item.title }} · Notifications{% endblock %}
+{% block page_heading %}Notifications{% endblock %}
+
+{% block content %}
+{% set back_label = 'Notifications' %}
+{% set read_url = url_for('procurement.mark_notification', notification_id=item.notification_id) %}
+{% set delete_url = url_for('procurement.delete_notification', notification_id=item.notification_id) %}
+{% set delete_text = 'Move this notification to the Archive? You can restore it there.' %}
+{% set urgency_url = url_for('procurement.notification_urgency_state') %}
+{% include "_notification_details.html" %}
+{% endblock %}

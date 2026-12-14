@@ -107,6 +107,15 @@ def expected_today_count():
     return D.query.filter(D.stage == STAGE, D.status != "DELIVERED", _due_expr() == today()).count()
 
 
+def attention_counts():
+    """Not delivered yet and due today or already past due, in one query: {"today": n, "overdue": n, "total": n}.
+    Drives the red badge on Delivery Monitoring / Delivery Status in the sidebar."""
+    D, due, on = DeliveryItem, _due_expr(), today()
+    due_today, overdue = (db.session.query(func.count().filter(due == on), func.count().filter(due < on))
+                          .filter(D.stage == STAGE, D.status != "DELIVERED", due <= on).one())
+    return {"today": due_today, "overdue": overdue, "total": due_today + overdue}
+
+
 # ------------------------------------------------------------------ list, filters and summary
 def _date(value):
     try:

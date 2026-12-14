@@ -44,10 +44,10 @@
                     <input type="number" name="delivered_quantity" value="{{ values.delivered_quantity }}" min="0" max="{{ item.quantity }}" step="1" required>
                     <small class="field-help">From 0 to the ordered {{ '{:,}'.format(item.quantity) }} {{ unit }}.</small>
                 </label>
-                <label class="field">
-                    <span class="field-label">Actual Delivery Date{% if item.is_final %} <span class="form-required">*</span>{% endif %}</span>
-                    <input type="date" name="delivery_date" value="{{ values.delivery_date }}" max="{{ today_iso }}">
-                </label>
+                <div class="field">
+                    <span class="field-label" id="correct-date-label">Actual Delivery Date{% if item.is_final %} <span class="form-required">*</span>{% endif %}</span>
+                    {{ m.date_field('delivery_date', values.delivery_date, label_id='correct-date-label', max=today_iso, required=item.is_final) }}
+                </div>
                 <label class="field">
                     <span class="field-label">Received By{% if item.is_final %} <span class="form-required">*</span>{% endif %}</span>
                     <input type="text" name="received_by" value="{{ values.received_by }}" maxlength="150">

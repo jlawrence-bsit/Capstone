@@ -31,12 +31,11 @@
 
 .schedule-panel .empty-panel { margin: 12px auto; }
 
-/* Item form: the "Other" unit box and the per-type hints toggle with [hidden] */
-.field [hidden] { display: none !important; }
+/* Item form: the "Other" unit box and the Delayed-only fields toggle with [hidden]. */
+.field [hidden], .field[hidden] { display: none !important; }
 
-/* Deliveries expected today (not delivered yet): the red row edge and tag come from event_schedule.css;
-   the panel title also shows how many. */
-.panel-heading h3 .delivery-due-summary { display: inline-flex; margin: 0 0 0 4px; vertical-align: middle; font-size: 11px; }
+/* Deliveries expected today or overdue (not delivered yet): the red row and panel edge and the tags
+   beside the panel title come from event_schedule.css. */
 
 /* ------------------------------------------------------------------ status colours
    In Transit blue, Delayed red, Partially Delivered orange, Delivered green (badges and progress bars). */
@@ -108,12 +107,10 @@
 }
 .delivery-section-title + * { clear: both; }
 .delivery-qty-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.delivery-section-note { margin: 12px 0 0; color: #64748b; font-size: 12.5px; }
 .field-help.is-invalid { color: #b42318; font-weight: 600; }
 
 /* ------------------------------------------------------------------ details page */
 .delivery-details-page .page-head-text p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.delivery-locked { display: inline-flex; align-items: center; gap: 5px; color: #157a3d; font-size: 12.5px; font-weight: 700; }
 .delivery-progress-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr);

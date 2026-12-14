@@ -1,0 +1,12 @@
+{% extends "super_admin/base.html" %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}">{% endblock %}
+{% block title %}{{ item.title }} · Dashboard{% endblock %}
+
+{% block content %}
+{% set back_label = 'Dashboard' %}
+{% set read_url = url_for('superadmin.mark_notification', notification_id=item.notification_id) %}
+{% set delete_url = None %}
+{% set urgency_url = url_for('superadmin.notification_urgency_state') %}
+{% include "_notification_details.html" %}
+{% endblock %}

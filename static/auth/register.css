@@ -1,18 +1,5 @@
 /* Authentication: register page */
 
-.google-register-bottom .divider {
-  margin: 12px 0;
-}
-
-.google-register-bottom .btn-google {
-  min-height: 44px;
-}
-
-.google-register-bottom .hint {
-  text-align: center;
-  margin-top: 10px;
-}
-
 .step-indicator span {
   flex: 1;
   text-align: center;
@@ -120,14 +107,8 @@ body.auth-body .terms-checkbox-label input[type="checkbox"] {
   body.register-page .register-step .upload { padding: 10px 12px; }
   body.register-page .register-step .upload-name { margin-top: 8px; padding-top: 6px; }
   body.register-page .register-step .btn { min-height: 40px; }
-  body.register-page .google-register-bottom { margin-top: 8px; }
-  body.register-page .google-register-bottom .divider { margin: 6px 0; }
-  body.register-page .google-register-bottom .btn-google { min-height: 38px; }
-  body.register-page .google-register-bottom .hint { margin-top: 4px; }
-  body.register-page .switch { margin-top: 8px; padding-top: 8px; }
   body.register-page .auth-card { padding: 0; }
-  body.register-page .auth-panel { padding-top: 14px; padding-bottom: 6px; }
-  body.register-page .auth-footer { padding-top: 4px; }
+  body.register-page .auth-panel { padding-top: 14px; }
 }
 
 @media (max-height: 760px) and (min-width: 961px) {
@@ -144,10 +125,6 @@ body.auth-body .terms-checkbox-label input[type="checkbox"] {
   body.register-page .register-step .input-wrap select { height: 34px; }
   body.register-page .register-step .help-text { margin-top: 2px; font-size: .68rem; }
   body.register-page .register-step .btn { min-height: 36px; }
-  body.register-page .google-register-bottom { margin-top: 4px; }
-  body.register-page .google-register-bottom .divider { margin: 4px 0; }
-  body.register-page .google-register-bottom .btn-google { min-height: 34px; }
-  body.register-page .switch { margin-top: 4px; padding-top: 6px; }
   body.register-page .auth-panel { padding-top: 8px; }
 }
 

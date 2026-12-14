@@ -120,12 +120,12 @@
     </section>
 
     <!-- Personal information -->
-    <section class="acct-card acct-section" id="personal" data-section aria-label="Personal Information">
+    <section class="acct-card acct-section acct-card-compact" id="personal" data-section aria-label="Personal Information">
         {{ section_head('Personal Information') }}
         <form method="post" action="{{ url_for('account.update_name') }}" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="acct-card-body">
-                <div class="acct-grid">
+                <div class="acct-grid acct-grid-stack">
                     {% for key, label, required in [('first_name','First name',true),('middle_name','Middle name',false),('last_name','Last name',true),('suffix','Suffix',false)] %}
                     <div class="acct-field">
                         <label for="{{ key }}">{{ label }}{% if not required %} <span class="acct-muted">(optional)</span>{% endif %}</label>
@@ -150,13 +150,13 @@
     {{ contact('phone', 'Mobile Number', 'phone', phone_display, current_user.phone_verified_at, 'New mobile number', phone_input) }}
 
     <!-- Password -->
-    <section class="acct-card acct-section" id="password" data-section aria-label="Password">
+    <section class="acct-card acct-section acct-card-compact" id="password" data-section aria-label="Password">
         {{ section_head('Password', 'Last changed ' ~ (current_user.password_changed_at.astimezone().strftime('%b %d, %Y') if current_user.password_changed_at else 'never')) }}
         <form method="post" action="{{ url_for('account.change_password') }}" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="acct-card-body">
-                <div class="acct-grid acct-grid-password">
-                    <div class="acct-field acct-field-full">
+                <div class="acct-grid acct-grid-stack">
+                    <div class="acct-field">
                         <label for="pw-current">Current password</label>
                         <input id="pw-current" name="current_password" type="password" autocomplete="current-password" required>
                     </div>

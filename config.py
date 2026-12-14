@@ -67,19 +67,6 @@ class Config:
         os.getenv("APP_BASE_URL") or "http://127.0.0.1:5000"
     ).rstrip("/")
 
-    # Google OAuth
-    GOOGLE_CLIENT_ID = (
-        os.getenv("GOOGLE_CLIENT_ID") or ""
-    ).strip()
-
-    GOOGLE_CLIENT_SECRET = (
-        os.getenv("GOOGLE_CLIENT_SECRET") or ""
-    ).strip()
-
-    GOOGLE_REDIRECT_URI = (
-        f"{APP_BASE_URL}/google/callback"
-    )
-
     RESEND_API_KEY = (
         os.getenv("RESEND_API_KEY") or ""
     ).strip()

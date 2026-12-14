@@ -6,7 +6,7 @@ events (signed in, signed out, failed or blocked sign-ins, access denied) are le
 the Administrator and Super Administrator Activity Logs. Notifications are the
 in-system channel of the shared notifications table. Neither needs a schema change.
 """
-from flask import abort, flash, g, redirect, render_template, request, url_for
+from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
 from admin import routes as admin_routes
@@ -16,15 +16,11 @@ from database.models import AdminActivityLog, Notification, utcnow
 from services import archive as archive_service
 from services import activity_text
 from services import audit, reports
+from services import notification_urgency, notification_view
 
 from . import procurement_bp
 
 NOTIFICATIONS_PER_PAGE = 15
-# What a notification's "Open" button leads to, keyed by reference_type.
-NOTIFICATION_TARGETS = {
-    "EVENT": ("procurement.event_details", "event_id"),
-    "PROPOSAL": ("procurement.proposal_details", "proposal_id"),
-}
 
 
 # ------------------------------------------------------------------ activity logs
@@ -117,10 +113,16 @@ def _own(notification_id):
     return item
 
 
+def _list_url(source):
+    """The notifications list on the tab and page the user came from (source: request.form or request.args)."""
+    state = source.get("state", "")
+    page = source.get("page", type=int)
+    return url_for("procurement.notifications", state=state if state in ("unread", "read") else None,
+                   page=page if page and page > 1 else None)
+
+
 def _back():
-    state = request.form.get("state", "")
-    page = request.form.get("page", type=int)
-    return redirect(url_for("procurement.notifications", state=state or None, page=page if page and page > 1 else None))
+    return redirect(_list_url(request.form))
 
 
 @procurement_bp.route("/notifications")
@@ -148,23 +150,43 @@ def notifications():
         state=state,
         unread=unread,
         total=_base_query().count(),
-        targets=NOTIFICATION_TARGETS,
+        statuses=notification_urgency.for_items(pagination.items),
+    )
+
+
+@procurement_bp.route("/notifications/urgency")
+@procurement_officer_required
+def notification_urgency_state():
+    """Live urgency marks for the notifications shown on a page (static/js/notification_urgency.js)."""
+    _quiet()
+    response = jsonify(notification_urgency.payload(current_user.id, notification_urgency.parse_ids(request.args.get("ids"))))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@procurement_bp.route("/notifications/<int:notification_id>")
+@procurement_officer_required
+def notification_details(notification_id):
+    """The notification in full, with a link to the record it is about. Opening it marks it read."""
+    item = _own(notification_id)
+    if notification_view.mark_read(item, utcnow()):
+        db.session.commit()
+    return render_template(
+        "procurement_officer/notification_details.html",
+        nav="notifications",
+        item=item,
+        details=notification_view.details(item, "procurement"),
+        status=notification_urgency.status(item),
+        back_url=_list_url(request.args),
     )
 
 
 @procurement_bp.route("/notifications/<int:notification_id>/open", methods=["POST"])
 @procurement_officer_required
 def open_notification(notification_id):
-    item = _own(notification_id)
-    if not item.is_read:
-        item.is_read, item.read_at = True, utcnow()
-        db.session.commit()
-
-    target = NOTIFICATION_TARGETS.get(item.reference_type)
-    if target and item.reference_id:
-        endpoint, argument = target
-        return redirect(url_for(endpoint, **{argument: item.reference_id}))
-    return _back()
+    # Older pages posted here; opening a notification now shows its details page.
+    _own(notification_id)
+    return redirect(url_for("procurement.notification_details", notification_id=notification_id))
 
 
 @procurement_bp.route("/notifications/<int:notification_id>/read", methods=["POST"])

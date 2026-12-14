@@ -1,0 +1,13 @@
+{% extends "admin/base.html" %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}">{% endblock %}
+{% block title %}{{ item.title }} · Notifications{% endblock %}
+
+{% block content %}
+{% set back_label = 'Notifications' %}
+{% set read_url = url_for('admin.mark_notification', notification_id=item.notification_id) %}
+{% set delete_url = url_for('admin.delete_notification', notification_id=item.notification_id) %}
+{% set delete_text = 'Delete this notification? This cannot be undone.' %}
+{% set urgency_url = url_for('admin.notification_urgency_state') %}
+{% include "_notification_details.html" %}
+{% endblock %}
