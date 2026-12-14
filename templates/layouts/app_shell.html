@@ -2,8 +2,8 @@
 <html
     lang="en"
     style="
-        --theme-primary: {{ page_primary or system_theme.primary_color|default('#000034') }};
-        --theme-accent: {{ system_theme.secondary_color|default('#8B0000') }};
+        --theme-primary: {{ page_primary or system_theme.primary_color|default('#1010CA') }};
+        --theme-accent: {{ system_theme.secondary_color|default('#D61616') }};
     "
 >
 <head>
@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/polish.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/headers.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tables.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/toasts.css') }}">
 </head>
 
 <body class="admin-body" data-theme-endpoint="{{ url_for('system_theme_api') }}">

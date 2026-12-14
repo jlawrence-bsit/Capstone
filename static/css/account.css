@@ -1,8 +1,9 @@
-/* My Profile (every position). One vertical column of compact cards.
-   The theme colour of the signed-in position drives buttons, icons and the avatar. */
+/* My Profile (every position). An overview card (who is signed in + four settings); choosing a setting
+   shows only that section, with Back to the overview (js/account.js). The theme colour of the signed-in
+   position drives buttons, icons and the avatar. */
 
 .acct-page {
-  --acct-accent: var(--theme-primary, #000034);
+  --acct-accent: var(--theme-primary, #1010CA);
   --acct-ink: #1b2433;
   --acct-muted: #66748a;
   --acct-line: #e6ebf2;
@@ -11,6 +12,20 @@
   gap: 16px;
   width: 100%;
   min-width: 0;
+}
+
+/* Progressive disclosure (only once the script is running): one view at a time. */
+.acct-page.is-enhanced > [data-section],
+.acct-page.is-enhanced > [data-section-overview] { display: none; }
+.acct-page.is-enhanced > .is-current { display: block; animation: acct-in .22s ease both; }
+
+@keyframes acct-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .acct-page.is-enhanced > .is-current { animation: none; }
 }
 
 /* Cards */
@@ -24,16 +39,37 @@
   scroll-margin-top: 90px;
 }
 
-.acct-card-head {
+.acct-card-body { padding: 20px; }
+
+/* Opened section: Back button, title, optional note on the right. */
+.acct-section-head {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  align-items: center;
   gap: 12px;
-  padding: 16px 20px 0;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--acct-line);
+  background: #fafbfc;
 }
 
-.acct-card-title { min-width: 0; }
-.acct-card-body { padding: 14px 20px 18px; }
+.acct-section-head h3 { margin: 0; color: var(--acct-ink); font-size: 1rem; font-weight: 700; outline: none; }
+.acct-section-aside { margin-left: auto; color: var(--acct-muted); font-size: .76rem; }
+
+.acct-back {
+  display: inline-grid;
+  flex: 0 0 34px;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--acct-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--acct-ink);
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.acct-back:hover { border-color: color-mix(in srgb, var(--acct-accent) 35%, var(--acct-line)); background: color-mix(in srgb, var(--acct-accent) 6%, #fff); color: var(--acct-accent); }
+.acct-back:focus-visible { outline: 3px solid color-mix(in srgb, var(--acct-accent) 22%, transparent); outline-offset: 1px; }
+.acct-page:not(.is-enhanced) .acct-back { display: none; }
 
 .acct-card-foot {
   display: flex;
@@ -47,26 +83,24 @@
 
 .acct-card-foot .acct-muted { margin-right: auto; }
 
-/* Summary */
-.acct-summary { display: flex; align-items: center; gap: 14px; padding: 16px 20px; }
+/* Overview: summary, then the four settings */
+.acct-summary { display: flex; align-items: center; gap: 14px; padding: 20px; border-bottom: 1px solid var(--acct-line); }
 
 .acct-avatar {
   display: grid;
-  flex: 0 0 48px;
+  flex: 0 0 52px;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   background: var(--acct-accent);
   color: #fff;
-  font-size: 1.15rem;
+  font-size: 1.2rem;
   font-weight: 700;
 }
 
-.acct-summary-text { min-width: 0; }
-.acct-summary-text h2 { margin: 0; overflow: hidden; color: var(--acct-ink); font-size: 1.05rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.acct-summary-text p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 0; color: var(--acct-muted); font-size: .8rem; }
-.acct-summary-email { overflow-wrap: anywhere; }
+.acct-summary-text { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.acct-summary-text h2 { max-width: 100%; margin: 0; overflow: hidden; color: var(--acct-ink); font-size: 1.05rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 
 .acct-role {
   padding: 2px 9px;
@@ -77,10 +111,54 @@
   font-weight: 700;
 }
 
+.acct-menu { display: flex; flex-direction: column; }
+
+.acct-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 72px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--acct-line);
+  color: var(--acct-ink);
+  text-decoration: none;
+  transition: background .15s ease;
+}
+
+.acct-menu-item:first-child { border-top: 0; }
+.acct-menu-item:hover { background: #f7f9fc; }
+.acct-menu-item:focus-visible { outline: 3px solid color-mix(in srgb, var(--acct-accent) 22%, transparent); outline-offset: -3px; }
+
+.acct-menu-icon {
+  display: grid;
+  flex: 0 0 38px;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--acct-accent) 10%, #fff);
+  color: var(--acct-accent);
+}
+
+.acct-menu-text { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.acct-menu-text strong { color: var(--acct-ink); font-size: .9rem; font-weight: 700; }
+.acct-menu-text small { color: var(--acct-muted); font-size: .78rem; }
+
+.acct-menu-note {
+  flex: 0 0 auto;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fff6e5;
+  color: #925d0b;
+  font-size: .7rem;
+  font-weight: 700;
+}
+
+.acct-menu-chevron { display: inline-flex; flex: 0 0 auto; color: #9aa6b8; transform: rotate(-90deg); transition: transform .15s ease, color .15s ease; }
+.acct-menu-item:hover .acct-menu-chevron { color: var(--acct-accent); transform: rotate(-90deg) translateY(2px); }
+
 /* Fields */
 .acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
-.acct-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.acct-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .acct-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .acct-field-full { grid-column: 1 / -1; }
 
@@ -169,6 +247,7 @@
 }
 
 .acct-contact.has-toggle { padding-right: 96px; }
+.acct-contact-icon { align-self: flex-start; }
 
 .acct-contact-icon {
   display: grid;
@@ -181,10 +260,12 @@
   color: color-mix(in srgb, var(--acct-accent) 75%, #1b2433);
 }
 
-.acct-contact-value { flex: 1; min-width: 0; color: var(--acct-ink); font-size: .9rem; font-weight: 600; overflow-wrap: break-word; word-break: normal; }
+.acct-contact-info { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.acct-contact-label { color: var(--acct-muted); font-size: .74rem; font-weight: 600; }
+.acct-contact-value { max-width: 100%; color: var(--acct-ink); font-size: .95rem; font-weight: 600; overflow-wrap: break-word; word-break: normal; }
 
 .acct-change { flex: 1 0 100%; margin: 0; }
-.acct-change > summary { position: absolute; top: 2px; right: 0; list-style: none; }
+.acct-change > summary { position: absolute; top: 8px; right: 0; list-style: none; }
 .acct-change > summary::-webkit-details-marker { display: none; }
 .acct-change .when-open { display: none; }
 .acct-change[open] .when-open { display: inline; }
@@ -194,7 +275,7 @@
 .acct-change-form {
   display: grid;
   gap: 12px;
-  margin-top: 6px;
+  margin-top: 10px;
   margin-right: -96px; /* use the full card width, not only the space left of the button */
   padding: 14px;
   border: 1px solid var(--acct-line);
@@ -221,48 +302,23 @@
 .acct-timer { color: var(--acct-muted); font-size: .74rem; }
 .acct-inline-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* History */
-.acct-history { margin: 0; padding: 0; list-style: none; }
-
-.acct-history li {
-  display: grid;
-  grid-template-columns: 170px minmax(0, 1fr) auto;
-  gap: 4px 14px;
-  align-items: baseline;
-  padding: 10px 0;
-  border-top: 1px solid #eef1f5;
-  font-size: .8rem;
-}
-
-.acct-history li:first-child { padding-top: 0; border-top: 0; }
-.acct-history-action { color: var(--acct-ink); font-weight: 600; }
-.acct-history-remarks { color: #4b586b; overflow-wrap: anywhere; }
-.acct-history time { color: var(--acct-muted); font-size: .75rem; white-space: nowrap; }
-
-/* Wide screens: use the full width with more fields per row. */
-@media (min-width: 1200px) {
-  .acct-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .acct-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .acct-grid-3 .acct-field-full { grid-column: auto; }
-  .acct-change-form .acct-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); max-width: 900px; }
-  .acct-history li { grid-template-columns: 220px minmax(0, 1fr) auto; }
-}
-
-/* Tablets */
-@media (max-width: 760px) {
-  .acct-history li { grid-template-columns: minmax(0, 1fr) auto; }
-  .acct-history-remarks { grid-column: 1 / -1; grid-row: 2; }
+/* Tablets and up: two fields per row; the password form keeps Current password on its own row. */
+@media (min-width: 900px) {
+  .acct-change-form .acct-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 }
 
 /* Phones */
 @media (max-width: 560px) {
   .acct-page { gap: 12px; }
-  .acct-card-head { padding: 14px 16px 0; }
-  .acct-card-body { padding: 12px 16px 16px; }
+  .acct-summary { padding: 16px; }
+  .acct-menu-item { gap: 12px; min-height: 66px; padding: 12px 16px; }
+  .acct-menu-note { display: none; }
+  .acct-section-head { padding: 12px 16px; flex-wrap: wrap; }
+  .acct-section-aside { flex-basis: 100%; margin-left: 46px; }
+  .acct-card-body { padding: 16px; }
   .acct-card-foot { flex-wrap: wrap; padding: 12px 16px; }
   .acct-card-foot .acct-btn { width: 100%; }
-  .acct-summary { padding: 14px 16px; }
-  .acct-contact-value { font-size: .85rem; }
+  .acct-contact-value { font-size: .88rem; }
   .acct-grid { grid-template-columns: 1fr; }
   .acct-form-foot .acct-btn { width: 100%; }
   .acct-page input[type=text],
@@ -272,7 +328,4 @@
   .acct-page .acct-code-row input { flex: 1 1 100%; max-width: none; }
   .acct-code-row .acct-btn, .acct-inline-actions > form, .acct-inline-actions .acct-btn { width: 100%; }
   .acct-inline-actions { flex-direction: column; }
-  .acct-history li { grid-template-columns: 1fr; gap: 2px; }
-  .acct-history-remarks { grid-row: auto; }
-  .acct-history time { white-space: normal; }
 }

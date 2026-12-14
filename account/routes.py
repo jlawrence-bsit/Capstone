@@ -15,7 +15,7 @@ from auth.authentication import (
 from database.connection import db
 from database.models import AdminActivityLog, User, utcnow
 from extensions import limiter
-from services import audit, email_service, notification_service, sms_service
+from services import audit, email_service, sms_service
 
 from . import account_bp
 
@@ -168,20 +168,10 @@ def _text(to, message):
         _try(sms_service.send_sms, to, message, purpose="account-notice")
 
 
-def _announce(user, trigger, title, message, key):
-    """In-system notification, committed on its own so it survives a failed email or text."""
-    _try(notification_service.notify_user, user.id, trigger, title, message,
-         reference_type="USER", reference_id=user.id, dedup_key=key)
-    try:
-        db.session.commit()
-    except Exception:  # noqa: BLE001
-        db.session.rollback()
-
-
-def _announce_contact_change(user, channel, old, new, key):
+# Profile changes are recorded in Activity Logs only; they do not add an entry to the user's Notifications.
+# The security notices below (email and text to the account's contacts) still go out.
+def _announce_contact_change(user, channel, old, new):
     if channel == "email":
-        _announce(user, "EMAIL_CHANGED", "Email address changed",
-                  f"Your email address was changed to {new}. It is now verified.", key)
         _try(email_service.send_account_notice, user, new,
              "Your CCSFP email address was changed",
              f"This address is now the sign-in and contact email for your CCSFP account (previously {mask_email(old)}).")
@@ -190,8 +180,6 @@ def _announce_contact_change(user, channel, old, new, key):
              f"The email address on your CCSFP account was changed to {mask_email(new)}.")
         _text(user.phone_number, f"CCSFP: The email address on your account was changed to {mask_email(new)}.")
     else:
-        _announce(user, "PHONE_CHANGED", "Mobile number changed",
-                  f"Your mobile number was changed to {_display_phone(new)}. It is now verified.", key)
         _text(new, "CCSFP: This number is now the verified mobile number for your account.")
         if old and old != new:
             _text(old, f"CCSFP: The mobile number on your account was changed to {sms_service.mask_phone(new)}.")
@@ -227,8 +215,6 @@ def update_name():
         setattr(current_user, key, form[key] or None)
     audit.log_event("PROFILE_UPDATED", category="USER", remarks="Name updated: " + ", ".join(changed))
     db.session.commit()
-    _announce(current_user, "PROFILE_UPDATED", "Profile updated", "Your name was updated.",
-              f"PROFILE:{current_user.id}:{utcnow().isoformat()}")
     flash("Your name has been updated.", "success")
     return _here("personal")
 
@@ -348,7 +334,7 @@ def verify_change(channel):
     if record is None:
         return _fail("This code has expired. Request a new one.", channel)
 
-    target, record_id = record.otp_target, record.otp_id
+    target = record.otp_target
     maximum = current_app.config["SMS_OTP_MAX_ATTEMPTS"] if channel == "phone" else None
     ok, message = verify_otp(current_user, request.form.get("code", ""), PURPOSE[channel], maximum)
 
@@ -384,7 +370,7 @@ def verify_change(channel):
         db.session.rollback()
         return _fail(f"That {LABEL[channel]} is already used by another account.", channel)
 
-    _announce_contact_change(current_user, channel, old, target, f"CONTACT:{current_user.id}:{channel}:{record_id}")
+    _announce_contact_change(current_user, channel, old, target)
     flash(f"Your {LABEL[channel]} was changed and verified.", "success")
     return _here(channel)
 
@@ -411,8 +397,6 @@ def change_password():
     current_user.set_password(new_pw)
     audit.log_event("PASSWORD_CHANGED", category="SECURITY", remarks="Changed own password")
     db.session.commit()
-    _announce(current_user, "PASSWORD_CHANGED", "Password changed", "Your password was changed.",
-              f"PASSWORD:{current_user.id}:{utcnow().isoformat()}")
     _try(email_service.send_password_changed_email, current_user)
     _text(current_user.phone_number, "CCSFP: Your account password was changed.")
     flash("Your password has been changed.", "success")

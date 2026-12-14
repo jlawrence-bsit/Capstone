@@ -1390,11 +1390,14 @@ body.auth-body .terms-checkbox-label input[type="checkbox"]:focus-visible {
   inset: 0;
   z-index: 0;
   pointer-events: none;
+  /* A light tint of the theme colour so the photo stays visible; only the bottom, behind the white text,
+     darkens (theme colour mixed with deep navy) to keep the text readable. */
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--theme-primary, #000034) 35%, transparent) 0%,
-    color-mix(in srgb, var(--theme-primary, #000034) 72%, transparent) 55%,
-    color-mix(in srgb, var(--theme-primary, #000034) 94%, transparent) 100%
+    color-mix(in srgb, var(--theme-primary, #1010CA) 8%, transparent) 0%,
+    color-mix(in srgb, var(--theme-primary, #1010CA) 18%, transparent) 45%,
+    color-mix(in srgb, color-mix(in srgb, var(--theme-primary, #1010CA) 45%, #0b1226) 72%, transparent) 78%,
+    color-mix(in srgb, color-mix(in srgb, var(--theme-primary, #1010CA) 45%, #0b1226) 88%, transparent) 100%
   );
 }
 

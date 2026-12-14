@@ -17,18 +17,11 @@
 
 <section class="settings-page terms-admin-page">
 
-  <div class="settings-intro">
-    <div class="appearance-title-row">
-      <h2>Terms and Conditions</h2>
-    </div>
-  </div>
-
   <section class="panel terms-editor-panel" aria-labelledby="terms-draft-heading">
 
     <header class="terms-panel-head">
       <div class="terms-panel-titles">
         <h3 id="terms-draft-heading">Edit Draft</h3>
-        <p>Changes stay in the draft until you publish a new version.</p>
       </div>
 
       <span class="terms-status {{ 'is-published' if latest else 'is-unpublished' }}">
@@ -152,7 +145,7 @@
       method="post"
       action="{{ url_for('superadmin.publish_terms') }}"
       class="terms-publish-form"
-      data-confirm-position="center" data-confirm="Publish this draft as a new Terms and Conditions version? Existing users will not be changed, and new registrations must accept this version." data-confirm-title="Publish Terms and Conditions?" data-confirm-label="Publish"
+      data-confirm="Publish this draft as a new Terms and Conditions version? Existing users will not be changed, and new registrations must accept this version." data-confirm-title="Publish Terms and Conditions?" data-confirm-label="Publish"
     >
       <input
         type="hidden"
@@ -224,7 +217,7 @@
               <form
                 method="post"
                 action="{{ url_for('superadmin.restore_terms', version_id=item.id) }}"
-                data-confirm-position="center" data-confirm="Restore version {{ item.version_number }}? Its content will be published as a new version. Existing version history will remain unchanged." data-confirm-title="Restore version {{ item.version_number }}?" data-confirm-label="Restore"
+                data-confirm="Restore version {{ item.version_number }}? Its content will be published as a new version. Existing version history will remain unchanged." data-confirm-title="Restore version {{ item.version_number }}?" data-confirm-label="Restore"
               >
                 <input
                   type="hidden"

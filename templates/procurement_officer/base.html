@@ -14,6 +14,8 @@
             >
                 {{ m.icon('calendar-days', 18) }}
                 <span>Program & Activity Schedule</span>
+                {% set due_today = events_due_today_count() %}
+                {% if due_today %}<span class="nav-badge" title="{{ due_today }} event{{ 's' if due_today != 1 }} due today"><span aria-hidden="true">{{ due_today if due_today < 100 else '99+' }}</span><span class="visually-hidden">, {{ due_today }} event{{ 's' if due_today != 1 }} due today</span></span>{% endif %}
             </a>
 
             <a
@@ -32,6 +34,8 @@
             >
                 {{ m.icon('package-check', 18) }}
                 <span>Delivery Monitoring</span>
+                {% set expected_today = deliveries_expected_today_count() %}
+                {% if expected_today %}<span class="nav-badge" title="{{ expected_today }} deliver{{ 'ies' if expected_today != 1 else 'y' }} expected today"><span aria-hidden="true">{{ expected_today if expected_today < 100 else '99+' }}</span><span class="visually-hidden">, {{ expected_today }} deliver{{ 'ies' if expected_today != 1 else 'y' }} expected today</span></span>{% endif %}
             </a>
 
             <a

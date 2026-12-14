@@ -1,0 +1,236 @@
+{# Delivery details: progress, item and delivery information, Record delivery (with the Confirm Delivery Completion
+   dialog) and the delivery history. Shared by the Procurement Officer (can_edit) and the Supply and Property Officer
+   (read-only). Context: procurement.delivery.render_delivery_details. #}
+{% import "macros.html" as m %}
+{% set final = item.is_final %}
+{% set unit = item.unit or '' %}
+
+{% macro qty(n) -%}{{ '{:,}'.format(n) }}{%- endmacro %}
+{% macro when(value) -%}{{ value.strftime('%B %d, %Y') if value else '—' }}{%- endmacro %}
+
+<header class="page-head">
+    {{ m.back_button(back_url, back_label) }}
+    <div class="page-head-text">
+        <h2>{{ item.item_name }}</h2>
+        <p>
+            <span class="pill dstatus {{ status_class(item) }}">{{ status_label(item) }}</span>
+            {% if final %}<span class="delivery-locked">{{ m.icon('lock', 13) }} Confirmed and locked</span>{% endif %}
+            {% if overdue %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Overdue</span>
+            {% elif expected_today %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Expected today</span>{% endif %}
+        </p>
+    </div>
+</header>
+
+<!-- PROGRESS -->
+<section class="delivery-progress-summary" aria-label="Delivery progress">
+    <div class="delivery-figure"><span>Ordered</span><strong>{{ qty(item.quantity) }}</strong><small>{{ unit }}</small></div>
+    <div class="delivery-figure"><span>Delivered</span><strong>{{ qty(item.delivered_quantity) }}</strong><small>{{ unit }}</small></div>
+    <div class="delivery-figure"><span>Remaining</span><strong>{{ qty(item.remaining_quantity) }}</strong><small>{{ unit }}</small></div>
+    <div class="delivery-figure delivery-figure-progress">
+        <span>Progress</span><strong>{{ item.progress_percent }}%</strong>
+        <progress class="delivery-progress {{ status_class(item) }}" max="100" value="{{ item.progress_percent }}" aria-label="{{ item.delivered_quantity }} of {{ item.quantity }} delivered">{{ item.progress_percent }}%</progress>
+    </div>
+</section>
+
+<!-- DETAILS -->
+<section class="schedule-panel{{ ' is-due-today' if overdue or expected_today }}" id="details">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Delivery information</h3></div>
+        {% if can_edit %}
+        <div class="panel-actions">
+            {% if not final %}
+            <a class="schedule-btn" href="{{ url_for('procurement.edit_delivery_item', item_id=item.item_id) }}">{{ m.icon('edit', 15) }} Edit</a>
+            {% endif %}
+            {% if final or item.delivered_quantity %}
+            <a class="schedule-btn" href="{{ url_for('procurement.correct_delivery', item_id=item.item_id) }}">{{ m.icon('edit', 15) }} Correct</a>
+            {% endif %}
+            {% if not final %}
+            <form method="post" action="{{ url_for('procurement.delete_delivery_item', item_id=item.item_id) }}"
+                  data-confirm="Remove &ldquo;{{ item.item_name }}&rdquo; and its delivery history? This cannot be undone."
+                  data-confirm-title="Remove item?" data-confirm-label="Remove">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="schedule-btn schedule-btn-danger">{{ m.icon('trash', 15) }} Delete</button>
+            </form>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+    <div class="panel-body">
+        <dl class="overview">
+            <div><dt>Item type</dt><dd><span class="type-badge type-{{ item.item_type|lower }}">{{ item_types.get(item.item_type, item.item_type) }}</span></dd></div>
+            <div><dt>Supplier</dt><dd>{{ item.supplier or '—' }}</dd></div>
+            <div><dt>Unit of measure</dt><dd>{{ item.unit or '—' }}</dd></div>
+            <div><dt>Purchase order</dt><dd>{{ ('PO ' ~ item.proposal.po_code) if item.proposal else 'Not linked' }}</dd></div>
+            <div><dt>Expected delivery</dt><dd>{{ when(item.expected_date) }}</dd></div>
+            {% if item.revised_expected_date %}<div><dt>Revised expected delivery</dt><dd>{{ when(item.revised_expected_date) }}</dd></div>{% endif %}
+            <div><dt>Receiving office</dt><dd>{{ item.receiving_office or '—' }}</dd></div>
+            <div><dt>Actual delivery date</dt><dd>{{ when(item.actual_delivery_date) }}</dd></div>
+            <div><dt>Received by</dt><dd>{{ item.received_by or '—' }}</dd></div>
+            <div><dt>Delivery reference no.</dt><dd>{{ item.reference_no or '—' }}</dd></div>
+            {% if item.delay_reason %}<div class="overview-wide"><dt>Reason for the delay</dt><dd class="desc">{{ item.delay_reason }}</dd></div>{% endif %}
+            {% if final %}
+            <div class="overview-wide"><dt>Confirmed</dt>
+                <dd>{{ item.confirmed_at.astimezone().strftime('%B %d, %Y at %I:%M %p') if item.confirmed_at else '—' }}{% if item.confirmer %} by {{ item.confirmer.full_name }}{% endif %}</dd></div>
+            {% endif %}
+            <div class="overview-wide"><dt>Remarks</dt><dd class="desc">{{ item.remarks or '—' }}</dd></div>
+        </dl>
+    </div>
+</section>
+
+<!-- RECORD DELIVERY -->
+{% if can_edit and not final %}
+{% set rv = receipt_values or {} %}
+<section class="schedule-panel" id="record-delivery">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Record delivery</h3></div>
+    </div>
+    <div class="panel-body">
+        {% if receipt_errors %}
+        <div class="delivery-errors" role="alert">
+            <ul>{% for error in receipt_errors %}<li>{{ error }}</li>{% endfor %}</ul>
+        </div>
+        {% endif %}
+        <form method="post" enctype="multipart/form-data" class="event-edit delivery-receipt" novalidate
+              action="{{ url_for('procurement.receive_delivery', item_id=item.item_id) }}"
+              data-delivery-receipt data-remaining="{{ item.remaining_quantity }}" data-ordered="{{ item.quantity }}"
+              data-delivered="{{ item.delivered_quantity }}" data-unit="{{ unit }}" data-item-name="{{ item.item_name }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="version" value="{{ version }}">
+            <input type="hidden" name="confirm" value="0" data-confirm-field>
+            <div class="field-grid">
+                <label class="field">
+                    <span class="field-label">Quantity Received <span class="form-required">*</span></span>
+                    <input type="number" name="quantity" value="{{ rv.quantity or '' }}" min="1" max="{{ item.remaining_quantity }}" step="1" required data-receipt-qty>
+                    <small class="field-help" data-receipt-help>Up to {{ qty(item.remaining_quantity) }} {{ unit }} remaining.</small>
+                </label>
+                <label class="field">
+                    <span class="field-label">Actual Delivery Date <span class="form-required">*</span></span>
+                    <input type="date" name="delivery_date" value="{{ rv.delivery_date or today.isoformat() }}" max="{{ today.isoformat() }}" required data-receipt-date>
+                </label>
+                <label class="field">
+                    <span class="field-label">Received By <span class="form-required">*</span></span>
+                    <input type="text" name="received_by" value="{{ rv.received_by or item.received_by or '' }}" maxlength="150" required placeholder="Name of the person who received it" data-receipt-receiver>
+                </label>
+                <label class="field">
+                    <span class="field-label">Delivery Reference No.</span>
+                    <input type="text" name="reference_no" value="{{ rv.reference_no or '' }}" maxlength="100" placeholder="e.g. DR-2026-0142">
+                </label>
+                <div class="field field-wide proof-field" data-proof data-max-mb="{{ proof_max_mb }}" data-extensions="{{ proof_extensions|join(',') }}">
+                    <span class="field-label" id="proof-label">Proof of Delivery</span>
+                    <div class="dropzone proof-dropzone" data-proof-zone tabindex="0" role="button" aria-labelledby="proof-label" aria-describedby="proof-hint proof-status">
+                        <svg class="dropzone-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                        <p class="dropzone-title"><strong>Drag and drop</strong> the delivery receipt here</p>
+                        <p class="dropzone-sub">or <span class="dropzone-link">browse your device</span></p>
+                        <p class="dropzone-hint" id="proof-hint">Delivery receipt or signed form &middot; PDF, PNG or JPG &middot; up to {{ proof_max_mb }} MB</p>
+                        <input type="file" name="proof" class="dropzone-input" tabindex="-1" data-proof-input
+                               accept=".{{ proof_extensions|join(',.') }},application/pdf,image/png,image/jpeg">
+                    </div>
+                    <div class="proof-card" data-proof-card hidden>
+                        <span class="proof-thumb" data-proof-thumb aria-hidden="true"></span>
+                        <span class="proof-info">
+                            <span class="proof-name" data-proof-name></span>
+                            <span class="proof-meta" data-proof-meta></span>
+                        </span>
+                        <a class="schedule-btn proof-open" href="#" target="_blank" rel="noopener" data-proof-open>{{ m.icon('eye', 15) }} Preview</a>
+                        <button type="button" class="schedule-btn" data-proof-replace>Replace</button>
+                        <button type="button" class="schedule-btn schedule-btn-danger btn-icon-delete" data-proof-remove title="Remove file" aria-label="Remove the attached file">{{ m.icon('trash', 15) }}</button>
+                    </div>
+                    <p class="upload-status" id="proof-status" role="status" aria-live="polite" data-proof-status{{ '' if receipt_errors else ' hidden' }}>{% if receipt_errors %}If you attached a proof of delivery, attach it again.{% endif %}</p>
+                </div>
+                <label class="field field-wide">
+                    <span class="field-label">Remarks</span>
+                    <textarea name="remarks" rows="2" maxlength="2000" placeholder="Condition of the items, missing pieces, notes (optional)">{{ rv.remarks or '' }}</textarea>
+                </label>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="schedule-btn schedule-btn-primary" data-receipt-submit data-loading-text="Saving...">Record delivery</button>
+            </div>
+        </form>
+    </div>
+</section>
+
+<dialog class="logout-dialog confirm-dialog delivery-confirm-dialog" id="delivery-confirm-dialog"
+        aria-labelledby="delivery-confirm-title" aria-describedby="delivery-confirm-text">
+    <div class="logout-dialog-content">
+        <div class="logout-dialog-icon">{{ m.icon('package-check', 21) }}</div>
+        <h3 id="delivery-confirm-title">Confirm Delivery Completion</h3>
+        <p id="delivery-confirm-text">Are you sure you want to mark this item as Delivered? Please verify that all ordered items have been received and the delivery information is correct. Once confirmed, the record will be finalized and locked.</p>
+        <dl class="delivery-confirm-summary">
+            <div><dt>Item Name</dt><dd>{{ item.item_name }}</dd></div>
+            <div><dt>Ordered Quantity</dt><dd>{{ qty(item.quantity) }} {{ unit }}</dd></div>
+            <div><dt>Delivered Quantity</dt><dd data-confirm-delivered>{{ qty(item.quantity) }} {{ unit }}</dd></div>
+            <div><dt>Remaining Quantity</dt><dd>0 {{ unit }}</dd></div>
+            <div><dt>Actual Delivery Date</dt><dd data-confirm-date>—</dd></div>
+            <div><dt>Received By</dt><dd data-confirm-receiver>—</dd></div>
+            <div class="delivery-confirm-wide"><dt>Proof of Delivery</dt><dd data-confirm-proof>None attached</dd></div>
+        </dl>
+        <div class="logout-dialog-actions">
+            <button type="button" class="logout-cancel" data-confirm-cancel>Cancel</button>
+            <button type="button" class="logout-confirm delivery-confirm-btn" data-confirm-accept>Confirm Delivery</button>
+        </div>
+    </div>
+</dialog>
+{% endif %}
+
+<!-- HISTORY -->
+<section class="schedule-panel" id="history">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Delivery history <span class="reference-count">{{ history|length }}</span></h3></div>
+    </div>
+    <div class="panel-body">
+        {% if history %}
+        <div class="table-wrap">
+            <table class="event-table schedule-table delivery-history-table">
+                <thead>
+                    <tr>
+                        <th>Date &amp; time</th>
+                        <th>Action</th>
+                        <th>Status</th>
+                        <th>Quantity</th>
+                        <th>Delivered total</th>
+                        <th>By</th>
+                        <th>Details</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for tx in history %}
+                    {% set stamp = tx.created_at.astimezone() %}
+                    <tr>
+                        <td class="nowrap">{{ stamp.strftime('%b %d, %Y') }}<small class="delivery-time">{{ stamp.strftime('%I:%M %p') }}</small></td>
+                        <td><span class="delivery-action delivery-action-{{ tx.action|lower }}">{{ history_labels.get(tx.action, tx.action|title) }}</span></td>
+                        <td class="nowrap">
+                            {% if tx.previous_status and tx.previous_status != tx.new_status %}
+                                <span class="pill dstatus {{ status_class(tx.previous_status) }}">{{ status_label(tx.previous_status) }}</span>
+                                <span class="delivery-arrow" aria-label="to">&rarr;</span>
+                            {% endif %}
+                            <span class="pill dstatus {{ status_class(tx.new_status) }}">{{ status_label(tx.new_status) }}</span>
+                        </td>
+                        <td class="delivery-qty">{% if tx.quantity %}{{ '+' if tx.quantity > 0 }}{{ qty(tx.quantity) }}{% else %}—{% endif %}</td>
+                        <td class="delivery-qty">{{ qty(tx.delivered_total) }} / {{ qty(item.quantity) }}</td>
+                        <td>{{ tx.created_by_name or '—' }}</td>
+                        <td class="delivery-tx-details">
+                            {% if tx.delivery_date %}<span>Delivered {{ tx.delivery_date.strftime('%b %d, %Y') }}</span>{% endif %}
+                            {% if tx.received_by %}<span>Received by {{ tx.received_by }}</span>{% endif %}
+                            {% if tx.reference_no %}<span>Ref. {{ tx.reference_no }}</span>{% endif %}
+                            {% if tx.remarks %}<span class="delivery-tx-remarks">{{ tx.remarks }}</span>{% endif %}
+                            {% if tx.proof_stored_name %}
+                            <a class="file-chip" href="{{ url_for(proof_endpoint, item_id=item.item_id, transaction_id=tx.transaction_id) }}" target="_blank" rel="noopener">
+                                {{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ tx.proof_file_name or 'Proof of delivery' }}</span>
+                            </a>
+                            {% endif %}
+                            {% if not (tx.delivery_date or tx.received_by or tx.reference_no or tx.remarks or tx.proof_stored_name) %}—{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="empty-panel" role="status">
+            <div class="empty-panel-icon">{{ m.icon('clock', 26) }}</div>
+            <h4 class="empty-panel-title">No history yet</h4>
+            <p class="empty-panel-text">Changes and deliveries recorded for this item will appear here.</p>
+        </div>
+        {% endif %}
+    </div>
+</section>

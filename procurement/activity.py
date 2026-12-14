@@ -21,7 +21,10 @@ from . import procurement_bp
 
 NOTIFICATIONS_PER_PAGE = 15
 # What a notification's "Open" button leads to, keyed by reference_type.
-NOTIFICATION_TARGETS = {"EVENT": ("procurement.event_details", "event_id")}
+NOTIFICATION_TARGETS = {
+    "EVENT": ("procurement.event_details", "event_id"),
+    "PROPOSAL": ("procurement.proposal_details", "proposal_id"),
+}
 
 
 # ------------------------------------------------------------------ activity logs

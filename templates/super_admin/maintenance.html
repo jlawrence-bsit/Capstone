@@ -79,7 +79,6 @@
     <div class="page-header">
         <div>
             <h2>Backups and recovery</h2>
-            <p>Each backup contains every database table and all uploaded files. Recovery replaces current data with the selected backup.</p>
         </div>
 
         <div class="page-actions">
@@ -157,7 +156,7 @@
                                       data-confirm-title="Delete this backup?"
                                       data-confirm-label="Delete">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn-sm btn-red">Delete</button>
+                                    <button type="submit" class="btn-sm btn-red btn-icon-delete" title="Delete backup" aria-label="Delete backup">{{ m.icon('trash', 15) }}</button>
                                 </form>
                             </div>
                         </td>

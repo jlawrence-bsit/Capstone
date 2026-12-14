@@ -24,3 +24,75 @@ table :is(th, td) [class*="actions"],
 table :is(th, td) .row-form {
   justify-content: center;
 }
+
+/* ---------------------------------------------------------------------------------------------------------
+   Column balance. Tables whose automatic widths came out lopsided get fixed shares sized to their own
+   content, so the table fills its panel evenly: no column hogging the width, none squeezed, none pushed
+   past the panel's right edge. The first row's header cells set the widths (table-layout: fixed).
+   Other tables (users, security, maintenance, terms history, positions, schedule, archive) were already
+   balanced and keep their automatic or page-specific widths.
+   --------------------------------------------------------------------------------------------------------- */
+.activity-log-table,
+.proposal-list-table,
+.doc-files-table,
+.doc-reminders-table,
+.offices-table,
+.delivery-table { table-layout: fixed; width: 100%; }
+
+/* Activity logs (Super Administrator, Administrator): 7 columns; long names, e-mails and details wrap. */
+.activity-log-table th:nth-child(1) { width: 10%; }  /* Time */
+.activity-log-table th:nth-child(2) { width: 12%; }  /* Category */
+.activity-log-table th:nth-child(3) { width: 13%; }  /* Action */
+.activity-log-table th:nth-child(4) { width: 19%; }  /* Performed by */
+.activity-log-table th:nth-child(5) { width: 17%; }  /* Affected record */
+.activity-log-table th:nth-child(6) { width: 19%; }  /* Details */
+.activity-log-table th:nth-child(7) { width: 10%; }  /* IP address */
+.activity-log-table td { overflow-wrap: anywhere; }
+.activity-log-table .action-name { white-space: normal; }
+.activity-log-table .details-cell { min-width: 0; max-width: none; }
+
+/* Proposal Management: 6 columns. */
+.proposal-list-table th:nth-child(1) { width: 12%; }  /* PO ID */
+.proposal-list-table th:nth-child(2) { width: 12%; }  /* Event ID */
+.proposal-list-table th:nth-child(3) { width: 26%; }  /* Proposal name */
+.proposal-list-table th:nth-child(4) { width: 19%; }  /* Date */
+.proposal-list-table th:nth-child(5) { width: 15%; }  /* Office */
+.proposal-list-table th:nth-child(6) { width: 16%; }  /* Action */
+.proposal-list-table td { overflow-wrap: anywhere; }
+
+/* Event details: proposal documents and SMS reminder history. */
+.doc-files-table th:nth-child(1) { width: 32%; }  /* File name */
+.doc-files-table th:nth-child(2) { width: 12%; }  /* Type */
+.doc-files-table th:nth-child(3) { width: 12%; }  /* Size */
+.doc-files-table th:nth-child(4) { width: 22%; }  /* Uploaded */
+.doc-files-table th:nth-child(5) { width: 22%; }  /* Actions */
+.doc-files-table .doc-name { max-width: none; }
+.doc-reminders-table th:nth-child(1) { width: 20%; }  /* Reminder */
+.doc-reminders-table th:nth-child(2) { width: 20%; }  /* Scheduled for */
+.doc-reminders-table th:nth-child(3) { width: 14%; }  /* Status */
+.doc-reminders-table th:nth-child(4) { width: 22%; }  /* Last attempt */
+.doc-reminders-table th:nth-child(5) { width: 24%; }  /* Note */
+
+/* Proposal offices: 4 columns; the office name field and Rename stay together. */
+.offices-table th:nth-child(1) { width: 46%; }  /* Office */
+.offices-table th:nth-child(2) { width: 16%; }  /* Status */
+.offices-table th:nth-child(3) { width: 16%; }  /* Proposals */
+.offices-table th:nth-child(4) { width: 22%; }  /* Actions */
+
+/* Delivery Monitoring: 6 columns for both roles (View and History are always there; Delete for the Procurement Officer). */
+.delivery-table th:nth-child(1) { width: 21%; }  /* Item */
+.delivery-table th:nth-child(2) { width: 14%; }  /* Supplier */
+.delivery-table th:nth-child(3) { width: 17%; }  /* Delivery progress */
+.delivery-table th:nth-child(4) { width: 15%; }  /* Expected delivery */
+.delivery-table th:nth-child(5) { width: 15%; }  /* Status */
+.delivery-table th:nth-child(6) { width: 18%; }  /* Actions */
+.delivery-table td { overflow-wrap: anywhere; }
+
+/* Below these widths the shares would squeeze cells too thin: the table keeps this minimum and its
+   .table-wrap scrolls sideways instead (small laptops, tablets, phones). */
+.table-wrap .activity-log-table { min-width: 900px; }
+.table-wrap .proposal-list-table { min-width: 680px; }
+.table-wrap .doc-files-table, .table-wrap .doc-reminders-table { min-width: 650px; }
+.table-wrap .offices-table { min-width: 680px; }
+.table-wrap .delivery-table { min-width: 960px; }
+.table-wrap .archive-table { min-width: 700px; }

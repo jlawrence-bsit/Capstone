@@ -137,6 +137,32 @@
   margin-left: auto;
 }
 
+/* Delete buttons show a trash icon instead of the word; the name is kept as a tooltip and for screen readers. */
+.btn-icon-delete {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 38px;
+}
+
+.btn-icon-delete svg {
+  flex: 0 0 auto;
+}
+
+/* Text read out by screen readers but not shown, e.g. what a sidebar count means. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 a.topbar-notification {
   position: relative;
   color: inherit;
@@ -603,3 +629,38 @@ button.is-loading {
 .smenu-option[aria-selected="true"].is-placeholder .smenu-tick { display: none; }
 .smenu-option.is-disabled { opacity: .45; cursor: not-allowed; }
 @media (prefers-reduced-motion: reduce) { .smenu-list { animation: none; } .smenu-chevron { transition: none; } }
+
+/* Results reloaded in place by js/live_filters.js */
+.live-results.is-loading { opacity: .55; pointer-events: none; transition: opacity .15s; }
+
+/* ------------------------------------------------------------------ View button
+   One View button across every module (macros.view_button): same size, colours, icon and states as the other
+   row action buttons, so it lines up in any row-actions group. */
+.view-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 35px;
+  padding: 0 13px;
+  border: 1px solid color-mix(in srgb, var(--theme-primary, #1010CA) 22%, #dce1e9);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--theme-primary, #1010CA);
+  font: 600 12px/1 Inter, sans-serif;
+  text-decoration: none;
+  white-space: nowrap;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease, transform .1s ease;
+}
+.view-btn svg { flex: none; width: 15px; height: 15px; }
+.view-btn:hover {
+  border-color: color-mix(in srgb, var(--theme-primary, #1010CA) 45%, #dce1e9);
+  background: color-mix(in srgb, var(--theme-primary, #1010CA) 6%, #fff);
+  color: var(--theme-primary, #1010CA);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .08);
+  text-decoration: none;
+}
+.view-btn:focus-visible { outline: 2px solid var(--theme-primary, #1010CA); outline-offset: 2px; }
+.view-btn:active { background: color-mix(in srgb, var(--theme-primary, #1010CA) 11%, #fff); transform: translateY(1px); box-shadow: none; }

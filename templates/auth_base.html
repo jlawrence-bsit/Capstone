@@ -1,6 +1,6 @@
 
 <!DOCTYPE html>
-<html lang="en" style="--theme-primary: {{ system_theme.primary_color|default('#000034') }}; --theme-accent: {{ system_theme.secondary_color|default('#8B0000') }};">
+<html lang="en" style="--theme-primary: {{ system_theme.primary_color|default('#1010CA') }}; --theme-accent: {{ system_theme.secondary_color|default('#D61616') }};">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -17,6 +17,7 @@
 
   <link rel="stylesheet" href="{{ url_for('static', filename='auth/common.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/tables.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/toasts.css') }}">
   {% block page_css %}{% endblock %}
   </head>
 

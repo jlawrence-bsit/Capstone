@@ -16,7 +16,7 @@ from flask_login import current_user
 from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import Notification, utcnow
-from services import event_reminders
+from services import event_reminders, proposal_reminders
 from services import event_schedule as rules
 
 from . import procurement_bp
@@ -79,6 +79,12 @@ def due_reminders():
         return _no_store(jsonify({"reminders": []}))
 
     user = current_user._get_current_object()
+
+    try:
+        proposal_reminders.create_stalled_notifications()
+    except Exception:  # noqa: BLE001 - a failed check must not break the page
+        db.session.rollback()
+        current_app.logger.exception("Could not check for proposals that are not moving")
 
     try:
         active = event_reminders.active_reminders()

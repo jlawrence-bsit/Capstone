@@ -1,0 +1,185 @@
+/* ==========================================================================
+   Pop-up notifications (toasts): success, error, warning and information
+   --------------------------------------------------------------------------
+   One look for every pop-up notification in the system, on the sign-in pages and inside the app.
+   Loaded last by both page layouts (templates/layouts/app_shell.html and templates/auth_base.html),
+   after the older toast rules in layout.css, components.css and auth/common.css, which used !important;
+   the rules here therefore use !important too, so this file is the one that decides the look.
+
+   Notifications close by themselves (6 seconds, errors 8 seconds). The thin bar along the bottom shows
+   the time left; it pauses while the pointer is over the notification, as the timer does.
+   ========================================================================== */
+
+.flash {
+  --toast-tone: #16a34a;
+  --toast-tone-soft: #ecfdf3;
+  --toast-duration: 6s;
+
+  position: relative !important;
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 12px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 14px 18px 16px 14px !important;
+  overflow: hidden !important;
+  color: #0f172a !important;
+  background: #ffffff !important;
+  border: 1px solid #e5e9f0 !important;
+  border-left: 1px solid #e5e9f0 !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 12px 32px rgba(15, 23, 42, .12) !important;
+  font-family: "Inter", system-ui, sans-serif !important;
+  line-height: 1.45 !important;
+  overflow-wrap: anywhere;
+  pointer-events: auto;
+}
+
+/* Time-left bar along the bottom edge */
+.flash::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--toast-tone);
+  opacity: .55;
+  transform-origin: left center;
+  animation: toast-time-left var(--toast-duration) linear forwards;
+}
+
+.flash:hover::after,
+.flash:focus-within::after {
+  animation-play-state: paused;
+}
+
+@keyframes toast-time-left {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+/* Icon: a small solid badge in the notification's colour */
+.flash-icon {
+  display: grid !important;
+  place-items: center !important;
+  flex: 0 0 30px !important;
+  width: 30px !important;
+  height: 30px !important;
+  margin-top: 1px;
+  color: #ffffff !important;
+  background: var(--toast-tone) !important;
+  border-radius: 50% !important;
+  box-shadow: 0 0 0 4px var(--toast-tone-soft) !important;
+  font-size: .85rem;
+  font-weight: 800;
+}
+
+.flash-icon svg {
+  display: block;
+  width: 16px !important;
+  height: 16px !important;
+  stroke-width: 2.6;
+}
+
+.flash-content {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  min-width: 0 !important;
+  padding-top: 1px;
+}
+
+.flash-title {
+  display: block;
+  color: #0f172a !important;
+  font-size: .875rem !important;
+  font-weight: 650 !important;
+  line-height: 1.4 !important;
+  letter-spacing: -.005em;
+}
+
+.flash-message {
+  display: block;
+  color: #475569 !important;
+  font-size: .8125rem !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+}
+
+.flash-message a,
+.flash a {
+  color: var(--theme-primary, #000034) !important;
+  font-weight: 600;
+}
+
+/* Colours by kind */
+.flash-success {
+  --toast-tone: #16a34a;
+  --toast-tone-soft: #ecfdf3;
+}
+
+.flash-error,
+.flash-danger {
+  --toast-tone: #dc2626;
+  --toast-tone-soft: #fef2f2;
+  --toast-duration: 8s;
+}
+
+.flash-warning {
+  --toast-tone: #d97706;
+  --toast-tone-soft: #fffbeb;
+}
+
+.flash-info {
+  --toast-tone: var(--theme-primary, #000034);
+  --toast-tone-soft: color-mix(in srgb, var(--theme-primary, #000034) 9%, #ffffff);
+}
+
+/* The older per-page rules coloured the title and icon by kind; the title now stays neutral */
+.flash-success .flash-title,
+.flash-error .flash-title,
+.flash-danger .flash-title,
+.flash-warning .flash-title,
+.flash-info .flash-title {
+  color: #0f172a !important;
+}
+
+.flash-success .flash-icon,
+.flash-error .flash-icon,
+.flash-danger .flash-icon,
+.flash-warning .flash-icon,
+.flash-info .flash-icon {
+  color: #ffffff !important;
+  background: var(--toast-tone) !important;
+}
+
+/* The close (X) button is no longer used; hide it if an older page still renders one */
+.flash-close {
+  display: none !important;
+}
+
+@media (max-width: 600px) {
+  .flash {
+    gap: 10px !important;
+    padding: 12px 14px 14px 12px !important;
+  }
+
+  .flash-icon {
+    flex-basis: 28px !important;
+    width: 28px !important;
+    height: 28px !important;
+  }
+
+  .flash-title { font-size: .84rem !important; }
+  .flash-message { font-size: .78rem !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash::after {
+    animation: none;
+    display: none;
+  }
+}

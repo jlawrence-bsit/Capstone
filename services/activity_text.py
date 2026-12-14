@@ -278,7 +278,8 @@ def _delivery(verb):
         m = re.match(r"(\w+) \"(.*)\" \((.+)\)$", r)
         if m:
             return f"Deleted the {m[1].lower()} item {_quote(m[2])} from the {m[3]} stage."
-        return None
+        # Newer entries are already written as sentences (services/delivery.py).
+        return r if r.startswith(("Added ", "Updated ", "Deleted ")) else None
     return render
 
 
@@ -500,6 +501,10 @@ RENDERERS = {
     "PROCUREMENT_DELIVERY_ITEM_CREATED": _delivery("Added"),
     "PROCUREMENT_DELIVERY_ITEM_UPDATED": _delivery("Updated"),
     "PROCUREMENT_DELIVERY_ITEM_REMOVED": _delivery("Deleted"),
+    "PROCUREMENT_DELIVERY_RECEIVED": lambda r, _t: f"Recorded a delivery for {r}" if r else None,
+    "PROCUREMENT_DELIVERY_CONFIRMED": lambda r, _t: f"Confirmed the completed delivery of {r}" if r else None,
+    "PROCUREMENT_DELIVERY_CORRECTED": lambda r, _t: r or None,
+    "PROCUREMENT_DELIVERY_CORRECTION_REFUSED": lambda r, _t: r or None,
     "LOGIN_SUCCESS": _signed_in,
     "LOGIN_FAILED": _failed_sign_in,
     "LOGIN_BLOCKED": _blocked,

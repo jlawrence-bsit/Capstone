@@ -1,5 +1,4 @@
 {% extends "procurement_officer/base.html" %}
-{% from "_delivery_panels.html" import delivery_panels with context %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
@@ -11,6 +10,8 @@
 
 {% block content %}
 <div class="schedule-page">
-    {{ delivery_panels(grouped, stages, item_types, type_groups, tones, status_label, can_edit) }}
+    {% include "_delivery_list.html" %}
 </div>
 {% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>{% endblock %}

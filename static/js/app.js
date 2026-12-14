@@ -4,8 +4,13 @@
     /* Same notification as the server-rendered flashes, for messages raised in the browser. */
     window.showToast = function (type, message) {
         var kind = type === "success" ? "success" : (type === "warning" ? "warning" : (type === "info" ? "info" : "error"));
-        var titles = { success: "Success!", error: "Something went wrong", warning: "Attention required", info: "Information" };
-        var glyphs = { success: "\u2713", error: "!", warning: "!", info: "i" };
+        var titles = { success: "Success", error: "Something went wrong", warning: "Attention required", info: "Information" };
+        var paths = {
+            success: '<path d="M5 12.5l4.2 4.2L19 7"/>',
+            error: '<path d="M7 7l10 10M17 7L7 17"/>',
+            warning: '<path d="M12 6.5v7"/><path d="M12 17.6v.01"/>',
+            info: '<path d="M12 10.5v7"/><path d="M12 6.6v.01"/>'
+        };
         var container = document.getElementById("flashNotifications");
 
         if (!container) {
@@ -23,9 +28,8 @@
         toast.setAttribute("role", kind === "error" ? "alert" : "status");
         toast.setAttribute("aria-atomic", "true");
         toast.innerHTML = '<span class="flash-icon" aria-hidden="true"></span>' +
-            '<div class="flash-content"><strong class="flash-title"></strong><span class="flash-message"></span></div>' +
-            '<button type="button" class="flash-close" aria-label="Dismiss notification" title="Dismiss notification"><span aria-hidden="true">&times;</span></button>';
-        toast.querySelector(".flash-icon").textContent = glyphs[kind];
+            '<div class="flash-content"><strong class="flash-title"></strong><span class="flash-message"></span></div>';
+        toast.querySelector(".flash-icon").innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">' + paths[kind] + '</svg>';
         toast.querySelector(".flash-title").textContent = titles[kind];
         toast.querySelector(".flash-message").textContent = message;
         container.appendChild(toast);
@@ -38,7 +42,6 @@
             }, 320);
         }
 
-        toast.querySelector(".flash-close").addEventListener("click", remove);
         window.setTimeout(remove, kind === "error" ? 8000 : 6000);
     };
 
@@ -430,7 +433,6 @@
             titleEl.textContent = form.getAttribute("data-confirm-title") || "Please confirm";
             messageEl.textContent = form.getAttribute("data-confirm");
             acceptButton.textContent = form.getAttribute("data-confirm-label") || "Confirm";
-            dialog.classList.toggle("is-centered", form.getAttribute("data-confirm-position") === "center");
             dialog.showModal();
             cancelButton.focus();
             return;

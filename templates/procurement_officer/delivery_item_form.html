@@ -2,35 +2,32 @@
 {% import "macros.html" as m %}
 
 {% set editing = item is not none %}
+{% set delivered = item.delivered_quantity if editing else 0 %}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
 {% endblock %}
-{% block title %}{{ 'Edit Item' if editing else 'Add Item' }}{% endblock %}
+{% block title %}{{ 'Edit Delivery' if editing else 'Add Delivery Item' }}{% endblock %}
 {% block page_heading %}Delivery Monitoring{% endblock %}
 
 {% block content %}
 <div class="schedule-page">
     <header class="page-head">
-        {{ m.back_button(url_for('procurement.delivery_monitoring'), 'Delivery Monitoring') }}
+        {{ m.back_button(url_for('procurement.delivery_item_details', item_id=item.item_id) if editing else url_for('procurement.delivery_monitoring'),
+                         'Delivery Details' if editing else 'Delivery Monitoring') }}
         <div class="page-head-text">
             <h2>{{ 'Edit ' ~ item.item_name if editing else 'Add property or supply item' }}</h2>
         </div>
     </header>
 
-    <form method="post" class="schedule-panel event-edit"
+    <form method="post" class="schedule-panel event-edit delivery-form" novalidate
           action="{{ url_for('procurement.edit_delivery_item', item_id=item.item_id) if editing else url_for('procurement.create_delivery_item') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
-        <div class="panel-header">
-            <div class="panel-heading">
-                <h3>Item information</h3>
-                <p>Set the stage to <strong>On Delivery</strong> to move an awarded item out of Bidding.</p>
-            </div>
-        </div>
-
-        <div class="panel-body">
+        <!-- A. Item information -->
+        <fieldset class="delivery-section">
+            <legend class="delivery-section-title">{{ m.icon('clipboard-list', 16) }} Item Information</legend>
             <div class="field-grid">
                 <label class="field field-wide">
                     <span class="field-label">Item Name <span class="form-required">*</span></span>
@@ -38,7 +35,7 @@
                 </label>
 
                 <label class="field">
-                    <span class="field-label">Type <span class="form-required">*</span></span>
+                    <span class="field-label">Item Type <span class="form-required">*</span></span>
                     <select name="item_type" required data-delivery-type>
                         {% for key, label in item_types.items() %}<option value="{{ key }}" {{ 'selected' if values.item_type == key }}>{{ label }}</option>{% endfor %}
                     </select>
@@ -46,13 +43,7 @@
 
                 <label class="field">
                     <span class="field-label">Supplier</span>
-                    <input type="text" name="supplier" value="{{ values.supplier }}" maxlength="200" placeholder="Winning bidder or supplier (optional)">
-                </label>
-
-                <label class="field">
-                    <span class="field-label">Quantity <span class="form-required">*</span></span>
-                    <input type="number" name="quantity" value="{{ values.quantity }}" min="1" max="1000000" step="1" required>
-                    <small class="field-help">How many, counted in the unit of measure (e.g. 50 reams).</small>
+                    <input type="text" name="supplier" value="{{ values.supplier }}" maxlength="200" placeholder="Winning bidder or supplier">
                 </label>
 
                 <div class="field">
@@ -67,43 +58,91 @@
                     </select>
                     <input type="text" name="unit_other" value="{{ values.unit_other }}" maxlength="30" placeholder="Type the unit, e.g. Sachet"
                            aria-label="Other unit of measure" data-delivery-unit-other {{ 'hidden' if values.unit != other_unit }}>
-                    <small class="field-help" data-unit-help="SUPPLY" {{ 'hidden' if values.item_type != 'SUPPLY' }}>Supplies are counted in their own unit, e.g. bond paper per <strong>ream</strong>, ink per <strong>bottle</strong>, folders per <strong>box</strong>.</small>
+                    <small class="field-help" data-unit-help="SUPPLY" {{ 'hidden' if values.item_type != 'SUPPLY' }}>Supplies are counted in their own unit, e.g. bond paper per <strong>ream</strong>, ink per <strong>bottle</strong>.</small>
                     <small class="field-help" data-unit-help="PROPERTY" {{ 'hidden' if values.item_type != 'PROPERTY' }}>Properties (equipment and furniture) are counted per <strong>unit</strong>, <strong>piece</strong> or <strong>set</strong>.</small>
                 </div>
 
                 <label class="field">
-                    <span class="field-label">Stage <span class="form-required">*</span></span>
-                    <select name="stage" required data-delivery-stage>
-                        {% for key, label in stages.items() %}<option value="{{ key }}" {{ 'selected' if values.stage == key }}>{{ label }}</option>{% endfor %}
+                    <span class="field-label">Purchase Order (PO ID)</span>
+                    <select name="proposal_id">
+                        <option value="">Not linked</option>
+                        {% for p in proposals %}<option value="{{ p.proposal_id }}" {{ 'selected' if values.proposal_id == p.proposal_id|string }}>PO {{ p.po_code }} · {{ p.proposal_status|replace('_', ' ')|title }}</option>{% endfor %}
                     </select>
+                    <small class="field-help">The proposal this delivery comes from, when there is one.</small>
                 </label>
+            </div>
+        </fieldset>
 
+        <!-- B. Quantity information -->
+        <fieldset class="delivery-section">
+            <legend class="delivery-section-title">{{ m.icon('package-check', 16) }} Quantity Information</legend>
+            <div class="field-grid delivery-qty-grid" data-qty data-delivered="{{ delivered }}">
+                <label class="field">
+                    <span class="field-label">Ordered Quantity <span class="form-required">*</span></span>
+                    <input type="number" name="quantity" value="{{ values.quantity }}" min="{{ delivered + 1 if delivered else 1 }}" max="1000000" step="1" required data-ordered>
+                    <small class="field-help">As stated in the purchase order.</small>
+                </label>
+                <div class="field">
+                    <span class="field-label">Delivered Quantity</span>
+                    <output class="delivery-readout">{{ '{:,}'.format(delivered) }}</output>
+                    <small class="field-help">Updated by <strong>Record delivery</strong> on the details page.</small>
+                </div>
+                <div class="field">
+                    <span class="field-label">Remaining Quantity</span>
+                    <output class="delivery-readout" data-remaining>{{ '{:,}'.format([(values.quantity|int(0)) - delivered, 0]|max) }}</output>
+                    <small class="field-help">Ordered minus delivered, worked out automatically.</small>
+                </div>
+            </div>
+        </fieldset>
+
+        <!-- C. Delivery details -->
+        <fieldset class="delivery-section">
+            <legend class="delivery-section-title">{{ m.icon('calendar-days', 16) }} Delivery Details</legend>
+            <div class="field-grid">
+                <label class="field">
+                    <span class="field-label">Expected Delivery Date</span>
+                    <input type="date" name="expected_date" value="{{ values.expected_date }}">
+                </label>
+                <label class="field">
+                    <span class="field-label">Receiving Office or Department</span>
+                    <input type="text" name="receiving_office" value="{{ values.receiving_office }}" maxlength="150" placeholder="e.g. Supply and Property Office">
+                </label>
+            </div>
+            <p class="delivery-section-note">The actual delivery date, who received it, the delivery reference number and the proof of delivery are recorded when the delivery arrives, with <strong>Record delivery</strong>.</p>
+        </fieldset>
+
+        <!-- D. Status and remarks -->
+        <fieldset class="delivery-section">
+            <legend class="delivery-section-title">{{ m.icon('activity', 16) }} Delivery Status and Remarks</legend>
+            <div class="field-grid">
                 <label class="field">
                     <span class="field-label">Status <span class="form-required">*</span></span>
                     <select name="status" required data-delivery-status>
-                        {% for stage_key, options in statuses.items() %}
-                        <optgroup label="{{ stages[stage_key] }}" data-stage="{{ stage_key }}">
-                            {% for key, label in options.items() %}<option value="{{ key }}" {{ 'selected' if values.stage == stage_key and values.status == key }}>{{ label }}</option>{% endfor %}
-                        </optgroup>
+                        {% for key in form_statuses %}
+                            {% set allowed = (key == 'DELAYED') or (key == 'IN_TRANSIT' and not delivered) or (key == 'PARTIAL' and delivered) %}
+                            {% if allowed %}<option value="{{ key }}" {{ 'selected' if values.status == key }}>{{ statuses[key] }}</option>{% endif %}
                         {% endfor %}
                     </select>
+                    <small class="field-help">Delivered is set only by confirming the final delivery.</small>
                 </label>
-
-                <label class="field">
-                    <span class="field-label">Bid Deadline / Expected Delivery</span>
-                    <input type="date" name="expected_date" value="{{ values.expected_date }}">
+                <label class="field" data-delay-field {{ 'hidden' if values.status != 'DELAYED' }}>
+                    <span class="field-label">Revised Expected Delivery Date</span>
+                    <input type="date" name="revised_expected_date" value="{{ values.revised_expected_date }}">
                 </label>
-
+                <label class="field field-wide" data-delay-field {{ 'hidden' if values.status != 'DELAYED' }}>
+                    <span class="field-label">Reason for the Delay <span class="form-required">*</span></span>
+                    <textarea name="delay_reason" rows="2" maxlength="2000" placeholder="e.g. Supplier reported a shortage; delivery moved to next week" data-delay-reason>{{ values.delay_reason }}</textarea>
+                </label>
                 <label class="field field-wide">
                     <span class="field-label">Remarks</span>
                     <textarea name="remarks" rows="3" maxlength="2000" placeholder="Notes for the Supply and Property Officer (optional)">{{ values.remarks }}</textarea>
                 </label>
             </div>
-        </div>
+        </fieldset>
 
         <div class="form-actions">
-            <a class="schedule-btn" href="{{ url_for('procurement.delivery_monitoring') }}">Cancel</a>
-            <button type="submit" class="schedule-btn schedule-btn-primary">{{ 'Save changes' if editing else 'Add item' }}</button>
+            <a class="schedule-btn" href="{{ url_for('procurement.delivery_item_details', item_id=item.item_id) if editing else url_for('procurement.delivery_monitoring') }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">{{ 'Save Changes' if editing else 'Add Item' }}</button>
         </div>
     </form>
 </div>

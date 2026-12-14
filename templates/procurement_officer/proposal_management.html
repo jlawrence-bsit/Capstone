@@ -43,7 +43,7 @@
             </form>
 
             <div class="table-wrap">
-                <table class="event-table schedule-table">
+                <table class="event-table schedule-table proposal-list-table">
                     <thead>
                         <tr>
                             <th>PO ID</th>
@@ -64,13 +64,13 @@
                             <td>{{ r.office.office_name }}</td>
                             <td class="col-actions">
                                 <div class="row-actions">
-                                    <a class="schedule-btn" href="{{ url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id) }}">View</a>
+                                    {{ m.view_button(url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id), 'proposal PO ' ~ r.proposal.po_code) }}
                                     <form method="post" action="{{ url_for('procurement.archive_proposal', proposal_id=r.proposal.proposal_id) }}"
                                           data-confirm="Delete proposal {{ r.proposal.po_code }} &ldquo;{{ r.name or '' }}&rdquo;? It moves to the Archive and no longer appears here. You can restore it from the Archive."
                                           data-confirm-title="Delete proposal?" data-confirm-label="Delete">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
-                                        <button type="submit" class="schedule-btn schedule-btn-danger" aria-label="Delete proposal {{ r.proposal.po_code }}">{{ m.icon('trash', 15) }}<span>Delete</span></button>
+                                        <button type="submit" class="schedule-btn schedule-btn-danger btn-icon-delete" title="Delete" aria-label="Delete proposal {{ r.proposal.po_code }}">{{ m.icon('trash', 15) }}</button>
                                     </form>
                                 </div>
                             </td>

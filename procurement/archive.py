@@ -7,12 +7,13 @@ from flask_login import current_user
 
 from auth.authentication import procurement_officer_required
 from database.connection import db
-from database.models import ProgramEvent, Notification, ProcurementProposal
+from database.models import ProgramEvent, Notification, ProcurementEventDocument, ProcurementProposal
 from services import archive as archive_service
 from services import audit
 from services import proposals as proposal_rules
 
 from . import procurement_bp
+from .schedule import INLINE_EXTENSIONS
 
 PER_PAGE_CHOICES = (10, 25, 50)
 KINDS = {"events": archive_service.EVENT, "proposals": archive_service.PROPOSAL, "notifications": archive_service.NOTIFICATION}
@@ -49,6 +50,46 @@ def _safe_next(default):
     return target if target.startswith("/procurement-officer/") and "//" not in target[:2] else default
 
 
+def _file_entry(link):
+    name = link.document.file_name
+    return {
+        "name": name,
+        "url": url_for("procurement.view_event_document", event_id=link.event_id,
+                       event_document_id=link.event_document_id),
+        # PDFs and images open in the browser; other types can only be downloaded.
+        "preview": name.rsplit(".", 1)[-1].lower() in INLINE_EXTENSIONS,
+    }
+
+
+def _files_for(items):
+    """Uploaded files of the archived events and proposals on this page, keyed by (record type, record id).
+
+    Archiving only hides a record, so its files stay stored and can still be opened from the Archive.
+    """
+    event_ids = [r.record_id for r in items if r.record_type == archive_service.EVENT]
+    proposal_ids = [r.record_id for r in items if r.record_type == archive_service.PROPOSAL]
+    files = {}
+
+    if event_ids:
+        links = (ProcurementEventDocument.query
+                 .filter(ProcurementEventDocument.event_id.in_(event_ids))
+                 .order_by(ProcurementEventDocument.event_document_id))
+        for link in links:
+            if link.document is not None:
+                files.setdefault((archive_service.EVENT, link.event_id), []).append(_file_entry(link))
+
+    if proposal_ids:
+        rows = (db.session.query(ProcurementProposal.proposal_id, ProcurementEventDocument)
+                .join(ProcurementEventDocument,
+                      ProcurementEventDocument.event_document_id == ProcurementProposal.event_document_id)
+                .filter(ProcurementProposal.proposal_id.in_(proposal_ids)))
+        for proposal_id, link in rows:
+            if link.document is not None:
+                files[(archive_service.PROPOSAL, proposal_id)] = [_file_entry(link)]
+
+    return files
+
+
 def _archive_url():
     return url_for("procurement.archive")
 
@@ -63,6 +104,7 @@ def archive():
     context = dict(
         nav="archive",
         pagination=pagination,
+        files=_files_for(pagination.items),
         filters=filters,
         has_filters=bool(filters["type"] or filters["q"] or filters["date_from"] or filters["date_to"] or filters["sort"] != "newest"),
         per_page_choices=PER_PAGE_CHOICES,
