@@ -26,12 +26,7 @@
                     <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by ID or title" maxlength="100" aria-label="Search by ID, title or details" data-keep-focus>
                     {{ m.filter_clear(url_for('procurement.archive'), has_filters) }}
                 </div>
-                <select data-menu name="type" aria-label="Filter by Type">
-                    <option value="" {{ 'selected' if not filters.type_key }}>All Types</option>
-                    <option value="events" {{ 'selected' if filters.type_key == 'events' }}>Events</option>
-                    <option value="proposals" {{ 'selected' if filters.type_key == 'proposals' }}>Proposals</option>
-                    <option value="notifications" {{ 'selected' if filters.type_key == 'notifications' }}>Notifications</option>
-                </select>
+                {{ m.select_filter('type', [('', 'All Types'), ('events', 'Events'), ('proposals', 'Proposals'), ('notifications', 'Notifications')], filters.type_key, 'Filter by Type') }}
                 {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Date Deleted") }}
                 <select data-menu name="sort" aria-label="Sort by">
                 {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
@@ -51,4 +46,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='js/bulk_select.js') }}"></script>{% endblock %}

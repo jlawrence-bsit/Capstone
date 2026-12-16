@@ -12,11 +12,14 @@
 <header class="page-head">
     {{ m.back_button(url_for('admin.settings'), 'System Configuration') }}
     <div class="page-head-text">
-        <h2>Proposal offices</h2>
+        <h2>Proposal Offices</h2>
     </div>
 </header>
 
 <section class="panel">
+    <div class="page-header">
+        <div><h2>Offices</h2></div>
+    </div>
     <form method="post" action="{{ url_for('admin.create_office') }}" class="office-add">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label for="new-office">Add an office</label>

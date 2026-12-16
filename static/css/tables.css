@@ -26,73 +26,142 @@ table :is(th, td) .row-form {
 }
 
 /* ---------------------------------------------------------------------------------------------------------
-   Column balance. Tables whose automatic widths came out lopsided get fixed shares sized to their own
-   content, so the table fills its panel evenly: no column hogging the width, none squeezed, none pushed
-   past the panel's right edge. The first row's header cells set the widths (table-layout: fixed).
-   Other tables (users, security, maintenance, terms history, positions, schedule, archive) were already
-   balanced and keep their automatic or page-specific widths.
+   Column balance. Every column is as wide as its usual content plus the same space as the others, so the gaps between
+   the columns, and at both ends of the table, look even and the headings stay above their records.
+   All column widths are kept here: adjust them together, so that a table still adds up to 100%.
    --------------------------------------------------------------------------------------------------------- */
 .activity-log-table,
+.own-activity-table,
 .proposal-list-table,
+.archive-table,
 .doc-files-table,
+.doc-proposals-table,
 .doc-reminders-table,
 .offices-table,
-.delivery-table { table-layout: fixed; width: 100%; }
+.delivery-table,
+.delivery-history-table { table-layout: fixed; width: 100%; }
 
-/* Activity logs (Super Administrator, Administrator): 7 columns; long names, e-mails and details wrap. */
-.activity-log-table th:nth-child(1) { width: 10%; }  /* Time */
-.activity-log-table th:nth-child(2) { width: 12%; }  /* Category */
-.activity-log-table th:nth-child(3) { width: 13%; }  /* Action */
-.activity-log-table th:nth-child(4) { width: 19%; }  /* Performed by */
-.activity-log-table th:nth-child(5) { width: 17%; }  /* Affected record */
-.activity-log-table th:nth-child(6) { width: 19%; }  /* Details */
-.activity-log-table th:nth-child(7) { width: 10%; }  /* IP address */
+/* Activity logs (Super Administrator, Administrator): long names, e-mails and details wrap. */
+.activity-log-table th:nth-child(1) { width: 11.2%; }  /* Time */
+.activity-log-table th:nth-child(2) { width: 12.1%; }  /* Category */
+.activity-log-table th:nth-child(3) { width: 12.9%; }  /* Action */
+.activity-log-table th:nth-child(4) { width: 18.5%; }  /* Performed by */
+.activity-log-table th:nth-child(5) { width: 16.3%; }  /* Affected record */
+.activity-log-table th:nth-child(6) { width: 18.4%; }  /* Details */
+.activity-log-table th:nth-child(7) { width: 10.6%; }  /* IP address */
 .activity-log-table td { overflow-wrap: anywhere; }
 .activity-log-table .action-name { white-space: normal; }
 .activity-log-table .details-cell { min-width: 0; max-width: none; }
 
-/* Proposal Management: 6 columns. */
-.proposal-list-table th:nth-child(1) { width: 12%; }  /* PO ID */
-.proposal-list-table th:nth-child(2) { width: 12%; }  /* Event ID */
-.proposal-list-table th:nth-child(3) { width: 26%; }  /* Proposal name */
-.proposal-list-table th:nth-child(4) { width: 19%; }  /* Date */
-.proposal-list-table th:nth-child(5) { width: 15%; }  /* Office */
-.proposal-list-table th:nth-child(6) { width: 16%; }  /* Action */
+/* Procurement Officer: own activity. */
+.own-activity-table th:nth-child(1) { width: 17.7%; }  /* Time */
+.own-activity-table th:nth-child(2) { width: 22.6%; }  /* Action */
+.own-activity-table th:nth-child(3) { width: 59.7%; }  /* Details */
+
+/* Event schedule. Automatic layout: a column still grows when its content needs more. */
+.event-list-table th:nth-child(1) { width: 14.3%; }  /* Event ID */
+.event-list-table th:nth-child(2) { width: 18.3%; }  /* Event title */
+.event-list-table th:nth-child(3) { width: 21.8%; }  /* Event date */
+.event-list-table th:nth-child(4) { width: 18.7%; }  /* Deadline */
+.event-list-table th:nth-child(5) { width: 11.4%; }  /* Status */
+.event-list-table th:nth-child(6) { width: 15.5%; }  /* Actions */
+
+/* Proposal Management. */
+.proposal-list-table th:nth-child(1) { width: 11.6%; }  /* PROP ID */
+.proposal-list-table th:nth-child(2) { width: 15.2%; }  /* Event ID */
+.proposal-list-table th:nth-child(3) { width: 28.4%; }  /* Proposal name */
+.proposal-list-table th:nth-child(4) { width: 13%; }  /* Last update */
+.proposal-list-table th:nth-child(5) { width: 15.4%; }  /* Office */
+.proposal-list-table th:nth-child(6) { width: 16.4%; }  /* Actions */
 .proposal-list-table td { overflow-wrap: anywhere; }
 
-/* Event details: proposal documents and SMS reminder history. */
-.doc-files-table th:nth-child(1) { width: 32%; }  /* File name */
-.doc-files-table th:nth-child(2) { width: 12%; }  /* Type */
-.doc-files-table th:nth-child(3) { width: 12%; }  /* Size */
-.doc-files-table th:nth-child(4) { width: 22%; }  /* Uploaded */
-.doc-files-table th:nth-child(5) { width: 22%; }  /* Actions */
+/* Archive: the select box, then the record. */
+.archive-table th:nth-child(1) { width: 6.2%; }  /* Select */
+.archive-table th:nth-child(2) { width: 21%; }  /* Record */
+.archive-table th:nth-child(3) { width: 11.8%; }  /* Type */
+.archive-table th:nth-child(4) { width: 12.7%; }  /* Created */
+.archive-table th:nth-child(5) { width: 12.7%; }  /* Deleted */
+.archive-table th:nth-child(6) { width: 17.3%; }  /* Deleted by */
+.archive-table th:nth-child(7) { width: 18.3%; }  /* Actions */
+
+/* Event details: documents, proposals and SMS reminder history. */
+.doc-files-table th:nth-child(1) { width: 29.5%; }  /* File name */
+.doc-files-table th:nth-child(2) { width: 9.8%; }  /* Type */
+.doc-files-table th:nth-child(3) { width: 11%; }  /* Size */
+.doc-files-table th:nth-child(4) { width: 21.2%; }  /* Uploaded */
+.doc-files-table th:nth-child(5) { width: 28.5%; }  /* Actions */
 .doc-files-table .doc-name { max-width: none; }
+.doc-proposals-table th:nth-child(1) { width: 22%; }  /* PROP ID */
+.doc-proposals-table th:nth-child(2) { width: 26.5%; }  /* Current office */
+.doc-proposals-table th:nth-child(3) { width: 29%; }  /* Last update */
+.doc-proposals-table th:nth-child(4) { width: 22.5%; }  /* Actions */
 .doc-reminders-table th:nth-child(1) { width: 20%; }  /* Reminder */
-.doc-reminders-table th:nth-child(2) { width: 20%; }  /* Scheduled for */
+.doc-reminders-table th:nth-child(2) { width: 22%; }  /* Scheduled for */
 .doc-reminders-table th:nth-child(3) { width: 14%; }  /* Status */
 .doc-reminders-table th:nth-child(4) { width: 22%; }  /* Last attempt */
-.doc-reminders-table th:nth-child(5) { width: 24%; }  /* Note */
+.doc-reminders-table th:nth-child(5) { width: 22%; }  /* Note */
 
-/* Proposal offices: 4 columns; the office name field and Rename stay together. */
-.offices-table th:nth-child(1) { width: 46%; }  /* Office */
-.offices-table th:nth-child(2) { width: 16%; }  /* Status */
+/* Administrator: offices (the name field and Rename stay together), positions, accounts to review. */
+.offices-table th:nth-child(1) { width: 41.7%; }  /* Office */
+.offices-table th:nth-child(2) { width: 14.4%; }  /* Status */
 .offices-table th:nth-child(3) { width: 16%; }  /* Proposals */
-.offices-table th:nth-child(4) { width: 22%; }  /* Actions */
+.offices-table th:nth-child(4) { width: 27.9%; }  /* Actions */
+.positions-table th:nth-child(1) { width: 35.4%; }  /* Position */
+.positions-table th:nth-child(2) { width: 22.6%; }  /* Accounts */
+.positions-table th:nth-child(3) { width: 42%; }  /* Colour */
+.review-table th:nth-child(1) { width: 32%; }  /* Applicant */
+.review-table th:nth-child(2) { width: 27%; }  /* Position */
+.review-table th:nth-child(3) { width: 22%; }  /* Registered */
+.review-table th:nth-child(4) { width: 19%; }  /* Review */
 
-/* Delivery Monitoring: 6 columns for both roles (View and History are always there; Delete for the Procurement Officer). */
-.delivery-table th:nth-child(1) { width: 21%; }  /* Item */
-.delivery-table th:nth-child(2) { width: 14%; }  /* Supplier */
-.delivery-table th:nth-child(3) { width: 17%; }  /* Delivery progress */
-.delivery-table th:nth-child(4) { width: 15%; }  /* Expected delivery */
-.delivery-table th:nth-child(5) { width: 15%; }  /* Status */
-.delivery-table th:nth-child(6) { width: 18%; }  /* Actions */
-.delivery-table td { overflow-wrap: anywhere; }
+/* Super Administrator: security log and failed sign-ins, backups, terms history. */
+.security-log-table th:nth-child(1) { width: 12.2%; }  /* Time */
+.security-log-table th:nth-child(2) { width: 13.5%; }  /* Event */
+.security-log-table th:nth-child(3) { width: 23.9%; }  /* Account */
+.security-log-table th:nth-child(4) { width: 11.5%; }  /* IP address */
+.security-log-table th:nth-child(5) { width: 38.9%; }  /* Details */
+.failed-signins-table th { width: 33.33%; }
+.backups-table th:nth-child(1) { width: 34.2%; }  /* Backup */
+.backups-table th:nth-child(2) { width: 17.8%; }  /* Created */
+.backups-table th:nth-child(3) { width: 8.8%; }  /* Size */
+.backups-table th:nth-child(4) { width: 18.4%; }  /* Contents */
+.backups-table th:nth-child(5) { width: 20.8%; }  /* Actions */
+.terms-history-panel th:nth-child(1) { width: 15.1%; }  /* Version */
+.terms-history-panel th:nth-child(2) { width: 21.6%; }  /* Published */
+.terms-history-panel th:nth-child(3) { width: 19.4%; }  /* Published by */
+.terms-history-panel th:nth-child(4) { width: 17.5%; }  /* Restored from */
+.terms-history-panel th:nth-child(5) { width: 26.4%; }  /* Action */
+
+/* Delivery Monitoring, for both roles, and the history of one record. The items sheet is in delivery.css. */
+.delivery-table th:nth-child(1) { width: 18.1%; }  /* Delivery ID */
+.delivery-table th:nth-child(2) { width: 21.8%; }  /* Supplier */
+.delivery-table th:nth-child(3) { width: 21.8%; }  /* Expected delivery */
+.delivery-table th:nth-child(4) { width: 22.4%; }  /* Status */
+.delivery-table th:nth-child(5) { width: 15.9%; }  /* Actions */
+/* The Procurement Officer has View, Update and Delete. */
+.delivery-table.has-actions th:nth-child(1) { width: 15.2%; }  /* Delivery ID */
+.delivery-table.has-actions th:nth-child(2) { width: 18.9%; }  /* Supplier */
+.delivery-table.has-actions th:nth-child(3) { width: 18.9%; }  /* Expected delivery */
+.delivery-table.has-actions th:nth-child(4) { width: 19.5%; }  /* Status */
+.delivery-table.has-actions th:nth-child(5) { width: 27.5%; }  /* Actions */
+.delivery-history-table th:nth-child(1) { width: 12.7%; }  /* Delivery date */
+.delivery-history-table th:nth-child(2) { width: 15.8%; }  /* Item */
+.delivery-history-table th:nth-child(3) { width: 12.2%; }  /* Quantity */
+.delivery-history-table th:nth-child(4) { width: 15.8%; }  /* Receiving office */
+.delivery-history-table th:nth-child(5) { width: 15.8%; }  /* Remarks */
+.delivery-history-table th:nth-child(6) { width: 13.2%; }  /* Recorded */
+.delivery-history-table th:nth-child(7) { width: 14.5%; }  /* Actions */
+.delivery-table td, .delivery-history-table td { overflow-wrap: anywhere; }
 
 /* Below these widths the shares would squeeze cells too thin: the table keeps this minimum and its
    .table-wrap scrolls sideways instead (small laptops, tablets, phones). */
-.table-wrap .activity-log-table { min-width: 900px; }
-.table-wrap .proposal-list-table { min-width: 680px; }
-.table-wrap .doc-files-table, .table-wrap .doc-reminders-table { min-width: 650px; }
+.table-wrap .activity-log-table { min-width: 950px; }
+.table-wrap .proposal-list-table { min-width: 890px; }
+.table-wrap .own-activity-table { min-width: 890px; }
+.table-wrap .doc-files-table { min-width: 800px; }
+.table-wrap .doc-reminders-table { min-width: 650px; }
 .table-wrap .offices-table { min-width: 680px; }
-.table-wrap .delivery-table { min-width: 960px; }
-.table-wrap .archive-table { min-width: 700px; }
+.table-wrap .delivery-table { min-width: 740px; }
+.table-wrap .delivery-table.has-actions { min-width: 940px; }
+.table-wrap .delivery-history-table { min-width: 940px; }
+.table-wrap .archive-table { min-width: 800px; }

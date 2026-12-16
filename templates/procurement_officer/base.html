@@ -2,11 +2,13 @@
 {% import "macros.html" as m %}
 
 {% block title %}Program & Activity Schedule{% endblock %}
+{% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">{% endblock %}
 {% block nav_label %}Procurement Officer{% endblock %}
 
 
 {% block sidebar_nav %}
 
+            <p class="sidebar-section">Procurement</p>
             <a
                 href="{{ url_for('procurement.program_activity_schedule') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'program_activity_schedule' else '' }}"
@@ -36,6 +38,7 @@
                 {{ m.attention_badge(delivery_attention_counts(), 'delivery', 'deliveries', 'expected today') }}
             </a>
 
+            <p class="sidebar-section">Records</p>
             <a
                 href="{{ url_for('procurement.activity') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'activity' else '' }}"
@@ -43,16 +46,6 @@
             >
                 {{ m.icon('clipboard-list', 18) }}
                 <span>Activity Logs</span>
-            </a>
-
-            <a
-                href="{{ url_for('procurement.notifications') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'notifications' else '' }}"
-                {% if nav|default('') == 'notifications' %}aria-current="page"{% endif %}
-            >
-                {{ m.icon('bell', 18) }}
-                <span>Notifications</span>
-                {% if admin_unread_notifications %}<span class="nav-badge">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>{% endif %}
             </a>
 
             <a
@@ -64,6 +57,16 @@
                 <span>Archive</span>
             </a>
 
+            <p class="sidebar-section">Account</p>
+            <a
+                href="{{ url_for('procurement.notifications') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'notifications' else '' }}"
+                {% if nav|default('') == 'notifications' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('bell', 18) }}
+                <span>Notifications</span>
+                {% if admin_unread_notifications %}<span class="nav-badge">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>{% endif %}
+            </a>
 
             <a
                 href="{{ url_for('account.profile') }}"
@@ -109,7 +112,7 @@
             <span class="rpop-eyebrow">Proposal submission reminder</span>
             <h3 id="reminder-title">Proposal reminder</h3>
         </div>
-        <span class="rpop-count" id="reminder-count" hidden></span>
+        <span class="rpop-count" id="reminder-popup-count" hidden></span>
     </header>
     <p class="rpop-body" id="reminder-message"></p>
     <dl class="rpop-details">
@@ -140,4 +143,5 @@
 </dialog>
 {% endblock %}
 
-{% block role_scripts %}<script src="{{ url_for('static', filename='procurement_officer/reminder_popup.js') }}"></script>{% endblock %}
+{% block role_scripts %}<script src="{{ url_for('static', filename='procurement_officer/reminder_popup.js') }}"></script>
+<script src="{{ url_for('static', filename='js/unsaved.js') }}"></script>{% endblock %}

@@ -1,6 +1,14 @@
 {# Shared by Add Event and the Event Details configuration form. #}
-{% macro event_fields(values, preview_deadline=None, max_lead=365, max_offset=365, suggested=[]) %}
-<div class="field-grid" data-event-form data-suggested='{{ suggested|tojson }}' data-max-lead="{{ max_lead }}">
+{% macro event_fields(values, preview_deadline=None, max_lead=365, max_offset=365, suggested=[], event_code=None, min_lead=90) %}
+<div class="field-grid" data-event-form data-suggested='{{ suggested|tojson }}' data-min-lead="{{ min_lead }}" data-max-lead="{{ max_lead }}">
+
+    {% if event_code %}
+    {# Display only: no name, so it is never submitted. The database sets the ID when the event is saved. #}
+    <label class="field field-wide">
+        <span class="field-label">Event ID</span>
+        <input type="text" value="{{ event_code }}" readonly data-event-code>
+    </label>
+    {% endif %}
 
     <label class="field field-wide">
         <span class="field-label">Event Title <span class="form-required">*</span></span>
@@ -40,7 +48,7 @@
         <label class="field-label" for="lead-days">Lead Time <span class="form-required">*</span></label>
         <div class="field-inline">
             <div class="input-suffix">
-                <input type="number" id="lead-days" name="lead_days" value="{{ values.lead }}" min="0" max="{{ max_lead }}" step="1" required inputmode="numeric" aria-label="Lead time in calendar days">
+                <input type="number" id="lead-days" name="lead_days" value="{{ values.lead }}" min="{{ min_lead }}" max="{{ max_lead }}" step="1" required inputmode="numeric" aria-label="Lead time in calendar days">
                 <span>days</span>
             </div>
             <input type="date" id="deadline-date" aria-label="Calendar equivalent: submission deadline date" disabled>
@@ -49,15 +57,15 @@
 
     <div class="deadline-box field-wide" aria-live="polite">
         <div>
-            <span class="field-label">Event period</span>
+            <span class="field-label">Event Period</span>
             <strong id="period-label">&mdash;</strong>
         </div>
         <div>
-            <span class="field-label">Period starts</span>
+            <span class="field-label">Period Starts</span>
             <strong id="period-start">&mdash;</strong>
         </div>
         <div class="deadline-main">
-            <span class="field-label">Submission deadline</span>
+            <span class="field-label">Submission Deadline</span>
             <strong id="deadline-output" data-initial="{{ preview_deadline.isoformat() if preview_deadline else '' }}">&mdash;</strong>
         </div>
     </div>
@@ -65,10 +73,7 @@
 
 <section class="reminders" data-reminders data-max-offset="{{ max_offset }}" data-max-reminders="20" aria-labelledby="reminders-title">
     <header class="reminders-head">
-        <div class="reminders-title">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-            <h4 id="reminders-title">SMS reminders</h4>
-        </div>
+        <h4 id="reminders-title">SMS Reminders</h4>
         <span class="reminders-count" id="reminder-count" aria-live="polite">No reminders</span>
     </header>
 
@@ -93,7 +98,7 @@
 
     <button type="button" class="reminder-add" id="add-reminder">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        Custom reminder
+        Custom Reminder
     </button>
 
     <template id="reminder-template">{{ reminder_row('before', '', max_offset) }}</template>
@@ -119,8 +124,8 @@
 
     <div class="reminder-when" data-reminder-date aria-live="polite"></div>
 
-    <button type="button" class="reminder-remove" data-remove-reminder aria-label="Remove this reminder">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+    <button type="button" class="schedule-btn schedule-btn-danger btn-icon-delete reminder-remove" data-remove-reminder title="Remove" aria-label="Remove this reminder">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
     </button>
 </div>
 {% endmacro %}

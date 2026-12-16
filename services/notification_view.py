@@ -20,7 +20,7 @@ TYPE_LABELS = {
     "BACKUP_RESTORED": "System maintenance",
 }
 
-# A record that is gone (deleted, archived or out of the viewer's scope): named, but without a link.
+# A record that cannot be named any more, or is out of the viewer's scope.
 MISSING = "The related record is no longer available."
 
 
@@ -28,12 +28,20 @@ def type_label(item):
     return TYPE_LABELS.get(item.event_trigger) or (item.event_trigger or "Notification").replace("_", " ").capitalize()
 
 
+def _deleted(concern):
+    """A deleted record is still named, but there is no page to open."""
+    return {"concern": f"{concern} (deleted)", "url": None, "action": None, "icon": None}
+
+
 def _event(record_id):
     event = db.session.get(ProgramEvent, record_id)
-    if event is None or event.is_deleted:
+    if event is None:
         return None
+    concern = f"Event {event.event_code} · {event.event_title}"
+    if event.is_deleted:
+        return _deleted(concern)
     return {
-        "concern": f"Event {event.event_code} · {event.event_title}",
+        "concern": concern,
         "url": url_for("procurement.event_details", event_id=event.event_id),
         "action": "Open event",
         "icon": "calendar-days",
@@ -42,11 +50,14 @@ def _event(record_id):
 
 def _proposal(record_id):
     proposal = db.session.get(ProcurementProposal, record_id)
-    if proposal is None or proposal.is_deleted:
+    if proposal is None:
         return None
     event = db.session.get(ProgramEvent, proposal.event_id) if getattr(proposal, "event_id", None) else None
+    concern = f"PROP ID {proposal.po_code}" + (f" · {event.event_title}" if event is not None else "")
+    if proposal.is_deleted:
+        return _deleted(concern)
     return {
-        "concern": f"PO {proposal.po_code}" + (f" · {event.event_title}" if event is not None else ""),
+        "concern": concern,
         "url": url_for("procurement.proposal_details", proposal_id=proposal.proposal_id),
         "action": "Open proposal",
         "icon": "file-text",

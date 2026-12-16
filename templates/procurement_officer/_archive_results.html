@@ -1,11 +1,6 @@
 {% import "macros.html" as m %}
 
 {# One stored file as a chip: previewable files open in a new tab, the rest download. #}
-{# "Dec 12, 2026 08:48 PM" as the date with the time underneath. #}
-{% macro two_line(text) -%}
-    {%- set parts = text.rsplit(' ', 2) -%}
-    {%- if parts|length == 3 %}{{ parts[0] }}<span class="archive-date-time">{{ parts[1] }} {{ parts[2] }}</span>{% else %}{{ text }}{% endif -%}
-{%- endmacro %}
 {% macro file_chip(file) -%}
     <a class="file-chip" href="{{ file.url }}{{ '' if file.preview else '?download=1' }}"
        {% if file.preview %}target="_blank" rel="noopener"{% endif %}
@@ -14,14 +9,39 @@
         <span class="file-chip-name">{{ file.name }}</span>
     </a>
 {%- endmacro %}
+{% if pagination.total %}
+{% set total = pagination.total %}
+{% set every = ('the record' if total == 1 else 'all ' ~ '{:,}'.format(total) ~ ' records') ~ (' that match your filters' if bulk_filtered and total != 1 else (' that matches your filters' if bulk_filtered else ' in the Archive')) %}
+{% set summary = '{:,}'.format(total) ~ (' matching' if bulk_filtered else ' deleted') ~ (' record' if total == 1 else ' records') %}
+{% set restore_note = 'They return to their pages with their original information.' %}
+{% set purge_note = 'This cannot be undone. Records related to them are not affected.' %}
+<form method="post" action="{{ bulk_url }}" id="archive-bulk" class="bulk-bar" data-bulk-form data-confirm="Apply this to the selected records?" aria-label="Actions for several records">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <input type="hidden" name="as_of" value="{{ as_of }}">
+    {# Nothing ticked: the actions for every record. Something ticked: the same place holds those for the selection. #}
+    <p class="bulk-count" data-bulk-count data-bulk-idle-text="{{ summary }}" role="status">{{ summary }}</p>
+    <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
+    <div class="bulk-group" data-bulk-idle>
+        <button type="submit" name="action" value="restore:all" class="schedule-btn"
+                data-bulk-confirm="Restore {{ every }}? {{ restore_note }}" data-bulk-title="Restore all?" data-bulk-label="Restore all">{{ m.icon('restore', 15) }}Restore All</button>
+        <button type="submit" name="action" value="purge:all" class="schedule-btn schedule-btn-danger"
+                data-bulk-confirm="Permanently delete {{ every }}? {{ purge_note }}" data-bulk-title="Permanently delete all?" data-bulk-label="Delete all permanently">{{ m.icon('trash', 15) }}Delete All</button>
+    </div>
+    <div class="bulk-group" data-bulk-active hidden>
+        <button type="submit" name="action" value="restore" class="schedule-btn"
+                data-bulk-confirm="Restore {records}? {{ restore_note }}" data-bulk-title="Restore selected?" data-bulk-label="Restore">{{ m.icon('restore', 15) }}Restore</button>
+        <button type="submit" name="action" value="purge" class="schedule-btn schedule-btn-danger"
+                data-bulk-confirm="Permanently delete {records}? {{ purge_note }}" data-bulk-title="Permanently delete selected?" data-bulk-label="Delete permanently">{{ m.icon('trash', 15) }}Delete</button>
+    </div>
+</form>
+{% endif %}
+{% if pagination.items %}
 <div class="table-wrap">
-    <table class="event-table schedule-table archive-table">
-        <colgroup>
-            <col class="col-record"><col class="col-type"><col class="col-date"><col class="col-date">
-            <col class="col-by"><col class="col-act">
-        </colgroup>
+    <table class="event-table schedule-table archive-table card-table">
         <thead>
             <tr>
+                <th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every record on this page"></th>
                 <th>Record</th>
                 <th>Type</th>
                 <th>Created</th>
@@ -36,44 +56,45 @@
             {% set label = type_labels[r.record_type] %}
             <tr>
                 {% set record_files = files.get((r.record_type, r.record_id), []) %}
-                <td class="archive-record">
+                <td class="pick-cell" data-label="Select"><input type="checkbox" name="item" value="{{ kind }}:{{ r.record_id }}" form="archive-bulk" data-bulk-item aria-label="Select {{ label|lower }} {{ r.title }}"></td>
+                <td class="archive-record" data-label="Record"><div>
                     {# A proposal's title is its file name, so the file itself stands in for the title. #}
                     {% if not (record_files and kind == 'proposals') %}<strong title="{{ r.title }}">{{ r.title }}</strong>{% endif %}
                     {% if record_files %}
                         <div class="file-chip-list">{% for f in record_files %}{{ file_chip(f) }}{% endfor %}</div>
                     {% endif %}
-                    {% if r.code %}<small>{{ r.code }}</small>{% endif %}
+                    {% if r.code %}<small>{{ r.code }}</small>{% endif %}</div>
                 </td>
-                <td><span class="type-badge type-{{ kind }}">{{ label }}</span></td>
-                <td class="archive-date">{{ two_line(stamp(r.created_at)) }}</td>
-                <td class="archive-date">{{ two_line(stamp(r.deleted_at)) }}</td>
-                <td>{{ r.deleted_by or '—' }}</td>
+                <td data-label="Type"><span class="type-badge type-{{ kind }}">{{ label }}</span></td>
+                <td data-label="Created"><div>{{ m.two_line(stamp(r.created_at)) }}</div></td>
+                <td data-label="Deleted"><div>{{ m.two_line(stamp(r.deleted_at)) }}</div></td>
+                <td data-label="Deleted by">{{ r.deleted_by or '—' }}</td>
                 <td class="col-actions">
                     <div class="row-actions archive-actions">
                         <form method="post" action="{{ url_for('procurement.restore_archived', kind=kind, record_id=r.record_id) }}"
-                              data-confirm="Restore {{ label|lower }} &ldquo;{{ r.title }}&rdquo;? It returns to {{ 'Program &amp; Activity Schedule' if kind == 'events' else ('Proposal Management' if kind == 'proposals' else 'Notifications') }} with its original information{{ ', together with the proposals that were deleted with it' if kind == 'events' }}."
+                              data-confirm="Restore {{ label|lower }} &ldquo;{{ r.title }}&rdquo;? It returns to {{ 'Program &amp; Activity Schedule' if kind == 'events' else ('Proposal Management' if kind == 'proposals' else 'Notifications') }} with its original information."
                               data-confirm-title="Restore {{ label|lower }}?" data-confirm-label="Restore">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="next" value="{{ next_url }}">
                             <button type="submit" class="schedule-btn" aria-label="Restore {{ label|lower }} {{ r.title }}">{{ m.icon('restore', 15) }}<span>Restore</span></button>
                         </form>
                         <form method="post" action="{{ url_for('procurement.purge_archived', kind=kind, record_id=r.record_id) }}"
-                              data-confirm="Permanently delete {{ label|lower }} &ldquo;{{ r.title }}&rdquo;? This cannot be undone.{{ ' Its proposals, tracking history and uploaded documents are permanently deleted too.' if kind == 'events' }}{{ ' Its tracking history is permanently deleted too.' if kind == 'proposals' }}"
+                              data-confirm="Permanently delete {{ label|lower }} &ldquo;{{ r.title }}&rdquo;? This cannot be undone. Records related to it are not affected."
                               data-confirm-title="Permanently delete?" data-confirm-label="Delete permanently">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="next" value="{{ next_url }}">
-                            <button type="submit" class="schedule-btn schedule-btn-danger btn-icon-delete" title="Delete permanently" aria-label="Permanently delete {{ label|lower }} {{ r.title }}">{{ m.icon('trash', 15) }}</button>
+                            {{ m.delete_button('Permanently delete ' ~ (label|lower) ~ ' ' ~ r.title, 'Delete permanently') }}
                         </form>
                     </div>
                 </td>
             </tr>
-            {% else %}
-            <tr><td colspan="6" class="reference-empty">
-                {% if has_filters %}No archived records match these filters.
-                {% else %}The Archive is empty. Deleted events, proposals and notifications appear here.{% endif %}
-            </td></tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
-{{ m.pager(pagination, 'procurement.archive', 'Archive pagination') }}
+{{ m.pager(pagination, 'procurement.archive', 'Pages of records') }}
+{% elif has_filters %}
+{% call m.empty_state('search', 'No matching records') %}Try another search or filter, or <a href="{{ url_for('procurement.archive') }}">clear the filters</a>.{% endcall %}
+{% else %}
+{% call m.empty_state('archive', 'The Archive is empty') %}Deleted events, proposals and notifications appear here.{% endcall %}
+{% endif %}

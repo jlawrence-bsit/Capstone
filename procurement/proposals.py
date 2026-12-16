@@ -23,7 +23,7 @@ PER_PAGE_CHOICES = (10, 25, 50)
 SORTS = {
     "latest": "Newest update",
     "oldest": "Oldest update",
-    "po": "PO ID",
+    "po": "PROP ID",
     "name": "Name A–Z",
 }
 
@@ -44,16 +44,18 @@ def _filters():
 
 def _query(filters):
     P, E, D = ProcurementProposal, ProgramEvent, SharedDocument
+    # Named after its document; a proposal without one, after its event.
+    name = func.coalesce(D.file_name, E.event_title)
     query = (
-        db.session.query(P, E, ProcurementOffice, D.file_name)
+        db.session.query(P, E, ProcurementOffice, name)
         .join(E, E.event_id == P.event_id)
         .join(ProcurementOffice, ProcurementOffice.office_id == P.office_id)
         .outerjoin(ProcurementEventDocument, ProcurementEventDocument.event_document_id == P.event_document_id)
         .outerjoin(D, D.document_id == ProcurementEventDocument.document_id)
-        .filter(P.is_deleted.is_(False), E.is_deleted.is_(False))
+        .filter(P.is_deleted.is_(False))  # kept even when the event was deleted
     )
     if filters["q"]:
-        # PO ID and Event ID look like 2026-0007; "0007" or "2026" also match. The proposal name and the event title
+        # PROP ID looks like 2026-0007 and Event ID like EVT-2026-0007; "0007" or "2026" also match. The proposal name and the event title
         # are searched too.
         like = f"%{filters['q']}%"
         query = query.filter(or_(
@@ -67,7 +69,7 @@ def _query(filters):
         "latest": (P.tracked_at.desc(), P.proposal_id.desc()),
         "oldest": (P.tracked_at.asc(), P.proposal_id.asc()),
         "po": (P.po_code.desc(),),
-        "name": (D.file_name.asc().nulls_last(), P.proposal_id.asc()),
+        "name": (name.asc(), P.po_code.asc()),
     }[filters["sort"]]
     return query.order_by(*order)
 
@@ -96,7 +98,7 @@ def proposal_management():
         per_page_choices=PER_PAGE_CHOICES,
         sorts=SORTS,
         offices=proposal_rules.all_offices(),
-        stamp=proposal_rules.format_stamp,
+        stamp=proposal_rules.format_short,
     )
 
 
@@ -105,7 +107,7 @@ def _get_proposal(proposal_id):
     if proposal is None or proposal.event_id is None or proposal.is_deleted:
         abort(404)
     event = db.session.get(ProgramEvent, proposal.event_id)
-    if event is None or event.is_deleted:
+    if event is None:
         abort(404)
     return proposal, event
 
@@ -126,7 +128,7 @@ def proposal_details(proposal_id):
         proposal=proposal,
         event=event,
         link=link,
-        document_name=link.document.file_name if link is not None and link.document is not None else "—",
+        document_name=link.document.file_name if link is not None and link.document is not None else None,
         current_office=current_office,
         choices=[o for o in proposal_rules.office_choices() if o.office_id != proposal.office_id],
         history=history,
@@ -150,7 +152,7 @@ def update_proposal_office(proposal_id):
             return back
         audit.log_event(
             "PROCUREMENT_PROPOSAL_OFFICE_UPDATED", category="USER",
-            remarks=f"PO {proposal.po_code} office: {entry.previous_office_name} -> {entry.new_office_name}",
+            remarks=f"PROP ID {proposal.po_code} office: {entry.previous_office_name} -> {entry.new_office_name}",
         )
         db.session.commit()
     except proposal_rules.OfficeUpdateError as error:

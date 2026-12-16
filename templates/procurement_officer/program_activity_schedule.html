@@ -16,9 +16,9 @@
     <section class="schedule-panel{{ ' is-due-today' if attention.total }}">
         <div class="panel-header">
             <div class="panel-heading">
-                <h3>Event schedule {{ m.attention_tags(attention) }}</h3>
+                <h3>Event Schedule {{ m.attention_tags(attention) }}</h3>
             </div>
-            <a class="schedule-btn schedule-btn-accent" href="{{ url_for('procurement.create_event') }}">+ Add Event</a>
+            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.create_event') }}">{{ m.icon('plus', 15) }} Add Event</a>
         </div>
 
         <div class="panel-body">
@@ -28,12 +28,8 @@
                     <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by Event ID or title" maxlength="100" aria-label="Search by Event ID or Event Title" data-keep-focus>
                     {{ m.filter_clear(url_for('procurement.program_activity_schedule'), has_filters or filters.sort != 'deadline_asc') }}
                 </div>
+                {{ m.select_filter('status', [('', 'All Statuses'), ('due', 'Due'), ('pending', 'Pending'), ('submitted', 'Submitted')], filters.status, 'Filter by Status') }}
                 {{ m.date_range("from", filters.date_from, "to", filters.date_to, "Event Date", presets=date_presets) }}
-                <select data-menu name="status" aria-label="Filter by Status">
-                    <option value="">All Statuses</option>
-                    <option value="pending" {{ 'selected' if filters.status == 'pending' }}>Pending</option>
-                    <option value="submitted" {{ 'selected' if filters.status == 'submitted' }}>Submitted</option>
-                </select>
                 <select data-menu name="sort" aria-label="Sort by">
                 {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
             </select>
@@ -43,14 +39,15 @@
                 <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Apply</button></noscript>
             </form>
 
+            {% if rows %}
             <div class="table-wrap">
-                <table class="event-table schedule-table event-list-table">
+                <table class="event-table schedule-table event-list-table card-table">
                     <thead>
                         <tr>
                             <th>Event ID</th>
                             <th>Event Title</th>
                             <th>Event Date</th>
-                            <th>Submission Date</th>
+                            <th>Submission Deadline</th>
                             <th>Status</th>
                             <th class="col-actions">Actions</th>
                         </tr>
@@ -58,42 +55,40 @@
                     <tbody>
                         {% for r in rows %}
                         <tr{% if r.due_today or r.overdue %} class="is-due-today"{% endif %}>
-                            <td class="id-cell">{{ r.event.event_code }}</td>
-                            <td><a class="event-link" href="{{ url_for('procurement.event_details', event_id=r.event.event_id) }}">{{ r.event.event_title }}</a></td>
-                            <td class="nowrap">{{ r.period }}</td>
-                            <td class="nowrap">
+                            <td class="id-cell" data-label="Event ID">{{ r.event.event_code }}</td>
+                            <td data-label="Event Title"><a class="event-link" href="{{ url_for('procurement.event_details', event_id=r.event.event_id) }}">{{ r.event.event_title }}</a></td>
+                            <td class="nowrap" data-label="Event Date">{{ r.period }}</td>
+                            <td data-label="Deadline"><div>
                                 {% if r.deadline %}
                                     {{ r.deadline.strftime('%b %d, %Y') }}
                                     {% if r.due_today %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Due today</span>
                                     {% elif r.overdue %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ r.state_text|capitalize }}</span>{% endif %}
-                                {% else %}<span class="muted">Not set</span>{% endif %}
+                                {% else %}<span class="muted">Not set</span>{% endif %}</div>
                             </td>
-                            <td><span class="pill {{ 'pill-approved' if r.submitted else 'pill-pending' }}">{{ r.status_label }}</span></td>
+                            <td data-label="Status">{{ m.event_status(r) }}</td>
                             <td class="col-actions">
                                 <div class="row-actions">
                                     {{ m.view_button(url_for('procurement.event_details', event_id=r.event.event_id), 'event ' ~ r.event.event_title) }}
                                     <form method="post" action="{{ url_for('procurement.archive_event', event_id=r.event.event_id) }}"
-                                          data-confirm="Delete Event {{ r.event.event_code }} &ldquo;{{ r.event.event_title }}&rdquo;? It moves to the Archive together with its proposals, and no longer appears here or in reminders. You can restore it from the Archive."
+                                          data-confirm="Delete Event {{ r.event.event_code }} &ldquo;{{ r.event.event_title }}&rdquo;? It moves to the Archive and no longer appears here or in reminders. Its submitted proposals stay in Proposal Management. You can restore it from the Archive."
                                           data-confirm-title="Delete event?" data-confirm-label="Delete">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
-                                        <button type="submit" class="schedule-btn schedule-btn-danger btn-icon-delete" title="Delete" aria-label="Delete event {{ r.event.event_code }}">{{ m.icon('trash', 15) }}</button>
+                                        {{ m.delete_button('Delete event ' ~ r.event.event_code) }}
                                     </form>
                                 </div>
                             </td>
                         </tr>
-                        {% else %}
-                        <tr><td colspan="6" class="reference-empty">
-                            {% if has_filters %}No events match these filters. <a href="{{ url_for('procurement.program_activity_schedule') }}">Clear filters</a>.
-                            {% elif total_events %}No events to show.
-                            {% else %}No events yet. Use <strong>Add Event</strong> to schedule the first one.{% endif %}
-                        </td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-
-            {{ m.pager(pagination, 'procurement.program_activity_schedule', 'Event list pagination') }}
+            {{ m.pager(pagination, 'procurement.program_activity_schedule', 'Pages of events') }}
+            {% elif has_filters %}
+            {% call m.empty_state('search', 'No matching events') %}Try another search or filter, or <a href="{{ url_for('procurement.program_activity_schedule') }}">clear the filters</a>.{% endcall %}
+            {% else %}
+            {% call m.empty_state('calendar-days', 'No events yet') %}Use <a href="{{ url_for('procurement.create_event') }}">Add Event</a> to schedule the first one.{% endcall %}
+            {% endif %}
         </div>
     </section>
 </div>

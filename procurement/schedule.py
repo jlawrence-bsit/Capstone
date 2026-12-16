@@ -1,7 +1,7 @@
 """Program and Activity Schedule: schedule list, Add Event, Event Details, proposal documents and Submit.
 
-Reuses program_events (the event), shared_documents (file storage), notifications (SMS history) and
-audit.log_event (activity log). See services/event_schedule.py for the period/deadline rules and
+Reuses program_events (the event), procurement_proposals (one per document), shared_documents (uploaded files),
+notifications (SMS history) and audit.log_event (activity log). See services/event_schedule.py for the period/deadline rules and
 services/event_reminders.py for SMS delivery.
 """
 import uuid
@@ -12,7 +12,9 @@ from zoneinfo import ZoneInfo
 
 from flask import abort, current_app, flash, redirect, render_template, request, send_from_directory, url_for
 from flask_login import current_user
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
 from auth.authentication import procurement_officer_required
@@ -37,7 +39,8 @@ MANILA = ZoneInfo("Asia/Manila")
 
 STATUS_PENDING = "PENDING"
 STATUS_SUBMITTED = "SUBMITTED"
-STATUS_LABELS = {STATUS_PENDING: "Pending", STATUS_SUBMITTED: "Submitted"}
+# What people see. "Due" is not stored: it is a pending event whose submission deadline is today or past.
+EVENT_STATUSES = {"pending": "Pending", "submitted": "Submitted", "due": "Due"}
 
 SORTS = {
     "deadline_asc": "Deadline: soonest",
@@ -48,7 +51,7 @@ SORTS = {
 }
 PER_PAGE_CHOICES = (10, 25, 50)
 
-# ------------------------------------------------------------------ proposal documents
+# ------------------------------------------------------------------ event documents
 DOCUMENT_FOLDER = "uploads/event_proposals/"
 ALLOWED_DOCUMENT_EXTENSIONS = ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "png", "jpg", "jpeg")
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
@@ -216,6 +219,8 @@ def _row(event):
     deadline = rules.submission_deadline(event.start_date, event.proposal_lead_days)
     submitted = event.submission_status == STATUS_SUBMITTED
     css, text = rules.deadline_state(deadline, _today(), submitted)
+    due = deadline is not None and not submitted and deadline <= _today()
+    status = "submitted" if submitted else "due" if due else "pending"
     return {
         "event": event,
         "period": rules.period_label(event.start_date, event.end_date),
@@ -226,7 +231,8 @@ def _row(event):
         # Same rules as the red count in the sidebar: deadline today or past, proposal not submitted.
         "due_today": deadline is not None and not submitted and deadline == _today(),
         "overdue": deadline is not None and not submitted and deadline < _today(),
-        "status_label": STATUS_LABELS.get(event.submission_status, event.submission_status),
+        "status": status,
+        "status_label": EVENT_STATUSES[status],
     }
 
 
@@ -292,6 +298,7 @@ def _form_context(values):
     return {
         "values": values,
         "preview_deadline": _preview(values),
+        "min_lead": rules.MIN_LEAD_DAYS,
         "max_lead": rules.MAX_LEAD_DAYS,
         "max_offset": rules.MAX_OFFSET_DAYS,
         "suggested": [rules.offset_form_row(o) for o in rules.SUGGESTED_OFFSETS],
@@ -340,7 +347,7 @@ def _list_filters():
         "q": args.get("q", "").strip()[:100],
         "date_from": date_from.isoformat() if date_from else "",
         "date_to": date_to.isoformat() if date_to else "",
-        "status": status if status in ("pending", "submitted") else "",
+        "status": status if status in EVENT_STATUSES else "",
         "sort": sort if sort in SORTS else "deadline_asc",
         "per_page": per_page if per_page in PER_PAGE_CHOICES else 10,
     }
@@ -352,7 +359,7 @@ def _list_query(filters):
 
     if filters["q"]:
         like = f"%{filters['q']}%"
-        # Event IDs look like 2026-0007; "0007" or "2026" also match.
+        # Event IDs look like EVT-2026-0007; "0007" or "2026" also match.
         query = query.filter(or_(E.event_title.ilike(like), E.event_code.ilike(like)))
 
     # An event matches when any of its days falls inside the chosen range.
@@ -361,10 +368,16 @@ def _list_query(filters):
     if filters["date_to"]:
         query = query.filter(E.start_date <= date.fromisoformat(filters["date_to"]))
 
-    if filters["status"]:
-        query = query.filter(E.submission_status == filters["status"].upper())
-
     deadline = E.start_date - E.proposal_lead_days  # date - integer = date; NULL when no lead time is set
+
+    # Same rules as the status shown on each row (_row).
+    if filters["status"] == "submitted":
+        query = query.filter(E.submission_status == STATUS_SUBMITTED)
+    elif filters["status"] == "due":
+        query = query.filter(E.submission_status != STATUS_SUBMITTED, deadline <= _today())
+    elif filters["status"] == "pending":
+        query = query.filter(E.submission_status != STATUS_SUBMITTED, or_(deadline.is_(None), deadline > _today()))
+
     order = {
         "deadline_asc": (deadline.asc().nullslast(), E.start_date.asc()),
         "deadline_desc": (deadline.desc().nullslast(), E.start_date.desc()),
@@ -393,18 +406,38 @@ def schedule_list():
         date_presets=_date_presets(),
         sorts=SORTS,
         per_page_choices=PER_PAGE_CHOICES,
-        total_events=ProgramEvent.query.filter_by(is_deleted=False).count(),
     )
 
 
 # ------------------------------------------------------------------ add event
+def _next_event_code():
+    """The Event ID a new event would get now, from the database function that numbers events on save.
+
+    For display only: if someone else saves an event first, the saved ID is the next one after it."""
+    try:
+        with db.session.begin_nested():
+            return db.session.execute(
+                select(func.event_next_code(func.now()))
+            ).scalar()
+    except SQLAlchemyError:
+        current_app.logger.exception("Unable to read the next Event ID.")
+        return None
+
+
+def _render_event_form(values):
+    return render_template(
+        "procurement_officer/event_form.html",
+        nav="program_activity_schedule",
+        next_event_code=_next_event_code(),
+        **_form_context(values),
+    )
+
+
 @procurement_bp.route("/events/new", methods=["GET", "POST"])
 @procurement_officer_required
 def create_event():
     if request.method == "GET":
-        return render_template(
-            "procurement_officer/event_form.html", nav="program_activity_schedule", **_form_context(_blank_values())
-        )
+        return _render_event_form(_blank_values())
 
     try:
         data = _read_event_form()
@@ -433,16 +466,12 @@ def create_event():
     except rules.ScheduleError as error:
         db.session.rollback()
         flash(str(error), "error")
-        return render_template(
-            "procurement_officer/event_form.html", nav="program_activity_schedule", **_form_context(_posted_values())
-        )
+        return _render_event_form(_posted_values())
     except Exception:  # noqa: BLE001
         db.session.rollback()
         current_app.logger.exception("Unable to create event.")
         flash("Unable to save the event. Please try again.", "error")
-        return render_template(
-            "procurement_officer/event_form.html", nav="program_activity_schedule", **_form_context(_posted_values())
-        )
+        return _render_event_form(_posted_values())
 
     flash(f"Event {event.event_code} was created with a Pending status.", "success")
     return redirect(url_for("procurement.event_details", event_id=event.event_id))
@@ -507,6 +536,8 @@ def _render_details(event, values=None):
         max_mb=MAX_DOCUMENT_BYTES // (1024 * 1024),
         max_files=MAX_FILES_PER_UPLOAD,
         max_total=MAX_DOCUMENTS_PER_EVENT,
+        proposals=proposal_rules.event_proposals(event.event_id),
+        stamp=proposal_rules.format_stamp,
         **_form_context(values or _event_values(event)),
     )
 
@@ -598,21 +629,25 @@ def update_event_schedule(event_id):
 @procurement_bp.route("/events/<int:event_id>/documents", methods=["POST"])
 @procurement_officer_required
 def upload_event_documents(event_id):
-    event = _get_event(event_id)
+    event = _lock_event(event_id)
     back = redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
 
     if event.submission_status != STATUS_PENDING:
+        db.session.rollback()
         flash("Documents cannot be added after the proposal has been submitted.", "error")
         return back
 
     files = [f for f in request.files.getlist("documents") if f and f.filename]
     if not files:
+        db.session.rollback()
         flash("Select at least one document to upload.", "error")
         return back
     if len(files) > MAX_FILES_PER_UPLOAD:
+        db.session.rollback()
         flash(f"Upload at most {MAX_FILES_PER_UPLOAD} files at a time.", "error")
         return back
     if len(event.event_documents) + len(files) > MAX_DOCUMENTS_PER_EVENT:
+        db.session.rollback()
         flash(f"An event can hold at most {MAX_DOCUMENTS_PER_EVENT} documents.", "error")
         return back
 
@@ -657,7 +692,7 @@ def upload_event_documents(event_id):
     for problem in problems:
         flash(problem, "error")
     if names:
-        flash(f"{len(names)} document{'s' if len(names) != 1 else ''} uploaded. Upload does not submit the proposal.", "success")
+        flash(f"{len(names)} document{'s' if len(names) != 1 else ''} uploaded. The proposal is not submitted yet.", "success")
 
     return back
 
@@ -693,13 +728,14 @@ def view_event_document(event_id, event_document_id):
 @procurement_bp.route("/events/<int:event_id>/documents/<int:event_document_id>/delete", methods=["POST"])
 @procurement_officer_required
 def delete_event_document(event_id, event_document_id):
-    event = _get_event(event_id)
+    event = _lock_event(event_id)
     link = db.session.get(ProcurementEventDocument, event_document_id)
     back = redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
 
     if link is None or link.event_id != event_id:
         abort(404)
     if event.submission_status != STATUS_PENDING:
+        db.session.rollback()
         flash("Documents of a submitted proposal are kept as submitted and cannot be removed.", "error")
         return back
 
@@ -725,30 +761,40 @@ def delete_event_document(event_id, event_document_id):
 
 
 # ------------------------------------------------------------------ submit
+def _lock_event(event_id):
+    """The event, locked until commit: two people (or a double click) cannot change or submit it at once."""
+    _get_event(event_id)
+    return db.session.get(ProgramEvent, event_id, with_for_update=True, populate_existing=True)
+
+
 @procurement_bp.route("/events/<int:event_id>/submit", methods=["POST"])
 @procurement_officer_required
 def submit_event(event_id):
-    event = _get_event(event_id)
+    """Submit the event: each uploaded document becomes a proposal in Proposal Management."""
     back = redirect(url_for("procurement.event_details", event_id=event_id))
 
-    if event.submission_status == STATUS_SUBMITTED:
-        flash("This proposal has already been submitted.", "info")
-        return back
-    if not proposal_rules.valid_event_documents(event):
-        flash("Upload at least one valid proposal document before submitting.", "error")
-        return redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
-
     try:
+        event = _lock_event(event_id)
+        if event.submission_status == STATUS_SUBMITTED:
+            db.session.rollback()
+            flash("This proposal has already been submitted.", "info")
+            return back
+        if not proposal_rules.valid_event_documents(event):
+            db.session.rollback()
+            flash("Upload at least one valid proposal document before submitting.", "error")
+            return redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
+
         event.submission_status = STATUS_SUBMITTED
         event.submitted_at = utcnow()
         event.submitted_by = current_user.id
-        # Submitting the event creates one proposal per uploaded document (same transaction, no duplicates).
+        # Same transaction as the event's new status.
         proposals = proposal_rules.create_proposals_for_event(event, current_user)
+        office = proposal_rules.default_office().office_name
         for proposal in proposals:
             audit.log_event(
                 "PROCUREMENT_PROPOSAL_CREATED",
                 category="USER",
-                remarks=f"PO {proposal.po_code} created from Event {event.event_code}: {event.event_title} (document {proposal.event_document_id}); office {proposal_rules.default_office().office_name}",
+                remarks=f"PROP ID {proposal.po_code} created from Event {event.event_code}: {event.event_title} (document {proposal.event_document_id}); office {office}",
             )
         audit.log_event(
             "PROCUREMENT_EVENT_SUBMITTED",
@@ -756,6 +802,8 @@ def submit_event(event_id):
             remarks=f"Event {event.event_code}: {event.event_title}; {len(event.event_documents)} document(s)",
         )
         db.session.commit()
+    except HTTPException:
+        raise
     except Exception:  # noqa: BLE001
         db.session.rollback()
         current_app.logger.exception("Unable to submit event %s.", event_id)

@@ -158,19 +158,41 @@
 {%- endmacro %}
 
 
-{# Pagination that keeps every active filter in the query string #}
-{% macro pager(pagination, endpoint, label="Pagination") -%}
-{% if pagination.pages > 1 %}
+{# The page bar under every list: Previous, "Page 1 of 3", Next. Keeps every active filter.
+   Shown whenever there are rows; a button with nowhere to go stays in place, greyed out. #}
+{% macro pager(pagination, endpoint, label="Pages") -%}
+{% if pagination.total %}
 <nav class="pager" aria-label="{{ label }}">
-    {% if pagination.has_prev %}
-        <a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.prev_num)) }}">&larr; Previous</a>
-    {% endif %}
-    <span>Page {{ pagination.page }} of {{ pagination.pages }}</span>
-    {% if pagination.has_next %}
-        <a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.next_num)) }}">Next &rarr;</a>
-    {% endif %}
+    {% if pagination.has_prev %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.prev_num)) }}" rel="prev">Previous</a>{% else %}<span class="pager-off" aria-hidden="true">Previous</span>{% endif %}
+    <span class="pager-now">Page {{ pagination.page }} of {{ pagination.pages }}</span>
+    {% if pagination.has_next %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.next_num)) }}" rel="next">Next</a>{% else %}<span class="pager-off" aria-hidden="true">Next</span>{% endif %}
 </nav>
 {% endif %}
+{%- endmacro %}
+
+
+{# ---------- Workspace pieces (static/css/workspace.css): Procurement Officer and delivery pages ---------- #}
+
+{# A filter dropdown: options are (value, text); the first one, with an empty value, shows everything. #}
+{% macro select_filter(name, options, selected, label) -%}
+<select data-menu name="{{ name }}" aria-label="{{ label }}">
+    {% for value, text in options %}<option value="{{ value }}" {{ 'selected' if value == (selected or '') }}>{{ text }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+
+{# An empty list: {% call m.empty_state('search', 'No matching events') %}text{% endcall %} #}
+{% macro empty_state(icon_name, title) -%}
+<div class="empty-panel" role="status">
+    <div class="empty-panel-icon">{{ icon(icon_name, 26) }}</div>
+    <h4 class="empty-panel-title">{{ title }}</h4>
+    <p class="empty-panel-text">{{ caller() }}</p>
+</div>
+{%- endmacro %}
+
+{# "Dec 12, 2026 08:48 PM" as the date with the time underneath. #}
+{% macro two_line(text) -%}
+    {%- set parts = text.rsplit(' ', 2) -%}
+    {%- if parts|length == 3 %}<span class="nowrap">{{ parts[0] }}</span><span class="cell-time">{{ parts[1] }} {{ parts[2] }}</span>{% else %}{{ text }}{% endif -%}
 {%- endmacro %}
 
 
@@ -220,6 +242,11 @@
 {%- if counts.overdue %}<span class="due-today-tag due-summary"><span class="due-today-dot" aria-hidden="true"></span>{{ counts.overdue }} overdue</span>{% endif -%}
 {%- endmacro %}
 
+{# Status of an event: Pending, Submitted, or Due with a red mark (row from procurement/schedule.py _row). #}
+{% macro event_status(row) -%}
+<span class="pill {{ {'submitted': 'pill-approved', 'due': 'pill-due'}.get(row.status, 'pill-pending') }}">{% if row.status == 'due' %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ row.status_label }}</span>
+{%- endmacro %}
+
 {# Urgency of a notification (services/notification_urgency.py): red = needs action now, orange = soon.
    static/js/notification_urgency.js writes the same markup when the mark changes while the page is open. #}
 {% macro urgency_tag(u) -%}
@@ -233,9 +260,9 @@
 
 {# Single date field for forms: the date_range calendar with one day to pick (static/js/date_range.js).
    The ISO date is posted in a hidden input named `name`; label_id names the visible label for screen readers.
-   hook adds a data attribute to that input for page scripts (e.g. "data-receipt-date"). #}
-{% macro date_field(name, value="", label_id=None, placeholder="Select a date", min=None, max=None, required=False, hook=None) -%}
-{%- set text_id = "date-" ~ name ~ "-text" -%}
+   hook adds a data attribute to that input for page scripts. uid: a unique id when the field repeats on a page. #}
+{% macro date_field(name, value="", label_id=None, placeholder="Select a date", min=None, max=None, required=False, hook=None, uid=None) -%}
+{%- set text_id = "date-" ~ (uid or name) ~ "-text" -%}
 <div class="range-field date-field" data-date-single data-placeholder="{{ placeholder }}"
      {%- if min %} data-min="{{ min }}"{% endif %}{% if max %} data-max="{{ max }}"{% endif %}{% if required %} data-required{% endif %}>
     <input type="hidden" name="{{ name }}" value="{{ value or '' }}" data-date-value{% if max %} max="{{ max }}"{% endif %}{% if min %} min="{{ min }}"{% endif %}{% if hook %} {{ hook }}{% endif %}>
@@ -267,6 +294,12 @@
 
 {# The one View button of the system: opens a record's details page. Use it for every "View" row action;
    `label` names the record for screen readers, e.g. view_button(url, "delivery details of Office chairs"). #}
+{# The one Delete button of a single record: a red trash icon. `label` names the record for screen readers;
+   `disabled` is the reason it cannot be deleted. Buttons for several records at once keep their words. #}
+{% macro delete_button(label, title='Delete', disabled=None) -%}
+<button type="{{ 'button' if disabled else 'submit' }}" class="schedule-btn schedule-btn-danger btn-icon-delete" title="{{ disabled or title }}" aria-label="{{ label }}"{{ ' disabled' if disabled }}>{{ icon('trash', 15) }}</button>
+{%- endmacro %}
+
 {% macro view_button(url, label=None) -%}
 <a class="view-btn" href="{{ url }}"{% if label %} aria-label="View {{ label }}"{% endif %}>{{ icon('eye', 15) }}<span>View</span></a>
 {%- endmacro %}

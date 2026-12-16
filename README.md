@@ -18,12 +18,13 @@ A web application for CCSFP personnel to manage accounts, procurement events, pr
 - **System Configuration** with sub-pages in the sidebar: General (system name), Appearance & Branding (theme colours, logo, login background), Registration Positions (colour per position) and Proposal Offices (add, rename, activate or deactivate).
 
 **Procurement Officer** (`/procurement-officer`)
-- **Program & Activity Schedule:** events with a period picked on a two-month calendar, a lead time, and SMS reminders before, on or after the submission deadline (deadline = period start minus lead days). Upload proposal documents (drag and drop, 20 MB each) and submit.
-- **Proposal Management:** submitting an event creates one proposal per uploaded document. The list shows PO ID, Event ID, Proposal Name (file name), date and office, with search, office, year and sort filters. Each proposal has an office assignment and an append-only tracking history.
-- **Readable IDs:** Event ID and PO ID use `YEAR-NNNN` (e.g. `2026-0001`), assigned by the database and restarting each year.
-- **Archive:** deleting an event, proposal or notification moves it to the Archive after a confirmation. Archiving an event also archives its proposals. The Archive page lists everything in one table with type, keyword, deletion-date range and sort filters, and offers Restore or Delete permanently.
+- **Program & Activity Schedule:** events with a period picked on a two-month calendar, a lead time (90 days or more), and SMS reminders before, on or after the submission deadline (deadline = period start minus lead days). Upload proposal documents (drag and drop, 20 MB each) and submit.
+- **Proposal Management:** submitting an event creates one proposal per uploaded document. The list shows PROP ID, Event ID, Proposal Name (file name), date and office, with search, office, year and sort filters. Each proposal has an office assignment and an append-only tracking history.
+- **Readable IDs:** Event ID (`EVT-2026-0001`) and PROP ID (`2026-0001`) are assigned by the database and restart each year.
+- **Archive:** deleting an event, proposal or notification moves it to the Archive after a confirmation. Deleting a record, even permanently, does not change the records related to it: proposals stay when their event is deleted and completed notifications stay completed. The Archive page lists everything in one table with type, keyword, deletion-date range and sort filters, and offers Restore or Delete permanently for one record, the ticked records, or everything the filters show.
 - **Reminders:** on-screen pop-ups, in-system notifications and SMS, each sent once per event, reminder and recipient.
-- Activity Logs, Notifications, Delivery Monitoring and My Profile.
+- **Delivery Monitoring:** one record per supplier and supply category, with an automatic Delivery ID (`DEL-2026-001`), the uploaded purchase order file and any number of items. One delivery can bring several items, and there can be as many deliveries as needed, each with an optional proof of delivery file; delivered and remaining quantities, progress and the status (Pending, Partially Delivered, Delivered) are worked out automatically. Nothing can be delivered beyond the ordered quantity, and a mistake is reversed instead of edited, so the full history is kept. The Supply and Property Officer sees the same records read-only.
+- Activity Logs, Notifications and My Profile.
 
 **Everywhere**
 - Every action that changes data is recorded in Activity Logs (passwords, codes and form values are never stored).
@@ -53,7 +54,7 @@ python -c "import secrets; print(secrets.token_hex(32))"
 ## Database
 
 1. Create an empty PostgreSQL database, for example `PropertyManagementDatabase`.
-2. Run `schema.sql` once in that database (pgAdmin 4 > Query Tool). It creates all 29 tables with their constraints, indexes, functions and triggers, and seeds the default settings.
+2. Run `schema.sql` once in that database (pgAdmin 4 > Query Tool). It creates all the tables with their constraints, indexes, functions and triggers, and seeds the default settings.
 3. Point `DATABASE_URL` in `.env` at it:
 
 ```text
@@ -62,7 +63,7 @@ DATABASE_URL=postgresql+psycopg2://postgres:YOUR_DATABASE_PASSWORD@localhost:543
 
 `schema.sql` is the source of truth. At start-up the application checks that the required tables and columns exist and stops with a clear message if not.
 
-**Existing databases.** If your database was created from an older copy of this project, back it up and run the scripts in `migrations/manual` in numbered order (`01_` to `12_`). Every script is safe to run more than once, so you can run all of them. A database created from the current `schema.sql` does not need them. The same changes are available as Alembic revisions in `migrations/versions` (`flask db upgrade`).
+**Existing databases.** If your database was created from an older copy of this project, back it up and run the scripts in `migrations/manual` in numbered order (`01_` to `17_`). Every script is safe to run more than once, so you can run all of them. A database created from the current `schema.sql` does not need them. The same changes are available as Alembic revisions in `migrations/versions` (`flask db upgrade`).
 
 After `11_remove_calendar_reference.sql` you may delete the old `uploads/institutional_calendars` folder.
 

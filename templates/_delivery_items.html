@@ -1,0 +1,36 @@
+{# The items of a saved record as a read-only sheet, with the columns of the Items List on Add / Edit Record. Shared by
+   the details page and Update, where delivery.js moves the figures as deliveries are typed. Import with context
+   (status_class). #}
+{% macro items_sheet(items, title_id) %}
+<div class="sheet-wrap">
+    <table class="sheet sheet-view" aria-labelledby="{{ title_id }}">
+        <thead>
+            <tr>
+                <th class="sheet-no">#</th>
+                <th>Item Name</th>
+                <th>Quantity</th>
+                <th>Unit</th>
+                <th>Delivered</th>
+                <th>Remaining</th>
+                <th>Progress</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr data-sheet-item="i{{ item.item_id }}">
+                <td class="sheet-no"></td>
+                <td>{{ item.item_name }}</td>
+                <td class="sheet-num">{{ '{:,}'.format(item.quantity) }}</td>
+                <td>{{ item.unit or '—' }}</td>
+                <td class="sheet-num sheet-fixed" data-item-delivered>{{ '{:,}'.format(item.delivered_quantity) }}</td>
+                <td class="sheet-num sheet-fixed" data-item-remaining>{{ '{:,}'.format(item.remaining_quantity) }}</td>
+                <td><div class="sheet-progress">
+                    <progress class="delivery-progress {{ status_class('DELIVERED' if item.is_delivered else 'PARTIAL' if item.delivered_quantity else 'PENDING') }}" max="100" value="{{ item.progress_percent }}" aria-label="{{ item.item_name }} delivered"></progress>
+                    <small class="delivery-progress-text" data-item-percent>{{ item.progress_percent }}%</small>
+                </div></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}

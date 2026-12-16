@@ -8,7 +8,8 @@
    Three levels:
      1. Page title    – the title of the whole page (usually next to the back button).
      2. Panel title   – the title of a card or panel, with an optional subtitle and actions on the right.
-                        A panel header is separated from the panel's content by a thin line.
+                        Every panel header is the same light bar across the top of its panel, with a thin line
+                        under it.
      3. Dialog title  – the title of a pop-up window.
 
    Colours come from the theme (--theme-primary), so every role keeps its own palette.
@@ -26,9 +27,9 @@
   --hdr-dialog-size: 1.0625rem;
   --hdr-sub-size: .8125rem;
 
-  --hdr-bar-pad-y: 16px;
+  --hdr-bar-pad-y: 12px;  /* a 38px button fits, so a bar is as tall with one as without */
   --hdr-bar-pad-x: 22px;
-  --hdr-bar-min-height: 64px;
+  --hdr-bar-min-height: 70px;
   --hdr-gap: 12px;
 }
 
@@ -86,10 +87,10 @@
 .panel-heading > h3,
 .panel-title,
 .reg-panel-head > h2,
-.acct-card-title > h3,
+.notif-panel-head > h3,
+.acct-section-head > h3,
 .appearance-panel-heading > h3,
 .section-heading h3,
-.config-block-intro > h3,
 .terms-panel-titles > h3 {
   margin: 0;
   color: var(--hdr-ink);
@@ -103,10 +104,8 @@
 /* Subtitle under a panel title */
 .page-header > div > p,
 .panel-heading > p,
-.acct-card-title > p,
 .appearance-panel-heading > p,
 .section-heading p,
-.config-block-intro > p,
 .terms-panel-titles > p {
   margin: 4px 0 0;
   color: var(--hdr-muted);
@@ -131,7 +130,10 @@
 
 /* Header bars that run edge to edge across the top of a card */
 .panel-header,
-.reg-panel-head {
+.reg-panel-head,
+.notif-panel-head,
+.acct-section-head {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -143,39 +145,41 @@
   background: var(--hdr-bar-bg);
 }
 
+/* My Profile: the title follows the Back button. */
+.acct-section-head { justify-content: flex-start; }
+
 .panel-header > .panel-heading { min-width: 0; }
 
-/* Headers at the top of a padded panel: the same title, then the same thin separator */
-.panel > .page-header:first-child,
-.panel > .panel-heading:first-child,
-.panel > .panel-title:first-child,
-.section-card > .section-heading:first-child {
+/* Padded panels get the same bar: it reaches the panel's edges by undoing the padding, which is set here
+   so both always agree. */
+:is(.panel, .section-card, .appearance-panel):has(> :is(.page-header, .panel-heading, .panel-title, .section-heading, .terms-panel-head, .appearance-panel-heading):first-child),
+.appearance-panel:has(> form > .theme-colors-section > .appearance-panel-heading:first-child) {
+  --panel-pad: var(--hdr-bar-pad-x);
+  padding: var(--panel-pad);
+}
+
+.panel > :is(.page-header, .panel-heading, .panel-title, .terms-panel-head):first-child,
+.section-card > .section-heading:first-child,
+.appearance-panel > .appearance-panel-heading:first-child,
+.appearance-panel > form > .theme-colors-section > .appearance-panel-heading:first-child {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--hdr-gap);
-  margin: 0 0 20px;
-  padding-bottom: 16px;
+  min-height: var(--hdr-bar-min-height);
+  margin: calc(-1 * var(--panel-pad)) calc(-1 * var(--panel-pad)) var(--panel-pad);
+  padding: var(--hdr-bar-pad-y) var(--hdr-bar-pad-x);
   border-bottom: 1px solid var(--hdr-line);
+  border-radius: 14px 14px 0 0;
+  background: var(--hdr-bar-bg);
 }
 
 /* A title that is not the first thing in its panel keeps the spacing above it */
 .panel > .panel-title:not(:first-child) {
   margin: 26px 0 16px;
 }
-
-/* Cards with their own header row: the same separator under the title */
-.acct-card-head,
-.appearance-panel > form > .theme-colors-section > .appearance-panel-heading,
-.appearance-panel > .appearance-panel-heading {
-  align-items: center;
-  gap: var(--hdr-gap);
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--hdr-line);
-}
-
-.acct-card-head { margin-bottom: 16px; }
 
 /* A tinted header bar follows the rounded top corners of its card */
 .panel-header:first-child,
@@ -209,8 +213,8 @@
     --hdr-topbar-size: 1rem;
     --hdr-page-size: 1.25rem;
     --hdr-bar-pad-x: 16px;
-    --hdr-bar-pad-y: 14px;
-    --hdr-bar-min-height: 58px;
+    --hdr-bar-pad-y: 10px;
+    --hdr-bar-min-height: 60px;
   }
 
   .page-head { gap: 12px; margin-bottom: 18px; }

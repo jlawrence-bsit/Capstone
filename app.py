@@ -43,11 +43,21 @@ from services import positions as positions_service
 from services.positions import ensure_default_positions, position_color
 from extensions import limiter
 from procurement import procurement_bp
+from procurement.delivery import MAX_REQUEST_BYTES
+from procurement.schedule import MAX_DOCUMENT_BYTES, MAX_FILES_PER_UPLOAD
 from property_office import property_bp
 from services import email_service
 
 
 csrf = CSRFProtect()
+
+# Largest request accepted by the pages that take bigger files, with 1 MB for the rest of the form.
+LARGE_UPLOADS = {
+    "procurement.upload_event_documents": MAX_FILES_PER_UPLOAD * MAX_DOCUMENT_BYTES + 1024 * 1024,
+    "procurement.create_delivery": MAX_REQUEST_BYTES,
+    "procurement.edit_delivery": MAX_REQUEST_BYTES,
+    "procurement.update_delivery": MAX_REQUEST_BYTES,
+}
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
 login_manager.session_protection = "strong"
@@ -64,6 +74,7 @@ REQUIRED_TABLES = (
     "procurement_notification_settings", "registration_positions",
     "procurement_event_notification_schedules", "procurement_event_documents",
     "procurement_offices", "procurement_proposal_tracking",
+    "delivery_items", "delivery_records", "delivery_transactions",
 )
 
 MANILA_TZ = ZoneInfo("Asia/Manila")
@@ -151,10 +162,13 @@ def verify_database(app: Flask) -> None:
         "users": {"phone_number", "account_role", "username"},
         "user_authentication": {"phone_verified_at"},
         "admin_activity_logs": {"category", "ip_address"},
-        "procurement_proposals": {"event_id", "office_id", "tracked_at", "event_document_id", "po_code", "is_deleted", "deleted_with_event"},
-        "program_events": {"event_code", "is_deleted"},
+        "procurement_proposals": {"event_id", "office_id", "tracked_at", "event_document_id", "po_code", "is_deleted", "deleted_with_event", "purged_at"},
+        "program_events": {"event_code", "is_deleted", "purged_at"},
         "notifications": {"is_deleted"},
         "user_otp_records": {"otp_target"},
+        "delivery_records": {"delivery_code", "po_file_name", "po_stored_name", "po_file_size"},
+        "delivery_items": {"record_id", "delivered_quantity"},
+        "delivery_transactions": {"reverses_id"},
     }
     inspector = inspect(db.engine)
 
@@ -667,6 +681,15 @@ def create_app(config_class=Config) -> Flask:
 
     app.config.setdefault("MAX_CONTENT_LENGTH", 5 * 1024 * 1024)
 
+    @app.before_request
+    def _allow_larger_uploads():
+        """MAX_CONTENT_LENGTH covers the whole request and is too small for these pages. Must be registered before
+        CSRFProtect, which reads the form. Only signed-in users get the larger limit."""
+        limit = LARGE_UPLOADS.get(request.endpoint)
+        if limit and request.method == "POST" and current_user.is_authenticated:
+            request.max_content_length = limit
+            request.max_form_parts = 2000  # a full delivery form: 100 items and 100 deliveries
+
     db.init_app(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
@@ -854,7 +877,7 @@ def create_app(config_class=Config) -> Flask:
             "error.html",
             code=413,
             title="File too large",
-            message="Uploads must not exceed 5 MB."
+            message="The upload is larger than this page allows."
         ), 413
 
     @app.errorhandler(CSRFError)

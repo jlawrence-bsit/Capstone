@@ -39,19 +39,10 @@
   scroll-margin-top: 90px;
 }
 
-.acct-card-body { padding: 20px; }
+.acct-card-body { padding: 20px var(--hdr-bar-pad-x); }
 
 /* Opened section: Back button, title, optional note on the right. */
-.acct-section-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 20px;
-  border-bottom: 1px solid var(--acct-line);
-  background: #fafbfc;
-}
-
-.acct-section-head h3 { margin: 0; color: var(--acct-ink); font-size: 1rem; font-weight: 700; outline: none; }
+.acct-section-head h3 { outline: none; }
 .acct-section-aside { margin-left: auto; color: var(--acct-muted); font-size: .76rem; }
 
 .acct-back {
@@ -76,7 +67,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
-  padding: 12px 20px;
+  padding: 12px var(--hdr-bar-pad-x);
   border-top: 1px solid var(--acct-line);
   background: #fafbfc;
 }
@@ -317,7 +308,6 @@
   .acct-summary { padding: 16px; }
   .acct-menu-item { gap: 12px; min-height: 66px; padding: 12px 16px; }
   .acct-menu-note { display: none; }
-  .acct-section-head { padding: 12px 16px; flex-wrap: wrap; }
   .acct-section-aside { flex-basis: 100%; margin-left: 46px; }
   .acct-card-body { padding: 16px; }
   .acct-card-foot { flex-wrap: wrap; padding: 12px 16px; }

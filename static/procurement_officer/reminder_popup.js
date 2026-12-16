@@ -11,7 +11,7 @@
     var csrf = dialog.getAttribute("data-csrf");
     var titleEl = document.getElementById("reminder-title");
     var messageEl = document.getElementById("reminder-message");
-    var countEl = document.getElementById("reminder-count");
+    var countEl = document.getElementById("reminder-popup-count");
     var fields = {
         event_title: document.getElementById("reminder-event"),
         event_code: document.getElementById("reminder-code"),

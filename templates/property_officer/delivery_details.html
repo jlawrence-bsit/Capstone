@@ -5,13 +5,13 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
 {% endblock %}
-{% block title %}{{ item.item_name }} · Delivery{% endblock %}
+{% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">{% endblock %}
+{% block title %}{{ record.delivery_code }} · Delivery{% endblock %}
 {% block page_heading %}Delivery Status{% endblock %}
 
 {% block content %}
-<div class="schedule-page delivery-details-page">
+<div class="schedule-page event-compact delivery-details-page">
     {% include "_delivery_details.html" %}
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/delivery_details.js') }}"></script>{% endblock %}

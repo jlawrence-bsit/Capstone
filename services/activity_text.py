@@ -6,7 +6,7 @@ its exports and the dashboard activity lists use it, so the same entry reads the
 
 Conventions:
   * Details are full sentences that start with a past-tense verb ("Created event ...", "Moved proposal ...").
-  * Records are named with the IDs shown in the rest of the system: "Event ID 2026-0001", "PO ID 2026-0001".
+  * Records are named with the IDs shown in the rest of the system: "Event ID EVT-2026-0001", "PROP ID 2026-0001".
   * Dates read "Dec 14, 2026"; timestamps are shown in Philippine time (Asia/Manila).
   * When a stored remark does not match a known pattern, it is shown tidied rather than hidden, so no audit
     information is ever lost from view.
@@ -97,7 +97,7 @@ def _event(code, title=None):
 
 
 def _po(code):
-    return f"proposal PO ID {code}"
+    return f"proposal PROP ID {code}"
 
 
 def _offset_words(offset):
@@ -190,6 +190,18 @@ def _event_updated(r, _t):
     return f"Updated {_event(code)}: {_join(changes)}."
 
 
+def _po_ids_updated(r, _t):  # entries from when PO IDs were typed in
+    m = re.match(r"Event (\S+): (?:added ([^;]+))?(?:; )?(?:removed (.+))?$", r)
+    if not m or not (m[2] or m[3]):
+        return None
+    parts = []
+    if m[2]:
+        parts.append(f"added PROP ID {m[2]}")
+    if m[3]:
+        parts.append(f"removed PROP ID {m[3]}")
+    return f"Updated {_event(m[1])}: {_join(parts)}."
+
+
 def _documents_added(r, _t):
     m = re.match(r"Event (\S+): (.+)", r)
     if not m:
@@ -207,18 +219,21 @@ def _document_removed(r, _t):
 
 
 def _event_submitted(r, _t):
+    m = re.match(r"Event (\S+): (.*); (\d+) PO ID", r)  # entries from when PO IDs were typed in
+    if m:
+        return f"Submitted the proposal for {_event(m[1], m[2])} with {_count(m[3], 'PROP ID')}."
     m = re.match(r"Event (\S+): (.*); (\d+) document", r)
     return m and f"Submitted the proposal for {_event(m[1], m[2])} with {_count(m[3], 'document')}."
 
 
 def _proposal_created(r, _t):
-    m = re.match(r"PO (\S+) created from Event (\S+): (.*) \(document \d+\); office (.+)", r)
+    m = re.match(r"(?:PROP ID|PO) (\S+) created from Event (\S+): (.*?)(?: \(document \d+\))?; office (.+)", r)
     return m and (f"Created {_po(m[1])} from the submitted {_event(m[2], m[3])} and assigned it to "
                   f"{m[4]}.")
 
 
 def _proposal_office(r, _t):
-    m = re.match(r"PO (\S+) office: (.+) -> (.+)", r)
+    m = re.match(r"(?:PROP ID|PO) (\S+) office: (.+) -> (.+)", r)
     return m and f"Moved {_po(m[1])} from {m[2]} to {m[3]}."
 
 
@@ -242,7 +257,7 @@ def _event_archive(verb, place):
 
 def _proposal_archive(verb, place):
     def render(r, _t):
-        m = re.match(r"PO (\S+)(?: \(with Event (\S+)\))?$", r)
+        m = re.match(r"(?:PROP ID|PO) (\S+)(?: \(with Event (\S+)\))?$", r)
         if not m:
             return None
         text = f"{verb} {_po(m[1])}{place}"
@@ -484,6 +499,7 @@ def _bulk_notifications(r, _t):
 RENDERERS = {
     "PROCUREMENT_EVENT_CREATED": _event_created,
     "PROCUREMENT_EVENT_UPDATED": _event_updated,
+    "PROCUREMENT_EVENT_PO_IDS_UPDATED": _po_ids_updated,
     "PROCUREMENT_EVENT_DOCUMENTS_ADDED": _documents_added,
     "PROCUREMENT_EVENT_DOCUMENT_REMOVED": _document_removed,
     "PROCUREMENT_EVENT_SUBMITTED": _event_submitted,
@@ -498,6 +514,12 @@ RENDERERS = {
     "PROCUREMENT_NOTIFICATION_ARCHIVED": _notification_archive("Moved", " to the Archive"),
     "PROCUREMENT_NOTIFICATION_RESTORED": _notification_archive("Restored", " from the Archive"),
     "PROCUREMENT_NOTIFICATION_PURGED": _notification_archive("Permanently deleted", ""),
+    # Written as sentences by services/delivery.py.
+    "PROCUREMENT_DELIVERY_RECORD_CREATED": lambda r, _t: r or None,
+    "PROCUREMENT_DELIVERY_RECORD_UPDATED": lambda r, _t: r or None,
+    "PROCUREMENT_DELIVERY_RECORD_DELETED": lambda r, _t: r or None,
+    "PROCUREMENT_DELIVERY_REVERSED": lambda r, _t: r or None,
+    # From before supplier records.
     "PROCUREMENT_DELIVERY_ITEM_CREATED": _delivery("Added"),
     "PROCUREMENT_DELIVERY_ITEM_UPDATED": _delivery("Updated"),
     "PROCUREMENT_DELIVERY_ITEM_REMOVED": _delivery("Deleted"),

@@ -425,20 +425,6 @@ body.admin-body {
   cursor: pointer;
 }
 
-.pager {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 18px;
-  font-size: .79rem;
-}
-
-.pager a {
-  color: var(--navy);
-  font-weight: 600;
-}
-
 .back {
   display: inline-flex;
   width: fit-content;
@@ -635,11 +621,6 @@ body.admin-body {
   .toolbar select {
     flex: 1;
     min-width: 0;
-  }
-
-  .pager {
-    gap: 11px;
-    font-size: .74rem;
   }
 }
 
@@ -940,11 +921,6 @@ body.admin-body {
   color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #244d7d);
   background: #edf4fc;
   border-color: #aebfd5;
-}
-
-.pager {
-  padding-top: 21px;
-  color: #718096;
 }
 
 .back {
@@ -1287,7 +1263,6 @@ button.btn-primary:hover {
 }
 
 .users-tab:hover,
-.pager a,
 .back {
   color: var(--theme-primary, #000034);
 }

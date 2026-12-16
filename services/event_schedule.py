@@ -12,9 +12,10 @@ processor and the tests.
 import calendar
 from datetime import date, datetime, timedelta
 
+MIN_LEAD_DAYS = 90  # the standard lead time; an event can have more, not less
 MAX_LEAD_DAYS = 365
 MAX_OFFSET_DAYS = 365
-DEFAULT_LEAD_DAYS = 14
+DEFAULT_LEAD_DAYS = MIN_LEAD_DAYS
 MAX_REMINDERS = 20
 MAX_DESCRIPTION_LENGTH = 1000
 SUGGESTED_OFFSETS = (-7, -3, -1, 0, 1, 3)
@@ -114,8 +115,8 @@ def parse_lead_days(value):
         days = int(str(value).strip())
     except (TypeError, ValueError):
         raise ScheduleError("Lead time must be a whole number of days.")
-    if not 0 <= days <= MAX_LEAD_DAYS:
-        raise ScheduleError(f"Lead time must be between 0 and {MAX_LEAD_DAYS} days.")
+    if not MIN_LEAD_DAYS <= days <= MAX_LEAD_DAYS:
+        raise ScheduleError(f"Lead time must be between {MIN_LEAD_DAYS} and {MAX_LEAD_DAYS} days.")
     return days
 
 
@@ -192,8 +193,8 @@ def reminder_date(deadline, offset):
 def reminder_message(title, event_id, deadline, offset):
     """The SMS text. It depends only on the offset (not on the clock), so a retry sends the same words."""
     title = " ".join((title or "").split())
-    if len(title) > 45:
-        title = title[:42].rstrip() + "..."
+    if len(title) > 41:
+        title = title[:38].rstrip() + "..."
     when = f"{deadline.strftime('%b')} {deadline.day}, {deadline.year}"
     head = f'CCSFP Reminder: Obtain and submit the proposal for "{title}" (Event ID {event_id}).'
 

@@ -1,4 +1,4 @@
-"""Proposal Management rules: proposals per uploaded document, offices and the tracking history.
+"""Proposal Management rules: one proposal per uploaded document of a submitted event, offices and the tracking history.
 
 Every office change is one transaction that writes exactly one tracking entry and moves the proposal's
 office and tracking date together, so the list, the details page and the history can never disagree.
@@ -117,6 +117,16 @@ def create_proposals_for_event(event, user):
         proposal.tracked_at = entry.created_at
         created.append(proposal)
     return created
+
+
+def event_proposals(event_id):
+    """The proposals of one event, each with its office; also those deleted since."""
+    return (
+        db.session.query(ProcurementProposal, ProcurementOffice)
+        .join(ProcurementOffice, ProcurementOffice.office_id == ProcurementProposal.office_id)
+        .filter(ProcurementProposal.event_id == event_id)
+        .order_by(ProcurementProposal.po_code).all()
+    )
 
 
 class OfficeUpdateError(Exception):

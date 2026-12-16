@@ -22,7 +22,7 @@
             <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter proposals">
                 <div class="filter-search">
                     {{ m.icon('search', 16) }}
-                    <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by PO ID or name" maxlength="100" aria-label="Search by PO ID, Event ID, proposal name or event title" data-keep-focus>
+                    <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by PROP ID or name" maxlength="100" aria-label="Search by PROP ID, Event ID, proposal name or event title" data-keep-focus>
                     {{ m.filter_clear(url_for('procurement.proposal_management'), has_filters) }}
                 </div>
                 <select data-menu name="office" aria-label="Filter by Office">
@@ -42,50 +42,50 @@
                 <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Apply</button></noscript>
             </form>
 
+            {% if rows %}
             <div class="table-wrap">
-                <table class="event-table schedule-table proposal-list-table">
+                <table class="event-table schedule-table proposal-list-table card-table">
                     <thead>
                         <tr>
-                            <th>PO ID</th>
+                            <th>PROP ID</th>
                             <th>Event ID</th>
                             <th>Proposal Name</th>
-                            <th>Date</th>
-                            <th>Office</th>
-                            <th class="col-actions">Action</th>
+                            <th>Last Update</th>
+                            <th>Current Office</th>
+                            <th class="col-actions">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for r in rows %}
                         <tr>
-                            <td class="id-cell">{{ r.proposal.po_code }}</td>
-                            <td class="id-cell">{{ r.event.event_code }}</td>
-                            <td class="proposal-name" title="{{ r.name or '' }}">{{ r.name or '—' }}</td>
-                            <td class="nowrap">{{ stamp(r.proposal.tracked_at) }}</td>
-                            <td>{{ r.office.office_name }}</td>
+                            <td class="id-cell" data-label="PROP ID">{{ r.proposal.po_code }}</td>
+                            <td class="id-cell" data-label="Event ID">{{ r.event.event_code }}</td>
+                            <td class="proposal-name" data-label="Proposal"><a class="event-link" href="{{ url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id) }}">{{ r.name or r.event.event_title }}</a></td>
+                            <td data-label="Last Update"><div>{{ m.two_line(stamp(r.proposal.tracked_at)) }}</div></td>
+                            <td data-label="Office">{{ r.office.office_name }}</td>
                             <td class="col-actions">
                                 <div class="row-actions">
-                                    {{ m.view_button(url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id), 'proposal PO ' ~ r.proposal.po_code) }}
+                                    {{ m.view_button(url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id), 'PROP ID ' ~ r.proposal.po_code) }}
                                     <form method="post" action="{{ url_for('procurement.archive_proposal', proposal_id=r.proposal.proposal_id) }}"
                                           data-confirm="Delete proposal {{ r.proposal.po_code }} &ldquo;{{ r.name or '' }}&rdquo;? It moves to the Archive and no longer appears here. You can restore it from the Archive."
                                           data-confirm-title="Delete proposal?" data-confirm-label="Delete">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
-                                        <button type="submit" class="schedule-btn schedule-btn-danger btn-icon-delete" title="Delete" aria-label="Delete proposal {{ r.proposal.po_code }}">{{ m.icon('trash', 15) }}</button>
+                                        {{ m.delete_button('Delete proposal ' ~ r.proposal.po_code) }}
                                     </form>
                                 </div>
                             </td>
                         </tr>
-                        {% else %}
-                        <tr><td colspan="6" class="reference-empty">
-                            {% if has_filters %}No proposals match these filters. <a href="{{ url_for('procurement.proposal_management') }}">Clear filters</a>.
-                            {% else %}No proposals yet. Submit an event in <a href="{{ url_for('procurement.program_activity_schedule') }}">Program &amp; Activity Schedule</a> and each of its uploaded documents will appear here as a proposal.{% endif %}
-                        </td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-
-            {{ m.pager(pagination, 'procurement.proposal_management', 'Proposal list pagination') }}
+            {{ m.pager(pagination, 'procurement.proposal_management', 'Pages of proposals') }}
+            {% elif has_filters %}
+            {% call m.empty_state('search', 'No matching proposals') %}Try another search, or <a href="{{ url_for('procurement.proposal_management') }}">clear the filters</a>.{% endcall %}
+            {% else %}
+            {% call m.empty_state('file-text', 'No proposals yet') %}Submit an event in <a href="{{ url_for('procurement.program_activity_schedule') }}">Program &amp; Activity Schedule</a> and each of its uploaded documents will appear here as a proposal.{% endcall %}
+            {% endif %}
         </div>
     </section>
 </div>

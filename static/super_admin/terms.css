@@ -183,17 +183,6 @@
   box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 12px 32px rgba(15, 23, 42, .05);
 }
 
-/* Header: title, short guidance and the version status */
-.terms-panel-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 20px;
-  margin-bottom: 22px;
-  border-bottom: 1px solid #edf1f6;
-}
-
 .terms-status {
   display: inline-flex;
   flex: 0 0 auto;
@@ -595,7 +584,6 @@
 }
 
 @media (max-width: 600px) {
-  .terms-panel-head { flex-direction: column; gap: 12px; }
   .doc-canvas { max-height: 70vh; }
   .doc-canvas #terms-editor.ql-container.ql-snow { font-size: 14px; }
   .doc-canvas #terms-editor .ql-editor { min-height: 400px; line-height: 1.7; }
