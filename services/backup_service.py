@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from importlib import metadata
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from flask import current_app
 from sqlalchemy import Integer, func, select, text
@@ -28,11 +29,21 @@ from database.connection import db
 from database.models import User
 
 FORMAT_VERSION = 1
+MANILA = ZoneInfo("Asia/Manila")
 
 # Tables renamed since older backups were made: name inside the backup -> current name.
 LEGACY_TABLE_NAMES = {"institutional_calendar": "program_events"}
 # Columns removed from the schema; older backups that still contain them are accepted and those values skipped.
-REMOVED_COLUMNS = {"program_events": {"source_document_id"}}
+REMOVED_COLUMNS = {
+    "program_events": {"source_document_id"},
+    "delivery_records": {"po_id"},  # now delivery_code
+    "delivery_items": {
+        "item_type", "supplier", "stage", "status", "expected_date", "remarks", "proposal_id", "receiving_office",
+        "delay_reason", "revised_expected_date", "actual_delivery_date", "received_by", "reference_no",
+        "confirmed_at", "confirmed_by",
+    },
+    "delivery_transactions": {"previous_status", "new_status"},
+}
 
 
 def _backup_tables(manifest):
@@ -66,7 +77,10 @@ def backup_path(filename):
 def _file_roots():
     uploads = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
     static_uploads = (Path(current_app.static_folder) / "uploads").resolve()
-    return {"files/uploads/": uploads, "files/static_uploads/": static_uploads}
+    roots = {"files/uploads/": uploads, "files/static_uploads/": static_uploads}
+    for folder in ("purchase_orders", "delivery_proofs"):
+        roots[f"files/{folder}/"] = (Path(current_app.root_path) / "uploads" / folder).resolve()
+    return roots
 
 
 def _is_postgres():
@@ -298,17 +312,84 @@ def _insert_rows(conn, table, rows):
             conn.execute(table.insert(), chunk)
 
 
+def _read_rows(archive, stored):
+    return [{k: _decode(v) for k, v in json.loads(line).items()}
+            for line in archive.read(f"data/{stored}.jsonl").decode("utf-8").splitlines() if line]
+
+
+def _supplier_records(archive, stored_tables):
+    """Backups made before supplier records: {table name: rows} with every delivery item in a record of its own.
+    The same rules as migrations/manual/16_supplier_deliveries.sql."""
+    def read(name):
+        return _read_rows(archive, stored_tables[name][1]) if name in stored_tables else []
+
+    if "delivery_records" in stored_tables:
+        records = read("delivery_records")
+        for record in records:
+            if "po_id" in record:  # PO-2026-001, before it was called the Delivery ID
+                record["delivery_code"] = "DEL-" + record["po_id"].removeprefix("PO-")
+        return {"delivery_records": records}
+    if "delivery_items" not in stored_tables:
+        return {}
+
+    items = sorted(read("delivery_items"), key=lambda i: (i["created_at"], i["item_id"]))
+    transactions = read("delivery_transactions")
+    po_codes = {p["proposal_id"]: p.get("po_code") for p in read("procurement_proposals")}
+    next_id = max((t["transaction_id"] for t in transactions), default=0) + 1
+    records, numbers = [], {}
+
+    def text_of(row, key):
+        return (row.get(key) or "").strip()
+
+    for number, item in enumerate(items, start=1):
+        year = item["created_at"].astimezone(MANILA).year
+        numbers[year] = numbers.get(year, 0) + 1
+        if "delivered_quantity" not in item:  # before quantities were tracked
+            item["delivered_quantity"] = item["quantity"] if item.get("status") == "DELIVERED" else 0
+        notes = [text_of(item, "remarks")]
+        if text_of(item, "delay_reason"):
+            notes.append("Delay: " + text_of(item, "delay_reason"))
+        if item.get("stage") == "BIDDING":
+            notes.append("Bidding status: " + item["status"].capitalize())
+        po_code = po_codes.get(item.get("proposal_id"))
+        records.append({
+            "record_id": number, "delivery_code": f"DEL-{year}-{numbers[year]:03d}",
+            "po_reference_no": f"PROP ID {po_code}" if po_code else None,
+            "supplier": text_of(item, "supplier") or "Not recorded",
+            "category": "Property" if item.get("item_type") == "PROPERTY" else "Supply",
+            "expected_date": item.get("revised_expected_date") or item.get("expected_date"),
+            "receiving_office": item.get("receiving_office"), "remarks": "\n".join(n for n in notes if n) or None,
+            **{key: item.get(key) for key in ("created_by", "updated_by", "created_at", "updated_at")},
+        })
+        item["record_id"] = number
+
+        recorded = sum(t["quantity"] for t in transactions if t["item_id"] == item["item_id"])
+        if recorded != item["delivered_quantity"]:
+            entry = dict.fromkeys(transactions[0] if transactions else ())
+            entry.update(
+                transaction_id=next_id, item_id=item["item_id"], action="CORRECTED",
+                quantity=item["delivered_quantity"] - recorded, delivered_total=item["delivered_quantity"],
+                delivery_date=item.get("actual_delivery_date"), received_by=item.get("received_by"),
+                reference_no=item.get("reference_no"), remarks="Recorded before delivery transactions were kept.",
+                created_at=item["updated_at"])
+            transactions.append(entry)
+            next_id += 1
+    return {"delivery_records": records, "delivery_items": items, "delivery_transactions": transactions}
+
+
 def _load_tables(conn, archive, manifest):
     inserted, deferred = set(), []
     stored_tables = _backup_tables(manifest)
+    converted = _supplier_records(archive, stored_tables)
     for table in db.metadata.sorted_tables:
         meta, stored = stored_tables.get(table.name, (None, None))
         removed = REMOVED_COLUMNS.get(table.name, set())
-        rows = []
-        if meta:
-            for line in archive.read(f"data/{stored}.jsonl").decode("utf-8").splitlines():
-                if line:
-                    rows.append({k: _decode(v) for k, v in json.loads(line).items() if k not in removed})
+        rows = converted[table.name] if table.name in converted else _read_rows(archive, stored) if meta else []
+        rows = [{k: v for k, v in row.items() if k not in removed} for row in rows]
+        if table.name == "program_events":  # 2026-0001, before Event IDs had a prefix
+            for row in rows:
+                if row.get("event_code") and not row["event_code"].startswith("EVT-"):
+                    row["event_code"] = "EVT-" + row["event_code"]
         rows = _self_reference_order(table, rows)
 
         # Columns pointing at tables that are not loaded yet (circular references) are set afterwards.

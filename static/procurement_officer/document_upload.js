@@ -1,4 +1,4 @@
-/* Proposal document uploader: drag and drop, multiple files, queue with per-file remove, upload progress. */
+/* Event document uploader: drag and drop, multiple files, queue with per-file remove, upload progress. */
 (function () {
   "use strict";
   var form = document.querySelector("[data-uploader]");
@@ -54,7 +54,7 @@
       li.appendChild(badge); li.appendChild(info); li.appendChild(rm);
       list.appendChild(li);
     });
-    submit.textContent = queue.length > 1 ? "Upload " + queue.length + " documents" : "Upload document";
+    submit.textContent = queue.length > 1 ? "Upload " + queue.length + " Documents" : "Upload Document";
   }
 
   function add(files) {
@@ -92,6 +92,13 @@
   window.addEventListener("drop", function (e) { e.preventDefault(); });
 
   form.querySelector("[data-clear]").addEventListener("click", function () { if (!busy) { queue = []; sync(); say(""); } });
+
+  // Saving or submitting the event reloads it: do not silently drop files that are not uploaded yet.
+  document.addEventListener("submit", function (e) {
+    if (e.target === form || !e.target.closest(".schedule-page") || (!queue.length && !busy)) { return; }
+    e.preventDefault(); e.stopImmediatePropagation();
+    say(busy ? "Wait for the upload to finish." : "Upload the selected documents first, or clear them.", true);
+  }, true);
 
   form.addEventListener("submit", function (e) {
     if (busy) { e.preventDefault(); return; }

@@ -1,0 +1,166 @@
+/* Workspace: one look for every Procurement Officer page, and for the delivery pages shared with the Supply and
+   Property Officer. Loaded last (workspace_css block of templates/layouts/app_shell.html), so it settles sizes, spacing
+   and contrast in one place. The markup comes from macros.html: select_filter, empty_state.
+
+   Colour has one meaning each: theme colour = main action, red = late or delete, orange = in progress, green = done. */
+
+:root {
+  --ws-ink: #172033;
+  --ws-text: #3b4a5f;
+  --ws-soft: #5b6b80;   /* the lightest grey used for text: still readable on white */
+  --ws-line: #e5ebf3;
+  --ws-gap: 18px;
+}
+
+/* ---------------------------------------------------------------- sidebar: links in named groups */
+.sidebar-section {
+  margin: 14px 12px 3px;
+  color: rgba(255, 255, 255, .68);
+  font-size: .68rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.sidebar-section:first-child { margin-top: 0; }
+.sidebar-nav .sidebar-link { min-height: 42px; }
+
+/* ---------------------------------------------------------------- page heading */
+.page-head { margin-bottom: 2px; }
+.page-head-text > p { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.page-head-text > p .due-today-tag { margin: 0; }
+.page-head-actions { align-items: center; }
+.page-head-actions form { margin: 0; }
+
+/* ---------------------------------------------------------------- panels: the same gap between all of them */
+.schedule-page { gap: var(--ws-gap); }
+.schedule-page .schedule-panel,
+.schedule-page .schedule-panel + .schedule-panel { margin: 0; }
+.panel-body { padding: 18px 22px; }
+.reference-count { padding: 3px 10px; font-size: 12px; }
+.panel-heading h3 .due-summary { font-size: 12px; }
+
+/* ---------------------------------------------------------------- buttons: one height, one text size */
+.schedule-btn, .view-btn, .menu > summary { box-sizing: border-box; min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 600; line-height: 1.2; }
+.schedule-btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--theme-primary, #000034) 86%, #000); }
+.schedule-btn:disabled { opacity: .5; }
+.schedule-btn:disabled:hover { background: #fff; }
+.schedule-btn-primary:disabled:hover { background: var(--theme-primary, #000034); }
+:is(.event-table, .doc-table) :is(.schedule-btn, .view-btn),
+.notification .row-actions :is(.schedule-btn, .view-btn) { min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; }
+/* Delete and Remove: the same red trash icon everywhere, as tall as the buttons or field beside it. */
+.btn-icon-delete.btn-icon-delete.btn-icon-delete { flex: none; width: 38px; min-width: 38px; padding: 0; border: 1px solid #f1c9d0; background: #fff; color: #a21e34; }
+.btn-icon-delete.btn-icon-delete.btn-icon-delete:hover:not(:disabled) { border-color: #e7a8b3; background: #fdecef; }
+.page-head .page-head-actions > form:has(.btn-icon-delete) { flex: none; }
+.btn-icon-delete:focus-visible { outline: 2px solid #a21e34; outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- tabs of the Notifications page, with counts */
+.ws-tabs { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 6px; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--ws-line); overflow-x: auto; scrollbar-width: none; }
+.ws-tabs a { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border-radius: 8px; color: var(--ws-text); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color .15s ease, color .15s ease; }
+.ws-tabs a:hover { background: #f1f5fa; }
+.ws-tabs b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #e9eef5; color: var(--ws-text); font-size: 11.5px; font-weight: 700; line-height: 1.5; text-align: center; font-variant-numeric: tabular-nums; }
+.ws-tabs a.active { background: color-mix(in srgb, var(--theme-primary, #000034) 12%, #fff); color: color-mix(in srgb, var(--theme-primary, #000034) 62%, #0b1526); }
+.ws-tabs a.active b { background: #fff; }
+
+/* ---------------------------------------------------------------- tables */
+.schedule-panel .event-table th, .schedule-panel .doc-table th { color: var(--ws-soft); font-size: 11.5px; }
+.schedule-panel .event-table td, .schedule-panel .doc-table td { color: var(--ws-text); font-size: 13px; line-height: 1.45; }
+.schedule-panel :is(.event-link, .proposal-name, .action-name, .doc-name) { color: var(--ws-ink); font-weight: 650; }
+.schedule-panel .delivery-id { color: inherit; font-weight: 400; }  /* plain, like Event ID and PROP ID */
+.schedule-panel .event-link:hover { color: var(--theme-primary, #000034); }
+.schedule-panel .muted { color: var(--ws-soft); }
+.cell-time { display: block; color: var(--ws-soft); font-size: 12px; }
+.due-today-tag { font-size: 11.5px; }
+.pill { font-size: 12px; }
+.row-actions { gap: 6px; }
+.own-activity-table .details-cell { max-width: none; }
+.schedule-panel .proposal-name { max-width: none; white-space: normal; overflow-wrap: anywhere; }
+/* Archive: both actions side by side, so rows stay short. */
+.archive-table .archive-actions { flex-direction: row; max-width: none; }
+.archive-table .archive-actions .schedule-btn { width: auto; padding: 0 10px; font-size: 12.5px; }
+
+/* Nothing to show. */
+.empty-line { margin: 16px 0 4px; color: var(--ws-soft); font-size: 13px; text-align: center; }
+.schedule-panel .empty-panel { margin: 14px auto; padding: 34px 28px; border: 0; box-shadow: none; }
+
+/* ---------------------------------------------------------------- details: label on the left, value beside it */
+.overview dt, .notif-facts dt { color: var(--ws-soft); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.office-current span { color: var(--ws-soft); font-size: 12.5px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.notif-page { gap: var(--ws-gap); max-width: none; }
+.notif-page .notif-facts { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.notif-page :is(.notif-action, .btn-sm) { min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 600; }
+.notif-page .notif-action { text-transform: capitalize; }
+@media (min-width: 761px) {
+  .notif-page .notif-facts { gap: 0; }
+  .notif-page .notif-facts > div { display: grid; grid-template-columns: 220px minmax(0, 1fr); align-items: baseline; gap: 20px; padding: 12px 2px; border-bottom: 1px solid #edf0f4; }
+  .notif-page .notif-facts > div:last-child { border-bottom: 0; padding-bottom: 0; }
+  .notif-page .notif-facts > div[hidden] { display: none; }
+  .notif-page .notif-facts dd { margin: 0; }
+}
+
+/* ---------------------------------------------------------------- notifications */
+.schedule-panel .notification { align-items: center; gap: 14px; padding: 14px 12px; }
+.schedule-panel .notification-dot { align-self: start; margin-top: 7px; }
+.schedule-panel .notification-body { font-size: 13.5px; }
+.schedule-panel .notification-body p { margin: 3px 0 4px; }
+.schedule-panel .notification-body time { color: var(--ws-soft); font-size: 12px; }
+.schedule-panel .notification .row-actions { flex-wrap: nowrap; }
+.schedule-panel .notification .mark-btn { min-width: 108px; }
+
+/* ---------------------------------------------------------------- long forms: Save stays in view */
+html { scroll-padding-bottom: 84px; }  /* a field being typed in is never behind the bar */
+.schedule-panel.event-edit, .schedule-panel:has(> .event-edit) { overflow: visible; }  /* a clipped panel cannot hold a sticky bar */
+.event-edit > .form-actions { position: sticky; bottom: 0; z-index: 5; padding: 12px 22px; border-radius: 0 0 14px 14px; box-shadow: 0 -6px 16px -12px rgba(15, 35, 65, .35); }
+.form-actions .schedule-btn { min-width: 104px; }
+
+/* ---------------------------------------------------------------- tablets and phones */
+@media (max-width: 900px) {
+  .schedule-panel .notification { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .schedule-panel .notification .row-actions { grid-column: 2; justify-content: flex-start; }
+}
+
+@media (max-width: 640px) {
+  :root { --ws-gap: 14px; }
+  .panel-body { padding: 14px; }
+
+  /* Two controls in a row; the search box takes the whole width. */
+  .filter-toolbar > * { flex: 1 1 calc(50% - 4px) !important; max-width: none !important; }
+  .filter-toolbar > .filter-search { flex-basis: 100% !important; }
+  .filter-toolbar > noscript { display: none; }
+  .filter-toolbar .smenu-trigger, .filter-toolbar .range-trigger { width: 100%; }
+
+  .page-head-text { flex: 1 1 0; }
+  .page-head-actions > *, .page-head-actions form .schedule-btn { flex: 1 1 auto; }
+  .page-head-actions form .schedule-btn { width: 100%; }
+
+  /* Lists become cards: every value with its name, and the buttons always in view. */
+  .table-wrap:has(> .card-table) { overflow: visible; border: 0; background: none; box-shadow: none; }
+  .table-wrap > .card-table { display: block; min-width: 0 !important; }
+  .card-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .card-table :is(tbody, tr) { display: block; }
+  .card-table tbody { display: grid; gap: 10px; }
+  .card-table tbody tr { padding: 6px 14px 10px; border: 1px solid var(--ws-line); border-radius: 11px; background: #fff; }
+  .schedule-panel .card-table tbody tr td { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: baseline; gap: 10px; width: auto; min-width: 0; max-width: none; padding: 8px 0; border: 0; border-bottom: 1px solid #f0f3f7; text-align: left !important; white-space: normal; }
+  .card-table tbody tr td::before { content: attr(data-label); color: var(--ws-soft); font-size: 12px; font-weight: 600; }
+  .schedule-panel .card-table tbody tr td.col-actions { display: block; padding: 11px 0 3px; border-bottom: 0; }
+  .card-table td.col-actions::before { content: none; }
+  .card-table .row-actions, .archive-table.card-table .archive-actions { display: flex; flex-wrap: nowrap; justify-content: flex-start; width: 100%; max-width: none; margin: 0; }
+  .card-table .row-actions > :is(a, button, form) { flex: 1 1 0; }
+  .card-table .row-actions > :is(.btn-icon-delete, form:has(.btn-icon-delete)) { flex: 0 0 46px; }
+  .card-table .row-actions :is(.view-btn, .schedule-btn) { width: 100% !important; min-height: 40px !important; }
+  /* Values start at the same left edge and keep their own width (tables.css centres them on wide screens). */
+  .card-table tbody td:not(.col-actions) > * { justify-self: start; margin-inline: 0; }
+  .card-table .due-today-tag { margin: 4px 0 0; }
+  .card-table :is(strong, .file-chip-list) { margin-inline: 0 !important; }
+  .card-table .file-chip-list { align-items: flex-start; }
+  .card-table tr.is-due-today { border-left: 3px solid #dc2626; }
+  .card-table tr.is-due-today > td:first-child { box-shadow: none; }
+  /* Archive: the box that selects every record stays available above the cards. */
+  .archive-table.card-table thead { position: static; display: block; width: auto; height: auto; margin-bottom: 10px; clip-path: none; }
+  .archive-table.card-table thead :is(tr, .pick-cell) { display: flex; width: 100%; align-items: center; gap: 9px; padding: 0; background: none; border: 0; }
+  .archive-table.card-table thead th:not(.pick-cell) { display: none; }
+  .archive-table.card-table thead .pick-cell input { flex: none; }
+  .archive-table.card-table thead .pick-cell::after { content: "Select all on this page"; color: var(--ws-text); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; }
+
+  .schedule-panel .notification { padding: 14px 4px 14px 8px; gap: 10px; }
+  .form-actions .schedule-btn { flex: 1 1 0; }
+}

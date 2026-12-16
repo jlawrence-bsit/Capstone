@@ -19,11 +19,11 @@
 <section class="panel">
     <div class="page-header">
         <div>
-            <h2>Suspicious sources</h2>
+            <h2>Suspicious Sources</h2>
         </div>
     </div>
     <div class="table-wrap">
-        <table>
+        <table class="failed-signins-table">
             <thead><tr><th>IP address</th><th>Failed attempts</th><th>Latest attempt</th></tr></thead>
             <tbody>
                 {% for ip, attempts, latest in suspicious %}
@@ -43,7 +43,7 @@
 
     <div class="page-header">
         <div>
-            <h2>Security events</h2>
+            <h2>Security Events</h2>
         </div>
 
         <div class="page-actions">
@@ -81,7 +81,7 @@
 
 
     <div class="table-wrap">
-        <table>
+        <table class="security-log-table">
             <thead><tr><th>Time</th><th>Event</th><th>Account</th><th>IP address</th><th>Details</th></tr></thead>
             <tbody>
                 {% for entry, actor, target in pagination.items %}

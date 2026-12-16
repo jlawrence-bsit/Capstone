@@ -3,23 +3,24 @@
 
 {% set nav = 'activity' %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/activity.css') }}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='admin/activity.css') }}">{% endblock %}
 {% block page_heading %}Activity Logs{% endblock %}
 {% block title %}Activity Logs{% endblock %}
 
 {% block content %}
 
-<section class="panel">
+<div class="schedule-page">
+<section class="schedule-panel">
 
-    <div class="page-header">
-        <div>
-            <h2>Activity History</h2>
-        </div>
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Activity History</h3></div>
 
-        <div class="page-actions">
+        <div class="panel-actions">
 
             <details class="menu">
-                <summary>{{ m.icon('download', 16) }} Export report</summary>
+                <summary>{{ m.icon('download', 16) }} Export Report</summary>
                 <div class="menu-list">
                     <a href="{{ url_for('procurement.activity_export', format='csv', **filters_query) }}">CSV (.csv)</a>
                     <a href="{{ url_for('procurement.activity_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
@@ -28,6 +29,7 @@
         </div>
     </div>
 
+    <div class="panel-body">
     <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter activity">
         <div class="filter-search">
             {{ m.icon('search', 16) }}
@@ -47,8 +49,9 @@
     </form>
 
 
+    {% if pagination.items %}
     <div class="table-wrap">
-        <table>
+        <table class="event-table schedule-table own-activity-table card-table">
             <thead>
                 <tr>
                     <th>Time</th>
@@ -59,30 +62,27 @@
             <tbody>
                 {% for entry, actor, target in pagination.items %}
                     <tr>
-                        <td class="nowrap">{{ entry.created_at|log_date }}<br><span class="muted">{{ entry.created_at|log_time }}</span></td>
-                        <td>
+                        <td data-label="Time"><div><span class="nowrap">{{ entry.created_at|log_date }}</span><span class="cell-time">{{ entry.created_at|log_time }}</span></div></td>
+                        <td data-label="Action"><div>
                             <strong class="action-name">{{ action_label(entry.action) }}</strong>
-                            {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}
+                            {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}</div>
                         </td>
-                        <td class="details-cell">{{ activity_details(entry, target) }}</td>
-                    </tr>
-                {% else %}
-                    <tr>
-                        <td colspan="3" class="empty">
-                            {% if has_filters %}
-                                No activity matches these filters. <a href="{{ url_for('procurement.activity') }}">Clear filters</a> to see everything.
-                            {% else %}
-                                No activity has been recorded yet.
-                            {% endif %}
-                        </td>
+                        <td class="details-cell" data-label="Details">{{ activity_details(entry, target) }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
 
-    {{ m.pager(pagination, 'procurement.activity', 'Activity log pagination') }}
+    {{ m.pager(pagination, 'procurement.activity', 'Pages of entries') }}
+    {% elif has_filters %}
+    {% call m.empty_state('search', 'No matching activity') %}Try another search, or <a href="{{ url_for('procurement.activity') }}">clear the filters</a>.{% endcall %}
+    {% else %}
+    {% call m.empty_state('clipboard-list', 'No activity yet') %}What you do in the system is listed here.{% endcall %}
+    {% endif %}
+    </div>
 
 </section>
+</div>
 
 {% endblock %}

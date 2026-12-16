@@ -298,8 +298,8 @@ CREATE TABLE IF NOT EXISTS shared_documents (
 -- Table 11: program_events
 CREATE TABLE IF NOT EXISTS program_events (
     event_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    -- The Event ID people see: year created and a running number, e.g. 2026-0001 (set by trigger).
-    event_code VARCHAR(9) NOT NULL,
+    -- The Event ID people see: year created and a running number, e.g. EVT-2026-0001 (set by trigger).
+    event_code VARCHAR(20) NOT NULL,
     event_title VARCHAR(200) NOT NULL,
     event_description TEXT,
     event_type VARCHAR(50),
@@ -320,9 +320,12 @@ CREATE TABLE IF NOT EXISTS program_events (
     deleted_at TIMESTAMPTZ,
     deleted_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     deleted_by_name VARCHAR(255),
+    -- Permanently deleted, but other records still refer to this row: hidden everywhere, kept only as their reference.
+    purged_at TIMESTAMPTZ,
+    CONSTRAINT ck_program_event_purged CHECK (purged_at IS NULL OR is_deleted),
     CONSTRAINT ck_program_event_deleted CHECK (is_deleted = (deleted_at IS NOT NULL)),
     CONSTRAINT uq_program_event_code UNIQUE (event_code),
-    CONSTRAINT ck_program_event_code CHECK (event_code ~ '^[0-9]{4}-[0-9]{4}$'),
+    CONSTRAINT ck_program_event_code CHECK (event_code ~ '^EVT-[0-9]{4}-[0-9]{4}$'),
     CONSTRAINT ck_program_event_dates CHECK (end_date >= start_date),
     CONSTRAINT ck_program_event_lead_days
         CHECK (proposal_lead_days IS NULL OR proposal_lead_days BETWEEN 0 AND 365),
@@ -431,10 +434,10 @@ ON CONFLICT DO NOTHING;
 -- Table 15: procurement_proposals
 -- A proposal is created either by a department proposal (activity_department_id) or automatically when a
 -- Program and Activity Schedule event is submitted (event_id; one proposal per uploaded document, event_document_id).
--- Its PO ID is proposal_id. office_id is the current office; tracked_at is the time of the latest tracking entry.
+-- Its PROP ID is proposal_id. office_id is the current office; tracked_at is the time of the latest tracking entry.
 CREATE TABLE IF NOT EXISTS procurement_proposals (
     proposal_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    -- The PO ID people see: year created and a running number, e.g. 2026-0001 (set by trigger).
+    -- The PROP ID people see: year created and a running number, e.g. 2026-0001 (set by trigger).
     po_code VARCHAR(9) NOT NULL,
     activity_department_id BIGINT
         REFERENCES procurement_activity_departments(activity_department_id)
@@ -457,6 +460,9 @@ CREATE TABLE IF NOT EXISTS procurement_proposals (
     deleted_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     deleted_by_name VARCHAR(255),
     deleted_with_event BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Permanently deleted, but other records still refer to this row: hidden everywhere, kept only as their reference.
+    purged_at TIMESTAMPTZ,
+    CONSTRAINT ck_proposal_purged CHECK (purged_at IS NULL OR is_deleted),
     CONSTRAINT uq_proposal_activity_department
         UNIQUE (activity_department_id),
     CONSTRAINT ck_proposal_deleted CHECK (is_deleted = (deleted_at IS NOT NULL)),
@@ -861,7 +867,7 @@ CREATE TRIGGER trg_procurement_activities_updated_at
 BEFORE UPDATE ON procurement_activities
 FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- Readable IDs (YEAR-NNNN) for events and proposals.
+-- Readable IDs: PROP ID (2026-0001) and Event ID (EVT-2026-0001).
 CREATE OR REPLACE FUNCTION procurement_next_code(target_table TEXT, target_column TEXT, created TIMESTAMPTZ) RETURNS TEXT AS $fn$
 DECLARE
     yr TEXT := to_char(created AT TIME ZONE 'Asia/Manila', 'YYYY');
@@ -878,10 +884,25 @@ BEGIN
     RETURN yr || '-' || LPAD(nxt::TEXT, 4, '0');
 END;
 $fn$ LANGUAGE plpgsql;
+CREATE OR REPLACE FUNCTION event_next_code(created TIMESTAMPTZ) RETURNS TEXT AS $fn$
+DECLARE
+    prefix TEXT := 'EVT-' || to_char(created AT TIME ZONE 'Asia/Manila', 'YYYY') || '-';
+    nxt INTEGER;
+BEGIN
+    -- One writer at a time per year, so numbers follow each other with no repeats.
+    PERFORM pg_advisory_xact_lock(hashtext('program_events:' || prefix));
+    SELECT COALESCE(MAX(RIGHT(event_code, 4)::INTEGER), 0) + 1 INTO nxt
+        FROM program_events WHERE event_code LIKE prefix || '%';
+    IF nxt > 9999 THEN
+        RAISE EXCEPTION 'All 9999 Event IDs of % are used.', prefix;
+    END IF;
+    RETURN prefix || LPAD(nxt::TEXT, 4, '0');
+END;
+$fn$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION program_events_set_code() RETURNS trigger AS $fn$
 BEGIN
     IF NEW.event_code IS NULL THEN
-        NEW.event_code := procurement_next_code('program_events', 'event_code', NEW.created_at);
+        NEW.event_code := event_next_code(NEW.created_at);
     END IF;
     RETURN NEW;
 END;
@@ -1101,33 +1122,97 @@ VALUES
     ('Procurement Officer', '#a0d81d', 3)
 ON CONFLICT DO NOTHING;
 
--- Delivery Monitoring (see migrations/manual/13_delivery_monitoring.sql)
+-- Delivery Monitoring (see migrations/manual/16_supplier_deliveries.sql)
 
-CREATE TABLE IF NOT EXISTS delivery_items (
-    item_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    item_name VARCHAR(200) NOT NULL,
-    item_type VARCHAR(20) NOT NULL,
-    quantity INTEGER NOT NULL DEFAULT 1,
-    unit VARCHAR(30),
-    supplier VARCHAR(200),
-    stage VARCHAR(20) NOT NULL DEFAULT 'BIDDING',
-    status VARCHAR(30) NOT NULL DEFAULT 'OPEN',
+CREATE TABLE IF NOT EXISTS delivery_records (
+    record_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    delivery_code VARCHAR(20) NOT NULL,                   -- e.g. DEL-2026-001 (set by trigger)
+    po_reference_no VARCHAR(100),                 -- kept from older records
+    po_file_name VARCHAR(255),                    -- uploaded purchase order document
+    po_stored_name VARCHAR(255),
+    po_file_size BIGINT,
+    supplier VARCHAR(200) NOT NULL,
+    category VARCHAR(150) NOT NULL,
     expected_date DATE,
+    receiving_office VARCHAR(150),
     remarks TEXT,
     created_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     updated_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT ck_delivery_item_name CHECK (BTRIM(item_name) <> ''),
-    CONSTRAINT ck_delivery_item_type CHECK (item_type IN ('PROPERTY', 'SUPPLY')),
-    CONSTRAINT ck_delivery_item_quantity CHECK (quantity > 0),
-    CONSTRAINT ck_delivery_item_stage_status CHECK (
-        (stage = 'BIDDING' AND status IN ('OPEN', 'EVALUATION', 'AWARDED', 'FAILED'))
-        OR (stage = 'ON_DELIVERY' AND status IN ('IN_TRANSIT', 'DELAYED', 'PARTIAL', 'DELIVERED'))
-    )
+    CONSTRAINT uq_delivery_record_code UNIQUE (delivery_code),
+    CONSTRAINT ck_delivery_record_code CHECK (delivery_code ~ '^DEL-[0-9]{4}-[0-9]{3,}$'),
+    CONSTRAINT ck_delivery_record_supplier CHECK (BTRIM(supplier) <> ''),
+    CONSTRAINT ck_delivery_record_category CHECK (BTRIM(category) <> '')
 );
 
-CREATE INDEX IF NOT EXISTS idx_delivery_items_stage ON delivery_items (stage, updated_at DESC);
+-- Next Delivery ID of the year (Manila time): DEL-2026-001, DEL-2026-002, ...
+CREATE OR REPLACE FUNCTION delivery_next_code(created TIMESTAMPTZ) RETURNS TEXT AS $fn$
+DECLARE
+    prefix TEXT := 'DEL-' || to_char(created AT TIME ZONE 'Asia/Manila', 'YYYY') || '-';
+    nxt INTEGER;
+BEGIN
+    -- One writer at a time per year, so numbers follow each other with no repeats.
+    PERFORM pg_advisory_xact_lock(hashtext('delivery_records:' || prefix));
+    SELECT COALESCE(MAX(SUBSTRING(delivery_code FROM 10)::INTEGER), 0) + 1 INTO nxt
+        FROM delivery_records WHERE delivery_code LIKE prefix || '%';
+    RETURN prefix || LPAD(nxt::TEXT, GREATEST(3, LENGTH(nxt::TEXT)), '0');
+END;
+$fn$ LANGUAGE plpgsql;
 
+CREATE OR REPLACE FUNCTION delivery_record_set_code() RETURNS trigger AS $fn$
+BEGIN
+    IF NEW.delivery_code IS NULL THEN
+        NEW.delivery_code := delivery_next_code(NEW.created_at);
+    END IF;
+    RETURN NEW;
+END;
+$fn$ LANGUAGE plpgsql;
 
+DROP TRIGGER IF EXISTS trg_delivery_record_set_code ON delivery_records;
+CREATE TRIGGER trg_delivery_record_set_code BEFORE INSERT ON delivery_records
+    FOR EACH ROW EXECUTE FUNCTION delivery_record_set_code();
 
+CREATE TABLE IF NOT EXISTS delivery_items (
+    item_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    record_id BIGINT NOT NULL REFERENCES delivery_records(record_id) ON DELETE CASCADE,
+    item_name VARCHAR(200) NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1,            -- ordered
+    unit VARCHAR(30),
+    delivered_quantity INTEGER NOT NULL DEFAULT 0,  -- running total of its delivery_transactions
+    created_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    updated_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_delivery_item_name CHECK (BTRIM(item_name) <> ''),
+    CONSTRAINT ck_delivery_item_quantity CHECK (quantity > 0),
+    CONSTRAINT ck_delivery_item_delivered CHECK (delivered_quantity >= 0 AND delivered_quantity <= quantity)
+);
+
+CREATE TABLE IF NOT EXISTS delivery_transactions (
+    transaction_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    item_id BIGINT NOT NULL REFERENCES delivery_items(item_id) ON DELETE CASCADE,
+    action VARCHAR(20) NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 0,          -- delivered in this transaction (a reversal is negative)
+    delivered_total INTEGER NOT NULL DEFAULT 0,   -- delivered quantity after this transaction
+    delivery_date DATE,
+    received_by VARCHAR(150),
+    receiving_office VARCHAR(150),
+    reference_no VARCHAR(100),
+    remarks TEXT,
+    proof_file_name VARCHAR(255),
+    proof_stored_name VARCHAR(255),
+    proof_file_size BIGINT,
+    reverses_id BIGINT REFERENCES delivery_transactions(transaction_id) ON DELETE CASCADE,
+    created_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    created_by_name VARCHAR(200),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT ck_delivery_tx_action CHECK (action IN ('CREATED', 'UPDATED', 'RECEIVED', 'CONFIRMED', 'CORRECTED', 'REVERSED')),
+    CONSTRAINT ck_delivery_tx_total CHECK (delivered_total >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS idx_delivery_tx_item ON delivery_transactions (item_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_delivery_tx_reverses ON delivery_transactions (reverses_id);
+CREATE INDEX IF NOT EXISTS idx_delivery_items_record ON delivery_items (record_id);
+CREATE INDEX IF NOT EXISTS idx_delivery_records_updated ON delivery_records (updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_delivery_records_expected ON delivery_records (expected_date);

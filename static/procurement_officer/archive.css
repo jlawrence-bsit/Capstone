@@ -20,14 +20,7 @@
 .file-chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; }
 .archive-record .file-chip-list { margin: 4px 0; }
 .archive-record strong + .file-chip-list { margin-top: 8px; }
-/* Column shares: the table fills the panel and every column keeps a steady width, with the Record column a
-   little wider for file names and Actions on the right. Dates stay on two lines (date, then time). */
-.archive-table { table-layout: fixed; width: 100%; }
-.archive-table .col-record { width: 27%; }
-.archive-table .col-type { width: 13%; }
-.archive-table .col-date { width: 14%; }
-.archive-table .col-by { width: 16%; }
-.archive-table .col-act { width: 16%; }
+/* The column widths are in css/tables.css. */
 .archive-table th, .archive-table td { padding-left: 10px; padding-right: 10px; }
 .archive-date { color: #475569; font-size: 12.5px; line-height: 1.4; }
 .archive-date-time { display: block; }
@@ -38,6 +31,21 @@
 .archive-table .archive-actions { flex-direction: column; align-items: stretch; gap: 6px; }
 .archive-table .archive-actions .schedule-btn { width: 100%; }
 .archive-table td { vertical-align: middle; }
+
+/* Select boxes and the actions for several records */
+.bulk-bar { display: flex; align-items: center; gap: 12px; min-height: 50px; margin-bottom: 12px; padding: 7px 8px 7px 14px; box-sizing: border-box; border: 1px solid #e3e8f0; border-radius: 10px; background: #f8fafc; transition: background-color .15s, border-color .15s; }
+.bulk-bar.is-active { border-color: color-mix(in srgb, var(--theme-primary, #000034) 35%, #fff); background: color-mix(in srgb, var(--theme-primary, #000034) 7%, #fff); }
+.bulk-bar [hidden] { display: none; }
+.bulk-count { margin: 0; color: #526077; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bulk-bar.is-active .bulk-count { color: #172033; }
+.bulk-clear { padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--theme-primary, #000034); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.bulk-clear:hover { text-decoration: underline; }
+.bulk-clear:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.bulk-group { display: flex; gap: 8px; margin-left: auto; }
+.bulk-bar .schedule-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; white-space: nowrap; }
+.archive-table .pick-cell { padding-inline: 0; }
+.pick-cell input { width: 17px; height: 17px; margin: 0; accent-color: var(--theme-primary, #000034); cursor: pointer; vertical-align: middle; }
+.archive-table tr.is-selected > td { background: color-mix(in srgb, var(--theme-primary, #000034) 6%, #fff); }
 
 .type-badge { display: inline-block; padding: 3px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
 .type-events { background: #e7f0fd; color: #1d4ed8; }

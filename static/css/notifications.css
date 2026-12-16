@@ -116,24 +116,6 @@
   padding: 0;
 }
 
-.notif-panel-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 16px;
-  padding: 16px 22px;
-  border-bottom: 1px solid #edf1f6;
-  background: #fafbfd;
-}
-
-.notif-panel-head h3 {
-  margin: 0;
-  color: #172033;
-  font-size: 1rem;
-  font-weight: 700;
-}
-
 .notif-panel-head time {
   color: #66748a;
   font-size: .8rem;
@@ -230,7 +212,7 @@
 
 @media (max-width: 640px) {
   .notif-facts { grid-template-columns: 1fr; }
-  .notif-panel-head, .notif-panel-body, .notif-panel-foot { padding-left: 16px; padding-right: 16px; }
+  .notif-panel-body, .notif-panel-foot { padding-left: 16px; padding-right: 16px; }
   .notif-action { flex: 1 1 100%; justify-content: center; }
   .notif-foot-actions { margin-left: 0; }
 }

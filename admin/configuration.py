@@ -126,7 +126,7 @@ def _get_office(office_id):
 def _office_usage():
     rows = (
         db.session.query(ProcurementProposal.office_id, func.count(ProcurementProposal.proposal_id))
-        .filter(ProcurementProposal.event_id.isnot(None))
+        .filter(ProcurementProposal.event_id.isnot(None), ProcurementProposal.purged_at.is_(None))
         .group_by(ProcurementProposal.office_id).all()
     )
     return {office_id: total for office_id, total in rows}

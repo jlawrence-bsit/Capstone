@@ -1,0 +1,152 @@
+{% extends "procurement_officer/base.html" %}
+{% import "macros.html" as m %}
+
+{% set editing = record is not none %}
+{% set back = url_for('procurement.delivery_details', record_id=record.record_id) if editing else url_for('procurement.delivery_monitoring') %}
+
+{# One row of the items sheet. Items with recorded deliveries cannot be removed. #}
+{% macro item_row(item) %}
+<tr data-item-row data-delivered="{{ item.delivered }}">
+    <td class="sheet-no"><input type="hidden" name="item_key" value="{{ item.key }}" data-item-key></td>
+    <td><input type="text" name="item_name" value="{{ item.name }}" maxlength="200" autocomplete="off" aria-label="Item Name" data-cell data-item-name></td>
+    <td><input type="number" class="sheet-num" name="item_quantity" value="{{ item.quantity }}" min="{{ [item.delivered, 1]|max }}" max="{{ max_quantity }}" step="1" inputmode="numeric" aria-label="Quantity" data-cell data-item-quantity></td>
+    <td><input type="text" name="item_unit" value="{{ item.unit }}" maxlength="30" list="delivery-units" autocomplete="off" aria-label="Unit of Measurement" data-cell data-item-unit></td>
+    <td class="sheet-num sheet-fixed"><output data-item-delivered></output></td>
+    <td class="sheet-num sheet-fixed"><output data-item-remaining></output></td>
+    <td class="sheet-act"><button type="button" class="sheet-remove" aria-label="Remove this row"
+            {% if item.has_history %}disabled title="This item has recorded deliveries, so it cannot be removed"{% else %}data-remove-item title="Remove row"{% endif %}>{{ m.icon('trash', 15) }}</button></td>
+</tr>
+{% endmacro %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
+{% endblock %}
+{% block title %}{{ 'Edit ' ~ record.delivery_code if editing else 'Add Delivery Record' }}{% endblock %}
+{% block page_heading %}Delivery Monitoring{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact">
+    <header class="page-head">
+        {{ m.back_button(back, 'Delivery Details' if editing else 'Delivery Monitoring') }}
+        <div class="page-head-text">
+            <h2>{{ 'Edit ' ~ record.delivery_code if editing else 'Add Delivery Record' }}</h2>
+        </div>
+    </header>
+
+    <form method="post" enctype="multipart/form-data" class="schedule-panel event-edit delivery-form" data-delivery-form data-max-rows="{{ max_rows }}"
+          action="{{ url_for('procurement.edit_delivery', record_id=record.record_id) if editing else url_for('procurement.create_delivery') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if editing %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+
+        <section class="delivery-section" aria-labelledby="sec-supplier">
+            <div class="panel-header">
+                <div class="panel-heading"><h3 id="sec-supplier">Supplier Information</h3></div>
+            </div>
+            <div class="panel-body">
+            <label class="field">
+                <span class="field-label">Supplier Name <span class="form-required">*</span></span>
+                <input type="text" name="supplier" value="{{ values.supplier }}" maxlength="200" required placeholder="Type the supplier name">
+            </label>
+            </div>
+        </section>
+
+        <section class="delivery-section" aria-labelledby="sec-category">
+            <div class="panel-header">
+                <div class="panel-heading"><h3 id="sec-category">Supply Category</h3></div>
+            </div>
+            <div class="panel-body">
+            <label class="field">
+                <span class="field-label">Category Name <span class="form-required">*</span></span>
+                <input type="text" name="category" value="{{ values.category }}" maxlength="150" required placeholder="e.g. Office Supplies">
+            </label>
+            </div>
+        </section>
+
+        <section class="delivery-section" aria-labelledby="sec-items">
+            <div class="panel-header">
+                <div class="panel-heading"><h3 id="sec-items">Items List <span class="reference-count" data-item-count>{{ values['items']|length }}</span></h3></div>
+            </div>
+            <div class="panel-body">
+            <div class="sheet-wrap">
+                <table class="sheet sheet-edit" aria-labelledby="sec-items">
+                    <thead>
+                        <tr>
+                            <th class="sheet-no">#</th>
+                            <th>Item Name <span class="form-required">*</span></th>
+                            <th>Quantity <span class="form-required">*</span></th>
+                            <th>Unit <span class="form-required">*</span></th>
+                            <th>Delivered</th>
+                            <th>Remaining</th>
+                            <th class="sheet-act"><span class="visually-hidden">Remove</span></th>
+                        </tr>
+                    </thead>
+                    <tbody data-item-rows data-min-rows="{{ 1 if editing else 5 }}">
+                        {% for item in values['items'] %}{{ item_row(item) }}{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" class="reminder-add" data-add-item>{{ m.icon('plus', 15) }} Add Row</button>
+            <template data-item-template>{{ item_row({'key': 'n__uid__', 'name': '', 'quantity': '', 'unit': '', 'delivered': 0, 'has_history': False, 'saved': False}) }}</template>
+            <datalist id="delivery-units">{% for unit in units %}<option value="{{ unit }}"></option>{% endfor %}</datalist>
+            </div>
+        </section>
+
+        <section class="delivery-section" aria-labelledby="sec-po">
+            <div class="panel-header">
+                <div class="panel-heading"><h3 id="sec-po">Purchase Order Information</h3></div>
+            </div>
+            <div class="panel-body">
+            {% set current = record.po_file_name if editing and record.po_stored_name else none %}
+            <div data-po-file data-max-mb="{{ file_max_mb }}" data-extensions="{{ file_extensions|join(',') }}"{% if current %} data-current="{{ current }}"{% endif %}>
+                <input type="hidden" name="po_file_remove" value="0" data-po-remove-field>
+                <div class="dropzone" data-po-zone tabindex="0" role="button" aria-label="Upload the purchase order" aria-describedby="po-hint po-status" {{ 'hidden' if current }}>
+                    <svg class="dropzone-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                    <p class="dropzone-title"><strong>Drag and drop</strong> the purchase order here</p>
+                    <p class="dropzone-sub">or <span class="dropzone-link">browse your device</span></p>
+                    <p class="dropzone-hint" id="po-hint">PDF, PNG or JPG &middot; up to {{ file_max_mb }} MB</p>
+                    <input type="file" name="po_file" class="dropzone-input" tabindex="-1" aria-label="Purchase order file" data-po-input accept=".{{ file_extensions|join(',.') }}">
+                </div>
+                <div class="po-card" data-po-card {{ 'hidden' if not current }}>
+                    <span class="po-card-name">{{ m.icon('file-text', 18) }}<span data-po-name>{{ current or '' }}</span></span>
+                    <a class="schedule-btn" target="_blank" rel="noopener" data-po-open href="{{ url_for('procurement.delivery_po_file', record_id=record.record_id) if current else '#' }}">{{ m.icon('eye', 15) }} View</a>
+                    <button type="button" class="schedule-btn" data-po-replace>Replace</button>
+                    <button type="button" class="schedule-btn schedule-btn-danger btn-icon-delete" data-po-remove title="Remove file" aria-label="Remove the purchase order file">{{ m.icon('trash', 15) }}</button>
+                </div>
+                <p class="upload-status{{ ' is-error' if file_again }}" id="po-status" role="status" aria-live="polite" data-po-status>{{ 'Please attach the purchase order file again.' if file_again }}</p>
+            </div>
+            </div>
+        </section>
+
+        <section class="delivery-section" aria-labelledby="sec-delivery">
+            <div class="panel-header">
+                <div class="panel-heading"><h3 id="sec-delivery">Delivery Details</h3></div>
+            </div>
+            <div class="panel-body">
+            <div class="field">
+                <span class="field-label" id="expected-date-label">Expected Delivery Date</span>
+                {{ m.date_field('expected_date', values.expected_date, label_id='expected-date-label') }}
+            </div>
+            </div>
+        </section>
+
+
+        <section class="delivery-section" aria-labelledby="sec-remarks">
+            <div class="panel-header">
+                <div class="panel-heading"><h3 id="sec-remarks">Remarks</h3></div>
+            </div>
+            <div class="panel-body">
+            <textarea class="delivery-remarks-box" name="remarks" rows="3" maxlength="2000" aria-labelledby="sec-remarks" placeholder="Optional">{{ values.remarks }}</textarea>
+            </div>
+        </section>
+
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ back }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">{{ 'Save Changes' if editing else 'Save Record' }}</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/delivery.js') }}"></script>{% endblock %}

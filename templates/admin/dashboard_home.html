@@ -59,7 +59,7 @@
         <section class="panel">
             <div class="page-header">
                 <div>
-                    <h2>Needs your attention</h2>
+                    <h2>Needs Your Attention</h2>
                 </div>
             </div>
 
@@ -84,14 +84,14 @@
         <section class="panel">
             <div class="page-header">
                 <div>
-                    <h2>Registrations awaiting review</h2>
+                    <h2>Registrations Awaiting Review</h2>
                 </div>
                 <a class="btn-sm btn-view" href="{{ url_for('admin.users', queue='review') }}">View all</a>
             </div>
 
             {% if review_queue %}
                 <div class="table-wrap">
-                    <table>
+                    <table class="review-table">
                         <thead>
                             <tr><th>Applicant</th><th>Position</th><th>Registered</th><th></th></tr>
                         </thead>
@@ -115,7 +115,7 @@
         <section class="panel">
             <div class="page-header">
                 <div>
-                    <h2>Recent activity</h2>
+                    <h2>Recent Activity</h2>
                 </div>
                 <a class="btn-sm btn-view" href="{{ url_for('admin.activity') }}">Open activity logs</a>
             </div>
@@ -150,7 +150,7 @@
         <section class="panel">
             <div class="page-header">
                 <div>
-                    <h2>System status</h2>
+                    <h2>System Status</h2>
                 </div>
             </div>
 
@@ -172,7 +172,7 @@
         <section class="panel">
             <div class="page-header">
                 <div>
-                    <h2>Registrations &middot; last 7 days</h2>
+                    <h2>Registrations &middot; Last 7 Days</h2>
                 </div>
             </div>
 
@@ -190,7 +190,7 @@
         <section class="panel">
             <div class="page-header">
                 <div>
-                    <h2>Active accounts by position</h2>
+                    <h2>Active Accounts by Position</h2>
                 </div>
                 <a class="btn-sm btn-view" href="{{ url_for('admin.positions') }}">Positions</a>
             </div>

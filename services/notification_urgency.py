@@ -29,7 +29,8 @@ Anything else (e.g. "Database restored") asks for no action and is never marked.
 Three statuses are kept apart: read/unread (stored on the notification, changed only by the user), urgency
 (worked out here) and action/resolution (also worked out here: open, resolved, no longer applicable, or no
 action required). Reading a notification never removes its urgency or resolves its action; only the record's
-state or the passing of the urgent period does. Nothing here changes a notification.
+state or the passing of the urgent period does. Nothing here changes a notification. Deleting the record does not
+undo a resolved action: the notification stays "Completed".
 
 evaluate() returns {"level", "label", "until"} or None; "until" (UTC, or None) is when the mark changes on
 time alone, so the page knows when to ask again.
@@ -74,10 +75,12 @@ def _state(action, urgency=None, note=""):
 
 def _event_reminder(item, now):
     event = db.session.get(ProgramEvent, item.reference_id) if item.reference_id else None
-    if event is None or event.is_deleted:
-        return _state(GONE, note="The event was deleted.")
-    if event.submission_status == "SUBMITTED":
+    # A done concern stays done when its event is deleted afterwards. A row that is missing altogether was
+    # permanently deleted before such rows were kept, so there is nothing left to do about it either.
+    if event is None or event.submission_status == "SUBMITTED":
         return _state(RESOLVED)
+    if event.is_deleted:
+        return _state(GONE, note="The event was deleted.")
     deadline = event_schedule.submission_deadline(event.start_date, event.proposal_lead_days)
     if deadline is None:
         return _state(OPEN, note="Submit the proposal.")
@@ -106,21 +109,17 @@ def _same_stay(item, proposal):
 
 def _proposal_not_moving(item, now):
     proposal = db.session.get(ProcurementProposal, item.reference_id) if item.reference_id else None
-    event = db.session.get(ProgramEvent, proposal.event_id) if proposal is not None and proposal.event_id else None
-    if proposal is None or proposal.is_deleted or (event is not None and event.is_deleted):
+    # As above: what was done stays done, whatever is deleted later.
+    if proposal is None or proposal.proposal_status in FINISHED_PROPOSAL_STATUSES or not _same_stay(item, proposal):
+        return _state(RESOLVED)
+    if proposal.is_deleted:
         return _state(GONE, note="The proposal was deleted.")
-    if proposal.proposal_status in FINISHED_PROPOSAL_STATUSES:
-        return _state(RESOLVED)
-    if not _same_stay(item, proposal):
-        return _state(RESOLVED)
     return _state(OPEN, _mark("soon", "Follow up"), "Follow up with the office and update the proposal once it moves.")
 
 
 def _registration(item, now):
     user = db.session.get(User, item.reference_id) if item.reference_id else None
-    if user is None:
-        return _state(GONE, note="The account no longer exists.")
-    if user.account_status != STATUS_PENDING:
+    if user is None or user.account_status != STATUS_PENDING:
         return _state(RESOLVED)
     return _state(OPEN, _mark("soon", "Review pending"), "Approve or reject the registration.")
 

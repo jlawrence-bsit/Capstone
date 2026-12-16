@@ -63,7 +63,7 @@
                 <form method="post" action="{{ read_url }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="read" value="{{ '0' if item.is_read else '1' }}">
-                    <button type="submit" class="btn-sm btn-view">{{ 'Mark as unread' if item.is_read else 'Mark as read' }}</button>
+                    <button type="submit" class="btn-sm btn-view">{{ 'Mark as Unread' if item.is_read else 'Mark as Read' }}</button>
                 </form>
                 {% if delete_url %}
                 <form method="post" action="{{ delete_url }}" data-confirm="{{ delete_text }}" data-confirm-title="Delete notification?" data-confirm-label="Delete">

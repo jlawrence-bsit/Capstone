@@ -8,7 +8,7 @@ writes the Activity Log entry and commits (so the action and its log entry succe
 from pathlib import Path
 
 from flask import current_app
-from sqlalchemy import case, func, literal, or_, union_all
+from sqlalchemy import case, exists, func, literal, or_, union_all
 
 from database.connection import db
 from database.models import (
@@ -51,23 +51,19 @@ def _unmark(row):
 
 
 # ------------------------------------------------------------------ archive
+# Deleting, restoring or permanently deleting a record never changes the records related to it.
 def archive_event(event, user):
-    """Archive an event together with its active proposals (marked so a restore brings them back too)."""
+    """Archive an event. Its submitted proposals stay in Proposal Management."""
     if event.is_deleted:
         raise ArchiveError("This event is already in the Archive.")
     _mark(event, user)
-    moved = ProcurementProposal.query.filter_by(event_id=event.event_id, is_deleted=False).all()
-    for proposal in moved:
-        _mark(proposal, user)
-        proposal.deleted_with_event = True
-    return moved
 
 
 def archive_proposal(proposal, user):
+    """Archive a proposal. Its event, its deliveries and its notifications keep showing it."""
     if proposal.is_deleted:
         raise ArchiveError("This proposal is already in the Archive.")
     _mark(proposal, user)
-    proposal.deleted_with_event = False
 
 
 def archive_notification(item, user):
@@ -78,26 +74,14 @@ def archive_notification(item, user):
 
 # ------------------------------------------------------------------ restore
 def restore_event(event):
-    if not event.is_deleted:
+    if not event.is_deleted or event.purged_at:
         raise ArchiveError("This event is not in the Archive.")
     _unmark(event)
-    back = ProcurementProposal.query.filter_by(
-        event_id=event.event_id, is_deleted=True, deleted_with_event=True
-    ).all()
-    for proposal in back:
-        _unmark(proposal)
-        proposal.deleted_with_event = False
-    return back
 
 
 def restore_proposal(proposal):
-    if not proposal.is_deleted:
+    if not proposal.is_deleted or proposal.purged_at:
         raise ArchiveError("This proposal is not in the Archive.")
-    event = db.session.get(ProgramEvent, proposal.event_id) if proposal.event_id else None
-    if event is not None and event.is_deleted:
-        raise ArchiveError(
-            f"Event {event.event_code} is in the Archive. Restore the event first and its proposals come back with it."
-        )
     _unmark(proposal)
     proposal.deleted_with_event = False
 
@@ -109,26 +93,31 @@ def restore_notification(item):
 
 
 # ------------------------------------------------------------------ permanent delete
+# An event or proposal that other records still refer to cannot simply vanish: the proposal would lose its event,
+# the notification its "Completed". Permanent delete therefore hides the row everywhere
+# (purged_at) and remove_unreferenced() erases it as soon as nothing refers to it, usually at once.
 def purge_event(event):
-    """Remove an archived event, its proposals (with their history) and its uploaded documents.
-
-    Returns (proposal_codes, file_paths). The files are removed by `remove_files` after the commit, so a failed
-    transaction never loses a file.
-    """
-    if not event.is_deleted:
+    """Permanently delete an archived event and the files no proposal uses. Returns (files) to remove after the
+    commit, so a failed transaction never loses a file. Call remove_unreferenced() afterwards."""
+    if not event.is_deleted or event.purged_at:
         raise ArchiveError("Only archived events can be permanently deleted.")
-    proposals = ProcurementProposal.query.filter_by(event_id=event.event_id).all()
-    codes = []
-    for proposal in proposals:
-        if not proposal.is_deleted:  # cannot happen through the app; the trigger would refuse the history anyway
-            raise ArchiveError("An active proposal still belongs to this event.")
-        codes.append(proposal.po_code)
-        _purge_proposal_rows(proposal)
-    db.session.flush()
+    event.purged_at = utcnow()
+    used = db.session.query(ProcurementProposal.event_document_id).filter(
+        ProcurementProposal.event_id == event.event_id, ProcurementProposal.event_document_id.isnot(None))
+    return _delete_documents(ProcurementEventDocument.query.filter(
+        ProcurementEventDocument.event_id == event.event_id,
+        ProcurementEventDocument.event_document_id.notin_(used)).all())
 
-    links = ProcurementEventDocument.query.filter_by(event_id=event.event_id).all()
-    paths = []
-    documents = []
+
+def purge_proposal(proposal):
+    """Permanently delete an archived proposal. Call remove_unreferenced() afterwards."""
+    if not proposal.is_deleted or proposal.purged_at:
+        raise ArchiveError("Only archived proposals can be permanently deleted.")
+    proposal.purged_at = utcnow()
+
+
+def _delete_documents(links):
+    paths, documents = [], []
     for link in links:
         if link.document is not None:
             paths.append(Path(current_app.root_path) / link.document.file_path)
@@ -137,20 +126,41 @@ def purge_event(event):
     db.session.flush()
     for document in documents:
         db.session.delete(document)
-    db.session.delete(event)  # reminder schedules go with it (ON DELETE CASCADE)
-    return codes, paths
-
-
-def _purge_proposal_rows(proposal):
-    ProcurementProposalTracking.query.filter_by(proposal_id=proposal.proposal_id).delete(synchronize_session=False)
     db.session.flush()
-    db.session.delete(proposal)  # versions and AIP allocations go with it (ON DELETE CASCADE)
+    return paths
 
 
-def purge_proposal(proposal):
-    if not proposal.is_deleted:
-        raise ArchiveError("Only archived proposals can be permanently deleted.")
-    _purge_proposal_rows(proposal)
+def remove_unreferenced():
+    """Erase permanently deleted events and proposals that no other record refers to any more.
+
+    Returns the files to remove after the commit. Call it after anything that may drop the last reference.
+    """
+    db.session.flush()
+    E, P = ProgramEvent, ProcurementProposal
+
+    def notified(kind, record_id):
+        return exists().where(Notification.reference_type == kind, Notification.reference_id == record_id,
+                              Notification.channel == "IN_SYSTEM")
+
+    # A proposal is still listed on its event until the event is permanently deleted too.
+    proposals = (
+        P.query.join(E, E.event_id == P.event_id)
+        .filter(P.purged_at.isnot(None), E.purged_at.isnot(None),
+                ~notified(PROPOSAL, P.proposal_id)).all()
+    )
+    for proposal in proposals:
+        ProcurementProposalTracking.query.filter_by(proposal_id=proposal.proposal_id).delete(synchronize_session=False)
+        db.session.delete(proposal)  # versions and AIP allocations go with it (ON DELETE CASCADE)
+    db.session.flush()
+
+    events = E.query.filter(
+        E.purged_at.isnot(None), ~exists().where(P.event_id == E.event_id), ~notified(EVENT, E.event_id)).all()
+    paths = []
+    for event in events:
+        paths += _delete_documents(ProcurementEventDocument.query.filter_by(event_id=event.event_id).all())
+        db.session.delete(event)  # reminder schedules go with it (ON DELETE CASCADE)
+    db.session.flush()
+    return paths
 
 
 def purge_notification(item):
@@ -184,7 +194,7 @@ def unified_query(user, filters):
              + func.to_char(E.start_date, "Mon DD, YYYY") + literal(" – ") + func.to_char(E.end_date, "Mon DD, YYYY")
              ).label("details"),
             E.created_at.label("created_at"), E.deleted_at.label("deleted_at"), E.deleted_by_name.label("deleted_by"),
-        ).filter(E.is_deleted.is_(True))
+        ).filter(E.is_deleted.is_(True), E.purged_at.is_(None))
     )
     proposals = (
         db.session.query(
@@ -198,7 +208,7 @@ def unified_query(user, filters):
         .join(O, O.office_id == P.office_id)
         .outerjoin(ProcurementEventDocument, ProcurementEventDocument.event_document_id == P.event_document_id)
         .outerjoin(D, D.document_id == ProcurementEventDocument.document_id)
-        .filter(P.is_deleted.is_(True), P.event_id.isnot(None))
+        .filter(P.is_deleted.is_(True), P.purged_at.is_(None), P.event_id.isnot(None))
     )
     notifications = (
         db.session.query(
@@ -219,6 +229,8 @@ def unified_query(user, filters):
         like = f"%{filters['q']}%"
         query = query.filter(or_(sub.c.title.ilike(like), sub.c.details.ilike(like), sub.c.code.ilike(like),
                                  sub.c.deleted_by.ilike(like)))
+    if filters.get("deleted_until"):
+        query = query.filter(sub.c.deleted_at <= filters["deleted_until"])
     day = func.date(func.timezone(MANILA, sub.c.deleted_at))
     if filters.get("date_from"):
         query = query.filter(day >= filters["date_from"])

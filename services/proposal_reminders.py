@@ -38,7 +38,7 @@ def stalled_proposals(now=None):
     rows = (
         db.session.query(P, E)
         .join(E, E.event_id == P.event_id)
-        .filter(P.is_deleted.is_(False), E.is_deleted.is_(False), P.proposal_status.notin_(FINISHED_STATUSES))
+        .filter(P.is_deleted.is_(False), P.proposal_status.notin_(FINISHED_STATUSES))
         .all()
     )
 
@@ -67,8 +67,8 @@ def create_stalled_notifications(now=None):
 
         items = notification_service.notify_procurement_officers(
             TRIGGER,
-            f"Proposal not moving: PO {proposal.po_code}",
-            f"PO {proposal.po_code}{name} for {event.event_title} has stayed at {office} for "
+            f"Proposal not moving: PROP ID {proposal.po_code}",
+            f"PROP ID {proposal.po_code}{name} for {event.event_title} has stayed at {office} for "
             f"{waiting} working days, since {since.strftime('%A, %B')} {since.day}, {since.year}. "
             "Follow up with the office, and update the office in Proposal Management once it moves.",
             reference_type=REFERENCE_TYPE,

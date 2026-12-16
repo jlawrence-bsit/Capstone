@@ -11,16 +11,16 @@
 <section class="config-page">
 
   <header class="config-head">
-    <h2>System configuration</h2>
+    <h2>System Configuration</h2>
   </header>
 
   <!-- GENERAL -->
-  <section class="config-block" aria-labelledby="config-general">
-    <div class="config-block-intro">
-      <h3 id="config-general">General</h3>
+  <section class="config-card" aria-labelledby="config-general">
+    <div class="panel-header">
+      <div class="panel-heading"><h3 id="config-general">General</h3></div>
     </div>
 
-    <form method="post" action="{{ url_for('admin.update_general_settings') }}" class="config-card config-form">
+    <form method="post" action="{{ url_for('admin.update_general_settings') }}" class="config-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
       <div class="config-row">
@@ -41,9 +41,9 @@
   </section>
 
   <!-- MODULES -->
-  <section class="config-block" aria-labelledby="config-modules">
-    <div class="config-block-intro">
-      <h3 id="config-modules">Appearance and registration</h3>
+  <section class="config-card" aria-labelledby="config-modules">
+    <div class="panel-header">
+      <div class="panel-heading"><h3 id="config-modules">Appearance and Registration</h3></div>
     </div>
 
     <div class="config-grid">

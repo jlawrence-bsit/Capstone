@@ -9,6 +9,8 @@
     button.addEventListener("click", function () {
         overview.hidden = true;
         panel.hidden = false;
+        var actions = document.querySelector("[data-view-actions]");  // Edit and Submit belong to the overview
+        if (actions) actions.hidden = true;
         var title = panel.querySelector('input[name="event_title"]');
         if (title) title.focus();
     });

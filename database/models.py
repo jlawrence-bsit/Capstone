@@ -563,8 +563,8 @@ class ProgramEvent(db.Model):
     __tablename__ = "program_events"
 
     event_id = db.Column(db.BigInteger, primary_key=True)
-    # Event ID shown to people (e.g. 2026-0001); filled in by a database trigger.
-    event_code = db.Column(db.String(9), nullable=False, server_default=FetchedValue())
+    # Event ID shown to people (e.g. EVT-2026-0001); filled in by a database trigger.
+    event_code = db.Column(db.String(20), nullable=False, server_default=FetchedValue())
     event_title = db.Column(db.String(200), nullable=False)
     event_description = db.Column(db.Text)
     event_type = db.Column(db.String(50))
@@ -608,12 +608,15 @@ class ProgramEvent(db.Model):
     deleted_at = db.Column(db.DateTime(timezone=True))
     deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     deleted_by_name = db.Column(db.String(255))
+    # Permanently deleted, but other records still refer to this row (services/archive.py).
+    purged_at = db.Column(db.DateTime(timezone=True))
 
     __table_args__ = (
         CheckConstraint("is_deleted = (deleted_at IS NOT NULL)", name="ck_program_event_deleted"),
+        CheckConstraint("purged_at IS NULL OR is_deleted", name="ck_program_event_purged"),
         UniqueConstraint("event_code", name="uq_program_event_code"),
         CheckConstraint(
-            "event_code ~ '^[0-9]{4}-[0-9]{4}$'", name="ck_program_event_code"
+            "event_code ~ '^EVT-[0-9]{4}-[0-9]{4}$'", name="ck_program_event_code"
         ),
         CheckConstraint(
             "end_date >= start_date",
@@ -819,7 +822,7 @@ class ProcurementProposal(db.Model):
     __tablename__ = "procurement_proposals"
 
     proposal_id = db.Column(db.BigInteger, primary_key=True)
-    # PO ID shown to people (e.g. 2026-0001); filled in by a database trigger.
+    # PROP ID shown to people (e.g. 2026-0001); filled in by a database trigger.
     po_code = db.Column(db.String(9), nullable=False, server_default=FetchedValue())
     activity_department_id = db.Column(
         db.BigInteger,
@@ -871,9 +874,12 @@ class ProcurementProposal(db.Model):
     deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     deleted_by_name = db.Column(db.String(255))
     deleted_with_event = db.Column(db.Boolean, nullable=False, server_default=text("FALSE"))
+    # Permanently deleted, but other records still refer to this row (services/archive.py).
+    purged_at = db.Column(db.DateTime(timezone=True))
 
     __table_args__ = (
         CheckConstraint("is_deleted = (deleted_at IS NOT NULL)", name="ck_proposal_deleted"),
+        CheckConstraint("purged_at IS NULL OR is_deleted", name="ck_proposal_purged"),
         CheckConstraint("NOT deleted_with_event OR is_deleted", name="ck_proposal_deleted_with_event"),
         UniqueConstraint("po_code", name="uq_proposal_po_code"),
         CheckConstraint("po_code ~ '^[0-9]{4}-[0-9]{4}$'", name="ck_proposal_po_code"),
@@ -1558,39 +1564,79 @@ class RegistrationPosition(db.Model):
     )
 
 
-class DeliveryItem(db.Model):
-    """A property or supply item tracked in Delivery Monitoring. `quantity` is the Ordered Quantity;
-    `delivered_quantity` is what has been received so far (migrations/manual/14_delivery_tracking.sql)."""
+class DeliveryRecord(db.Model):
+    """One purchase order delivery: one supplier, one typed category, many items (Delivery Monitoring).
+    The delivery status is worked out from the items (migrations/manual/16_supplier_deliveries.sql)."""
 
-    __tablename__ = "delivery_items"
+    __tablename__ = "delivery_records"
 
-    item_id = db.Column(db.BigInteger, primary_key=True)
-    item_name = db.Column(db.String(200), nullable=False)
-    item_type = db.Column(db.String(20), nullable=False)
-    quantity = db.Column(db.Integer, nullable=False, server_default=text("1"))
-    unit = db.Column(db.String(30))
-    supplier = db.Column(db.String(200))
-    stage = db.Column(db.String(20), nullable=False, server_default=text("'BIDDING'"))
-    status = db.Column(db.String(30), nullable=False, server_default=text("'OPEN'"))
+    record_id = db.Column(db.BigInteger, primary_key=True)
+    # Delivery ID shown to people (e.g. DEL-2026-001); filled in by a database trigger.
+    delivery_code = db.Column(db.String(20), nullable=False, server_default=FetchedValue())
+    po_reference_no = db.Column(db.String(100))  # kept from older records; no longer entered
+    po_file_name = db.Column(db.String(255))     # uploaded purchase order document
+    po_stored_name = db.Column(db.String(255))
+    po_file_size = db.Column(db.BigInteger)
+    supplier = db.Column(db.String(200), nullable=False)
+    category = db.Column(db.String(150), nullable=False)
     expected_date = db.Column(db.Date)
+    receiving_office = db.Column(db.String(150))  # kept from older records; now entered with each delivery
     remarks = db.Column(db.Text)
-    delivered_quantity = db.Column(db.Integer, nullable=False, server_default=text("0"), default=0)
-    proposal_id = db.Column(db.BigInteger, db.ForeignKey("procurement_proposals.proposal_id", ondelete="SET NULL"))
-    receiving_office = db.Column(db.String(150))
-    delay_reason = db.Column(db.Text)
-    revised_expected_date = db.Column(db.Date)
-    actual_delivery_date = db.Column(db.Date)
-    received_by = db.Column(db.String(150))
-    reference_no = db.Column(db.String(100))
-    confirmed_at = db.Column(db.DateTime(timezone=True))
-    confirmed_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
 
-    proposal = db.relationship("ProcurementProposal", foreign_keys=[proposal_id])
-    confirmer = db.relationship("User", foreign_keys=[confirmed_by])
+    items = db.relationship(
+        "DeliveryItem", back_populates="record", cascade="all, delete-orphan", passive_deletes=True,
+        order_by="DeliveryItem.item_id",
+    )
+
+    @property
+    def status(self):
+        """PENDING: nothing delivered. DELIVERED: every item fully delivered. PARTIAL: anything in between."""
+        if not any(item.delivered_quantity for item in self.items):
+            return "PENDING"
+        return "DELIVERED" if all(item.is_delivered for item in self.items) else "PARTIAL"
+
+    @property
+    def progress_percent(self):
+        return _delivery_percent(sum(i.delivered_quantity or 0 for i in self.items), sum(i.quantity for i in self.items))
+
+    __table_args__ = (
+        UniqueConstraint("delivery_code", name="uq_delivery_record_code"),
+        CheckConstraint("delivery_code ~ '^DEL-[0-9]{4}-[0-9]{3,}$'", name="ck_delivery_record_code"),
+        CheckConstraint("BTRIM(supplier) <> ''", name="ck_delivery_record_supplier"),
+        CheckConstraint("BTRIM(category) <> ''", name="ck_delivery_record_category"),
+        Index("idx_delivery_records_updated", text("updated_at DESC")),
+        Index("idx_delivery_records_expected", "expected_date"),
+    )
+
+
+def _delivery_percent(delivered, ordered):
+    """Rounded down, so 100% always means everything arrived, and 0% that nothing did."""
+    return 0 if not ordered or not delivered else max(1, delivered * 100 // ordered)
+
+
+class DeliveryItem(db.Model):
+    """An item of a delivery record. `quantity` is the Quantity ordered; `delivered_quantity` is the running total
+    of its delivery transactions, which the database never lets pass the ordered quantity."""
+
+    __tablename__ = "delivery_items"
+
+    item_id = db.Column(db.BigInteger, primary_key=True)
+    record_id = db.Column(
+        db.BigInteger, db.ForeignKey("delivery_records.record_id", ondelete="CASCADE"), nullable=False)
+    item_name = db.Column(db.String(200), nullable=False)
+    quantity = db.Column(db.Integer, nullable=False, server_default=text("1"))
+    unit = db.Column(db.String(30))
+    delivered_quantity = db.Column(db.Integer, nullable=False, server_default=text("0"), default=0)
+    created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    record = db.relationship("DeliveryRecord", back_populates="items")
     transactions = db.relationship(
         "DeliveryTransaction", back_populates="item", cascade="all, delete-orphan", passive_deletes=True,
         order_by="DeliveryTransaction.transaction_id.desc()",
@@ -1601,45 +1647,31 @@ class DeliveryItem(db.Model):
         return max(0, (self.quantity or 0) - (self.delivered_quantity or 0))
 
     @property
+    def is_delivered(self):
+        return self.delivered_quantity == self.quantity
+
+    @property
     def progress_percent(self):
-        return 0 if not self.quantity else min(100, round((self.delivered_quantity or 0) * 100 / self.quantity))
-
-    @property
-    def due_date(self):
-        """The date the delivery is now expected: the revised date when a delay set one."""
-        return self.revised_expected_date or self.expected_date
-
-    @property
-    def is_final(self):
-        return self.status == "DELIVERED"
+        return _delivery_percent(self.delivered_quantity, self.quantity)
 
     __table_args__ = (
         CheckConstraint("BTRIM(item_name) <> ''", name="ck_delivery_item_name"),
-        CheckConstraint("item_type IN ('PROPERTY', 'SUPPLY')", name="ck_delivery_item_type"),
         CheckConstraint("quantity > 0", name="ck_delivery_item_quantity"),
-        CheckConstraint(
-            "(stage = 'BIDDING' AND status IN ('OPEN', 'EVALUATION', 'AWARDED', 'FAILED')) "
-            "OR (stage = 'ON_DELIVERY' AND status IN ('IN_TRANSIT', 'DELAYED', 'PARTIAL', 'DELIVERED'))",
-            name="ck_delivery_item_stage_status",
-        ),
         CheckConstraint("delivered_quantity >= 0 AND delivered_quantity <= quantity", name="ck_delivery_item_delivered"),
-        CheckConstraint("status <> 'DELIVERED' OR delivered_quantity = quantity", name="ck_delivery_item_final"),
-        CheckConstraint("status <> 'DELAYED' OR BTRIM(COALESCE(delay_reason, '')) <> ''", name="ck_delivery_item_delay_reason"),
-        Index("idx_delivery_items_stage", "stage", text("updated_at DESC")),
+        Index("idx_delivery_items_record", "record_id"),
     )
 
 
 class DeliveryTransaction(db.Model):
-    """One step in a delivery item's history: created, updated, a delivery received, the final confirmation, or
-    a correction. Kept for accountability; never edited after it is written."""
+    """A delivery of one item (RECEIVED), or the reversal of one entered by mistake (REVERSED). Never edited after it
+    is written. proof_*: the proof of delivery attached to it. Entries from before supplier records may also be
+    CREATED, UPDATED, CONFIRMED or CORRECTED, and may carry who received the delivery and its reference number."""
 
     __tablename__ = "delivery_transactions"
 
     transaction_id = db.Column(db.BigInteger, primary_key=True)
     item_id = db.Column(db.BigInteger, db.ForeignKey("delivery_items.item_id", ondelete="CASCADE"), nullable=False)
     action = db.Column(db.String(20), nullable=False)
-    previous_status = db.Column(db.String(30))
-    new_status = db.Column(db.String(30), nullable=False)
     quantity = db.Column(db.Integer, nullable=False, server_default=text("0"), default=0)
     delivered_total = db.Column(db.Integer, nullable=False, server_default=text("0"), default=0)
     delivery_date = db.Column(db.Date)
@@ -1650,6 +1682,8 @@ class DeliveryTransaction(db.Model):
     proof_file_name = db.Column(db.String(255))
     proof_stored_name = db.Column(db.String(255))
     proof_file_size = db.Column(db.BigInteger)
+    reverses_id = db.Column(
+        db.BigInteger, db.ForeignKey("delivery_transactions.transaction_id", ondelete="CASCADE"))
     created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     created_by_name = db.Column(db.String(200))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -1657,7 +1691,8 @@ class DeliveryTransaction(db.Model):
     item = db.relationship("DeliveryItem", back_populates="transactions")
 
     __table_args__ = (
-        CheckConstraint("action IN ('CREATED', 'UPDATED', 'RECEIVED', 'CONFIRMED', 'CORRECTED')", name="ck_delivery_tx_action"),
+        CheckConstraint("action IN ('CREATED', 'UPDATED', 'RECEIVED', 'CONFIRMED', 'CORRECTED', 'REVERSED')", name="ck_delivery_tx_action"),
         CheckConstraint("delivered_total >= 0", name="ck_delivery_tx_total"),
         Index("idx_delivery_tx_item", "item_id", text("created_at DESC")),
+        Index("uq_delivery_tx_reverses", "reverses_id", unique=True),
     )

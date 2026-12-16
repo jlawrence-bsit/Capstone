@@ -14,23 +14,6 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary, #000034) 10%, transparent);
 }
 
-.pager a {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid #dce5ef;
-  border-radius: 8px;
-  background: #fff;
-}
-
-.pager a:hover {
-  color: var(--navy-dark);
-  text-decoration: none;
-  background: #f3f7fc;
-}
-
 .decision label,
 .dialog-form label {
   color: #42546d;

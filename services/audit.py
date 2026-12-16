@@ -83,6 +83,7 @@ ACTION_LABELS = {
     "PROCUREMENT_EVENT_CREATED": "Event created",
     "PROCUREMENT_EVENT_UPDATED": "Event updated",
     "PROCUREMENT_EVENT_SUBMITTED": "Event proposal submitted",
+    "PROCUREMENT_EVENT_PO_IDS_UPDATED": "Event PROP IDs updated",
     "PROCUREMENT_EVENT_DOCUMENTS_ADDED": "Event documents uploaded",
     "PROCUREMENT_EVENT_DOCUMENT_REMOVED": "Event document deleted",
     "PROCUREMENT_EVENT_ARCHIVED": "Event archived",
@@ -97,6 +98,10 @@ ACTION_LABELS = {
     "PROCUREMENT_PROPOSAL_RESTORED": "Proposal restored",
     "PROCUREMENT_PROPOSAL_PURGED": "Proposal permanently deleted",
     # Procurement: delivery and notifications
+    "PROCUREMENT_DELIVERY_RECORD_CREATED": "Delivery record created",
+    "PROCUREMENT_DELIVERY_RECORD_UPDATED": "Delivery record updated",
+    "PROCUREMENT_DELIVERY_RECORD_DELETED": "Delivery record deleted",
+    "PROCUREMENT_DELIVERY_REVERSED": "Delivery reversed",
     "PROCUREMENT_DELIVERY_ITEM_CREATED": "Delivery item created",
     "PROCUREMENT_DELIVERY_ITEM_UPDATED": "Delivery item updated",
     "PROCUREMENT_DELIVERY_ITEM_REMOVED": "Delivery item deleted",

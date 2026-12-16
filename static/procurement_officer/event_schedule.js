@@ -238,10 +238,11 @@
     // Calendar equivalent of the lead time: shown/limited by the chosen period, never submitted.
     function syncDateFromDays() {
         var p = period();
+        var minLead = parseInt(root.getAttribute("data-min-lead"), 10) || 0;
         var maxLead = parseInt(root.getAttribute("data-max-lead"), 10) || 365;
         dateInput.disabled = !p;
         if (!p) { dateInput.value = ""; dateInput.removeAttribute("min"); dateInput.removeAttribute("max"); return; }
-        dateInput.max = iso(p.start);
+        dateInput.max = iso(new Date(p.start.getTime() - minLead * DAY));
         dateInput.min = iso(new Date(p.start.getTime() - maxLead * DAY));
         var d = deadline();
         dateInput.value = d ? iso(d) : "";
@@ -255,9 +256,10 @@
         if (!m) return;
         var picked = utc(+m[1], +m[2] - 1, +m[3]);
         var days = Math.round((p.start.getTime() - picked.getTime()) / DAY);
+        var minLead = parseInt(root.getAttribute("data-min-lead"), 10) || 0;
         var maxLead = parseInt(root.getAttribute("data-max-lead"), 10) || 365;
-        if (days < 0 || days > maxLead) {
-            dateInput.setCustomValidity("Choose a date up to " + maxLead + " days before " + fmt(p.start) + ", and not after it.");
+        if (days < minLead || days > maxLead) {
+            dateInput.setCustomValidity("Choose a date " + minLead + " to " + maxLead + " days before " + fmt(p.start) + ".");
             dateInput.reportValidity();
             return;
         }

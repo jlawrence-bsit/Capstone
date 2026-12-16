@@ -3,26 +3,26 @@
 
 {% set nav = 'notifications' %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/notifications.css') }}">
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='admin/notifications.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}">{% endblock %}
 {% block title %}Notifications{% endblock %}
 {% block page_heading %}Notifications{% endblock %}
 
 {% block content %}
 
-<section class="panel">
+<div class="schedule-page">
+<section class="schedule-panel">
 
-    <div class="page-header">
-        <div>
-            <h2>Inbox</h2>
-            <p>{{ unread }} unread of {{ total }}</p>
-        </div>
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Inbox</h3></div>
 
-        <div class="page-actions">
+        <div class="panel-actions">
             <form method="post" action="{{ url_for('procurement.bulk_notifications') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="read_all">
-                <button type="submit" class="btn-sm btn-view" {{ 'disabled' if not unread }}>Mark all as read</button>
+                <button type="submit" class="schedule-btn" {{ 'disabled' if not unread }}>{{ m.icon('check', 15) }} Mark All as Read</button>
             </form>
 
             <form method="post" action="{{ url_for('procurement.bulk_notifications') }}"
@@ -31,15 +31,16 @@
                   data-confirm-label="Delete">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="delete_read">
-                <button type="submit" class="btn-sm btn-view btn-icon-delete" {{ 'disabled' if total == unread }} title="Delete read notifications" aria-label="Delete read notifications">{{ m.icon('trash', 15) }} Read</button>
+                <button type="submit" class="schedule-btn schedule-btn-danger" {{ 'disabled' if total == unread }} title="Move every notification you have read to the Archive">{{ m.icon('trash', 15) }} Delete Read</button>
             </form>
         </div>
     </div>
 
-    <nav class="tabs" aria-label="Filter notifications">
-        <a href="{{ url_for('procurement.notifications') }}" class="{{ 'active' if not state }}" {{ 'aria-current=page' if not state }}>All ({{ total }})</a>
-        <a href="{{ url_for('procurement.notifications', state='unread') }}" class="{{ 'active' if state == 'unread' }}" {{ 'aria-current=page' if state == 'unread' }}>Unread ({{ unread }})</a>
-        <a href="{{ url_for('procurement.notifications', state='read') }}" class="{{ 'active' if state == 'read' }}" {{ 'aria-current=page' if state == 'read' }}>Read ({{ total - unread }})</a>
+    <div class="panel-body">
+    <nav class="tabs ws-tabs" aria-label="Filter notifications">
+        <a href="{{ url_for('procurement.notifications') }}" class="{{ 'active' if not state }}" {{ 'aria-current=page' if not state }}>All <b>{{ total }}</b></a>
+        <a href="{{ url_for('procurement.notifications', state='unread') }}" class="{{ 'active' if state == 'unread' }}" {{ 'aria-current=page' if state == 'unread' }}>Unread <b>{{ unread }}</b></a>
+        <a href="{{ url_for('procurement.notifications', state='read') }}" class="{{ 'active' if state == 'read' }}" {{ 'aria-current=page' if state == 'read' }}>Read <b>{{ total - unread }}</b></a>
     </nav>
 
     {% if pagination.items %}
@@ -60,41 +61,39 @@
                     </div>
 
                     <div class="row-actions">
-                        <a class="btn-sm btn-solid" href="{{ details_url }}" aria-label="Open notification: {{ n.title }}">Open</a>
+                        {{ m.view_button(details_url, 'notification: ' ~ n.title) }}
 
                         <form method="post" action="{{ url_for('procurement.mark_notification', notification_id=n.notification_id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="read" value="{{ '0' if n.is_read else '1' }}">
                             <input type="hidden" name="state" value="{{ state }}">
                             <input type="hidden" name="page" value="{{ pagination.page }}">
-                            <button type="submit" class="btn-sm btn-view">{{ 'Mark unread' if n.is_read else 'Mark read' }}</button>
+                            <button type="submit" class="schedule-btn mark-btn">{{ 'Mark Unread' if n.is_read else 'Mark Read' }}</button>
                         </form>
 
                         <form method="post" action="{{ url_for('procurement.delete_notification', notification_id=n.notification_id) }}"
                               data-confirm="Move this notification to the Archive? You can restore it there." data-confirm-title="Delete notification?" data-confirm-label="Delete">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="state" value="{{ state }}">
-                            <button type="submit" class="btn-sm btn-view btn-icon-delete" title="Delete" aria-label="Delete notification">{{ m.icon('trash', 15) }}</button>
+                            {{ m.delete_button('Delete notification: ' ~ n.title) }}
                         </form>
                     </div>
                 </li>
             {% endfor %}
         </ul>
 
-        {{ m.pager(pagination, 'procurement.notifications', 'Notification pagination') }}
+        {{ m.pager(pagination, 'procurement.notifications', 'Pages of notifications') }}
 
+    {% elif state == 'unread' %}
+        {% call m.empty_state('check', 'You are all caught up') %}There are no unread notifications.{% endcall %}
+    {% elif state == 'read' %}
+        {% call m.empty_state('bell', 'No read notifications') %}Notifications you have opened appear here.{% endcall %}
     {% else %}
-        <p class="empty">
-            {% if state == 'unread' %}
-                You are all caught up. There are no unread notifications.
-            {% elif state == 'read' %}
-                No read notifications.
-            {% else %}
-                No notifications yet. Event reminders, new events and submitted proposals will appear here.
-            {% endif %}
-        </p>
+        {% call m.empty_state('bell', 'No notifications yet') %}Event reminders, new events and submitted proposals will appear here.{% endcall %}
     {% endif %}
+    </div>
 
 </section>
+</div>
 
 {% endblock %}

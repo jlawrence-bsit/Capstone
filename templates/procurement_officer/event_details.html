@@ -7,59 +7,55 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 {% endblock %}
 {% block title %}Event {{ event.event_code }}{% endblock %}
-{% block page_heading %}Event Details{% endblock %}
-
-{% macro status_pill(row) -%}
-    <span class="pill {{ 'pill-approved' if row.submitted else 'pill-pending' }}">{{ row.status_label }}</span>
-{%- endmacro %}
+{% block page_heading %}Program &amp; Activity Schedule{% endblock %}
 
 {% macro due_today_tag(text='Due today') -%}
     <span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ text }}</span>
 {%- endmacro %}
 
 {% block content %}
-<div class="schedule-page">
+<div class="schedule-page event-compact">
 
     <header class="page-head">
         {{ m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}
         <div class="page-head-text">
             <h2>{{ event.event_title }}</h2>
-            <p>Event ID {{ event.event_code }} &middot; {{ status_pill(row) }}{% if row.due_today %} {{ due_today_tag() }}{% elif row.overdue %} {{ due_today_tag(row.state_text|capitalize) }}{% endif %}</p>
+            <p>Event ID {{ event.event_code }} {{ m.event_status(row) }}</p>
         </div>
+        {% if can_edit %}
+        <div class="page-head-actions" data-view-actions {{ 'hidden' if editing }}>
+            <button type="button" class="schedule-btn" id="edit-event-btn" aria-controls="configuration" aria-expanded="false">
+                {{ m.icon('edit', 15) }} Edit Event
+            </button>
+            <form method="post" action="{{ url_for('procurement.submit_event', event_id=event.event_id) }}"
+                  data-confirm="Submit the proposal for &ldquo;{{ event.event_title }}&rdquo;? Each of its {{ documents|length }} document{{ '' if documents|length == 1 else 's' }} becomes a proposal in Proposal Management, and the event and its documents can no longer be changed."
+                  data-confirm-title="Submit proposal?" data-confirm-label="Submit">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="schedule-btn schedule-btn-primary" {{ 'disabled title="Upload at least one document first"' if not documents }}>Submit</button>
+            </form>
+            </div>
+        {% endif %}
     </header>
 
     <!-- OVERVIEW -->
     <section class="schedule-panel{{ ' is-due-today' if row.due_today or row.overdue }}" id="overview" {{ 'hidden' if editing }}>
         <div class="panel-header">
             <div class="panel-heading">
-                <h3>Event overview</h3>
+                <h3>Event Overview</h3>
             </div>
 
-            {% if can_edit %}
-            <div class="panel-actions">
-            <button type="button" class="schedule-btn" id="edit-event-btn" aria-controls="configuration" aria-expanded="false">
-                {{ m.icon('edit', 15) }} Edit
-            </button>
-            <form method="post" action="{{ url_for('procurement.submit_event', event_id=event.event_id) }}"
-                  data-confirm="Submit the proposal for &ldquo;{{ event.event_title }}&rdquo;? Each of its {{ documents|length }} document{{ '' if documents|length == 1 else 's' }} becomes a proposal in Proposal Management, and the event details and documents can no longer be changed."
-                  data-confirm-title="Submit proposal?" data-confirm-label="Submit">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="schedule-btn schedule-btn-primary" {{ 'disabled title="Upload at least one document first"' if not documents }}>Submit proposal</button>
-            </form>
-            </div>
-            {% endif %}
         </div>
 
         <div class="panel-body">
             <dl class="overview">
                 <div><dt>Event ID</dt><dd>{{ event.event_code }}</dd></div>
-                <div><dt>Event title</dt><dd>{{ event.event_title }}</dd></div>
-                <div class="overview-wide"><dt>Event description</dt><dd class="desc">{{ event.event_description or '—' }}</dd></div>
-                <div><dt>Event period</dt><dd>{{ row.period }}</dd></div>
-                <div><dt>Period starts</dt><dd>{{ event.start_date.strftime('%B %d, %Y') }}</dd></div>
-                <div><dt>Lead time</dt><dd>{{ (event.proposal_lead_days ~ ' calendar days') if event.proposal_lead_days is not none else 'Not set' }}</dd></div>
+                <div><dt>Event Title</dt><dd>{{ event.event_title }}</dd></div>
+                <div class="overview-wide"><dt>Event Description</dt><dd class="desc">{{ event.event_description or '—' }}</dd></div>
+                <div><dt>Event Period</dt><dd>{{ row.period }}</dd></div>
+                <div><dt>Period Starts</dt><dd>{{ event.start_date.strftime('%B %d, %Y') }}</dd></div>
+                <div><dt>Lead Time</dt><dd>{{ (event.proposal_lead_days ~ ' calendar days') if event.proposal_lead_days is not none else 'Not set' }}</dd></div>
                 <div>
-                    <dt>Submission deadline</dt>
+                    <dt>Submission Deadline</dt>
                     <dd>
                         {% if row.deadline %}{{ row.deadline.strftime('%B %d, %Y') }}
                             {% if row.due_today %}{{ due_today_tag() }}
@@ -71,14 +67,14 @@
                 <div>
                     <dt>Status</dt>
                     <dd>
-                        {{ status_pill(row) }}
+                        {{ m.event_status(row) }}
                         {% if row.submitted %}
                             <span class="muted">{{ event.submitted_at.astimezone().strftime('%b %d, %Y at %I:%M %p') }}{% if submitter %} by {{ submitter.full_name }}{% endif %}</span>
                         {% endif %}
                     </dd>
                 </div>
                 <div class="overview-wide">
-                    <dt>SMS reminders</dt>
+                    <dt>SMS Reminders</dt>
                     <dd>
                         {% if schedules %}
                             <ul class="reminder-list">
@@ -111,28 +107,28 @@
     <section class="schedule-panel" id="configuration" {{ 'hidden' if not editing }}>
         <div class="panel-header">
             <div class="panel-heading">
-                <h3>Event overview</h3>
+                <h3>Event Overview</h3>
             </div>
         </div>
 
         <form method="post" action="{{ url_for('procurement.update_event_schedule', event_id=event.event_id) }}" class="event-edit">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="panel-body">
-                {{ f.event_fields(values, preview_deadline, max_lead, max_offset, suggested) }}
+                {{ f.event_fields(values, preview_deadline, max_lead, max_offset, suggested, min_lead=min_lead) }}
             </div>
             <div class="form-actions">
                 <a class="schedule-btn" href="{{ url_for('procurement.event_details', event_id=event.event_id) }}" id="cancel-edit">Cancel</a>
-                <button type="submit" class="schedule-btn schedule-btn-primary">Save changes</button>
+                <button type="submit" class="schedule-btn schedule-btn-primary">Save Changes</button>
             </div>
         </form>
     </section>
     {% endif %}
 
-    <!-- DOCUMENTS -->
+    <!-- DOCUMENTS: each one becomes a proposal when the event is submitted -->
     <section class="schedule-panel" id="documents">
         <div class="panel-header">
             <div class="panel-heading">
-                <h3>Proposal documents</h3>
+                <h3>Proposal Documents</h3>
             </div>
             <span class="reference-count">{{ documents|length }} file{{ '' if documents|length == 1 else 's' }}</span>
         </div>
@@ -153,34 +149,34 @@
                 <ul class="upload-queue" data-queue hidden></ul>
                 <div class="upload-progress" data-progress hidden><span data-progress-bar></span></div>
                 <div class="upload-actions" data-actions hidden>
-                    <button type="button" class="schedule-btn" data-clear>Clear all</button>
-                    <button type="submit" class="schedule-btn schedule-btn-primary" data-submit>Upload documents</button>
+                    <button type="button" class="schedule-btn" data-clear>Clear All</button>
+                    <button type="submit" class="schedule-btn schedule-btn-primary" data-submit>Upload Documents</button>
                 </div>
             </form>
             {% endif %}
 
             {% if documents %}
             <div class="table-wrap">
-                <table class="doc-table doc-files-table">
-                    <thead><tr><th>File name</th><th>Type</th><th>Size</th><th>Uploaded</th><th class="col-actions">Actions</th></tr></thead>
+                <table class="doc-table doc-files-table card-table">
+                    <thead><tr><th>File Name</th><th>Type</th><th>Size</th><th>Uploaded</th><th class="col-actions">Actions</th></tr></thead>
                     <tbody>
                         {% for d in documents %}
                         <tr>
-                            <td class="doc-name">{{ d.document.file_name }}</td>
-                            <td>{{ d.extension }}</td>
-                            <td>{{ d.size }}</td>
-                            <td class="nowrap">{{ d.document.uploaded_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</td>
+                            <td class="doc-name" data-label="File Name">{{ d.document.file_name }}</td>
+                            <td data-label="Type">{{ d.extension }}</td>
+                            <td data-label="Size">{{ d.size }}</td>
+                            <td class="nowrap" data-label="Uploaded">{{ d.document.uploaded_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</td>
                             <td class="col-actions">
-                                <div class="doc-actions">
+                                <div class="doc-actions row-actions">
                                     {% if d.previewable %}
                                         <a class="schedule-btn" href="{{ url_for('procurement.view_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) }}" target="_blank" rel="noopener">Preview</a>
                                     {% endif %}
                                     <a class="schedule-btn" href="{{ url_for('procurement.view_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id, download=1) }}">Download</a>
                                     {% if can_edit %}
                                     <form method="post" action="{{ url_for('procurement.delete_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) }}"
-                                          data-confirm="&ldquo;{{ d.document.file_name }}&rdquo; will be removed from this event." data-confirm-title="Remove document?" data-confirm-label="Remove">
+                                          data-confirm="&ldquo;{{ d.document.file_name }}&rdquo; will be deleted from this event." data-confirm-title="Delete document?" data-confirm-label="Delete">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        <button type="submit" class="schedule-btn schedule-btn-danger btn-icon-delete" title="Delete" aria-label="Delete {{ d.document.file_name }}">{{ m.icon('trash', 15) }}</button>
+                                        {{ m.delete_button('Delete ' ~ d.document.file_name) }}
                                     </form>
                                     {% endif %}
                                 </div>
@@ -191,33 +187,63 @@
                 </table>
             </div>
             {% else %}
-                <div class="reference-empty">No documents uploaded yet.</div>
+                <p class="empty-line">No documents uploaded{{ ' yet' if can_edit }}.</p>
             {% endif %}
         </div>
     </section>
+
+    <!-- PROPOSALS: created from the documents when the event was submitted -->
+    {% if proposals %}
+    <section class="schedule-panel" id="proposals">
+        <div class="panel-header">
+            <div class="panel-heading">
+                <h3>Proposals</h3>
+            </div>
+            <span class="reference-count">{{ proposals|length }} PROP ID{{ '' if proposals|length == 1 else 's' }}</span>
+        </div>
+
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="doc-table doc-proposals-table card-table">
+                    <thead><tr><th>PROP ID</th><th>Current Office</th><th>Last Update</th><th class="col-actions">Actions</th></tr></thead>
+                    <tbody>
+                        {% for proposal, office in proposals %}
+                        <tr>
+                            <td data-label="PROP ID">{{ proposal.po_code }}</td>
+                            <td data-label="Office">{{ office.office_name }}</td>
+                            <td class="nowrap" data-label="Last Update">{{ stamp(proposal.tracked_at) }}</td>
+                            <td class="col-actions">{% if proposal.is_deleted %}<span class="muted">Deleted</span>{% else %}{{ m.view_button(url_for('procurement.proposal_details', proposal_id=proposal.proposal_id), 'PROP ID ' ~ proposal.po_code) }}{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    {% endif %}
 
     <!-- REMINDER HISTORY -->
     {% if history %}
     <section class="schedule-panel">
         <div class="panel-header">
             <div class="panel-heading">
-                <h3>Reminder history</h3>
+                <h3>Reminder History</h3>
             </div>
         </div>
         <div class="panel-body">
             <div class="table-wrap">
-                <table class="doc-table doc-reminders-table">
-                    <thead><tr><th>Reminder</th><th>Scheduled for</th><th>Status</th><th>Last attempt</th><th>Note</th></tr></thead>
+                <table class="doc-table doc-reminders-table card-table">
+                    <thead><tr><th>Reminder</th><th>Scheduled For</th><th>Status</th><th>Last Attempt</th><th>Note</th></tr></thead>
                     <tbody>
                         {% for n in history %}
                         <tr>
-                            <td>{{ n.title.split(':')[0] }}</td>
-                            <td class="nowrap">{{ n.scheduled_for.astimezone().strftime('%b %d, %Y %I:%M %p') if n.scheduled_for else '—' }}</td>
-                            <td>
+                            <td data-label="Reminder">{{ n.title.split(':')[0] }}</td>
+                            <td data-label="Scheduled">{{ n.scheduled_for.astimezone().strftime('%b %d, %Y %I:%M %p') if n.scheduled_for else '—' }}</td>
+                            <td data-label="Status">
                                 <span class="pill {{ 'pill-approved' if n.delivery_status == 'SENT' else 'pill-rejected' if n.delivery_status == 'FAILED' else 'pill-pending' }}">{{ n.delivery_status|capitalize }}</span>
                             </td>
-                            <td class="nowrap">{{ n.last_attempt_at.astimezone().strftime('%b %d, %Y %I:%M %p') if n.last_attempt_at else '—' }}{% if n.attempt_count > 1 %} <span class="muted">({{ n.attempt_count }} attempts)</span>{% endif %}</td>
-                            <td class="muted">{{ n.error_message or '' }}</td>
+                            <td data-label="Last Attempt">{{ n.last_attempt_at.astimezone().strftime('%b %d, %Y %I:%M %p') if n.last_attempt_at else '—' }}{% if n.attempt_count > 1 %} <span class="muted">({{ n.attempt_count }} attempts)</span>{% endif %}</td>
+                            <td class="muted" data-label="Note">{{ n.error_message or '—' }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>

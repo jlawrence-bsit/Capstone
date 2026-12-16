@@ -33,7 +33,7 @@
     <!-- USER INFORMATION: one list, in a fixed order -->
     <section class="panel reg-panel" aria-labelledby="applicant-heading">
         <header class="reg-panel-head">
-            <h2 id="applicant-heading">User information</h2>
+            <h2 id="applicant-heading">User Information</h2>
             {{ chip(user.account_status) }}
         </header>
 
@@ -164,7 +164,7 @@
     {% if user.account_status in ('Pending', 'Approved', 'Suspended', 'Inactive') %}
     <section class="panel reg-panel" aria-labelledby="manage-heading">
         <header class="reg-panel-head">
-            <h2 id="manage-heading">{{ 'Account decision' if user.account_status == 'Pending' else 'Account management' }}</h2>
+            <h2 id="manage-heading">{{ 'Account Decision' if user.account_status == 'Pending' else 'Account Management' }}</h2>
         </header>
 
         <div class="reg-manage">
@@ -254,7 +254,7 @@
     <!-- ACCOUNT ACTIVITY -->
     <section class="panel reg-panel" aria-labelledby="activity-heading">
         <header class="reg-panel-head">
-            <h2 id="activity-heading">Activity for this account</h2>
+            <h2 id="activity-heading">Activity for This Account</h2>
             {% if logs %}<span class="reg-count">{{ logs|length }}</span>{% endif %}
         </header>
 

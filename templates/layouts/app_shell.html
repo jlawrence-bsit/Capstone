@@ -24,6 +24,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/headers.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tables.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/toasts.css') }}">
+    {% block workspace_css %}{% endblock %}
 </head>
 
 <body class="admin-body" data-theme-endpoint="{{ url_for('system_theme_api') }}">
