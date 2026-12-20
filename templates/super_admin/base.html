@@ -4,12 +4,16 @@
 {% block title %}Super Administrator{% endblock %}
 {% block nav_label %}Super Administrator{% endblock %}
 
+{% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='admin/panel.css') }}">{% endblock %}
+
 {% block role_css %}
     <link rel="stylesheet" href="{{ url_for('static', filename='admin/common.css') }}">
 {% endblock %}
 
 {% block sidebar_nav %}
 
+            <p class="sidebar-section">Management</p>
             <a
                 href="{{ url_for('superadmin.dashboard') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'dashboard' else '' }}"
@@ -28,6 +32,25 @@
                 <span>User Management</span>
             </a>
 
+            <p class="sidebar-section">Monitoring</p>
+            <a
+                href="{{ url_for('superadmin.health') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'health' else '' }}"
+                {% if nav|default('') == 'health' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('activity', 18) }}
+                <span>System Health</span>
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.security') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'security' else '' }}"
+                {% if nav|default('') == 'security' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('shield', 18) }}
+                <span>Security Monitoring</span>
+            </a>
+
             <a
                 href="{{ url_for('superadmin.activity') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'activity' else '' }}"
@@ -37,13 +60,14 @@
                 <span>Activity Logs</span>
             </a>
 
+            <p class="sidebar-section">System</p>
             <a
                 href="{{ url_for('superadmin.maintenance') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'maintenance' else '' }}"
                 {% if nav|default('') == 'maintenance' %}aria-current="page"{% endif %}
             >
                 {{ m.icon('database', 18) }}
-                <span>System Maintenance</span>
+                <span>Backup &amp; Recovery</span>
             </a>
 
             <a
@@ -55,13 +79,14 @@
                 <span>Terms &amp; Conditions</span>
             </a>
 
+            <p class="sidebar-section">Account</p>
             <a
-                href="{{ url_for('superadmin.security') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'security' else '' }}"
-                {% if nav|default('') == 'security' %}aria-current="page"{% endif %}
+                href="{{ url_for('account.profile') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
+                {% if nav|default('') == 'profile' %}aria-current="page"{% endif %}
             >
-                {{ m.icon('shield', 18) }}
-                <span>Security Monitoring</span>
+                {{ m.icon('user', 18) }}
+                <span>My Profile</span>
             </a>
 {% endblock %}
 
@@ -72,15 +97,15 @@
         'dashboard': 'Dashboard',
         'users': 'User Management',
         'activity': 'Activity Logs',
-        'maintenance': 'System Maintenance',
+        'health': 'System Health',
+        'maintenance': 'Backup & Recovery',
         'terms': 'Terms & Conditions',
         'security': 'Security Monitoring',
-        'account': 'Change Password'
+        'profile': 'My Profile'
     } %}
     {{ page_title.get(nav|default(''), 'Super Administrator') }}
 {% endblock %}
 
-{% block account_name %}{{ current_user.username or current_user.first_name }}{% endblock %}
 {% block account_role %}Super Administrator{% endblock %}
 
 {# The Super Administrator page has no notification bell. #}

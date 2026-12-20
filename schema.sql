@@ -1140,6 +1140,12 @@ CREATE TABLE IF NOT EXISTS delivery_records (
     updated_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    -- Archive (soft delete): a deleted record stays here so it can be restored.
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMPTZ,
+    deleted_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    deleted_by_name VARCHAR(255),
+    CONSTRAINT ck_delivery_record_deleted CHECK (is_deleted = (deleted_at IS NOT NULL)),
     CONSTRAINT uq_delivery_record_code UNIQUE (delivery_code),
     CONSTRAINT ck_delivery_record_code CHECK (delivery_code ~ '^DEL-[0-9]{4}-[0-9]{3,}$'),
     CONSTRAINT ck_delivery_record_supplier CHECK (BTRIM(supplier) <> ''),
@@ -1172,6 +1178,21 @@ $fn$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS trg_delivery_record_set_code ON delivery_records;
 CREATE TRIGGER trg_delivery_record_set_code BEFORE INSERT ON delivery_records
     FOR EACH ROW EXECUTE FUNCTION delivery_record_set_code();
+
+-- Purchase order files of a delivery record (po_file_name, po_stored_name and po_file_size above are from before
+-- a record could hold several, and stay empty).
+CREATE TABLE IF NOT EXISTS delivery_po_files (
+    file_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    record_id BIGINT NOT NULL REFERENCES delivery_records(record_id) ON DELETE CASCADE,
+    file_name VARCHAR(255) NOT NULL,
+    stored_name VARCHAR(255) NOT NULL,
+    file_size BIGINT,
+    uploaded_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    uploaded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_delivery_po_file_stored UNIQUE (stored_name),
+    CONSTRAINT ck_delivery_po_file_name CHECK (BTRIM(file_name) <> '')
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_po_files_record ON delivery_po_files (record_id, file_id);
 
 CREATE TABLE IF NOT EXISTS delivery_items (
     item_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -1216,3 +1237,102 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_delivery_tx_reverses ON delivery_transactio
 CREATE INDEX IF NOT EXISTS idx_delivery_items_record ON delivery_items (record_id);
 CREATE INDEX IF NOT EXISTS idx_delivery_records_updated ON delivery_records (updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_delivery_records_expected ON delivery_records (expected_date);
+CREATE INDEX IF NOT EXISTS idx_delivery_records_deleted ON delivery_records (is_deleted, deleted_at DESC);
+
+-- IT Asset Management (Laboratory Custodian): one master inventory of laboratory IT equipment, filled only from
+-- official Excel or CSV property records, and the history of those imports with the files themselves.
+-- Adds two tables; nothing existing is changed. Safe to run more than once. Run after 18_delivery_archive_po_files.sql.
+
+-- One row per imported file: who imported it, how its columns were read and what it changed.
+CREATE TABLE IF NOT EXISTS it_asset_imports (
+    import_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    file_name VARCHAR(255) NOT NULL,
+    stored_name VARCHAR(255) NOT NULL,            -- the original file, kept in uploads/it_asset_imports
+    file_size BIGINT,
+    sheet_name VARCHAR(150),
+    column_map TEXT,                              -- JSON: inventory field -> column name in the file
+    total_rows INTEGER NOT NULL DEFAULT 0,
+    added_count INTEGER NOT NULL DEFAULT 0,
+    updated_count INTEGER NOT NULL DEFAULT 0,
+    unchanged_count INTEGER NOT NULL DEFAULT 0,
+    skipped_count INTEGER NOT NULL DEFAULT 0,
+    report TEXT,                                  -- JSON: the added, updated and skipped rows
+    imported_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    imported_by_name VARCHAR(255),
+    imported_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_it_asset_import_stored UNIQUE (stored_name),
+    CONSTRAINT ck_it_asset_import_name CHECK (BTRIM(file_name) <> '')
+);
+CREATE INDEX IF NOT EXISTS idx_it_asset_imports_at ON it_asset_imports (imported_at DESC);
+
+-- The master inventory. The Property Number identifies an asset (one row per number, whatever its capitals).
+-- Official fields come only from imports; condition, location, accountable person, assigned user and remarks can also
+-- be edited by the Laboratory Custodian. Assets are never deleted.
+CREATE TABLE IF NOT EXISTS it_assets (
+    asset_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    property_number VARCHAR(100) NOT NULL,
+    old_property_code VARCHAR(100),
+    new_property_code VARCHAR(100),
+    description TEXT,
+    acquisition_year SMALLINT,                    -- only the year of acquisition is kept
+    acquisition_date_text VARCHAR(100),           -- the value as written in the file when it is not a valid year
+    acquisition_cost NUMERIC(14, 2),
+    accountable_person VARCHAR(255),
+    assigned_to VARCHAR(255),
+    office VARCHAR(255),
+    location VARCHAR(255),
+    condition VARCHAR(100),
+    remarks TEXT,
+    first_import_id BIGINT REFERENCES it_asset_imports(import_id) ON DELETE SET NULL,
+    last_import_id BIGINT REFERENCES it_asset_imports(import_id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    CONSTRAINT ck_it_asset_property_number CHECK (BTRIM(property_number) <> ''),
+    CONSTRAINT ck_it_asset_cost CHECK (acquisition_cost IS NULL OR acquisition_cost >= 0),
+    CONSTRAINT ck_it_asset_acquisition_year CHECK (acquisition_year IS NULL OR acquisition_year BETWEEN 1900 AND 2100)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_it_assets_property_number ON it_assets (LOWER(property_number));
+CREATE INDEX IF NOT EXISTS idx_it_assets_acquisition_year ON it_assets (acquisition_year);
+CREATE INDEX IF NOT EXISTS idx_it_assets_office ON it_assets (office);
+CREATE INDEX IF NOT EXISTS idx_it_assets_location ON it_assets (location);
+
+-- Laboratories, their stations and the IT assets at each station (migrations/manual/20_laboratories.sql)
+CREATE TABLE IF NOT EXISTS laboratories (
+    lab_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    name VARCHAR(150) NOT NULL,
+    room VARCHAR(255),                            -- room or building
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    CONSTRAINT ck_laboratory_name CHECK (BTRIM(name) <> '')
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_laboratories_name ON laboratories (LOWER(name));
+
+-- One computer station of a laboratory. Its condition is set by the Laboratory Custodian.
+CREATE TABLE IF NOT EXISTS lab_stations (
+    station_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    lab_id BIGINT NOT NULL REFERENCES laboratories(lab_id) ON DELETE CASCADE,
+    name VARCHAR(50) NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0,          -- the order of the stations in the laboratory
+    condition VARCHAR(100),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    CONSTRAINT ck_lab_station_name CHECK (BTRIM(name) <> '')
+);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_lab_stations_name ON lab_stations (lab_id, LOWER(name));
+CREATE INDEX IF NOT EXISTS idx_lab_stations_lab ON lab_stations (lab_id, position);
+
+-- The station an asset is at, and what it is there (one asset per station and slot).
+ALTER TABLE it_assets ADD COLUMN IF NOT EXISTS station_id BIGINT REFERENCES lab_stations(station_id) ON DELETE SET NULL;
+ALTER TABLE it_assets ADD COLUMN IF NOT EXISTS station_slot VARCHAR(20);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_it_asset_station_slot') THEN
+        ALTER TABLE it_assets ADD CONSTRAINT ck_it_asset_station_slot CHECK (
+            (station_id IS NULL AND station_slot IS NULL)
+            OR (station_id IS NOT NULL AND station_slot IN ('system_unit', 'monitor', 'keyboard', 'mouse', 'ups')));
+    END IF;
+END $$;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_it_assets_station_slot ON it_assets (station_id, station_slot) WHERE station_id IS NOT NULL;

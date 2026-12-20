@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+{#- The page of a printable record (Export on a delivery or an event), printed or saved as PDF from the browser.
+    A record's template fills: title, area, doc_title, doc_code, archived_note, body, and the second and third signature
+    lines (sign_2, sign_3). Needs: logo_src, generated_at. Styles: static/css/record_print.css. -#}
+{%- set system = app_name or 'CCSFP Property Management System' -%}
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/record_print.css') }}">
+</head>
+<body>
+<div class="toolbar">
+  <button type="button" class="primary" data-print>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+    Print or Save as PDF
+  </button>
+</div>
+
+<main class="paper">
+  <header class="doc-head">
+    {% if logo_src %}<img src="{{ logo_src }}" alt="">{% endif %}
+    <div class="org">
+      <strong>{{ system }}</strong>
+      <span>{% block area %}{% endblock %}</span>
+    </div>
+    <div class="doc-title">
+      <h1>{% block doc_title %}{% endblock %}</h1>
+      <p>{% block doc_code %}{% endblock %}</p>
+    </div>
+  </header>
+
+  {% block archived_note %}{% endblock %}
+
+  {% block body %}{% endblock %}
+
+  <section class="signatures">
+    <div>
+      <p>Prepared by:</p>
+      <div class="line">{{ current_user.full_name if current_user.is_authenticated else '' }}</div>
+      <div class="role">{{ current_user.position if current_user.is_authenticated else '' }}</div>
+    </div>
+    {% block sign_2 %}{% endblock %}
+    {% block sign_3 %}
+    <div>
+      <p>Noted by:</p>
+      <div class="line"></div>
+      <div class="role">Head of Office</div>
+    </div>
+    {% endblock %}
+  </section>
+
+  <footer class="doc-foot">
+    <span>Generated on {{ generated_at.strftime('%B %d, %Y at %I:%M %p') }}{% if current_user.is_authenticated %} by {{ current_user.full_name }}{% endif %}</span>
+    <span>{{ system }}</span>
+  </footer>
+</main>
+<script src="{{ url_for('static', filename='js/print_record.js') }}"></script>
+</body>
+</html>

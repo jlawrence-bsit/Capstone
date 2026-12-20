@@ -298,6 +298,24 @@ def clear_remember_cookie():
         return response
 
 
+def keep_this_session(user):
+    """After a password change or "sign out other devices": this browser stays signed in, older sign-ins end."""
+    session["signed_in_at"] = utcnow().timestamp()
+    if request.cookies.get(REMEMBER_COOKIE):
+        _set_remember_cookie(user, session["signed_in_at"])
+
+
+def end_sessions(user):
+    """End every sign-in of this account, including remembered browsers (load_user compares this time). The caller commits."""
+    user._account_status(True).updated_at = utcnow()
+
+
+def end_other_sessions(user):
+    """End every sign-in of the signed-in user's own account except this browser. The caller commits."""
+    end_sessions(user)
+    keep_this_session(user)
+
+
 def _changed_after(moment, signed_in_at):
     if not moment:
         return False

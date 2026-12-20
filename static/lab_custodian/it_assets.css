@@ -1,0 +1,226 @@
+/* Laboratory Custodian: IT Asset Management (inventory, asset details, import, import history). */
+
+/* ---------------------------------------------------------------- inventory list */
+.asset-total { margin: 0 0 10px; color: var(--ws-soft, #64748b); font-size: 12.5px; font-weight: 600; }
+.asset-table { width: max-content; min-width: 100%; }
+.asset-table th, .asset-table td { min-width: 130px; max-width: 200px; overflow-wrap: anywhere; vertical-align: middle; }
+.asset-table th { white-space: normal; }
+.asset-table .col-desc { min-width: 240px; max-width: 320px; }
+.asset-table .col-actions { min-width: 108px; position: sticky; right: 0; z-index: 1; background: #fff; box-shadow: -1px 0 0 #eef1f5; }
+.asset-table thead .col-actions { background: #fafbfc; }
+.asset-table .col-code { white-space: nowrap; }
+.asset-table .row-actions { flex-wrap: nowrap; justify-content: center; }
+[data-hscroll-source].has-hscroll { scrollbar-width: none; }
+[data-hscroll-source].has-hscroll::-webkit-scrollbar { display: none; }
+/* A wide table's scrollbar (inventory, imported file), pinned to the bottom of the screen while the records are in view */
+.asset-hscroll {
+  position: sticky; bottom: 0; z-index: 3; height: 16px; margin-top: -1px; overflow-x: auto; overflow-y: hidden;
+  border: 1px solid #e7edf4; border-radius: 0 0 11px 11px; background: #fff; box-shadow: 0 -4px 10px rgba(15, 23, 42, .05);
+}
+.asset-hscroll[hidden] { display: none; }
+.schedule-panel:has([data-hscroll]) { overflow: clip; }  /* "hidden" would stop the bar from staying in view */
+.asset-hscroll-track { height: 1px; }
+.asset-life { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.asset-number { color: #172033; font-weight: 700; }
+a.asset-number { color: var(--theme-primary, #000034); text-decoration: none; }
+a.asset-number:hover { text-decoration: underline; }
+.asset-desc { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+/* Inventory columns sized to what they hold (wider screens; phones show each asset as a card).
+   Codes stay on one line; names, places, description and remarks wrap, and are always shown in full (never cut off
+   with "…"). Rows share one minimum height. Widths are fixed per column (min = max), so the columns line up the same
+   on every page of results. */
+.asset-table .asset-desc { display: block; overflow: visible; -webkit-line-clamp: unset; }
+@media (min-width: 761px) {
+  .asset-table th, .asset-table td { min-width: 0; max-width: none; padding: 10px 14px; }
+  .asset-table thead th { height: 48px; line-height: 1.3; vertical-align: middle; }
+  .asset-table tbody td { height: 62px; line-height: 1.4; }
+  .asset-table .col-number   { width: 184px; min-width: 184px; }
+  .asset-table .col-year     { width: 96px;  min-width: 96px; }
+  .asset-table .col-desc     { width: 320px; min-width: 320px; max-width: 320px; }
+  .asset-table .col-old      { width: 124px; min-width: 124px; }
+  .asset-table .col-new      { width: 176px; min-width: 176px; }
+  .asset-table .col-cost     { width: 120px; min-width: 120px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .asset-table .col-person   { width: 168px; min-width: 168px; max-width: 168px; }
+  .asset-table .col-office   { width: 104px; min-width: 104px; max-width: 104px; }
+  .asset-table .col-location { width: 128px; min-width: 128px; max-width: 128px; }
+  .asset-table :is(th, td).col-condition { width: 132px; min-width: 132px; }
+  .asset-table .col-remarks  { width: 176px; min-width: 176px; max-width: 176px; }
+  .asset-table .col-actions  { width: 104px; min-width: 104px; padding-left: 10px; padding-right: 10px; }
+  /* The condition sits in the middle of its column; the edit pencil shows in the space to its right. */
+  .asset-table td.col-condition .cond-cell { position: relative; margin: -5px 0; padding: 5px 24px; }
+  .asset-table td.col-condition .cond-cell svg { position: absolute; top: 50%; right: 6px; margin-top: -6.5px; }
+}
+
+/* Condition and shelf life */
+/* Like the delivery status chips of Procurement: a dot, then the condition as written; coloured by what it means. */
+.pill.asset-condition { display: inline-flex; align-items: center; gap: 6px; background: #eef1f5; color: #526077; white-space: nowrap; }
+.pill.asset-condition::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.pill.asset-condition[data-condition="serviceable"] { background: #e6f6ec; color: #157a3d; }
+.pill.asset-condition[data-condition="for repair"] { background: #fdf3e1; color: #8a5300; }
+.pill.asset-condition[data-condition="unserviceable"] { background: #fdecec; color: #b42318; }
+.pill.shelf-pill { white-space: normal; text-align: center; line-height: 1.3; }
+.pill.shelf-pill.is-within { background: #e6f6ec; color: #157a3d; }
+.pill.shelf-pill.is-ending { background: #fdf3e1; color: #8a5300; }
+.pill.shelf-pill.is-beyond { background: #fdecec; color: #b42318; }
+.pill.shelf-pill.is-unknown { background: #eef1f5; color: #526077; }
+
+/* ---------------------------------------------------------------- asset details */
+.asset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 18px; margin-bottom: 18px; }
+.asset-grid > .schedule-panel { margin: 0; }
+.asset-grid-single { grid-template-columns: minmax(0, 1fr); }
+.asset-page > .schedule-panel + .schedule-panel, .asset-page > form + .schedule-panel { margin-top: 18px; }
+.official-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--ws-soft, #64748b); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.asset-long { white-space: pre-line; overflow-wrap: anywhere; }
+/* Edit page: the editable fields first, four to a row, Remarks under them, the buttons at the bottom right */
+.asset-form { margin: 0 0 18px; }
+.asset-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 18px; }
+.asset-fields .asset-remarks { grid-column: 1 / -1; }
+.asset-fields input, .asset-fields .smenu-trigger { box-sizing: border-box; height: 42px; min-height: 42px; }
+.asset-fields .smenu-trigger { padding: 0 11px; border-color: #dce1e9; border-radius: 7px; box-shadow: none; font-size: 13px; font-weight: 400; }
+.asset-fields textarea { min-height: 64px; padding: 9px 11px; line-height: 1.45; resize: vertical; }
+@media (max-width: 1100px) { .asset-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.asset-history { margin: 0; padding: 0; list-style: none; }
+.asset-history li { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; gap: 4px 14px; padding: 10px 0; color: #172033; font-size: 13px; line-height: 1.45; }
+.asset-history li + li { border-top: 1px solid #f0f3f7; }
+.asset-history time { color: var(--ws-soft, #64748b); font-size: 12.5px; }
+.asset-history .muted { font-size: 12.5px; white-space: nowrap; }
+.asset-history a { color: var(--theme-primary, #000034); font-weight: 600; }
+
+/* ---------------------------------------------------------------- import */
+.asset-upload { display: inline-flex; margin: 0; }
+.asset-upload [data-asset-pick][disabled] { opacity: .75; cursor: progress; }
+.upload-status.is-error { color: #b42318; }
+.pill.import-skip { background: #fdf3e1; color: #8a5300; }
+.pill.import-remove { background: #fdecec; color: #b42318; }
+.skipped-table { table-layout: fixed; width: 100%; }
+.skipped-table th:nth-child(1) { width: 10%; }
+.skipped-table th:nth-child(2) { width: 24%; }
+.asset-more { margin: 10px 0 0; font-size: 12.5px; }
+.imports-table td { overflow-wrap: anywhere; }
+.asset-file-name { font-weight: 600; color: #172033; }
+
+@media (max-width: 1100px) {
+  .asset-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .skipped-table { table-layout: auto; }
+  .asset-fields { grid-template-columns: minmax(0, 1fr); }
+  .asset-history li { grid-template-columns: minmax(0, 1fr); }
+}
+.import-number { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.import-number strong, .import-number .asset-number { white-space: nowrap; }
+
+/* Import changes: one column per field, scrolling sideways when the file has many */
+.asset-changes-table { width: max-content; min-width: 100%; }
+.asset-changes-table th, .asset-changes-table td { min-width: 175px; max-width: 230px; vertical-align: middle; overflow-wrap: anywhere; font-size: 13px; }
+.asset-changes-table th:first-child, .asset-changes-table td:first-child { min-width: 170px; }
+.asset-summary-table { width: 100%; }
+.asset-changes-table .col-wide { min-width: 260px; max-width: 340px; }
+.asset-changes-table del { color: #8993a4; }
+.asset-changes-table .import-note { margin: 0; }
+.asset-changes-table .import-note + .import-note { margin-top: 4px; }
+.asset-file-table td.is-changed { background: #eef0ff; }
+.asset-file-table td.is-changed > div { color: #3443a8; font-weight: 600; }
+.asset-file-table .import-note { max-width: 200px; text-align: center; font-size: 11.5px; }
+@media (max-width: 760px) {
+  .import-number { align-items: flex-start; }
+  .asset-file-table .import-note { text-align: left; }
+  .asset-changes-table, .asset-table { width: 100%; }
+  .asset-table .col-actions { position: static; box-shadow: none; }
+  .asset-life { align-items: flex-start; }
+}
+
+/* Inventory, Condition column: the condition is a button that opens the small editor (static/lab_custodian/it_assets.js) */
+.cond-cell {
+  display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 30px; margin: -5px -8px; padding: 5px 8px;
+  border: 1px solid transparent; border-radius: 7px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.asset-table .col-condition { min-width: 150px; overflow-wrap: normal; }
+.asset-table td.col-condition .cond-cell { margin: -5px -8px; }
+.cond-cell [data-cond-value] { white-space: nowrap; }
+.cond-cell svg { flex: 0 0 auto; color: #94a3b8; opacity: 0; transition: opacity .15s; }
+.cond-cell:hover, .cond-cell:focus-visible, .cond-cell.is-editing { border-color: #dce1e9; background: #f6f8fb; outline: none; }
+.cond-cell:hover svg, .cond-cell:focus-visible svg, .cond-cell.is-editing svg { opacity: 1; color: var(--theme-primary, #000034); }
+.cond-cell:has([data-cond-value]:empty) svg { opacity: .6; }
+.cond-editor {
+  position: fixed; z-index: 60; width: 240px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .16);
+}
+.cond-editor-label { display: block; margin-bottom: 6px; color: #334155; font-size: 12px; font-weight: 700; }
+.cond-editor .smenu-trigger { min-height: 40px; padding: 0 11px; border-color: #dce1e9; border-radius: 7px; box-shadow: none; font-size: 13px; font-weight: 400; }
+.cond-editor-error { margin: 8px 0 0; color: #b42318; font-size: 12px; line-height: 1.4; }
+.cond-editor-error[hidden] { display: none; }
+.cond-editor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.cond-editor-actions .schedule-btn { min-width: 0; min-height: 34px; padding: 0 14px; font-size: 12.5px; }
+
+/* Inventory, Description column: the whole description, shown while the pointer is on the cell (it_assets.js) */
+.desc-tip {
+  position: fixed; z-index: 70; max-width: min(360px, calc(100vw - 16px)); padding: 9px 12px; border: 1px solid #e2e8f0;
+  border-radius: 8px; background: #fff; color: #172033; font-size: 12.5px; line-height: 1.5; white-space: pre-line;
+  overflow-wrap: anywhere; box-shadow: 0 10px 28px rgba(15, 23, 42, .14); pointer-events: none;
+  opacity: 0; transform: translateY(2px); transition: opacity .15s ease, transform .15s ease;
+}
+.desc-tip.is-shown { opacity: 1; transform: none; }
+.desc-tip[hidden] { display: none; }
+
+/* ---------------------------------------------------------------- laboratories */
+.lab-table th, .lab-table td { text-align: center; }
+.lab-table .col-lab { text-align: left; }
+.lab-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.station-table th, .station-table td { min-width: 0; padding-left: 8px; padding-right: 8px; }
+.station-table th { white-space: nowrap; }
+.station-table td { vertical-align: middle; font-size: 12.5px; }
+.station-table td:first-child { padding-left: 14px; }
+.station-table .col-condition { min-width: 112px; }
+.station-table .col-actions { min-width: 0; width: 1%; }
+.station-table .col-station { width: 1%; padding-left: 16px; padding-right: 16px; text-align: left; }
+.station-table .station-asset { display: inline-flex; align-items: center; gap: 5px; color: #334155; font-weight: 500; text-decoration: none; white-space: nowrap; }
+.station-table .station-asset svg { flex: 0 0 auto; }
+/* An item's condition when it needs attention, and the key under the table. */
+.cond-dot { display: inline-block; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
+.cond-dot.is-ok { background: #16a34a; }
+.cond-dot.is-repair { background: #f59e0b; }
+.cond-dot.is-bad { background: #dc2626; }
+.station-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; color: #64748b; font-size: 12px; }
+.station-head-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 18px; }
+.station-key > span { display: inline-flex; align-items: center; gap: 6px; }
+.station-key .is-wrong { color: #b42318; }
+.station-table .station-asset:hover, .station-table .station-asset:focus-visible { color: var(--theme-primary, #000034); }
+.station-table .is-wrong-slot .station-asset { color: #b42318; font-weight: 600; }
+.asset-form .panel-subheader { border-top: 1px solid #edf0f4; }
+.station-slots { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.station-slots { align-items: start; }
+.station-slot { min-width: 0; }
+/* The chosen item under a slot's dropdown: its description, and a link to its details. */
+.slot-card { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border: 1px solid #e3e8ef; border-radius: 8px; background: #f8fafc; }
+.slot-card[hidden] { display: none; }
+.slot-card-desc { display: -webkit-box; overflow: hidden; margin: 0; color: #475569; font-size: 12px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.slot-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.slot-open { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--theme-primary, #0f5c55); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.slot-open:hover, .slot-open:focus-visible { text-decoration: underline; }
+.slot-warn { display: inline-flex; align-items: center; gap: 4px; color: #b42318; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.slot-warn[hidden] { display: none; }
+.slot-card.is-wrong { border-color: #f5c2c0; background: #fef3f2; }
+.slot-cond { padding: 1px 8px; font-size: 11px; }
+.slot-cond[hidden] { display: none; }
+
+.station-empty { margin: 0; font-size: 13px; }
+@media (max-width: 1100px) {
+  .station-slots, .lab-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .station-slots, .lab-fields { grid-template-columns: minmax(0, 1fr); }
+  .lab-table th, .lab-table td { text-align: left; }
+}
+/* Laboratory: equipment not at a station, and the Assign editor */
+.lab-extra { margin-top: 18px; }
+.lab-equipment-table th, .lab-equipment-table td { min-width: 110px; }
+.lab-equipment-table .col-desc { min-width: 260px; max-width: 420px; }
+.btn-assign.schedule-btn { min-height: 32px; padding: 0 14px; font-size: 12.5px; }
+.assign-editor { display: grid; gap: 10px; width: 250px; margin: 0; }
+.assign-editor .cond-editor-label { display: grid; gap: 6px; margin: 0; }
+.assign-editor .cond-editor-actions { margin-top: 2px; }
+/* Laboratories list: the equipment waiting in a laboratory */
+.waiting-link { display: inline-flex; min-width: 28px; justify-content: center; padding: 2px 8px; border-radius: 999px; background: #fff4e5; color: #9a5b00; font-weight: 700; text-decoration: none; }
+.waiting-link:hover, .waiting-link:focus-visible { background: #ffe8c2; }

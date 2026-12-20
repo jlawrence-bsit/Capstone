@@ -1,0 +1,115 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/sheet_import.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}{{ record.file_name }} · Import{% endblock %}
+{% block page_heading %}IT Asset Management{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact record-view">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.it_asset_imports'), 'Import History') }}
+        <div class="page-head-text">
+            <h2>{{ record.file_name }}</h2>
+            <p>Imported {{ record.imported_at|log_datetime }} by {{ record.imported_by_name or 'a former user' }}</p>
+        </div>
+        {% if file_kept %}
+        <div class="page-head-actions">
+            <a class="schedule-btn" href="{{ url_for('records.it_asset_import_file', import_id=record.import_id) }}" download>{{ m.icon('download', 15) }} Download File</a>
+        </div>
+        {% endif %}
+    </header>
+
+    <section class="schedule-panel import-panel" aria-labelledby="sec-summary">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-summary">Summary</h3></div></div>
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table asset-summary-table card-table">
+                    <thead><tr><th>Sheet</th><th>Rows Read</th><th>Added</th><th>Updated</th><th>Unchanged</th><th>Skipped</th><th>Removed</th><th>File Size</th></tr></thead>
+                    <tbody>
+                        <tr>
+                            <td data-label="Sheet">{{ record.sheet_name or '—' }}</td>
+                            <td data-label="Rows Read">{{ '{:,}'.format(record.total_rows) }}</td>
+                            <td data-label="Added">{{ '{:,}'.format(record.added_count) }}</td>
+                            <td data-label="Updated">{{ '{:,}'.format(record.updated_count) }}</td>
+                            <td data-label="Unchanged">{{ '{:,}'.format(record.unchanged_count) }}</td>
+                            <td data-label="Skipped">{{ '{:,}'.format(record.skipped_count) }}</td>
+                            <td data-label="Removed">{{ '{:,}'.format(removed|length) }}</td>
+                            <td data-label="File Size">{{ record.file_size|filesize if record.file_size else '—' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="schedule-panel import-panel" aria-labelledby="sec-columns">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-columns">Column Matching</h3></div></div>
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table asset-changes-table card-table">
+                    <thead><tr>{% for f in fields %}<th>{{ f.label }}</th>{% endfor %}</tr></thead>
+                    <tbody>
+                        <tr>{% for f in fields %}<td data-label="{{ f.label }}">{% if columns.get(f.key) %}{{ columns.get(f.key) }}{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}</tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section class="schedule-panel import-panel" aria-labelledby="sec-changes">
+        <div class="panel-header">
+            <div class="panel-heading"><h3 id="sec-changes">{{ 'Imported File' if file_rows is not none else 'Added and Updated' }}</h3></div>
+            <div class="import-counts">
+                <span class="pill import-add">{{ '{:,}'.format(record.added_count) }} new</span>
+                <span class="pill import-update">{{ '{:,}'.format(record.updated_count) }} updated</span>
+                {% if removed %}<span class="pill import-remove">{{ '{:,}'.format(removed|length) }} removed</span>{% endif %}
+            </div>
+        </div>
+        <div class="panel-body">
+            {% if file_rows is not none %}
+            {% with total = record.total_rows %}{% include "lab_custodian/_it_asset_file_table.html" %}{% endwith %}
+            {% elif entries %}
+            {% with columns = change_columns, link = true %}{% include "lab_custodian/_it_asset_changes.html" %}{% endwith %}
+            {% else %}
+            <p class="empty-line">This file added and updated nothing: its records were already in the inventory.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    {% if removed %}
+    <section class="schedule-panel import-panel" aria-labelledby="sec-removed">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-removed">Removed from the Inventory <span class="reference-count">{{ removed|length }}</span></h3></div></div>
+        <div class="panel-body">
+            {% include "lab_custodian/_it_asset_removed.html" %}
+        </div>
+    </section>
+    {% endif %}
+
+    {% if skipped %}
+    <section class="schedule-panel import-panel" aria-labelledby="sec-skipped">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-skipped">Skipped Rows</h3></div></div>
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table skipped-table card-table">
+                    <thead><tr><th>Row</th><th>Property Number</th><th>Reason</th></tr></thead>
+                    <tbody>
+                        {% for item in skipped[:shown] %}
+                        <tr><td data-label="Row">{{ item.row }}</td><td data-label="Property Number">{{ item.number or '—' }}</td><td data-label="Reason">{{ item.reason }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if skipped|length > shown %}<p class="muted asset-more">and {{ '{:,}'.format(skipped|length - shown) }} more.</p>{% endif %}
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}Import History{% endblock %}
+{% block page_heading %}IT Asset Management{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.it_assets'), 'IT Asset Management') }}
+        <div class="page-head-text"><h2>Import History</h2></div>
+        <div class="page-head-actions">
+            {% set back = "imports" %}{% include "lab_custodian/_it_asset_import_button.html" %}
+        </div>
+    </header>
+
+    <section class="schedule-panel">
+        <div class="panel-header"><div class="panel-heading"><h3>Imported Files</h3></div></div>
+        <div class="panel-body">
+            {% if pagination.items %}
+            <div class="table-wrap">
+                <table class="event-table schedule-table imports-table card-table">
+                    <thead>
+                        <tr><th>Imported</th><th>File</th><th>Imported By</th><th>Added</th><th>Updated</th><th>Unchanged</th><th>Skipped</th><th>Removed</th><th class="col-actions">Actions</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for record in pagination.items %}
+                        <tr>
+                            <td data-label="Imported"><div><span class="nowrap">{{ record.imported_at|log_date }}</span><span class="cell-time">{{ record.imported_at|log_time }}</span></div></td>
+                            <td data-label="File"><span class="asset-file-name">{{ record.file_name }}</span></td>
+                            <td data-label="Imported By">{{ record.imported_by_name or '—' }}</td>
+                            <td data-label="Added">{{ '{:,}'.format(record.added_count) }}</td>
+                            <td data-label="Updated">{{ '{:,}'.format(record.updated_count) }}</td>
+                            <td data-label="Unchanged">{{ '{:,}'.format(record.unchanged_count) }}</td>
+                            <td data-label="Skipped">{% if record.skipped_count %}<span class="pill import-skip">{{ '{:,}'.format(record.skipped_count) }}</span>{% else %}0{% endif %}</td>
+                            {% set gone = removed_count(record) %}
+                            <td data-label="Removed">{% if gone %}<span class="pill import-remove">{{ '{:,}'.format(gone) }}</span>{% else %}0{% endif %}</td>
+                            <td class="col-actions">
+                                <div class="row-actions">
+                                    {{ m.view_button(url_for('records.it_asset_import_details', import_id=record.import_id), 'import of ' ~ record.file_name) }}
+                                    {{ m.download_button(url_for('records.it_asset_import_file', import_id=record.import_id), record.file_name) }}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {{ m.pager(pagination, 'records.it_asset_imports', 'Pages of imports') }}
+            {% else %}
+            {% call m.empty_state('upload', 'No imports yet') %}{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

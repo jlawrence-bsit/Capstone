@@ -24,11 +24,8 @@ def _base_query():
 
 
 def _list_url(source):
-    """The notifications list on the tab and page the user came from (source: request.form or request.args)."""
-    state = source.get("state", "")
-    page = source.get("page", type=int)
-    return url_for("admin.notifications", state=state if state in ("unread", "read") else None,
-                   page=page if page and page > 1 else None)
+    """The Inbox on the tab, search and page the user came from (source: request.form or request.args)."""
+    return url_for("admin.notifications", **notification_view.list_args(source))
 
 
 def _back():
@@ -41,30 +38,12 @@ from .routes import admin_bp  # noqa: E402  (blueprint defined before this modul
 @admin_bp.route("/notifications")
 @admin_required
 def notifications():
-    state = request.args.get("state", "")
-    query = _base_query()
-
-    if state == "unread":
-        query = query.filter(Notification.is_read.is_(False))
-    elif state == "read":
-        query = query.filter(Notification.is_read.is_(True))
-    else:
-        state = ""
-
-    pagination = query.order_by(Notification.created_at.desc(), Notification.notification_id.desc()).paginate(
-        page=request.args.get("page", 1, type=int), per_page=PER_PAGE, error_out=False
-    )
-    unread = _base_query().filter(Notification.is_read.is_(False)).count()
-    total = _base_query().count()
-
+    inbox = notification_view.inbox(_base_query(), request.args, PER_PAGE)
     return render_template(
         "admin/notifications.html",
         nav="notifications",
-        pagination=pagination,
-        state=state,
-        unread=unread,
-        total=total,
-        statuses=notification_urgency.for_items(pagination.items),
+        statuses=notification_urgency.for_items(inbox["pagination"].items),
+        **inbox,
     )
 
 

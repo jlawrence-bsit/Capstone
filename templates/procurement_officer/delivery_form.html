@@ -2,6 +2,8 @@
 {% import "macros.html" as m %}
 
 {% set editing = record is not none %}
+{% set saved_files = record.po_files if editing else [] %}
+{% set po_required = not editing or saved_files|length > 0 %}
 {% set back = url_for('procurement.delivery_details', record_id=record.record_id) if editing else url_for('procurement.delivery_monitoring') %}
 
 {# One row of the items sheet. Items with recorded deliveries cannot be removed. #}
@@ -35,7 +37,7 @@
         </div>
     </header>
 
-    <form method="post" enctype="multipart/form-data" class="schedule-panel event-edit delivery-form" data-delivery-form data-max-rows="{{ max_rows }}"
+    <form method="post" enctype="multipart/form-data" class="schedule-panel event-edit delivery-form" data-delivery-form data-guard-changes{{ ' data-changed' if unsaved }} data-max-rows="{{ max_rows }}"
           action="{{ url_for('procurement.edit_delivery', record_id=record.record_id) if editing else url_for('procurement.create_delivery') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% if editing %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
@@ -67,8 +69,16 @@
         <section class="delivery-section" aria-labelledby="sec-items">
             <div class="panel-header">
                 <div class="panel-heading"><h3 id="sec-items">Items List <span class="reference-count" data-item-count>{{ values['items']|length }}</span></h3></div>
+                {% if delivery_import_enabled %}
+                <div class="panel-actions">
+                    <a class="schedule-btn" href="{{ url_for('procurement.items_template', record=record.record_id if editing else none) }}" title="Download an Excel file to fill in">{{ m.icon('download', 15) }} {{ 'Export' if editing else 'Template' }}</a>
+                    <button type="button" class="schedule-btn" data-import-items="{{ url_for('procurement.read_items') }}" title="Fill the list from an Excel file">{{ m.icon('upload', 15) }} Import</button>
+                    <input type="file" accept=".xlsx" hidden data-import-items-file aria-label="Excel file with the items">
+                </div>
+                {% endif %}
             </div>
             <div class="panel-body">
+            <p class="upload-status sheet-status" role="status" aria-live="polite" data-import-items-status hidden></p>
             <div class="sheet-wrap">
                 <table class="sheet sheet-edit" aria-labelledby="sec-items">
                     <thead>
@@ -95,26 +105,39 @@
 
         <section class="delivery-section" aria-labelledby="sec-po">
             <div class="panel-header">
-                <div class="panel-heading"><h3 id="sec-po">Purchase Order Information</h3></div>
+                <div class="panel-heading"><h3 id="sec-po">Purchase Order Information{% if po_required %} <span class="form-required">*</span>{% endif %}</h3></div>
             </div>
             <div class="panel-body">
-            {% set current = record.po_file_name if editing and record.po_stored_name else none %}
-            <div data-po-file data-max-mb="{{ file_max_mb }}" data-extensions="{{ file_extensions|join(',') }}"{% if current %} data-current="{{ current }}"{% endif %}>
-                <input type="hidden" name="po_file_remove" value="0" data-po-remove-field>
-                <div class="dropzone" data-po-zone tabindex="0" role="button" aria-label="Upload the purchase order" aria-describedby="po-hint po-status" {{ 'hidden' if current }}>
+            {# Several files, like the event documents: the saved ones (Edit) can be taken off, new ones are added below.
+               At least one in all (po_required), at most po_max_files. Checked here and again on the server. #}
+            <div class="po-files" data-po-files{{ ' data-required' if po_required }} data-max-files="{{ po_max_files }}" data-max-mb="{{ file_max_mb }}" data-extensions="{{ file_extensions|join(',') }}">
+                {% if saved_files %}
+                <ul class="upload-queue po-saved" aria-label="Saved purchase order files">
+                    {% for f in saved_files %}
+                    {% set gone = f.file_id in removing %}
+                    <li data-po-saved data-file-id="{{ f.file_id }}"{{ ' class="is-removing"' if gone }}>
+                        <span class="file-badge">{{ f.file_name.rsplit('.', 1)[-1]|upper|truncate(4, true, '') }}</span>
+                        <span class="file-info">
+                            <span class="file-name">{{ f.file_name }}</span>
+                            <span class="file-size" data-po-note data-shown="{{ f.file_size|filesize if f.file_size else 'Saved' }}">{{ 'Will be removed when you save' if gone else (f.file_size|filesize if f.file_size else 'Saved') }}</span>
+                        </span>
+                        {{ m.view_file_button(url_for('procurement.delivery_po_file', record_id=record.record_id, file_id=f.file_id), f.file_name, f.file_size, 'Purchase order') }}
+                        <button type="button" class="file-remove" data-po-remove title="Remove" aria-label="Remove {{ f.file_name }}" {{ 'hidden' if gone }}>&times;</button>
+                        <button type="button" class="po-undo" data-po-undo {{ 'hidden' if not gone }}>Undo</button>
+                        {% if gone %}<input type="hidden" name="po_remove" value="{{ f.file_id }}">{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+                <div class="dropzone" data-po-zone tabindex="0" role="button" aria-label="Add purchase order files" aria-describedby="po-hint po-status">
                     <svg class="dropzone-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-                    <p class="dropzone-title"><strong>Drag and drop</strong> the purchase order here</p>
+                    <p class="dropzone-title"><strong>Drag and drop</strong> purchase order files here</p>
                     <p class="dropzone-sub">or <span class="dropzone-link">browse your device</span></p>
-                    <p class="dropzone-hint" id="po-hint">PDF, PNG or JPG &middot; up to {{ file_max_mb }} MB</p>
-                    <input type="file" name="po_file" class="dropzone-input" tabindex="-1" aria-label="Purchase order file" data-po-input accept=".{{ file_extensions|join(',.') }}">
+                    <p class="dropzone-hint" id="po-hint">PDF, PNG or JPG &middot; up to {{ file_max_mb }} MB each &middot; up to {{ po_max_files }} files</p>
+                    <input type="file" name="po_files" multiple class="dropzone-input" tabindex="-1" aria-label="Purchase order files" data-po-input accept=".{{ file_extensions|join(',.') }}">
                 </div>
-                <div class="po-card" data-po-card {{ 'hidden' if not current }}>
-                    <span class="po-card-name">{{ m.icon('file-text', 18) }}<span data-po-name>{{ current or '' }}</span></span>
-                    <a class="schedule-btn" target="_blank" rel="noopener" data-po-open href="{{ url_for('procurement.delivery_po_file', record_id=record.record_id) if current else '#' }}">{{ m.icon('eye', 15) }} View</a>
-                    <button type="button" class="schedule-btn" data-po-replace>Replace</button>
-                    <button type="button" class="schedule-btn schedule-btn-danger btn-icon-delete" data-po-remove title="Remove file" aria-label="Remove the purchase order file">{{ m.icon('trash', 15) }}</button>
-                </div>
-                <p class="upload-status{{ ' is-error' if file_again }}" id="po-status" role="status" aria-live="polite" data-po-status>{{ 'Please attach the purchase order file again.' if file_again }}</p>
+                <ul class="upload-queue" data-po-queue aria-label="Purchase order files to upload" hidden></ul>
+                <p class="upload-status{{ ' is-error' if file_again }}" id="po-status" role="status" aria-live="polite" data-po-status>{{ 'Please attach the new purchase order files again.' if file_again }}</p>
             </div>
             </div>
         </section>
@@ -125,8 +148,8 @@
             </div>
             <div class="panel-body">
             <div class="field">
-                <span class="field-label" id="expected-date-label">Expected Delivery Date</span>
-                {{ m.date_field('expected_date', values.expected_date, label_id='expected-date-label') }}
+                <span class="field-label" id="expected-date-label">Expected Delivery Date <span class="form-required">*</span></span>
+                {{ m.date_field('expected_date', values.expected_date, label_id='expected-date-label', required=True) }}
             </div>
             </div>
         </section>
@@ -149,4 +172,5 @@
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/delivery.js') }}"></script>{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/delivery.js') }}"></script>
+<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endblock %}

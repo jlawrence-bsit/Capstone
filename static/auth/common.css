@@ -1425,3 +1425,22 @@ body.auth-body .flash {
 .auth-hero {
   background-image: var(--auth-hero-image);
 }
+
+
+/* ---- Site-wide refinement (matches static/css/refine.css): plain surfaces, modest corners ---- */
+:root { --radius: 6px; }
+.auth-panel { background: #fff; }
+.auth-card h2 { font-weight: 700; letter-spacing: -.02em; }
+/* Brand heading: the logo on its own (no box), the name above its subtitle. */
+.brand { align-items: center; gap: 12px; margin-bottom: 30px; line-height: 1.25; }
+.brand img { width: 42px; height: 42px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.brand span { color: #64748b; font-size: .8rem; letter-spacing: .01em; }
+.brand strong { display: block; color: var(--theme-primary, #000034); font-size: 1rem; letter-spacing: .05em; }
+.auth-card h2 { font-size: 1.6rem; letter-spacing: -.02em; margin-bottom: 6px; }
+.input-wrap { border-radius: 6px; }
+.btn { border-radius: 6px; transition: filter .15s ease, box-shadow .15s ease; }
+.btn:not(:disabled):hover { filter: brightness(.95); box-shadow: 0 2px 6px rgba(15, 23, 42, .10); }
+.upload,
+.upload-icon,
+.flash { border-radius: 6px; box-shadow: none; }
+.terms-dialog { border-radius: 8px; }

@@ -47,11 +47,26 @@
 .schedule-btn-primary:disabled:hover { background: var(--theme-primary, #000034); }
 :is(.event-table, .doc-table) :is(.schedule-btn, .view-btn),
 .notification .row-actions :is(.schedule-btn, .view-btn) { min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; }
+/* View and Edit with only their icon, as wide as Delete beside them. */
+:is(.schedule-btn, .view-btn).btn-icon.btn-icon.btn-icon { flex: none; width: 38px; min-width: 38px; padding: 0; }
 /* Delete and Remove: the same red trash icon everywhere, as tall as the buttons or field beside it. */
 .btn-icon-delete.btn-icon-delete.btn-icon-delete { flex: none; width: 38px; min-width: 38px; padding: 0; border: 1px solid #f1c9d0; background: #fff; color: #a21e34; }
 .btn-icon-delete.btn-icon-delete.btn-icon-delete:hover:not(:disabled) { border-color: #e7a8b3; background: #fdecef; }
 .page-head .page-head-actions > form:has(.btn-icon-delete) { flex: none; }
 .btn-icon-delete:focus-visible { outline: 2px solid #a21e34; outline-offset: 2px; }
+
+/* ---------------------------------------------------------------- select boxes and the actions for several records (js/bulk_select.js) */
+.bulk-bar { display: flex; align-items: center; gap: 12px; min-height: 50px; margin-bottom: 12px; padding: 7px 8px 7px 14px; box-sizing: border-box; border: 1px solid #e3e8f0; border-radius: 10px; background: #f8fafc; transition: background-color .15s, border-color .15s; }
+.bulk-bar.is-active { border-color: color-mix(in srgb, var(--theme-primary, #000034) 35%, #fff); background: color-mix(in srgb, var(--theme-primary, #000034) 7%, #fff); }
+.bulk-bar [hidden] { display: none; }
+.bulk-count { margin: 0; color: #526077; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bulk-bar.is-active .bulk-count { color: #172033; }
+.bulk-clear { padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--theme-primary, #000034); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.bulk-clear:hover { text-decoration: underline; }
+.bulk-clear:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.bulk-group { display: flex; gap: 8px; margin-left: auto; }
+.bulk-bar :is(.schedule-btn, .btn-sm) { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; white-space: nowrap; }
+.pick-cell input { width: 17px; height: 17px; margin: 0; accent-color: var(--theme-primary, #000034); cursor: pointer; vertical-align: middle; }
 
 /* ---------------------------------------------------------------- tabs of the Notifications page, with counts */
 .ws-tabs { display: flex; flex-wrap: nowrap; gap: 4px; margin: 0 0 6px; padding: 0 0 10px; border: 0; border-bottom: 1px solid var(--ws-line); overflow-x: auto; scrollbar-width: none; }
@@ -64,10 +79,9 @@
 /* ---------------------------------------------------------------- tables */
 .schedule-panel .event-table th, .schedule-panel .doc-table th { color: var(--ws-soft); font-size: 11.5px; }
 .schedule-panel .event-table td, .schedule-panel .doc-table td { color: var(--ws-text); font-size: 13px; line-height: 1.45; }
-.schedule-panel :is(.event-link, .proposal-name, .action-name, .doc-name) { color: var(--ws-ink); font-weight: 650; }
+:is(.schedule-panel, .panel) :is(.proposal-name, .action-name, .doc-name) { color: var(--ws-ink); font-weight: 650; }
 .schedule-panel .delivery-id { color: inherit; font-weight: 400; }  /* plain, like Event ID and PROP ID */
-.schedule-panel .event-link:hover { color: var(--theme-primary, #000034); }
-.schedule-panel .muted { color: var(--ws-soft); }
+:is(.schedule-panel, .panel) .muted { color: var(--ws-soft); }
 .cell-time { display: block; color: var(--ws-soft); font-size: 12px; }
 .due-today-tag { font-size: 11.5px; }
 .pill { font-size: 12px; }
@@ -77,6 +91,10 @@
 /* Archive: both actions side by side, so rows stay short. */
 .archive-table .archive-actions { flex-direction: row; max-width: none; }
 .archive-table .archive-actions .schedule-btn { width: auto; padding: 0 10px; font-size: 12.5px; }
+.archive-table .archive-actions .btn-icon-restore { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; min-width: 38px; padding: 0; }
+
+/* A completed proposal: "Completed" beside its office (Proposal Management, an event's Proposals). */
+.proposal-done { margin-left: 8px; white-space: nowrap; }
 
 /* Nothing to show. */
 .empty-line { margin: 16px 0 4px; color: var(--ws-soft); font-size: 13px; text-align: center; }
@@ -98,13 +116,13 @@
 }
 
 /* ---------------------------------------------------------------- notifications */
-.schedule-panel .notification { align-items: center; gap: 14px; padding: 14px 12px; }
-.schedule-panel .notification-dot { align-self: start; margin-top: 7px; }
-.schedule-panel .notification-body { font-size: 13.5px; }
-.schedule-panel .notification-body p { margin: 3px 0 4px; }
-.schedule-panel .notification-body time { color: var(--ws-soft); font-size: 12px; }
-.schedule-panel .notification .row-actions { flex-wrap: nowrap; }
-.schedule-panel .notification .mark-btn { min-width: 108px; }
+:is(.schedule-panel, .panel) .notification { align-items: center; gap: 14px; padding: 14px 12px; }
+:is(.schedule-panel, .panel) .notification-dot { align-self: start; margin-top: 7px; }
+:is(.schedule-panel, .panel) .notification-body { font-size: 13.5px; }
+:is(.schedule-panel, .panel) .notification-body p { margin: 3px 0 4px; }
+:is(.schedule-panel, .panel) .notification-body time { color: var(--ws-soft); font-size: 12px; }
+:is(.schedule-panel, .panel) .notification .row-actions { flex-wrap: nowrap; }
+:is(.schedule-panel, .panel) .notification .mark-btn { min-width: 108px; }
 
 /* ---------------------------------------------------------------- long forms: Save stays in view */
 html { scroll-padding-bottom: 84px; }  /* a field being typed in is never behind the bar */
@@ -114,8 +132,8 @@ html { scroll-padding-bottom: 84px; }  /* a field being typed in is never behind
 
 /* ---------------------------------------------------------------- tablets and phones */
 @media (max-width: 900px) {
-  .schedule-panel .notification { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
-  .schedule-panel .notification .row-actions { grid-column: 2; justify-content: flex-start; }
+  :is(.schedule-panel, .panel) .notification { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  :is(.schedule-panel, .panel) .notification .row-actions { grid-column: 2; justify-content: flex-start; }
 }
 
 @media (max-width: 640px) {
@@ -126,6 +144,9 @@ html { scroll-padding-bottom: 84px; }  /* a field being typed in is never behind
   .filter-toolbar > * { flex: 1 1 calc(50% - 4px) !important; max-width: none !important; }
   .filter-toolbar > .filter-search { flex-basis: 100% !important; }
   .filter-toolbar > noscript { display: none; }
+  .filter-toolbar .sort-field .smenu { max-width: none; }
+  .pager-bar { grid-template-columns: auto auto; justify-content: space-between; }
+  .pager-bar .pager { grid-column: 1; gap: 10px; }
   .filter-toolbar .smenu-trigger, .filter-toolbar .range-trigger { width: 100%; }
 
   .page-head-text { flex: 1 1 0; }
@@ -139,20 +160,26 @@ html { scroll-padding-bottom: 84px; }  /* a field being typed in is never behind
   .card-table :is(tbody, tr) { display: block; }
   .card-table tbody { display: grid; gap: 10px; }
   .card-table tbody tr { padding: 6px 14px 10px; border: 1px solid var(--ws-line); border-radius: 11px; background: #fff; }
-  .schedule-panel .card-table tbody tr td { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: baseline; gap: 10px; width: auto; min-width: 0; max-width: none; padding: 8px 0; border: 0; border-bottom: 1px solid #f0f3f7; text-align: left !important; white-space: normal; }
+  :is(.schedule-panel, .panel) .card-table tbody tr td { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: baseline; gap: 10px; width: auto; min-width: 0; max-width: none; padding: 8px 0; border: 0; border-bottom: 1px solid #f0f3f7; text-align: left !important; white-space: normal; }
   .card-table tbody tr td::before { content: attr(data-label); color: var(--ws-soft); font-size: 12px; font-weight: 600; }
-  .schedule-panel .card-table tbody tr td.col-actions { display: block; padding: 11px 0 3px; border-bottom: 0; }
-  .card-table td.col-actions::before { content: none; }
+  :is(.schedule-panel, .panel) .card-table tbody tr td.col-actions { display: block; padding: 11px 0 3px; border-bottom: 0; }
+  .card-table td:is(.col-actions, .empty)::before { content: none; }
+  :is(.schedule-panel, .panel) .card-table tbody tr td.empty { display: block; padding: 14px 0; border-bottom: 0; text-align: center !important; }
   .card-table .row-actions, .archive-table.card-table .archive-actions { display: flex; flex-wrap: nowrap; justify-content: flex-start; width: 100%; max-width: none; margin: 0; }
   .card-table .row-actions > :is(a, button, form) { flex: 1 1 0; }
   .card-table .row-actions > :is(.btn-icon-delete, form:has(.btn-icon-delete)) { flex: 0 0 46px; }
   .card-table .row-actions :is(.view-btn, .schedule-btn) { width: 100% !important; min-height: 40px !important; }
+  .card-table .row-actions > .btn-icon.btn-icon.btn-icon { flex: 0 0 46px; width: 46px !important; }
   /* Values start at the same left edge and keep their own width (tables.css centres them on wide screens). */
   .card-table tbody td:not(.col-actions) > * { justify-self: start; margin-inline: 0; }
   .card-table .due-today-tag { margin: 4px 0 0; }
   .card-table :is(strong, .file-chip-list) { margin-inline: 0 !important; }
   .card-table .file-chip-list { align-items: flex-start; }
-  .card-table tr.is-due-today { border-left: 3px solid #dc2626; }
+  .card-table tr.is-due-today { border-left: 4px solid #dc2626; }
+  .card-table tr.is-due-today td { border-bottom-color: #f6d5d5; }
+  .card-table tr.is-due-soon { border-left: 4px solid #f59e0b; }
+  .card-table tr.is-due-soon > td:first-child { box-shadow: none; }
+  .card-table tr.is-due-soon td { border-bottom-color: #f8e5b5; }
   .card-table tr.is-due-today > td:first-child { box-shadow: none; }
   /* Archive: the box that selects every record stays available above the cards. */
   .archive-table.card-table thead { position: static; display: block; width: auto; height: auto; margin-bottom: 10px; clip-path: none; }
@@ -161,6 +188,6 @@ html { scroll-padding-bottom: 84px; }  /* a field being typed in is never behind
   .archive-table.card-table thead .pick-cell input { flex: none; }
   .archive-table.card-table thead .pick-cell::after { content: "Select all on this page"; color: var(--ws-text); font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; }
 
-  .schedule-panel .notification { padding: 14px 4px 14px 8px; gap: 10px; }
+  :is(.schedule-panel, .panel) .notification { padding: 14px 4px 14px 8px; gap: 10px; }
   .form-actions .schedule-btn { flex: 1 1 0; }
 }

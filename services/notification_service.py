@@ -21,6 +21,11 @@ def procurement_officer_ids():
     return _approved_ids(lambda u: (u.position or "").strip() == "Procurement Officer")
 
 
+def property_officer_ids():
+    """Approved Supply and Property Officers."""
+    return _approved_ids(lambda u: (u.position or "").strip() == "Supply and Property Officer")
+
+
 def super_admin_user_ids():
     return _approved_ids(lambda u: u.is_super_admin)
 
@@ -64,6 +69,10 @@ def notify_admins(trigger, title, message, **kwargs):
 
 def notify_procurement_officers(trigger, title, message, **kwargs):
     return _notify(procurement_officer_ids(), trigger, title, message, **kwargs)
+
+
+def notify_property_officers(trigger, title, message, **kwargs):
+    return _notify(property_officer_ids(), trigger, title, message, **kwargs)
 
 
 def notify_super_admins(trigger, title, message, **kwargs):

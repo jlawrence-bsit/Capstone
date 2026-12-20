@@ -1,0 +1,289 @@
+/* Site-wide refinement: loaded last by the application shell, so it applies to every role's pages.
+   A plainer, institutional look: a light grey page with white, square-edged panels, thin borders instead of shadows,
+   quieter table headings, and a soft hover on every panel and control. Colours still come from the theme variables,
+   and no page layout is changed here. */
+
+:root {
+  --page-bg: #f3f5f8;
+  --rule: #dde3ea;
+  --rule-soft: #e9edf2;
+  --head-bg: #f6f8fa;
+  --ink-strong: #17202c;
+  --ink-muted: #5b6778;
+  --radius-sm: 4px;
+  --radius: 6px;
+  --radius-lg: 6px;
+  --shadow-sm: none;
+  --shadow-md: 0 4px 14px rgba(15, 23, 42, .08);
+}
+
+/* ---- Page and top bar ---- */
+body.admin-body,
+.admin-main,
+.content {
+  background: var(--page-bg) !important;
+}
+
+.topbar {
+  border-bottom: 1px solid var(--rule) !important;
+  box-shadow: none !important;
+  backdrop-filter: none;
+}
+
+.topbar h1,
+.topbar-title,
+.topbar-left h1 {
+  font-weight: 700;
+  letter-spacing: -.01em;
+}
+
+.topbar-notification,
+.topbar-bell-button {
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+/* ---- Sidebar: flat items with a plain left marker ---- */
+.sidebar {
+  box-shadow: none;
+}
+
+/* The logo sits straight on the sidebar colour: no white box behind it. */
+.sidebar-brand img {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.sidebar-link,
+.sidebar-group-heading,
+.sidebar-sublink,
+.sidebar-admin-profile.is-link,
+.sidebar-footer a,
+.sidebar-footer button {
+  border-radius: 4px !important;
+}
+
+/* ---- Surfaces ---- */
+.panel,
+.schedule-panel,
+.event-hero,
+.section-card,
+.activity-card,
+.summary-card,
+.card,
+.settings-card,
+.acct-card,
+.profile-card,
+.notification-panel {
+  border-radius: var(--radius) !important;
+  box-shadow: none !important;
+}
+
+/* Hover: every panel and card lifts its edge with a soft shadow. */
+.panel,
+.schedule-panel,
+.event-hero,
+.section-card,
+.activity-card,
+.summary-card,
+.card,
+.settings-card,
+.acct-card,
+.profile-card,
+.notification-panel,
+.position-card {
+  transition: box-shadow var(--dur, .22s) var(--ease, ease), transform var(--dur, .22s) var(--ease, ease);
+}
+
+.panel:hover,
+.schedule-panel:hover,
+.event-hero:hover,
+.section-card:hover,
+.activity-card:hover,
+.summary-card:hover,
+.card:hover,
+.settings-card:hover,
+.acct-card:hover,
+.profile-card:hover,
+.notification-panel:hover,
+.position-card:hover {
+  box-shadow: 0 6px 18px rgba(15, 23, 42, .08) !important;
+}
+
+.panel-header,
+.reg-panel-head,
+.notif-panel-head,
+.terms-panel-head,
+.panel > .page-header,
+.schedule-panel > header,
+.panel > header {
+  background: #ffffff !important;
+  border-bottom: 1px solid var(--rule-soft) !important;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.panel-header h2,
+.panel-heading,
+.schedule-panel h2,
+.panel h2 {
+  color: var(--ink-strong);
+  font-weight: 700;
+  letter-spacing: -.005em;
+}
+
+/* ---- Tables: plain headings, thin rules ---- */
+.table-wrap {
+  border-radius: var(--radius-sm) !important;
+  box-shadow: none !important;
+}
+
+table thead th {
+  background: var(--head-bg) !important;
+  color: #3a4657 !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  border-bottom: 1px solid var(--rule) !important;
+}
+
+table tbody td {
+  border-color: var(--rule-soft);
+}
+
+table tbody tr:hover {
+  background-color: #f8f9fb;
+}
+
+/* ---- Buttons and fields: one modest radius, no lift ---- */
+.btn,
+.btn-sm,
+.btn-solid,
+.btn-ghost,
+.btn-outline,
+.btn-red,
+.btn-teal,
+.btn-view,
+.btn-icon,
+.btn-icon-delete,
+.schedule-btn,
+.pager a,
+.pager button,
+.pager span,
+.smenu-trigger,
+.filter-toolbar .smenu-trigger,
+.pager-size .smenu-trigger,
+.range-trigger,
+.rpop-dismiss,
+.rpop-open,
+.logout-confirm,
+.acct-btn,
+.logout-cancel {
+  border-radius: var(--radius) !important;
+}
+
+/* Hover on every button: a slightly deeper colour; framed buttons also get a soft shadow.
+   The sidebar keeps its own hover. */
+:is(button, input[type="submit"], input[type="button"], a[role="button"], .btn, .btn-sm, .btn-solid, .btn-ghost,
+    .btn-outline, .btn-red, .btn-teal, .btn-view, .btn-icon, .btn-icon-delete, .schedule-btn, .pager a,
+    .smenu-trigger, .range-trigger, .rpop-dismiss, .rpop-open, .logout-confirm, .logout-cancel, .acct-btn):not(.sidebar *) {
+  transition: filter var(--dur-fast, .15s) ease, box-shadow var(--dur-fast, .15s) ease,
+              background-color var(--dur-fast, .15s) ease, border-color var(--dur-fast, .15s) ease, color var(--dur-fast, .15s) ease;
+}
+
+:is(button, input[type="submit"], input[type="button"], a[role="button"], .btn, .btn-sm, .btn-solid, .btn-ghost,
+    .btn-outline, .btn-red, .btn-teal, .btn-view, .btn-icon, .btn-icon-delete, .schedule-btn, .pager a,
+    .smenu-trigger, .range-trigger, .rpop-dismiss, .rpop-open, .logout-confirm, .logout-cancel, .acct-btn):not(.sidebar *):not(:disabled):not([aria-disabled="true"]):hover {
+  filter: brightness(.95);
+}
+
+:is(.btn, .btn-sm, .btn-solid, .btn-ghost, .btn-outline, .btn-red, .btn-teal, .btn-view, .btn-icon, .btn-icon-delete,
+    .schedule-btn, .pager a, .smenu-trigger, .range-trigger, .rpop-dismiss, .rpop-open, .logout-confirm, .logout-cancel,
+    .acct-btn, .topbar-notification):not(.sidebar *):not(:disabled):not([aria-disabled="true"]):hover {
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .10) !important;
+}
+
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="tel"],
+input[type="password"],
+input[type="number"],
+input[type="date"],
+input[type="file"],
+select,
+textarea,
+.search-box,
+.search-field,
+.filter-toolbar input {
+  border-radius: var(--radius) !important;
+}
+
+.smenu-list,
+.smenu-panel,
+.smenu-popup {
+  border-radius: var(--radius) !important;
+}
+
+/* ---- Back button ---- */
+.appearance-back-button {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  border-radius: var(--radius);
+  box-shadow: none;
+}
+
+/* ---- Notices and dialogs ---- */
+.notice {
+  border-radius: var(--radius) !important;
+  box-shadow: none !important;
+}
+
+dialog,
+dialog.reminder-dialog,
+dialog.logout-dialog {
+  border-radius: 8px !important;
+}
+
+.rpop-badge,
+.logout-dialog-icon {
+  border-radius: 6px !important;
+}
+
+.rpop-details {
+  border-radius: var(--radius);
+}
+
+.rpop-actions {
+  border-radius: 0 0 8px 8px;
+}
+
+/* ---- Pop-up lists and small boxes ---- */
+.menu-list,
+.range-pop,
+.af-pop,
+.empty-panel,
+.cert-preview,
+.position-card,
+.card-table tbody tr,
+.field input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.field select,
+.field textarea,
+.search input {
+  border-radius: var(--radius) !important;
+}
+
+.menu-list,
+.range-pop,
+.af-pop {
+  box-shadow: var(--shadow-md) !important;
+}
+
+/* ---- Empty states ---- */
+.reference-empty-icon,
+.empty-icon {
+  border-radius: var(--radius) !important;
+}

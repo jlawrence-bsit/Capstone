@@ -18,7 +18,7 @@
             {% set due = is_expected_today(record) %}
             {% set late = is_overdue(record) %}
             <tr class="{{ 'is-due-today' if due or late }}">
-                <td data-label="Delivery ID"><a class="event-link delivery-id" href="{{ url_for(details_endpoint, record_id=record.record_id) }}">{{ record.delivery_code }}</a></td>
+                <td data-label="Delivery ID"><span class="delivery-id">{{ record.delivery_code }}</span></td>
                 <td data-label="Supplier">{{ record.supplier }}</td>
                 <td data-label="Expected"><div>
                     <span class="nowrap">{{ record.expected_date.strftime('%b %d, %Y') if record.expected_date else '—' }}</span>
@@ -31,16 +31,16 @@
                         {{ m.view_button(url_for(details_endpoint, record_id=record.record_id), 'delivery record ' ~ record.delivery_code) }}
                         {% if can_edit %}
                         {% if record.status == 'DELIVERED' %}
-                        <button type="button" class="schedule-btn" disabled title="All items are already delivered" aria-label="Update delivery record {{ record.delivery_code }}">{{ m.icon('edit', 15) }} Update</button>
+                        <button type="button" class="schedule-btn btn-icon" disabled title="All items are already delivered" aria-label="Update delivery record {{ record.delivery_code }}">{{ m.icon('edit', 15) }}</button>
                         {% else %}
-                        <a class="schedule-btn" href="{{ url_for('procurement.update_delivery', record_id=record.record_id) }}" aria-label="Update delivery record {{ record.delivery_code }}">{{ m.icon('edit', 15) }} Update</a>
+                        <a class="schedule-btn btn-icon" href="{{ url_for('procurement.update_delivery', record_id=record.record_id) }}" title="Update" aria-label="Update delivery record {{ record.delivery_code }}">{{ m.icon('edit', 15) }}</a>
                         {% endif %}
                         {% if record.status == 'DELIVERED' %}
                         {{ m.delete_button('Delete delivery record ' ~ record.delivery_code, disabled='A completed delivery is kept as a record and cannot be deleted') }}
                         {% else %}
                         <form method="post" action="{{ url_for('procurement.delete_delivery', record_id=record.record_id) }}"
-                              data-confirm="Delete {{ record.delivery_code }} ({{ record.supplier }}) with its items and delivery history? This cannot be undone."
-                              data-confirm-title="Delete record?" data-confirm-label="Delete">
+                              data-confirm="{{ record.delivery_code }} and its delivery history will be permanently deleted."
+                              data-confirm-title="Delete delivery?" data-confirm-label="Delete">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             {{ m.delete_button('Delete delivery record ' ~ record.delivery_code) }}
                         </form>
@@ -53,7 +53,7 @@
         </tbody>
     </table>
 </div>
-{{ m.pager(pagination, list_endpoint, 'Pages of delivery records') }}
+{{ m.pager(pagination, list_endpoint, 'Pages of delivery records', sizes=True) }}
 {% elif has_filters %}
 {% call m.empty_state('search', 'No matching deliveries') %}Try another search or filter, or <a href="{{ url_for(list_endpoint) }}">clear the filters</a>.{% endcall %}
 {% else %}

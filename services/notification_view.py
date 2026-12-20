@@ -7,15 +7,18 @@ offered only when the record still exists and the viewer's panel may open it; ot
 panel is the panel showing the notification: "procurement", "admin" or "superadmin".
 """
 from flask import url_for
+from flask_login import current_user
+from sqlalchemy import and_, or_
 
 from database.connection import db
-from database.models import ProcurementProposal, ProgramEvent, User
+from database.models import Notification, ProcurementProposal, ProgramEvent, User
 
 # event_trigger -> what kind of notification it is (shown as "Type").
 TYPE_LABELS = {
     "REGISTRATION_READY": "Registration review",
     "EVENT_REMINDER": "Proposal submission reminder",
     "PROPOSAL_NOT_MOVING": "Proposal follow-up",
+    "DELIVERY_DUE": "Delivery follow-up",
     "SECURITY_FAILED_LOGINS": "Security alert",
     "BACKUP_RESTORED": "System maintenance",
 }
@@ -28,20 +31,28 @@ def type_label(item):
     return TYPE_LABELS.get(item.event_trigger) or (item.event_trigger or "Notification").replace("_", " ").capitalize()
 
 
+def _concern(id_label, id_value, title_label, title):
+    """The record, shown in two rows of the notification: its ID (e.g. "PROP ID" 2026-0002) and its title
+    (e.g. "Title" Foundation Day). concern is both in one line."""
+    return {"concern": " · ".join(p for p in (f"{id_label} {id_value}" if id_value else None, title) if p),
+            "id_label": id_label, "id_value": id_value, "title_label": title_label, "title": title, "deleted": False}
+
+
 def _deleted(concern):
     """A deleted record is still named, but there is no page to open."""
-    return {"concern": f"{concern} (deleted)", "url": None, "action": None, "icon": None}
+    return {**concern, "concern": f"{concern['concern']} (deleted)", "deleted": True,
+            "url": None, "action": None, "icon": None}
 
 
 def _event(record_id):
     event = db.session.get(ProgramEvent, record_id)
     if event is None:
         return None
-    concern = f"Event {event.event_code} · {event.event_title}"
+    concern = _concern("Event ID", event.event_code, "Title", event.event_title)
     if event.is_deleted:
         return _deleted(concern)
     return {
-        "concern": concern,
+        **concern,
         "url": url_for("procurement.event_details", event_id=event.event_id),
         "action": "Open event",
         "icon": "calendar-days",
@@ -53,14 +64,31 @@ def _proposal(record_id):
     if proposal is None:
         return None
     event = db.session.get(ProgramEvent, proposal.event_id) if getattr(proposal, "event_id", None) else None
-    concern = f"PROP ID {proposal.po_code}" + (f" · {event.event_title}" if event is not None else "")
+    concern = _concern("PROP ID", proposal.po_code, "Title", event.event_title if event is not None else None)
     if proposal.is_deleted:
         return _deleted(concern)
     return {
-        "concern": concern,
+        **concern,
         "url": url_for("procurement.proposal_details", proposal_id=proposal.proposal_id),
         "action": "Open proposal",
         "icon": "file-text",
+    }
+
+
+def _delivery(record_id, endpoint="procurement.delivery_details"):
+    from database.models import DeliveryRecord
+
+    record = db.session.get(DeliveryRecord, record_id)
+    if record is None:
+        return None
+    concern = _concern("Delivery ID", record.delivery_code, "Supplier", record.supplier)
+    if record.is_deleted:
+        return _deleted(concern)
+    return {
+        **concern,
+        "url": url_for(endpoint, record_id=record.record_id),
+        "action": "Open delivery",
+        "icon": "package-check",
     }
 
 
@@ -70,7 +98,7 @@ def _registration(endpoint, in_scope):
         if user is None or not in_scope(user):
             return None
         return {
-            "concern": f"Registration of {user.full_name}" + (f" ({user.position})" if user.position else ""),
+            **_concern(None, None, "Registration", user.full_name + (f" ({user.position})" if user.position else "")),
             "url": url_for(endpoint, user_id=user.id),
             "action": "Review registration",
             "icon": "user",
@@ -81,7 +109,12 @@ def _registration(endpoint, in_scope):
 # panel -> reference_type -> resolver(reference_id). The scopes repeat the guards of the target pages
 # (admin.routes._get_user, procurement_officer_required), so a link never leads to a 403 or 404.
 RESOLVERS = {
-    "procurement": {"EVENT": _event, "PROPOSAL": _proposal},
+    "procurement": {"EVENT": _event, "PROPOSAL": _proposal, "DELIVERY": _delivery},
+    # Supply and Property Officer and Laboratory Custodian (records/routes.py): only the Supply and Property Officer
+    # can open a delivery, on Delivery Status.
+    "records": {"DELIVERY": lambda record_id: (
+        _delivery(record_id, "property.delivery_details")
+        if (getattr(current_user, "position", None) or "").strip() == "Supply and Property Officer" else None)},
     "admin": {"user": _registration(
         "admin.registration_details",
         lambda u: not u.is_super_admin and not u.is_admin and u.account_role != "ADMINISTRATOR",
@@ -97,11 +130,61 @@ def related(item, panel):
         return None
     resolve = RESOLVERS.get(panel, {}).get(item.reference_type)
     found = resolve(item.reference_id) if resolve else None
-    return found or {"concern": MISSING, "url": None, "action": None, "icon": None}
+    return found or {**_concern(None, None, None, None), "concern": MISSING, "url": None, "action": None, "icon": None}
 
 
 def details(item, panel):
     return {"type": type_label(item), "related": related(item, panel)}
+
+
+# ------------------------------------------------------------------ the Inbox (Administrator and Procurement Officer)
+STATES = ("unread", "read")
+
+
+def list_args(source):
+    """What an Inbox address keeps: the tab, the search and the page (source: request.args or request.form)."""
+    state, page = source.get("state", ""), source.get("page", type=int)
+    return {"state": state if state in STATES else None, "q": source.get("q", "").strip()[:100] or None,
+            "page": page if page and page > 1 else None}
+
+
+def _matching(query, text):
+    """Every word must appear in the title, the message, the kind of notification, or the ID or title of the event or
+    proposal it is about (that ID is searched even when the text of the notification does not mention it)."""
+    N, E, P = Notification, ProgramEvent, ProcurementProposal
+    for word in text.split():
+        def has(column):
+            return column.icontains(word, autoescape=True)
+        kinds = [trigger for trigger, label in TYPE_LABELS.items() if word.lower() in label.lower()]
+        events = db.session.query(E.event_id).filter(or_(has(E.event_code), has(E.event_title)))
+        proposals = db.session.query(P.proposal_id).filter(or_(has(P.po_code), P.event_id.in_(events)))
+        query = query.filter(or_(
+            has(N.title), has(N.message), N.event_trigger.in_(kinds),
+            and_(N.reference_type == "EVENT", N.reference_id.in_(events)),
+            and_(N.reference_type == "PROPOSAL", N.reference_id.in_(proposals)),
+        ))
+    return query
+
+
+def inbox(base, source, per_page):
+    """What the Inbox page shows of `base`, the user's own notifications: one page that matches both the tab and the
+    search. The tab counts follow the search; `has_unread` and `has_read` are about every notification, because
+    "Mark All as Read" and "Delete Read" act on all of them."""
+    N = Notification
+    args = list_args(source)
+    state, text = args["state"] or "", args["q"] or ""
+    found = _matching(base, text) if text else base
+    total, unread = found.count(), found.filter(N.is_read.is_(False)).count()
+    shown = found.filter(N.is_read.is_(state == "read")) if state else found
+    shown = shown.order_by(N.created_at.desc(), N.notification_id.desc())
+    pagination = shown.paginate(page=args["page"] or 1, per_page=per_page, error_out=False)
+    if not pagination.items and pagination.total:  # the last page was emptied: show the one before it
+        pagination = shown.paginate(page=pagination.pages, per_page=per_page, error_out=False)
+    return {
+        "pagination": pagination, "state": state, "q": text, "total": total, "unread": unread,
+        "has_unread": base.filter(N.is_read.is_(False)).first() is not None,
+        "has_read": base.filter(N.is_read.is_(True)).first() is not None,
+    }
 
 
 def mark_read(item, now):

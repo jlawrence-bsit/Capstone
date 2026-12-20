@@ -78,7 +78,7 @@ def _file_roots():
     uploads = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
     static_uploads = (Path(current_app.static_folder) / "uploads").resolve()
     roots = {"files/uploads/": uploads, "files/static_uploads/": static_uploads}
-    for folder in ("purchase_orders", "delivery_proofs"):
+    for folder in ("event_proposals", "purchase_orders", "delivery_proofs", "it_asset_imports"):
         roots[f"files/{folder}/"] = (Path(current_app.root_path) / "uploads" / folder).resolve()
     return roots
 
@@ -198,7 +198,7 @@ def describe(path, manifest=None):
         "filename": path.name,
         "size": stat.st_size,
         "modified_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc),
-        "kind": "manual",
+        "kind": "pre-restore" if path.stem.endswith("-pre-restore") else "manual",
         "created_by": None,
         "created_at": None,
         "rows": None,
@@ -377,15 +377,36 @@ def _supplier_records(archive, stored_tables):
     return {"delivery_records": records, "delivery_items": items, "delivery_transactions": transactions}
 
 
+def _legacy_po_files(records):
+    """Backups made when a delivery record held one purchase order file (po_* columns): the delivery_po_files rows,
+    with those columns emptied. The same rules as migrations/manual/18_delivery_archive_po_files.sql."""
+    files = []
+    for record in records:
+        name, stored = (record.get("po_file_name") or "").strip(), record.get("po_stored_name")
+        if stored and name:
+            files.append({"file_id": len(files) + 1, "record_id": record["record_id"], "file_name": name,
+                          "stored_name": stored, "file_size": record.get("po_file_size"),
+                          "uploaded_by": record.get("updated_by"), "uploaded_at": record.get("updated_at")})
+        for column in ("po_file_name", "po_stored_name", "po_file_size"):
+            if column in record:
+                record[column] = None
+    return files
+
+
 def _load_tables(conn, archive, manifest):
     inserted, deferred = set(), []
     stored_tables = _backup_tables(manifest)
     converted = _supplier_records(archive, stored_tables)
+    legacy_po_files = []
     for table in db.metadata.sorted_tables:
         meta, stored = stored_tables.get(table.name, (None, None))
         removed = REMOVED_COLUMNS.get(table.name, set())
         rows = converted[table.name] if table.name in converted else _read_rows(archive, stored) if meta else []
         rows = [{k: v for k, v in row.items() if k not in removed} for row in rows]
+        if table.name == "delivery_records" and "delivery_po_files" not in stored_tables:
+            legacy_po_files = _legacy_po_files(rows)
+        if table.name == "delivery_po_files" and not meta:
+            rows = legacy_po_files
         if table.name == "program_events":  # 2026-0001, before Event IDs had a prefix
             for row in rows:
                 if row.get("event_code") and not row["event_code"].startswith("EVT-"):
@@ -516,7 +537,7 @@ def system_information():
         "free": shutil.disk_usage(folder).free,
     }
     info["storage"] = {
-        "uploads": _folder_size(current_app.config["UPLOAD_FOLDER"]),
+        "uploads": sum(_folder_size(root) for prefix, root in _file_roots().items() if prefix != "files/static_uploads/"),
         "branding": _folder_size(Path(current_app.static_folder) / "uploads"),
     }
     info["runtime"] = {

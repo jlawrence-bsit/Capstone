@@ -1,0 +1,25 @@
+{# An imported file shown as it is: its own columns and rows, each row with what the import does to it.
+   Changed cells of an updated row are marked, with the old value on hover. Context: headers, file_rows, total, shown. #}
+{% set derived = file_rows and file_rows[0].derived_date is defined %}
+{% set after = file_rows[0].derived_after if derived else -1 %}
+{% set status = {'add': ('import-add', 'New'), 'update': ('import-update', 'Updated'), 'same': ('import-same', 'Unchanged'), 'skip': ('import-skip', 'Skipped')} %}
+<div class="table-wrap" data-hscroll-source>
+    <table class="event-table asset-changes-table asset-file-table card-table">
+        <thead><tr><th>Status</th>{% for header in headers %}<th>{{ header }}</th>{% if loop.index0 == after %}<th class="col-derived" title="From the property code">Acquisition Date</th>{% endif %}{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in file_rows %}
+            {% set pill = status[row.kind] %}
+            <tr>
+                <td data-label="Status"><div class="import-number"><span class="pill {{ pill[0] }}"{% if row.note %} title="{{ row.note }}"{% endif %}>{{ pill[1] }}</span>{% if row.note %}<span class="import-note">{{ row.note }}</span>{% endif %}</div></td>
+                {% for cell in row.cells %}
+                {% set old = row.changed.get(loop.index0) %}
+                <td data-label="{{ headers[loop.index0] }}"{% if old is not none %} class="is-changed" title="Was: {{ old }}"{% endif %}><div>{{ cell }}</div></td>
+                {% if loop.index0 == after %}<td data-label="Acquisition Date" class="col-derived{{ ' is-changed' if row.date_changed }}"{% if row.date_changed %} title="Was: empty"{% endif %}><div>{{ row.derived_date }}</div></td>{% endif %}
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+{% if total > shown %}<p class="muted asset-more">and {{ '{:,}'.format(total - shown) }} more rows</p>{% endif %}

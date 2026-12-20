@@ -1,0 +1,25 @@
+{% import "macros.html" as m %}
+{# The one file viewer of the system, opened by any link made with m.file_attrs() or m.view_file_button().
+   static/js/file_viewer.js fills it in from the link: name, format, size, extra details, the file itself and its
+   download link. PDF and images are shown here; other types show their details with Download. #}
+<dialog class="file-viewer" id="file-viewer" aria-labelledby="file-viewer-name" tabindex="-1">
+    <header class="fv-head">
+        <span class="fv-badge" data-fv-badge aria-hidden="true">FILE</span>
+        <div class="fv-title">
+            <h3 class="file-viewer-title" id="file-viewer-name" data-fv-name>File</h3>
+            <p data-fv-meta></p>
+        </div>
+        <div class="fv-zoom" data-fv-zoom role="group" aria-label="Zoom" hidden>
+            <button type="button" class="fv-tool" data-fv-zoom-out title="Zoom out" aria-label="Zoom out">{{ m.icon('zoom-out', 17) }}</button>
+            <button type="button" class="fv-level" data-fv-fit title="Fit to window" aria-label="Fit to window">Fit</button>
+            <button type="button" class="fv-tool" data-fv-zoom-in title="Zoom in" aria-label="Zoom in">{{ m.icon('zoom-in', 17) }}</button>
+        </div>
+        <div class="fv-actions">
+            <a class="fv-btn" data-fv-download href="#" title="Download">{{ m.icon('download', 16) }}<span>Download</span></a>
+            <a class="fv-btn" data-fv-open href="#" target="_blank" rel="noopener" title="Open in new tab">{{ m.icon('external', 16) }}<span>Open in new tab</span></a>
+        </div>
+        <button type="button" class="fv-close" data-fv-close title="Close" aria-label="Close">{{ m.icon('close', 18) }}</button>
+    </header>
+    <div class="fv-body" data-fv-body></div>
+    <p class="fv-note" data-fv-note hidden>If the file does not appear (some phone browsers cannot show PDFs inside a page), use <a data-fv-open href="#" target="_blank" rel="noopener">Open in new tab</a> or <a data-fv-download href="#">Download</a>.</p>
+</dialog>

@@ -18,7 +18,7 @@
         </div>
     </header>
 
-    <form method="post" action="{{ url_for('procurement.create_event') }}" class="schedule-panel event-edit">
+    <form method="post" action="{{ url_for('procurement.create_event') }}" class="schedule-panel event-edit" data-guard-changes{{ ' data-changed' if unsaved }}>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <div class="panel-header">
@@ -28,7 +28,7 @@
         </div>
 
         <div class="panel-body">
-            {{ f.event_fields(values, preview_deadline, max_lead, max_offset, suggested, next_event_code, min_lead) }}
+            {{ f.event_fields(values, preview_deadline, max_lead, max_offset, suggested, min_lead=min_lead, notice=notice) }}
         </div>
 
         <div class="form-actions">
@@ -39,4 +39,5 @@
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/event_schedule.js') }}"></script>{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/event_schedule.js') }}"></script>
+<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endblock %}

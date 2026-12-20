@@ -3,7 +3,10 @@
 
 {% set nav = 'users' %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/users.css') }}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/users.css') }}">{% if ns == 'superadmin' %}
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/users.css') }}">{% endif %}{% endblock %}
+{% set manages = ns == 'superadmin' %}  {# adds accounts and changes several at once #}
+{% set selectable = ('Approved', 'Suspended', 'Inactive') %}
 {% block title %}User Management{% endblock %}
 
 {# Sortable column header: clicking toggles between the ascending and descending sort. #}
@@ -23,11 +26,7 @@
 
     <div class="page-header">
         <div>
-            <h2>User Management</h2>
-            <p>
-                {{ counts.total }} {{ 'account' if counts.total == 1 else 'accounts' }} in total.
-                
-            </p>
+            <h2>User Accounts <span class="count-badge" aria-label="{{ pagination.total }} {{ 'account' if pagination.total == 1 else 'accounts' }}">{{ '{:,}'.format(pagination.total) }}</span></h2>
         </div>
 
         <div class="page-actions">
@@ -38,6 +37,7 @@
                     <a href="{{ url_for(ns ~ '.users_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
                 </div>
             </details>
+            {% if manages %}<a class="btn-sm btn-main" href="{{ url_for('superadmin.create_user') }}">{{ m.icon('plus', 15) }} Add Account</a>{% endif %}
         </div>
     </div>
 
@@ -50,52 +50,30 @@
     {% endif %}
 
     <!-- FILTERS -->
-    <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter users">
-        <div class="filter-search">
-            {{ m.icon('search', 16) }}
-            <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by name or User ID" maxlength="100" aria-label="Search by name, User ID, email or mobile" data-keep-focus>
-            {{ m.filter_clear(url_for(ns ~ '.users'), has_filters) }}
-        </div>
-        <select data-menu name="position" aria-label="Filter by Position">
-            <option value="">All Positions</option>
-            {% for p in position_options %}<option value="{{ p.name }}" {{ 'selected' if filters.position|lower == p.name|lower }}>{{ p.name }}</option>{% endfor %}
-        </select>
-        <select data-menu name="status" aria-label="Filter by Status">
-            <option value="">All Statuses</option>
-            {% for s in status_choices %}
-                {% set n = {'Pending': counts.pending, 'Approved': counts.approved, 'Suspended': counts.suspended, 'Inactive': counts.inactive, 'Rejected': counts.rejected}[s] %}
-                <option value="{{ s }}" {{ 'selected' if filters.status == s }}>{{ s }} ({{ n }})</option>
-            {% endfor %}
-        </select>
-        {% if filters.status in ('', 'Pending') %}
-        <select data-menu name="verification" aria-label="Filter by Verification">
-            <option value="">All Verification</option>
-            <option value="ready" {{ 'selected' if filters.verification == 'ready' }}>Ready for review</option>
-            <option value="incomplete" {{ 'selected' if filters.verification == 'incomplete' }}>Incomplete</option>
-        </select>
+    {% set status_options = [('', 'All Statuses')] %}
+    {% for s in status_choices %}{% set _ = status_options.append((s, s ~ ' (' ~ counts[s|lower] ~ ')')) %}{% endfor %}
+    {% call m.filter_bar(url_for(ns ~ '.users'), 'Filter users', has_filters, q=filters.q, search='name, User ID, email or mobile', sorts=sorts, sort=filters.sort) %}
+        {{ m.select_filter('position', [('', 'All Positions')] + position_options|map(attribute='name')|list, filters.position, 'Filter by Position') }}
+        {{ m.select_filter('status', status_options, filters.status, 'Filter by Status') }}
+        {# Only pending registrations wait for their email and mobile to be verified. #}
+        {% if filters.status == 'Pending' or filters.verification %}
+        {{ m.select_filter('verification', [('', 'All Verification'), ('ready', 'Ready for review'), ('incomplete', 'Incomplete')], filters.verification, 'Filter by Verification') }}
         {% endif %}
         {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Date Registered", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
-        <select data-menu name="sort" aria-label="Sort by">
-            {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
-        </select>
-        <select data-menu name="per_page" aria-label="Rows per page">
-        {% for n in per_page_choices %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
-    </select>
-        <noscript><button type="submit" class="btn-solid">Apply</button></noscript>
-    </form>
+    {% endcall %}
 
 
-    <!-- TABLE -->
+    <!-- TABLE: the same columns for the Administrator and the Super Administrator -->
     <div class="table-wrap">
-        <table class="users-table">
+        <table class="users-table card-table {{ 'has-pick' if manages }}">
             <thead>
                 <tr>
+                    {% if manages %}<th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every account on this page"></th>{% endif %}
                     {{ sort_th('User ID', 'id_asc', 'id_desc') }}
                     {{ sort_th('User Name', 'name', 'name_desc') }}
                     {{ sort_th('Position', 'position', 'position') }}
                     <th>Mobile No.</th>
-                    <th>Email</th>
-                    {% if show_certificate %}<th>Certificate</th>{% endif %}
+                    {{ sort_th('Last Sign‑in', 'sign_in', 'sign_in_desc') }}
                     {{ sort_th('Account Status', 'status', 'status') }}
                     <th class="col-actions">Actions</th>
                 </tr>
@@ -104,31 +82,19 @@
                 {% for u in pagination.items %}
                     {% set ready = u.email_verified_at and (u.phone_verified_at or not u.phone_number) %}
                     <tr>
-                        <td class="nowrap id-cell">{{ u.id }}</td>
-                        <td><strong>{{ u.full_name }}</strong></td>
-                        <td>{{ m.position_badge(u.position) }}</td>
-                        <td class="nowrap">{{ u.phone_number or '—' }}</td>
-                        <td class="email-cell">{{ u.email }}</td>
-                        {% if show_certificate %}
-                        <td class="cert-cell">
-                            {% if u.has_certificate %}
-                                <a class="cert-link" href="{{ url_for(ns ~ '.certificate', user_id=u.id) }}" target="_blank" rel="noopener" title="Open appointment certificate: {{ u.appointment_certificate_name }}">
-                                    {{ m.icon('file', 14) }}<span>View</span>
-                                </a>
-                            {% else %}<span class="muted">None</span>{% endif %}
-                        </td>
-                        {% endif %}
-                        <td>{{ m.status_pill(u.account_status) }}</td>
-                        <td class="row-action">
-                            {% if u.account_status == 'Pending' and ready %}
-                                <a class="btn-sm btn-solid" href="{{ url_for(ns ~ '.registration_details', user_id=u.id) }}">Review</a>
-                            {% else %}
-                                {{ m.view_button(url_for(ns ~ '.registration_details', user_id=u.id), 'account of ' ~ u.full_name) }}
-                            {% endif %}
+                        {% if manages %}<td class="pick-cell" data-label="Select">{% if u.account_status in selectable %}<input type="checkbox" name="user_id" value="{{ u.id }}" form="users-bulk" data-bulk-item aria-label="Select {{ u.full_name }}">{% endif %}</td>{% endif %}
+                        <td class="nowrap id-cell" data-label="User ID">{{ u.id }}</td>
+                        <td class="name-cell" data-label="User Name"><div><strong>{{ u.full_name }}</strong><span class="user-email">{{ u.email }}</span></div></td>
+                        <td data-label="Position">{{ m.position_badge(u.position) }}</td>
+                        <td class="nowrap" data-label="Mobile No.">{{ u.phone_number or '—' }}</td>
+                        <td class="nowrap" data-label="Last Sign-in"><div>{% if last_sign_ins.get(u.id) %}{{ last_sign_ins[u.id]|log_date }}<br><span class="muted">{{ last_sign_ins[u.id]|log_time }}</span>{% else %}<span class="muted">Never</span>{% endif %}</div></td>
+                        <td data-label="Account Status">{{ m.status_pill(u.account_status) }}</td>
+                        <td class="row-action col-actions">
+                            {{ m.view_button(url_for(ns ~ '.registration_details', user_id=u.id), 'account of ' ~ u.full_name, title='Review' if u.account_status == 'Pending' and ready else 'View') }}
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="{{ 8 if show_certificate else 7 }}" class="empty">
+                    <tr><td colspan="{{ 8 if manages else 7 }}" class="empty">
                         {% if has_filters %}No users match these filters. <a href="{{ url_for(ns ~ '.users') }}">Clear all filters</a>.
                         {% else %}No users yet. New registrations appear here.{% endif %}
                     </td></tr>
@@ -137,8 +103,41 @@
         </table>
     </div>
 
-    {{ m.pager(pagination, ns ~ '.users', 'User list pagination') }}
+    {# Below the table, so that ticking an account never moves the rows; it stays in view while scrolling. #}
+    {% if manages and pagination.items|selectattr('account_status', 'in', selectable)|list %}
+    <form method="post" action="{{ url_for('superadmin.bulk_status') }}" id="users-bulk" class="bulk-bar users-bulk" data-bulk-form data-confirm="The selected accounts will be updated." aria-label="Actions for several accounts">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ request.full_path }}">
+        <p class="bulk-count" data-bulk-count data-bulk-idle-text="" role="status"></p>
+        <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
+        <div class="bulk-group" data-bulk-active hidden>
+            <button type="submit" name="action" value="reactivate" class="btn-sm btn-view"
+                    data-bulk-confirm="{records} will be able to sign in again." data-bulk-title="Reactivate accounts?" data-bulk-label="Reactivate">{{ m.icon('restore', 15) }} Reactivate</button>
+            <button type="button" class="btn-sm btn-view btn-danger" data-suspend-open aria-haspopup="dialog">{{ m.icon('lock', 15) }} Suspend</button>
+        </div>
+    </form>
+    {% endif %}
+
+    {{ m.pager(pagination, ns ~ '.users', 'User list pagination', sizes=True) }}
 
 </section>
 
+{% if manages %}
+<dialog class="logout-dialog confirm-dialog is-danger suspend-dialog" id="suspend-dialog" aria-labelledby="suspend-dialog-title">
+    <div class="logout-dialog-content">
+        <div class="logout-dialog-icon">{{ m.icon('alert', 21) }}</div>
+        <h3 id="suspend-dialog-title">Suspend accounts?</h3>
+        <p data-suspend-text></p>
+        <textarea name="reason" form="users-bulk" minlength="5" maxlength="500" placeholder="Reason for suspension" aria-label="Reason for suspension"></textarea>
+        <div class="logout-dialog-actions">
+            <button type="button" class="logout-cancel" data-suspend-cancel>Cancel</button>
+            <button type="submit" class="logout-confirm" form="users-bulk" name="action" value="suspend" data-suspend-submit>Suspend</button>
+        </div>
+    </div>
+</dialog>
+{% endif %}
+
 {% endblock %}
+
+{% block page_scripts %}{% if ns == 'superadmin' %}<script src="{{ url_for('static', filename='js/bulk_select.js') }}"></script>
+<script src="{{ url_for('static', filename='super_admin/users.js') }}"></script>{% endif %}{% endblock %}

@@ -9,6 +9,8 @@
   'eye': '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   'briefcase': '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/>',
   'chevron': '<path d="m6 9 6 6 6-6"/>',
+  'chevron-left': '<path d="m15 6-6 6 6 6"/>',
+  'chevron-right': '<path d="m9 6 6 6-6 6"/>',
   'paperclip': '<path d="m21 11-9 9a5 5 0 0 1-7-7l9-9a3.5 3.5 0 0 1 5 5l-9 9a2 2 0 0 1-3-3l8-8"/>',
   'file': '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
   'arrow': '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -27,6 +29,7 @@
   'check': '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   'x': '<circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/>',
   'search': '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  'grip': '<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
   'list': '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   'key': '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M16 7l3 3"/>',
 
@@ -38,6 +41,8 @@
   'alert': '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/>',
   'archive': '<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/>',
   'restore': '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  'sort': '<path d="M7 5v14M3.5 15.5 7 19l3.5-3.5M17 19V5M13.5 8.5 17 5l3.5 3.5"/>',
+  'close': '<path d="m6 6 12 12M18 6 6 18"/>',
   'filter': '<path d="M3 5h18l-7 8v6l-4-2v-4z"/>',
   'trash': '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>',
   'refresh': '<path d="M21 12a9 9 0 0 1-15.5 6.2L3 16M3 12a9 9 0 0 1 15.5-6.2L21 8M21 3v5h-5M3 21v-5h5"/>',
@@ -45,8 +50,13 @@
   'calendar-days': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   'package-check': '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
   'download': '<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>',
+  'upload': '<path d="M12 15V3M7 8l5-5 5 5M5 21h14"/>',
   'edit': '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   'plus': '<path d="M12 5v14M5 12h14"/>',
+  'monitor': '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  'zoom-in': '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>',
+  'zoom-out': '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M8 11h6"/>',
+  'external': '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   'back': '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   'sliders': '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   'palette': '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
@@ -158,26 +168,83 @@
 {%- endmacro %}
 
 
-{# The page bar under every list: Previous, "Page 1 of 3", Next. Keeps every active filter.
-   Shown whenever there are rows; a button with nowhere to go stays in place, greyed out. #}
-{% macro pager(pagination, endpoint, label="Pages") -%}
+{# The page bar under every list: <, "Page 1 of 3", >. Keeps every active filter.
+   Shown whenever there are rows; a button with nowhere to go stays in place, greyed out.
+   sizes adds the rows-per-page menu at the right, once there is more than one page of the smallest size
+   (static/js/app.js passes the choice to the per_page field of the filter bar). #}
+{% macro pager(pagination, endpoint, label="Pages", sizes=False) -%}
 {% if pagination.total %}
+{%- set sizes = page_sizes if sizes and pagination.total > page_sizes[0] %}
+{% if sizes %}<div class="pager-bar">{% endif %}
 <nav class="pager" aria-label="{{ label }}">
-    {% if pagination.has_prev %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.prev_num)) }}" rel="prev">Previous</a>{% else %}<span class="pager-off" aria-hidden="true">Previous</span>{% endif %}
+    {% if pagination.has_prev %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.prev_num)) }}" rel="prev" aria-label="Previous page" title="Previous page">{{ icon('chevron-left', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-left', 16) }}</span>{% endif %}
     <span class="pager-now">Page {{ pagination.page }} of {{ pagination.pages }}</span>
-    {% if pagination.has_next %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.next_num)) }}" rel="next">Next</a>{% else %}<span class="pager-off" aria-hidden="true">Next</span>{% endif %}
+    {% if pagination.has_next %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.next_num)) }}" rel="next" aria-label="Next page" title="Next page">{{ icon('chevron-right', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-right', 16) }}</span>{% endif %}
 </nav>
+{% if sizes %}
+    <div class="pager-size">
+        <select data-menu data-page-size aria-label="Rows per page">
+            {% for n in sizes %}<option value="{{ n }}"{{ ' selected' if n == pagination.per_page }}>{{ n }} rows</option>{% endfor %}
+        </select>
+    </div>
+</div>
+{% endif %}
 {% endif %}
 {%- endmacro %}
 
 
 {# ---------- Workspace pieces (static/css/workspace.css): Procurement Officer and delivery pages ---------- #}
 
-{# A filter dropdown: options are (value, text); the first one, with an empty value, shows everything. #}
+{# The search box of a list: results follow the typing (static/js/app.js, live_filters.js).
+   looks_in: what it looks through, for screen readers.
+   clear: the filter bar's "Clear" (search and filters), shown inside the box; without it, "Clear" empties the text only. #}
+{% macro search_box(q, looks_in, clear=None) -%}
+<div class="filter-search{{ ' has-clear' if clear }}">
+    {{ icon('search', 16) }}
+    <input type="search" name="q" value="{{ q or '' }}" placeholder="Search" maxlength="100" autocomplete="off" aria-label="Search by {{ looks_in }}" data-keep-focus>
+    {% if clear %}{{ clear }}{% else %}<button type="button" class="search-clear" data-search-clear title="Clear search" aria-label="Clear search">{{ icon('close', 14) }}Clear</button>{% endif %}
+</div>
+{%- endmacro %}
+
+{# The filter bar of every list page, always in this order: search (with "Clear" inside it), filters, sort.
+   "Clear" sits inside the search box, so the filters (and an open menu) do not move when it appears.
+   The filters are the block: {% call m.filter_bar(url, "Filter events", has_filters, ...) %}{{ m.select_filter(...) }}{% endcall %}
+   search: what the search box looks through, for screen readers (leave out for a list without one).
+   sorts: {key: label}; the first one is the usual order. Sort and rows per page are not filters: "Clear" keeps them.
+   results: the id of the element that static/js/live_filters.js reloads; without it the page is updated by static/js/app.js. #}
+{% macro filter_bar(url, label, active, q=None, search=None, sorts=None, sort=None, results=None) -%}
+{%- set keep = {} -%}
+{%- for key in ('sort', 'per_page') if request.args.get(key) -%}{%- set _ = keep.update({key: request.args[key]}) -%}{%- endfor -%}
+{%- set clear %}<a class="filter-clear" href="{{ url }}{{ '?' ~ keep|urlencode if keep }}" data-filter-clear title="Clear search and filters" {{ '' if active else 'hidden' }}>{{ icon('close', 14) }}Clear</a>{% endset -%}
+<form method="get" action="{{ url }}" class="filter-toolbar" {% if results %}data-live-filters data-results="{{ results }}"{% else %}data-autosubmit{% endif %} role="search" aria-label="{{ label }}">
+    {% if search %}
+    {{ search_box(q, search, clear) }}
+    {% endif %}
+    {{ caller() }}
+    {% if not search %}{{ clear }}{% endif %}
+    {% if sorts %}
+    <div class="sort-field">
+        {{ icon('sort', 16) }}
+        <select data-menu name="sort" aria-label="Sort by" data-not-a-filter>
+            {% for key, text in sorts.items() %}<option value="{{ key }}" {{ 'selected' if sort == key }}>{{ text }}</option>{% endfor %}
+        </select>
+    </div>
+    {% endif %}
+    <input type="hidden" name="per_page" value="{{ request.args.get('per_page', '') }}" data-not-a-filter>
+    <noscript><button type="submit" class="btn-solid schedule-btn schedule-btn-primary">Apply</button></noscript>
+</form>
+{%- endmacro %}
+
+{# A filter dropdown: options are (value, text), or just the text; the first one, with an empty value, shows everything. #}
 {% macro select_filter(name, options, selected, label) -%}
 <select data-menu name="{{ name }}" aria-label="{{ label }}">
-    {% for value, text in options %}<option value="{{ value }}" {{ 'selected' if value == (selected or '') }}>{{ text }}</option>{% endfor %}
+    {% for option in options %}{% set value, text = (option, option) if option is string else option %}<option value="{{ value }}" {{ 'selected' if value|string|lower == (selected or '')|string|lower }}>{{ text }}</option>{% endfor %}
 </select>
+{%- endmacro %}
+
+{# A filter that is only on or off, e.g. "Alerts only". #}
+{% macro toggle_filter(name, text, on) -%}
+<label class="filter-toggle"><input type="checkbox" name="{{ name }}" value="1"{{ ' checked' if on }}><span>{{ text }}</span></label>
 {%- endmacro %}
 
 {# An empty list: {% call m.empty_state('search', 'No matching events') %}text{% endcall %} #}
@@ -198,28 +265,83 @@
 
 {# ---------- Filter bar pieces (used by every list page) ---------- #}
 
-{# One date-range field: a button that opens a two-month calendar.
-   presets: [(key, label, days_back)]. With preset_name the chosen preset key is sent as that field
-   (the server turns it into dates); without it the preset fills from/to directly. #}
-{% macro date_range(name_from, value_from, name_to, value_to, placeholder="Any date", presets=[("today", "Today", 0), ("7d", "Last 7 days", 6), ("30d", "Last 30 days", 29), ("90d", "Last 90 days", 89)], preset_name=None, preset_value="") -%}
-<div class="range-field" data-date-range data-placeholder="{{ placeholder }}"
-     data-presets='{{ presets|map("list")|list|tojson|forceescape }}'>
+{# The one date filter of the list pages: a button that opens one month and a list of quick choices.
+   presets: [(key, label, days back or None, from, to)]. Without them the filter is about the past: the usual choices
+   (services/date_filters.py) and no days after today. With preset_name, a choice with days back is sent as its key. #}
+{% macro date_range(name_from, value_from, name_to, value_to, placeholder="Any date", presets=None, preset_name=None, preset_value="") -%}
+{%- set choices = past_presets() if presets is none else presets -%}
+<div class="range-field{{ ' has-value' if (preset_value or value_from or value_to) }}" data-date-range data-placeholder="{{ placeholder }}" data-today="{{ today_iso() }}"{% if presets is none %} data-max="{{ today_iso() }}"{% endif %}
+     data-presets='{{ choices|map("list")|list|tojson|forceescape }}'>
     <input type="hidden" name="{{ name_from }}" value="{{ value_from or '' }}" data-range-from>
     <input type="hidden" name="{{ name_to }}" value="{{ value_to or '' }}" data-range-to>
     {% if preset_name %}<input type="hidden" name="{{ preset_name }}" value="{{ preset_value or '' }}" data-range-preset>{% endif %}
     {#- Same text the script shows, rendered here so the button does not change after the page loads. -#}
     {%- set ns = namespace(label="") -%}
-    {%- for p in presets if preset_name and preset_value and p[0] == preset_value -%}{%- set ns.label = p[1] -%}{%- endfor -%}
+    {%- for p in choices if (preset_value and p[0] == preset_value) or (not preset_value and value_from and p[3] == value_from and p[4] == value_to) -%}
+        {%- if not ns.label -%}{%- set ns.label = p[1] -%}{%- endif -%}
+    {%- endfor -%}
     {%- if not ns.label and (value_from or value_to) -%}
         {%- set a = range_date_label(value_from) -%}{%- set b = range_date_label(value_to) -%}
-        {%- if a and b -%}{%- set ns.label = a if a == b else a ~ " – " ~ b -%}
+        {%- if a and b -%}{%- set ns.label = a if a == b else (a[:-6] if a[-4:] == b[-4:] else a) ~ " – " ~ b -%}
         {%- elif a -%}{%- set ns.label = "From " ~ a -%}
         {%- elif b -%}{%- set ns.label = "Until " ~ b -%}{%- endif -%}
+        {%- set year = today_iso()[:4] -%}
+        {%- if (value_from or year)[:4] == year and (value_to or year)[:4] == year -%}{%- set ns.label = ns.label|replace(", " ~ year, "") -%}{%- endif -%}
     {%- endif %}
     <button type="button" class="range-trigger" aria-haspopup="dialog" aria-expanded="false" aria-label="{{ placeholder }}">
         {{ icon('calendar-days', 16) }}<span class="range-label{{ ' is-empty' if not ns.label }}" data-range-label>{{ ns.label or placeholder }}</span>
     </button>
-    <div class="range-pop" role="dialog" aria-label="{{ placeholder }}" hidden></div>
+    <button type="button" class="range-clear" data-range-clear title="Clear dates" aria-label="Clear {{ placeholder }}"{{ ' hidden' if not ns.label }}>{{ icon('x', 13) }}</button>
+    <div class="range-pop range-filter" role="dialog" aria-label="{{ placeholder }}" hidden></div>
+</div>
+{%- endmacro %}
+
+{# Actions filter of the activity logs (static/js/action_filter.js): the actions by area, one or more at a time.
+   areas: services.audit.action_choices. The choice is sent as one field, action=CODE,CODE. #}
+{% macro action_filter(areas, value, noun="Action") -%}
+{%- set all = "All " ~ noun ~ "s" -%}
+{%- set ns = namespace(picked=[], label="") -%}
+{%- for area in areas -%}
+    {%- set on = area.actions|selectattr("checked")|list -%}
+    {%- set ns.picked = ns.picked + on -%}
+    {%- if on|length == area.actions|length and on|length > 1 -%}{%- set ns.label = area.name -%}{%- endif -%}
+{%- endfor -%}
+{#- The same text the script shows: one action by its name, a whole area by its name, otherwise how many. -#}
+{%- for area in areas if area.name == ns.label and area.actions|length != ns.picked|length -%}{%- set ns.label = "" -%}{%- endfor -%}
+{%- if ns.picked|length == 1 -%}{%- set ns.label = ns.picked[0].label -%}
+{%- elif ns.picked and not ns.label -%}{%- set ns.label = ns.picked|length ~ " " ~ noun|lower ~ "s" -%}{%- endif -%}
+<div class="action-filter{{ ' has-value' if ns.label }}" data-action-filter data-all="{{ all }}" data-noun="{{ noun|lower }}">
+    <input type="hidden" name="action" value="{{ value }}" data-af-value>
+    <button type="button" class="af-trigger" aria-haspopup="dialog" aria-expanded="false" title="{{ ns.label }}">
+        <span class="af-label" data-af-label>{{ ns.label or all }}</span>{{ icon('chevron', 16) }}
+    </button>
+    <button type="button" class="range-clear" data-af-clear title="Clear {{ noun|lower }}s" aria-label="Clear {{ noun|lower }}s"{{ ' hidden' if not ns.label }}>{{ icon('x', 13) }}</button>
+    <div class="af-pop" role="dialog" aria-label="{{ noun }}s" hidden>
+        <div class="af-list" data-af-list>
+            {% for area in areas %}
+            {%- set on = area.actions|selectattr("checked")|list|length -%}
+            {%- set alone = areas|length == 1 or area.actions|length == 1 -%}
+            {%- set open = areas|length == 1 or (not alone and 0 < on < area.actions|length) %}
+            <div class="af-area{{ ' is-open' if open }}{{ ' is-alone' if alone }}" role="group" aria-label="{{ area.name }}">
+                {% if not alone %}
+                <div class="af-head">
+                    <label class="{{ 'is-none' if not area.count }}"><input type="checkbox" data-af-area><span>{{ area.name }}</span><small>{{ '{:,}'.format(area.count) }}</small></label>
+                    <button type="button" data-af-more aria-expanded="{{ 'true' if open else 'false' }}" aria-label="Show {{ area.name }}">{{ icon('chevron', 16) }}</button>
+                </div>
+                {% endif %}
+                <div class="af-items">
+                {% for a in area.actions %}
+                <label class="af-item{{ ' is-none' if not a.count }}"><input type="checkbox" value="{{ a.value }}"{{ ' checked' if a.checked }}><span>{{ a.label }}</span><small>{{ '{:,}'.format(a.count) }}</small></label>
+                {% endfor %}
+                </div>
+            </div>
+            {% else %}<p class="af-empty">No {{ noun|lower }}s yet</p>{% endfor %}
+        </div>
+        <div class="af-foot">
+            <button type="button" data-af-reset{{ ' disabled' if not ns.label }}>Clear</button>
+            <button type="button" class="af-done" data-af-done>Done</button>
+        </div>
+    </div>
 </div>
 {%- endmacro %}
 
@@ -242,21 +364,46 @@
 {%- if counts.overdue %}<span class="due-today-tag due-summary"><span class="due-today-dot" aria-hidden="true"></span>{{ counts.overdue }} overdue</span>{% endif -%}
 {%- endmacro %}
 
-{# Status of an event: Pending, Submitted, or Due with a red mark (row from procurement/schedule.py _row). #}
+{# The same marks for proposals that stayed in one office too long (services/proposal_reminders.py). #}
+{% macro follow_up_badge(count) -%}
+{%- if count -%}
+{%- set text = count ~ (' proposals need' if count != 1 else ' proposal needs') ~ ' follow-up' -%}
+<span class="nav-badge" title="{{ text }}"><span aria-hidden="true">{{ count if count < 100 else '99+' }}</span><span class="visually-hidden">, {{ text }}</span></span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro follow_up_tag(waiting) -%}
+{%- if waiting %}<span class="due-today-tag" title="No office update for {{ waiting }} working days"><span class="due-today-dot" aria-hidden="true"></span>Needs follow-up</span>{% endif -%}
+{%- endmacro %}
+
+{# Status of an event: Pending (grey), Due Soon (amber mark), Due (red mark) or Submitted (row from procurement/schedule.py _row). #}
 {% macro event_status(row) -%}
-<span class="pill {{ {'submitted': 'pill-approved', 'due': 'pill-due'}.get(row.status, 'pill-pending') }}">{% if row.status == 'due' %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ row.status_label }}</span>
+<span class="pill {{ {'submitted': 'pill-approved', 'due': 'pill-due', 'due_soon': 'pill-due-soon'}.get(row.status, 'pill-event-pending') }}">{% if row.status in ('due', 'due_soon') %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ row.status_label }}</span>
 {%- endmacro %}
 
 {# Urgency of a notification (services/notification_urgency.py): red = needs action now, orange = soon.
    static/js/notification_urgency.js writes the same markup when the mark changes while the page is open. #}
 {% macro urgency_tag(u) -%}
 {%- if u -%}
-<span class="urgency-tag urgency-{{ 'red' if u.level == 'urgent' else 'orange' }}" data-urgency-tag><span class="urgency-dot" aria-hidden="true"></span>{{ u.label }}<span class="visually-hidden">, {{ 'needs action now' if u.level == 'urgent' else 'needs attention soon' }}</span></span>
+{%- set urgency_colors = {'urgent': 'red', 'soon': 'orange', 'upcoming': 'amber'} -%}
+<span class="urgency-tag urgency-{{ urgency_colors[u.level] }}" data-urgency-tag><span class="urgency-dot" aria-hidden="true"></span>{{ u.label }}<span class="visually-hidden">, {{ 'needs action now' if u.level == 'urgent' else 'needs attention soon' }}</span></span>
 {%- endif -%}
 {%- endmacro %}
 
-{# Row class for the same mark: a red or orange edge. #}
-{% macro urgency_class(u) -%}{% if u %} has-urgency has-urgency-{{ 'red' if u.level == 'urgent' else 'orange' }}{% endif %}{%- endmacro %}
+{# Where its concern stands, beside the urgency mark: Completed, No longer applicable, or Action required (only
+   while no urgency mark shows, which already says so). st: services.notification_urgency.status().
+   static/js/notification_urgency.js writes the same markup when it changes while the page is open. #}
+{% macro action_tag(st) -%}
+{%- if st -%}
+{%- set tags = {'resolved': ('done', 'Completed'), 'gone': ('gone', 'No longer applicable'), 'open': ('open', 'Action required')} -%}
+{%- if st.action in tags and not (st.action == 'open' and st.urgency) -%}
+<span class="action-tag action-{{ tags[st.action][0] }}">{{ tags[st.action][1] }}</span>
+{%- endif -%}
+{%- endif -%}
+{%- endmacro %}
+
+{# Row class for the same mark: a red, orange or amber edge. #}
+{% macro urgency_class(u) -%}{% set urgency_colors = {'urgent': 'red', 'soon': 'orange', 'upcoming': 'amber'} %}{% if u %} has-urgency has-urgency-{{ urgency_colors[u.level] }}{% endif %}{%- endmacro %}
 
 {# Single date field for forms: the date_range calendar with one day to pick (static/js/date_range.js).
    The ISO date is posted in a hidden input named `name`; label_id names the visible label for screen readers.
@@ -274,17 +421,6 @@
 </div>
 {%- endmacro %}
 
-{# "Clear all" inside the right edge of the search box: clears the search and every filter at once.
-   It never takes a place in the row, so nothing moves when it appears. #}
-{% macro filter_clear(url, active) -%}
-<a class="filter-clear" href="{{ url }}" data-filter-clear title="Clear search and filters" aria-label="Clear search and filters" {{ '' if active else 'hidden' }}>{{ icon('x', 13) }}<span class="filter-clear-text">Clear all</span></a>
-{%- endmacro %}
-
-
-{# Date preset select shared by every filter toolbar #}
-
-
-
 {# The one back control used on every sub-page: icon-only, themed (see .appearance-back-button in layout.css / polish.css). #}
 {% macro back_button(url, label) -%}
 <a class="appearance-back-button" href="{{ url }}" aria-label="Back to {{ label }}" title="Back to {{ label }}">
@@ -292,14 +428,59 @@
 </a>
 {%- endmacro %}
 
-{# The one View button of the system: opens a record's details page. Use it for every "View" row action;
-   `label` names the record for screen readers, e.g. view_button(url, "delivery details of Office chairs"). #}
+{# The one View button of the system: an eye icon that opens a record, a notification or a file. Use it for every "View"
+   action; `label` names the record for screen readers, e.g. view_button(url, "delivery details of Office chairs"). #}
 {# The one Delete button of a single record: a red trash icon. `label` names the record for screen readers;
    `disabled` is the reason it cannot be deleted. Buttons for several records at once keep their words. #}
 {% macro delete_button(label, title='Delete', disabled=None) -%}
 <button type="{{ 'button' if disabled else 'submit' }}" class="schedule-btn schedule-btn-danger btn-icon-delete" title="{{ disabled or title }}" aria-label="{{ label }}"{{ ' disabled' if disabled }}>{{ icon('trash', 15) }}</button>
 {%- endmacro %}
 
-{% macro view_button(url, label=None) -%}
-<a class="view-btn" href="{{ url }}"{% if label %} aria-label="View {{ label }}"{% endif %}>{{ icon('eye', 15) }}<span>View</span></a>
+{# A link that opens a file in the system's one file viewer (templates/_file_viewer.html). The link still works
+   without scripts: it opens the file in a new tab. `size`: bytes or text; `meta`: extra details such as who uploaded
+   it; `download`: the download link, by default the file's link with ?download=1. #}
+{% macro file_attrs(url, name, size=None, meta=None, download=None) -%}
+href="{{ url }}" target="_blank" rel="noopener" aria-haspopup="dialog" data-file-view data-file-name="{{ name }}"
+{%- if size %} data-file-size="{{ size|filesize if size is number else size }}"{% endif %}
+{%- if meta %} data-file-meta="{{ meta }}"{% endif %} data-file-download="{{ download or (url ~ ('&' if '?' in url else '?') ~ 'download=1') }}"
+{%- endmacro %}
+
+{# The file type badge: the extension in a coloured square, the same as in the file viewer. #}
+{% macro file_badge(name, large=False) -%}
+{%- set ext = (name.rsplit('.', 1)[-1] if '.' in name else 'file')|lower -%}
+{%- set kinds = {'pdf': 'pdf', 'png': 'image', 'jpg': 'image', 'jpeg': 'image', 'gif': 'image', 'webp': 'image',
+                 'doc': 'word', 'docx': 'word', 'xls': 'excel', 'xlsx': 'excel', 'csv': 'excel', 'ppt': 'slides', 'pptx': 'slides'} -%}
+<span class="fv-badge{{ ' fv-badge-lg' if large }}" data-kind="{{ kinds.get(ext, 'file') }}" aria-hidden="true">{{ ext|upper|truncate(4, true, '') }}</span>
+{%- endmacro %}
+
+{# One file shown on its own: badge, name (opens the file viewer), details, then View and Download.
+   `available`: False when the stored file is gone; the name and details stay, without the buttons. #}
+{% macro file_entry(url, name, size=None, meta=None, available=True) -%}
+<div class="file-entry">
+    {{ file_badge(name) }}
+    <div class="file-entry-info">
+        {% if available %}<a class="file-entry-name" {{ file_attrs(url, name, size, meta) }} title="View {{ name }}">{{ name }}</a>
+        {%- else %}<span class="file-entry-name">{{ name }}</span>{% endif %}
+        <span class="file-entry-meta">
+            {%- if size %}{{ size|filesize if size is number else size }}{% endif %}
+            {%- if size and meta %} &middot; {% endif %}{{ meta or '' }}
+            {%- if not available %}{{ ' · ' if size or meta }}<span class="file-entry-missing">File no longer available</span>{% endif -%}
+        </span>
+    </div>
+    {% if available %}<div class="file-entry-actions">{{ view_file_button(url, name, size, meta) }}{{ download_button(url ~ ('&' if '?' in url else '?') ~ 'download=1', name) }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{# The View button of a file: the eye icon, opening the file viewer. #}
+{% macro view_file_button(url, name, size=None, meta=None, download=None) -%}
+<a class="view-btn btn-icon" {{ file_attrs(url, name, size, meta, download) }} title="View" aria-label="View {{ name }}">{{ icon('eye', 15) }}</a>
+{%- endmacro %}
+
+{# The Download button of a file: a download icon. #}
+{% macro download_button(url, name) -%}
+<a class="schedule-btn btn-icon" href="{{ url }}" title="Download" aria-label="Download {{ name }}" download>{{ icon('download', 15) }}</a>
+{%- endmacro %}
+
+{% macro view_button(url, label=None, title='View', new_tab=False) -%}
+<a class="view-btn btn-icon" href="{{ url }}" title="{{ title }}" aria-label="{{ title }}{{ ' ' ~ label if label }}"{% if new_tab %} target="_blank" rel="noopener"{% endif %}>{{ icon('eye', 15) }}</a>
 {%- endmacro %}

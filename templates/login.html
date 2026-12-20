@@ -2,6 +2,7 @@
 {% extends "auth_base.html" %}
 {% import "macros.html" as m %}
 
+{# `preview`: shown inside Appearance & Branding. Read-only, so the browser does not fill in a saved account. #}
 {% block title %}Sign in{% endblock %}
 
 {% block content %}
@@ -25,7 +26,7 @@
                 value="{{ email }}"
                 autocomplete="email"
                 required
-                autofocus
+                {{ 'readonly' if preview else 'autofocus' }}
                 aria-invalid="{{ 'true' if email_error else 'false' }}"
                 {% if email_error %}aria-describedby="email-error"{% endif %}
             >
@@ -53,7 +54,8 @@
             <input
                 id="password"
                 name="password"
-                type="password"
+                type="{{ 'text' if preview else 'password' }}"
+                {% if preview %}readonly{% endif %}
                 placeholder="Password"
                 autocomplete="current-password"
                 required

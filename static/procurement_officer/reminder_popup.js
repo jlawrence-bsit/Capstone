@@ -63,6 +63,8 @@
         dialog.focus(); // keyboard users can Tab to the buttons; no focus ring on open
     }
 
+    window.eventRemindersLeft = function () { return queue.length; }; // notification_popup.js waits for them
+
     // A reminder is an instruction to act: Escape does not dismiss it, only an explicit choice does.
     dialog.addEventListener("cancel", function (event) { event.preventDefault(); });
 
@@ -85,6 +87,7 @@
             .then(function (data) {
                 if (data && data.reminders && data.reminders.length) {
                     queue = data.reminders.slice();
+                    window.eventRemindersShown = queue.map(function (item) { return item.id; });
                     total = queue.length;
                     showNext();
                 }

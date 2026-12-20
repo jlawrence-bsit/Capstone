@@ -225,6 +225,65 @@
     });
   }
 
+  /* Import: the rows of an Excel file go into the sheet. An item already listed (same name and unit) gets the quantity
+     of the file, the others are added. Nothing is saved until the form is. */
+  function fillItems(items) {
+    function identity(name, unit) { return name.trim().toLowerCase() + "|" + unit.trim().toLowerCase(); }
+    var added = 0, updated = 0, left = 0, listed = {};
+    all(itemRows, "[data-item-row]").forEach(function (row) {
+      if (!isBlank(row)) { listed[identity(cells(row)[0].value, cells(row)[2].value)] = row; }
+    });
+    items.forEach(function (item) {
+      var key = identity(item.name, item.unit), row = listed[key];
+      if (row) {
+        if (item.quantity !== "" && cells(row)[1].value !== String(item.quantity)) { cells(row)[1].value = item.quantity; updated++; }
+        return;
+      }
+      row = all(itemRows, "[data-item-row]").filter(isBlank)[0];
+      if (!row && itemRows.children.length < maxRows) { row = newRow(); }
+      if (!row) { left++; return; }
+      [item.name, item.quantity, item.unit].forEach(function (value, i) { cells(row)[i].value = value; });
+      listed[key] = row;
+      added++;
+    });
+    sync();
+    return { added: added, updated: updated, left: left };
+  }
+
+  function setUpImport(button) {
+    var input = form.querySelector("[data-import-items-file]"), status = form.querySelector("[data-import-items-status]");
+    function say(message, isError) {
+      status.textContent = message;
+      status.hidden = !message;
+      status.classList.toggle("is-error", !!isError);
+    }
+    button.addEventListener("click", function () { input.click(); });
+    input.addEventListener("change", function () {
+      var file = input.files[0], body = new FormData();
+      if (!file) { return; }
+      body.append("file", file);
+      body.append("csrf_token", form.querySelector("[name=csrf_token]").value);
+      input.value = "";  // the same file can be chosen again after it is corrected
+      button.disabled = true;
+      say("Reading “" + file.name + "”…");
+      fetch(button.getAttribute("data-import-items"), { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then(function (response) {
+          return response.json().catch(function () { throw new Error(); });  // signed out, or the file is too large
+        })
+        .then(function (data) {
+          if (data.error) { say(data.error, true); return; }
+          var done = fillItems(data.items), parts = [];
+          if (done.added) { parts.push(done.added + (done.added === 1 ? " item" : " items") + " added"); }
+          if (done.updated) { parts.push(done.updated + (done.updated === 1 ? " quantity" : " quantities") + " updated"); }
+          var message = parts.length ? parts.join(", ") + ". Save the record to keep them." : "The list already has these items.";
+          if (done.left) { data.problems.push(done.left + " not added: a record can have at most " + maxRows + " items."); }
+          say([message].concat(data.problems).join(" "), data.problems.length > 0);
+        })
+        .catch(function () { say("The file could not be read. Check your connection and try again.", true); })
+        .then(function () { button.disabled = false; });
+    });
+  }
+
   form.addEventListener("click", function (event) {
     var button = event.target.closest("button");
     if (!button || button.disabled) { return; }
@@ -237,8 +296,16 @@
     }
   });
   form.addEventListener("input", sync);
-  form.addEventListener("change", sync);
-  if (itemRows) { setUpSheet(); }
+  form.addEventListener("change", function (event) {
+    // Spaces alone are not an answer: without them the browser asks for the field.
+    if (event.target.matches("input[type=text]")) { event.target.value = event.target.value.trim(); }
+    sync();
+  });
+  if (itemRows) {
+    setUpSheet();
+    var importButton = form.querySelector("[data-import-items]");  // only while importing is on
+    if (importButton) { setUpImport(importButton); }
+  }
   if (txItems) { setUpDelivery(); }
   sync();
 })();
@@ -295,76 +362,117 @@
   });
 })();
 
-/* Purchase order file on Add / Edit delivery record: one file, by drag and drop or browsing. Checked here first and
-   again on the server. The chosen (or saved) file shows as a card with View, Replace and Remove. */
+/* Purchase order files on Add / Edit delivery record: several files, by drag and drop or browsing, like the event
+   documents. New files are listed with their size and can be taken off before saving; saved files (Edit) can be
+   marked for removal (po_remove) and brought back with Undo. At least one file in all when required, at most
+   data-max-files. Checked here first and again on the server. */
 (function () {
   "use strict";
-  var field = document.querySelector("[data-po-file]");
-  if (!field) { return; }
-  function part(name) { return field.querySelector("[data-po-" + name + "]"); }
-  var zone = part("zone"), input = part("input"), card = part("card"), status = part("status"), open = part("open");
-  var removeField = part("remove-field");
+  var field = document.querySelector("[data-po-files]");
+  if (!field || !window.DataTransfer) { return; }
+  var zone = field.querySelector("[data-po-zone]"), input = field.querySelector("[data-po-input]");
+  var list = field.querySelector("[data-po-queue]"), status = field.querySelector("[data-po-status]");
+  var maxFiles = parseInt(field.getAttribute("data-max-files"), 10) || 10;
   var maxMb = parseInt(field.getAttribute("data-max-mb"), 10) || 10;
-  var extensions = (field.getAttribute("data-extensions") || "").split(",");
-  var current = field.getAttribute("data-current"), currentUrl = open.getAttribute("href"), url = null;
+  var extensions = (field.getAttribute("data-extensions") || "").toLowerCase().split(",");
+  var required = field.hasAttribute("data-required");
+  var queue = [];
 
+  function ext(name) { var i = name.lastIndexOf("."); return i < 0 ? "" : name.slice(i + 1).toLowerCase(); }
+  function size(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function key(f) { return f.name + "|" + f.size + "|" + f.lastModified; }
+  function kept() { return field.querySelectorAll("[data-po-saved]:not(.is-removing)").length; }
   function say(message, isError) {
     status.textContent = message || "";
     status.classList.toggle("is-error", !!isError);
   }
-  function show(name, href) {
-    part("name").textContent = name;
-    open.href = href;
-    card.hidden = !name;
-    zone.hidden = !!name;
+  /* Required and nothing left: saving stops here (see the "invalid" handler). */
+  function need() { input.required = required && !kept() && !queue.length; }
+
+  function sync() {
+    var transfer = new DataTransfer();
+    queue.forEach(function (f) { transfer.items.add(f); });
+    input.files = transfer.files;
+    list.hidden = !queue.length;
+    list.innerHTML = "";
+    queue.forEach(function (f, i) {
+      var li = document.createElement("li");
+      var badge = document.createElement("span"); badge.className = "file-badge"; badge.textContent = ext(f.name).toUpperCase().slice(0, 4);
+      var info = document.createElement("span"); info.className = "file-info";
+      var name = document.createElement("span"); name.className = "file-name"; name.textContent = f.name;
+      var meta = document.createElement("span"); meta.className = "file-size"; meta.textContent = size(f.size);
+      info.appendChild(name); info.appendChild(meta);
+      var rm = document.createElement("button"); rm.type = "button"; rm.className = "file-remove";
+      rm.title = "Remove"; rm.setAttribute("aria-label", "Remove " + f.name); rm.innerHTML = "&times;";
+      rm.addEventListener("click", function () { queue.splice(i, 1); sync(); say(""); zone.focus(); });
+      li.appendChild(badge); li.appendChild(info); li.appendChild(rm);
+      list.appendChild(li);
+    });
+    need();
+    // Lets the unsaved-changes check see the change (it reads the form when something is clicked).
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   }
-  /* Back to the saved file when there is one, otherwise to the empty upload box. */
-  function reset() {
-    if (url) { URL.revokeObjectURL(url); url = null; }
-    input.value = "";
-    if (current && removeField.value !== "1") { show(current, currentUrl); } else { show("", "#"); }
+
+  function add(files) {
+    var problems = [];
+    Array.prototype.forEach.call(files, function (f) {
+      if (extensions.indexOf(ext(f.name)) < 0) { problems.push("“" + f.name + "” is not supported. Upload PDF, PNG or JPG files."); return; }
+      if (!f.size) { problems.push("“" + f.name + "” is empty."); return; }
+      if (f.size > maxMb * 1024 * 1024) { problems.push("“" + f.name + "” is larger than " + maxMb + " MB."); return; }
+      if (queue.some(function (q) { return key(q) === key(f); })) { return; }
+      if (kept() + queue.length >= maxFiles) { problems.push("A delivery record can hold at most " + maxFiles + " purchase order files."); return; }
+      queue.push(f);
+    });
+    sync();
+    problems = problems.filter(function (p, i) { return problems.indexOf(p) === i; });
+    say(problems.join(" "), problems.length > 0);
   }
-  function accept(file) {
-    if (!file) { return; }
-    var problem = "";
-    if (extensions.indexOf(file.name.split(".").pop().toLowerCase()) < 0) { problem = "is not supported. Upload a PDF, PNG or JPG file."; }
-    else if (!file.size) { problem = "is empty."; }
-    else if (file.size > maxMb * 1024 * 1024) { problem = "is larger than " + maxMb + " MB."; }
-    if (problem) { reset(); say("“" + file.name + "” " + problem, true); return; }
-    if (input.files[0] !== file) {
-      var transfer = new DataTransfer();
-      transfer.items.add(file);
-      input.files = transfer.files;
+
+  input.addEventListener("invalid", function (event) {
+    event.preventDefault();  // the browser's own message cannot point at a hidden file field
+    say("Upload at least one purchase order file.", true);
+    if (input.form.querySelector("input:invalid, textarea:invalid") === input) {
+      zone.focus({ preventScroll: true });
+      zone.scrollIntoView({ block: "center" });
     }
-    if (url) { URL.revokeObjectURL(url); }
-    url = URL.createObjectURL(file);
-    show(file.name, url);
-    say("");
-  }
+  });
 
   zone.addEventListener("click", function (event) { if (event.target !== input) { input.click(); } });
   zone.addEventListener("keydown", function (event) {
     if (event.key === "Enter" || event.key === " ") { event.preventDefault(); input.click(); }
   });
-  input.addEventListener("change", function () {
-    if (input.files.length) { accept(input.files[0]); } else { reset(); }  // cancelled the file dialog
-  });
+  input.addEventListener("click", function (event) { event.stopPropagation(); });
+  // The file dialog replaces the input's files: keep the ones already chosen and add the new ones.
+  input.addEventListener("change", function () { var picked = Array.prototype.slice.call(input.files); add(picked); });
   ["dragenter", "dragover"].forEach(function (type) {
-    field.addEventListener(type, function (event) { event.preventDefault(); zone.classList.add("is-over"); });
+    zone.addEventListener(type, function (event) { event.preventDefault(); zone.classList.add("is-over"); });
   });
   ["dragleave", "drop"].forEach(function (type) {
-    field.addEventListener(type, function (event) { event.preventDefault(); zone.classList.remove("is-over"); });
+    zone.addEventListener(type, function (event) { event.preventDefault(); zone.classList.remove("is-over"); });
   });
-  field.addEventListener("drop", function (event) {
-    var files = event.dataTransfer.files;
-    if (files.length > 1) { say("Upload one file only.", true); return; }
-    accept(files[0]);
+  zone.addEventListener("drop", function (event) { if (event.dataTransfer && event.dataTransfer.files.length) { add(event.dataTransfer.files); } });
+  // A file dropped beside the zone should not make the browser leave the page.
+  window.addEventListener("dragover", function (event) { if (field.contains(event.target)) { event.preventDefault(); } });
+
+  // Saved files: Remove marks one to be taken off when the form is saved; Undo keeps it.
+  field.querySelectorAll("[data-po-saved]").forEach(function (li) {
+    var remove = li.querySelector("[data-po-remove]"), undo = li.querySelector("[data-po-undo]"), note = li.querySelector("[data-po-note]");
+    var shown = note.getAttribute("data-shown") || (li.classList.contains("is-removing") ? "Saved" : note.textContent);
+    function mark(on) {
+      li.classList.toggle("is-removing", on);
+      remove.hidden = on; undo.hidden = !on;
+      note.textContent = on ? "Will be removed when you save" : shown;
+      var hidden = li.querySelector("input[name=po_remove]");
+      if (on && !hidden) {
+        hidden = document.createElement("input"); hidden.type = "hidden"; hidden.name = "po_remove"; hidden.value = li.getAttribute("data-file-id");
+        li.appendChild(hidden);
+      } else if (!on && hidden) { hidden.remove(); }
+      need();
+      say("");
+      (on ? undo : remove).focus();
+    }
+    remove.addEventListener("click", function () { mark(true); });
+    undo.addEventListener("click", function () { mark(false); });
   });
-  part("replace").addEventListener("click", function () { input.click(); });
-  part("remove").addEventListener("click", function () {
-    if (!input.files.length) { removeField.value = "1"; }  // the saved file goes when the form is saved
-    reset();
-    say(zone.hidden ? "" : "File removed.");
-    if (!zone.hidden) { zone.focus(); }
-  });
+  need();
 })();

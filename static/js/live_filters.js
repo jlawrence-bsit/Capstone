@@ -1,16 +1,21 @@
 /* Live list filters: <form data-live-filters data-results="<id>"> reloads only the results element in place
    (the server answers X-Requested-With: fetch with just the results). Used by Archive and Delivery Monitoring.
    - A select left on its first option is its default and is left out of the URL.
-   - Fields marked data-not-a-filter (rows per page) do not count as an active filter for "Clear all".
+   - Fields marked data-not-a-filter (sort, rows per page) are kept by "Clear" and do not make it appear.
    Any problem falls back to a normal page load. */
 (function () {
   "use strict";
+  /* Export (data-with-filters) follows the filters in use: they change without a page load. */
+  document.addEventListener("click", function (event) {
+    var link = event.target.closest("a[data-with-filters]");
+    if (link) { link.search = window.location.search; }
+  });
   var form = document.querySelector("[data-live-filters]");
   var results = form && document.getElementById(form.getAttribute("data-results"));
   if (!form || !results || !window.fetch) { return; }
   var clear = form.querySelector("[data-filter-clear]");
   var base = form.getAttribute("action") || window.location.pathname;
-  var timer = null, token = 0;
+  var timer = null, token = 0, pending = null;
 
   function defaults() {
     var map = {};
@@ -28,27 +33,45 @@
     form.querySelectorAll("[data-not-a-filter][name]").forEach(function (f) { p.delete(f.name); });
     return p.toString() !== "";
   }
-  function load(qs) {
+  // Only an update that takes a while dims the results; quick ones, and every update while typing, swap in one step.
+  var dimTimer = null;
+  function busy(on, quiet) {
+    clearTimeout(dimTimer);
+    if (on && !quiet) { dimTimer = setTimeout(function () { results.classList.add("is-loading"); }, 300); }
+    if (!on) { results.classList.remove("is-loading"); }
+  }
+  function load(qs, typing) {
     var url = base + (qs ? "?" + qs : "");
     var mine = ++token;
-    results.classList.add("is-loading");
-    fetch(url, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+    // Only the newest search counts: an older answer still on its way is cancelled.
+    if (pending) { pending.abort(); }
+    pending = window.AbortController ? new AbortController() : null;
+    busy(true, typing);
+    fetch(url, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin", signal: pending ? pending.signal : undefined })
       .then(function (r) { if (!r.ok) { throw new Error(r.status); } return r.text(); })
       .then(function (html) {
         if (mine !== token) { return; }
-        results.innerHTML = html;
-        results.classList.remove("is-loading");
+        // Only what differs is changed (app.js morphChildren), so rows that stay the same are not redrawn.
+        var fresh = document.createElement("div");
+        fresh.innerHTML = html;
+        if (window.morphChildren) { window.morphChildren(results, fresh); } else { results.replaceChildren.apply(results, Array.from(fresh.childNodes)); }
+        busy(false);
+        if (window.enhanceSelectMenus) { window.enhanceSelectMenus(results); }
         if (clear) { clear.hidden = !active(); }
         window.history.replaceState(null, "", url);
       })
-      .catch(function () { window.location.href = url; });
+      .catch(function (error) {
+        if ((error && error.name === "AbortError") || mine !== token) { return; }
+        window.location.href = url;
+      });
   }
   function refresh() { load(query()); }
+  function refreshTyping() { load(query(), true); }
 
   form.addEventListener("submit", function (e) { e.preventDefault(); refresh(); });
   form.addEventListener("change", refresh);
   form.addEventListener("input", function (e) {
-    if (e.target.type === "search") { clearTimeout(timer); timer = setTimeout(refresh, 300); }
+    if (e.target.type === "search") { clearTimeout(timer); timer = setTimeout(refreshTyping, 120); }
   });
   if (clear) {
     clear.addEventListener("click", function (e) {

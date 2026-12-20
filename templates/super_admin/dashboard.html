@@ -4,50 +4,33 @@
 {% set nav = 'dashboard' %}
 
 {% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}">{% endblock %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
 {% block title %}Dashboard{% endblock %}
 
 {% block content %}
 
 <!-- SUMMARY -->
-<section class="cards" aria-label="Administrator accounts">
-    <a class="summary-card-link" href="{{ url_for('superadmin.users', position='Administrator') }}"><div class="card card-navy"><div><small>Total Administrators</small><strong>{{ counts.registered }}</strong><span class="card-note">approved accounts</span></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.users', position='Administrator', status='Pending') }}"><div class="card card-amber"><div><small>Pending Registrations</small><strong>{{ counts.requests }}</strong><span class="card-note">{{ counts.incomplete }} with verification incomplete</span></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.users', position='Administrator', status='Approved') }}"><div class="card card-teal"><div><small>Active Administrators</small><strong>{{ counts.approved }}</strong></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.users', position='Administrator', status='Suspended') }}"><div class="card card-slate"><div><small>Inactive or Suspended</small><strong>{{ counts.restricted }}</strong><span class="card-note">{{ counts.suspended }} suspended &middot; {{ counts.inactive }} inactive</span></div></div></a>
+<section class="cards" aria-label="System summary">
+    <a class="summary-card-link" href="{{ url_for('superadmin.health') }}"><div class="card card-{{ health.level }}"><div><small>System Health</small><strong class="health-word">{{ health.label }}</strong><span class="card-note">{% if health.issues %}{{ health.issues }} of {{ checks|length }} services to check{% else %}{{ checks|length }} services checked{% endif %}</span></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.users') }}"><div class="card card-navy"><div><small>Total Users</small><strong>{{ counts.total }}</strong><span class="card-note">{{ counts.approved }} active &middot; {{ counts.suspended + counts.inactive }} suspended or inactive</span></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.users', status='Pending') }}"><div class="card card-amber"><div><small>Pending Registrations</small><strong>{{ counts.pending }}</strong><span class="card-note">{{ counts.requests }} ready for review</span></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.security', alerts=1) }}"><div class="card card-red"><div><small>Security Alerts</small><strong>{{ security.failed + security.blocked + security.denied }}</strong><span class="card-note">last 24 hours</span></div></div></a>
 </section>
 
 <div class="dash-grid">
 
     <div class="dash-col">
-        <section class="panel">
-            <h2 class="panel-title">Recent Administrative Activity</h2>
-
-            {% if recent %}
-                <ul class="activity-list">
-                    {% for entry, actor, target in recent %}
-                        <li>
-                            <span class="activity-dot activity-{{ entry.category|lower }}"></span>
-                            <div>
-                                <strong>{{ action_label(entry.action) }}</strong>
-                                <span class="activity-remarks">
-                                    {{ actor.full_name if actor else 'System' }}{% if target and (not actor or target.id != actor.id) %} &rarr; {{ target.full_name }}{% endif %}
-                                    &middot; {{ activity_details(entry, target) }}
-                                </span>
-                            </div>
-                            <time datetime="{{ entry.created_at.isoformat() }}">{{ entry.created_at|log_datetime }}</time>
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p class="empty">No administrator activity has been recorded yet.</p>
-            {% endif %}
-        </section>
-    </div>
-
-    <div class="dash-col">
         <section class="panel" id="alerts">
-            <h2 class="panel-title">Alerts</h2>
+            <div class="page-header">
+                <div><h2>Needs Your Attention</h2></div>
+                {% if notifications %}
+                <form method="post" action="{{ url_for('superadmin.mark_alerts_read') }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn-sm btn-view" {{ 'disabled' if not (notifications|selectattr('is_read', 'equalto', false)|list) }}>{{ m.icon('check', 15) }} Mark All as Read</button>
+                </form>
+                {% endif %}
+            </div>
 
             {% if alerts %}
                 <ul class="task-list">
@@ -64,7 +47,7 @@
             {% if notifications %}
                 <ul class="task-list" data-urgency-scope data-urgency-url="{{ url_for('superadmin.notification_urgency_state') }}">
                     {% for n in notifications %}
-                        {#- The title link covers the whole row: clicking it and Open both show the details page. #}
+                        {#- The title link covers the whole row: clicking it and View both show the details page. #}
                         {% set details_url = url_for('superadmin.notification_details', notification_id=n.notification_id) %}
                         {% set st = statuses.get(n.notification_id) %}{% set u = st.urgency if st else None %}
                         <li class="task task-info is-notification{{ m.urgency_class(u) }}" data-notification-id="{{ n.notification_id }}">
@@ -72,33 +55,65 @@
                             <span>
                                 <a class="notification-open" href="{{ details_url }}"><strong>{{ n.title }}</strong>{% if not n.is_read %}<span class="visually-hidden"> (unread)</span>{% endif %}</a>
                                 {% if not n.is_read %}<span class="pill pill-info">New</span>{% endif %}
-                                <span class="urgency-slot" data-urgency-slot>{{ m.urgency_tag(u) }}</span><br>
+                                <span class="urgency-slot" data-urgency-slot>{{ m.urgency_tag(u) }}</span>
+                                <span class="urgency-slot" data-action-slot>{{ m.action_tag(st) }}</span><br>
                                 <span class="card-note notification-excerpt">{{ n.message }}</span>
                                 <time class="card-note" datetime="{{ n.created_at.isoformat() }}">{{ n.created_at.astimezone().strftime('%b %d, %Y · %I:%M %p') }}</time>
                             </span>
-                            <a class="btn-sm btn-view" href="{{ details_url }}" aria-label="Open notification: {{ n.title }}">Open</a>
+                            {{ m.view_button(details_url, 'notification: ' ~ n.title) }}
                         </li>
                     {% endfor %}
                 </ul>
-                <form method="post" action="{{ url_for('superadmin.mark_alerts_read') }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn-sm btn-view" {{ 'disabled' if not (notifications|selectattr('is_read', 'equalto', false)|list) }}>Mark all as read</button>
-                </form>
             {% endif %}
 
             {% if not alerts and not notifications %}
-                <p class="empty">Nothing needs attention right now.</p>
+                <p class="empty">Nothing needs your attention.</p>
             {% endif %}
         </section>
 
         <section class="panel">
-            <h2 class="panel-title">Security &middot; Last 24 Hours</h2>
-            <div class="stat-row">
-                <div class="stat {{ 'stat-alert' if security.failed }}"><strong>{{ security.failed }}</strong><span>Failed sign-ins</span></div>
-                <div class="stat"><strong>{{ security.blocked }}</strong><span>Blocked sign-ins</span></div>
-                <div class="stat"><strong>{{ security.denied }}</strong><span>Denied access</span></div>
+            <div class="page-header">
+                <div><h2>Recent Activity</h2></div>
+                <a class="btn-sm btn-view" href="{{ url_for('superadmin.activity') }}">View All</a>
             </div>
-            <a class="btn-sm btn-view" href="{{ url_for('superadmin.security') }}">Open Security Monitoring</a>
+
+            {% with feed = recent %}{% include "admin/_activity_feed.html" %}{% endwith %}
+        </section>
+    </div>
+
+    <div class="dash-col">
+        <section class="panel">
+            <div class="page-header">
+                <div><h2>Services</h2></div>
+                <a class="btn-sm btn-view" href="{{ url_for('superadmin.health') }}">View All</a>
+            </div>
+            <dl class="status-list">
+                {% for c in checks %}
+                    <dt>{{ c.name }}</dt>
+                    <dd><span class="health-pill is-{{ c.level }}" title="{{ c.detail }}">{{ c.state }}</span></dd>
+                {% endfor %}
+            </dl>
+        </section>
+
+        <section class="panel">
+            <div class="page-header">
+                <div><h2>Accounts by Position</h2></div>
+            </div>
+            <div class="table-wrap">
+                <table class="role-table">
+                    <thead><tr><th>Position</th><th>Active</th><th>Pending</th><th>Total</th></tr></thead>
+                    <tbody>
+                        {% for r in roles %}
+                            <tr>
+                                <td>{{ m.position_badge(r.name) }}</td>
+                                <td><a href="{{ url_for('superadmin.users', position=r.name, status='Approved') }}" aria-label="{{ r.active }} active, {{ r.name }}">{{ r.active }}</a></td>
+                                <td><a href="{{ url_for('superadmin.users', position=r.name, status='Pending') }}" aria-label="{{ r.pending }} pending, {{ r.name }}">{{ r.pending }}</a></td>
+                                <td><a href="{{ url_for('superadmin.users', position=r.name) }}" aria-label="{{ r.total }} in total, {{ r.name }}">{{ r.total }}</a></td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </section>
     </div>
 

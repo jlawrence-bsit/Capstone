@@ -64,7 +64,7 @@
         </span>
       </div>
 
-      {{ m.flashes() }}
+      {% if not preview %}{{ m.flashes() }}{% endif %}
 
       {% block content %}{% endblock %}
 
@@ -78,7 +78,7 @@
 
 </div>
 
-<script src="{{ url_for('static', filename='js/auth.js') }}"></script>
+{% if not preview %}<script src="{{ url_for('static', filename='js/auth.js') }}"></script>{% endif %}
 
 </body>
 </html>

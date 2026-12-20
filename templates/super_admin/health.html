@@ -1,0 +1,93 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'health' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
+{% block title %}System Health{% endblock %}
+
+{% block content %}
+
+<!-- SERVICES -->
+<section class="panel">
+    <div class="page-header">
+        <div class="title-with-state">
+            <h2>Services</h2>
+            <span class="health-pill is-{{ overall.level }}">{{ overall.label }}</span>
+        </div>
+        <a class="btn-sm btn-view" href="{{ url_for('superadmin.health') }}">{{ m.icon('refresh', 15) }} Check Again</a>
+    </div>
+
+    <ul class="health-grid">
+        {% for c in checks %}
+            <li class="health-item is-{{ c.level }}">
+                <div>
+                    <strong>{{ c.name }}</strong>
+                    <span>{{ c.detail }}</span>
+                </div>
+                <span class="health-pill is-{{ c.level }}">{{ c.state }}</span>
+            </li>
+        {% endfor %}
+    </ul>
+</section>
+
+<div class="system-grid">
+
+    <!-- MESSAGES -->
+    <section class="panel" id="messages">
+        <div class="page-header">
+            <div><h2>Message Delivery &middot; Last {{ delivery_days }} Days</h2></div>
+        </div>
+
+        <div class="table-wrap">
+            <table class="delivery-totals-table card-table">
+                <thead><tr><th>Channel</th><th>Sent</th><th>Waiting</th><th>Failed</th></tr></thead>
+                <tbody>
+                    {% for name, sent, waiting, failed in deliveries %}
+                        <tr>
+                            <td data-label="Channel"><strong>{{ name }}</strong></td>
+                            <td data-label="Sent">{{ sent }}</td>
+                            <td data-label="Waiting">{{ waiting }}</td>
+                            <td data-label="Failed">{% if failed %}<span class="pill pill-rejected">{{ failed }}</span>{% else %}0{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if failures %}
+            <h3 class="sub-title">Latest Failures</h3>
+            <ul class="failure-list">
+                {% for item, user in failures %}
+                    <li>
+                        <div>
+                            <strong>{{ item.title }}</strong>
+                            <span>{{ 'SMS' if item.channel == 'SMS' else 'Email' }} to {{ user.full_name if user else item.recipient_email or 'unknown recipient' }}{% if item.error_message %} &middot; {{ item.error_message|truncate(120) }}{% endif %}</span>
+                        </div>
+                        <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at|log_datetime }}</time>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% endif %}
+    </section>
+
+    <!-- TECHNICAL INFORMATION -->
+    <section class="panel">
+        <div class="page-header">
+            <div><h2>System Information</h2></div>
+        </div>
+
+        <dl class="facts">
+            <dt>Database</dt><dd>{{ 'PostgreSQL' if info.database.engine == 'postgresql' else info.database.engine }} {{ info.database.version or '' }}</dd>
+            <dt>Database size</dt><dd>{{ info.database.size|filesize if info.database.size else 'Not available' }}</dd>
+            <dt>Uploaded files</dt><dd>{{ info.storage.uploads|filesize }}</dd>
+            <dt>Logo and background</dt><dd>{{ info.storage.branding|filesize }}</dd>
+            <dt>Running for</dt><dd>{{ info.runtime.uptime_seconds|duration }}</dd>
+            <dt>Python</dt><dd>{{ info.runtime.python }}</dd>
+            <dt>Flask</dt><dd>{{ info.runtime.flask }}</dd>
+        </dl>
+    </section>
+
+</div>
+
+{% endblock %}

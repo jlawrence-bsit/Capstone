@@ -1,6 +1,7 @@
 """Central audit trail: administrative actions, security events and system operations."""
 from flask import g, has_request_context, request
 from flask_login import current_user
+from sqlalchemy import and_, or_
 
 from database.connection import db
 from database.models import AdminActivityLog
@@ -19,31 +20,41 @@ SECURITY_ALERT_ACTIONS = ("LOGIN_FAILED", "LOGIN_BLOCKED", "ACCESS_DENIED")
 # Logs, and kept out of an officer's own Activity Logs, which list only the work the officer did.
 SIGN_IN_ACTIONS = ("LOGIN_SUCCESS", "LOGIN_FAILED", "LOGIN_BLOCKED", "LOGOUT", "ACCESS_DENIED")
 
+# An account's own history: how it was entered and what its owner changed about its security.
+SIGN_IN_HISTORY = (
+    "LOGIN_SUCCESS", "LOGIN_FAILED", "LOGIN_BLOCKED", "LOGOUT", "SESSIONS_ENDED", "PASSWORD_CHANGED",
+    "PASSWORD_RESET_COMPLETED", "PROFILE_EMAIL_CHANGED", "PROFILE_PHONE_CHANGED",
+)
+
 ADMIN_ROLES = ("ADMINISTRATOR", "SUPER_ADMINISTRATOR")
 
 # Activity names: the record, then what was done to it, in the past tense ("Event created", "Proposal archived").
 ACTION_LABELS = {
-    # Sign-in and access
+    # Sign-in & Access
     "LOGIN_SUCCESS": "Signed in",
     "LOGIN_FAILED": "Sign-in failed",
     "LOGIN_BLOCKED": "Sign-in blocked",
     "LOGOUT": "Signed out",
     "ACCESS_DENIED": "Access denied",
-    # Accounts and registration
+    # Accounts & Registration
     "ACCOUNT_APPROVED": "Account approved",
     "ACCOUNT_REJECTED": "Registration rejected",
     "ACCOUNT_SUSPENDED": "Account suspended",
     "ACCOUNT_DEACTIVATED": "Account deactivated",
     "ACCOUNT_REACTIVATED": "Account reactivated",
+    "ACCOUNT_CREATED": "Account created",
+    "ACCOUNT_SIGNED_OUT": "Account signed out",
+    "PASSWORD_RESET_BY_ADMIN": "Password reset by administrator",
     "CERTIFICATE_VERIFIED": "Certificate verified",
     "CERTIFICATE_REJECTED": "Certificate rejected",
     "REGISTRATION_SUBMITTED": "Registration submitted",
     "EMAIL_VERIFIED": "Email address verified",
     "MOBILE_VERIFIED": "Mobile number verified",
     "REGISTRATION_CONTACT_CHANGED": "Registration contact updated",
-    # Profile and password
+    # Profile & Password
     "PASSWORD_CHANGED": "Password changed",
     "PASSWORD_RESET_COMPLETED": "Password reset",
+    "SESSIONS_ENDED": "Other devices signed out",
     "PROFILE_UPDATED": "Profile updated",
     "PROFILE_EMAIL_CODE_SENT": "Email verification code sent",
     "PROFILE_EMAIL_CHANGED": "Email address updated",
@@ -51,7 +62,7 @@ ACTION_LABELS = {
     "PROFILE_PHONE_CHANGED": "Mobile number updated",
     "PROFILE_CHANGE_FAILED": "Profile update failed",
     "ACCOUNT_CANCEL_CHANGE": "Contact change cancelled",
-    # System settings
+    # System Configuration
     "SYSTEM_NAME_UPDATED": "System name updated",
     "SYSTEM_THEME_UPDATED": "Theme updated",
     "SYSTEM_THEME_RESET": "Theme reset",
@@ -68,18 +79,21 @@ ACTION_LABELS = {
     "OFFICE_RENAMED": "Office renamed",
     "OFFICE_ACTIVATED": "Office activated",
     "OFFICE_DEACTIVATED": "Office deactivated",
+    "OFFICE_MOVED": "Office order changed",
+    "OFFICE_DEFAULT_CHANGED": "Starting office changed",
     "TERMS_DRAFT_SAVED": "Terms and Conditions draft saved",
     "TERMS_VERSION_PUBLISHED": "Terms and Conditions published",
     "TERMS_VERSION_RESTORED": "Terms and Conditions version restored",
-    # Maintenance and reports
+    "TERMS_ACKNOWLEDGED": "Terms and Conditions update acknowledged",
+    # Backup & Reports
     "BACKUP_CREATED": "Backup created",
     "BACKUP_DOWNLOADED": "Backup downloaded",
+    "BACKUP_VERIFIED": "Backup checked",
     "BACKUP_DELETED": "Backup deleted",
     "BACKUP_RESTORED": "Database restored",
     "BACKUP_FAILED": "Backup operation failed",
     "REPORT_EXPORTED": "Report exported",
-    "SUPERADMIN_MARK_ALERTS_READ": "Security alerts marked as read",
-    # Procurement: events
+    # Events
     "PROCUREMENT_EVENT_CREATED": "Event created",
     "PROCUREMENT_EVENT_UPDATED": "Event updated",
     "PROCUREMENT_EVENT_SUBMITTED": "Event proposal submitted",
@@ -87,20 +101,48 @@ ACTION_LABELS = {
     "PROCUREMENT_EVENT_DOCUMENTS_ADDED": "Event documents uploaded",
     "PROCUREMENT_EVENT_DOCUMENT_REMOVED": "Event document deleted",
     "PROCUREMENT_EVENT_ARCHIVED": "Event archived",
+    "PROCUREMENT_EVENT_EXPORTED": "Event record exported",
     "PROCUREMENT_EVENT_RESTORED": "Event restored",
     "PROCUREMENT_EVENT_PURGED": "Event permanently deleted",
     "PROCUREMENT_EVENT_MANAGEMENT": "Event updated",
-    # Procurement: proposals
+    # Proposals
     "PROCUREMENT_PROPOSAL_CREATED": "Proposal created",
     "PROCUREMENT_PROPOSAL_REVIEWED": "Proposal reviewed",
     "PROCUREMENT_PROPOSAL_OFFICE_UPDATED": "Proposal office updated",
     "PROCUREMENT_PROPOSAL_ARCHIVED": "Proposal archived",
+    "PROCUREMENT_PROPOSAL_EXPORTED": "Proposal record exported",
+    "PROCUREMENT_PROPOSAL_COMPLETED": "Proposal completed",
+    "PROCUREMENT_PROPOSAL_REOPENED": "Proposal completion undone",
     "PROCUREMENT_PROPOSAL_RESTORED": "Proposal restored",
     "PROCUREMENT_PROPOSAL_PURGED": "Proposal permanently deleted",
-    # Procurement: delivery and notifications
+    # Deliveries
     "PROCUREMENT_DELIVERY_RECORD_CREATED": "Delivery record created",
     "PROCUREMENT_DELIVERY_RECORD_UPDATED": "Delivery record updated",
     "PROCUREMENT_DELIVERY_RECORD_DELETED": "Delivery record deleted",
+    "PROCUREMENT_DELIVERY_ARCHIVED": "Delivery record archived",
+    "PROCUREMENT_DELIVERY_RESTORED": "Delivery record restored",
+    "PROCUREMENT_DELIVERY_PURGED": "Delivery record permanently deleted",
+    "PROCUREMENT_DELIVERY_EXPORTED": "Delivery record exported",
+    "PROCUREMENT_DELIVERIES_IMPORTED": "Delivery records imported",
+    # IT Asset Management (Laboratory Custodian)
+    "IT_ASSETS_IMPORTED": "Inventory file imported",
+    "IT_ASSET_CONDITION_UPDATED": "Asset condition updated",
+    "IT_ASSET_LOCATION_UPDATED": "Asset location changed",
+    "IT_ASSET_ACCOUNTABLE_UPDATED": "Accountable person changed",
+    "IT_ASSET_ASSIGNEE_UPDATED": "Assigned user changed",
+    "IT_ASSET_REMARKS_UPDATED": "Asset remarks updated",
+    "IT_ASSET_DATE_FILLED": "Acquisition date filled in",
+    # Laboratories (Laboratory Custodian)
+    "LAB_IMPORTED": "Laboratories file imported",
+    "LAB_CREATED": "Laboratory added",
+    "LAB_UPDATED": "Laboratory updated",
+    "LAB_DELETED": "Laboratory deleted",
+    "LAB_STATIONS_ADDED": "Stations added",
+    "LAB_STATION_REMOVED": "Station removed",
+    "LAB_STATION_RENAMED": "Station renamed",
+    "LAB_STATION_CONDITION_UPDATED": "Station condition updated",
+    "LAB_STATION_ASSET_ASSIGNED": "Equipment put at a station",
+    "LAB_STATION_ASSET_REMOVED": "Equipment taken from a station",
     "PROCUREMENT_DELIVERY_REVERSED": "Delivery reversed",
     "PROCUREMENT_DELIVERY_ITEM_CREATED": "Delivery item created",
     "PROCUREMENT_DELIVERY_ITEM_UPDATED": "Delivery item updated",
@@ -109,6 +151,8 @@ ACTION_LABELS = {
     "PROCUREMENT_DELIVERY_CONFIRMED": "Delivery confirmed",
     "PROCUREMENT_DELIVERY_CORRECTED": "Delivery corrected",
     "PROCUREMENT_DELIVERY_CORRECTION_REFUSED": "Delivery correction refused",
+    # Notifications
+    "SUPERADMIN_MARK_ALERTS_READ": "Security alerts marked as read",
     "PROCUREMENT_NOTIFICATION_ARCHIVED": "Notification archived",
     "PROCUREMENT_NOTIFICATION_RESTORED": "Notification restored",
     "PROCUREMENT_NOTIFICATION_PURGED": "Notification permanently deleted",
@@ -118,7 +162,127 @@ ACTION_LABELS = {
     "ADMIN_OPEN_NOTIFICATION": "Notification opened",
     "ADMIN_DELETE_NOTIFICATION": "Notification deleted",
     "ADMIN_BULK_NOTIFICATIONS": "Notifications updated",
+    # Older entries, recorded under the name of the page
+    "ACCOUNT_UPDATE_NAME": "Profile updated",
+    "PROCUREMENT_CREATE_EVENT": "Event created",
+    "PROCUREMENT_DELETE_DELIVERY_ITEM": "Delivery item deleted",
 }
+
+# Choices of the Actions filter: a few plain ones per area, each covering the actions that belong together.
+ACTION_FILTER = {
+    "Sign-in & Access": {
+        "Signed in": ("LOGIN_SUCCESS",),
+        "Signed out": ("LOGOUT",),
+        "Sign-in failed": ("LOGIN_FAILED",),
+        "Sign-in blocked": ("LOGIN_BLOCKED",),
+        "Access denied": ("ACCESS_DENIED",),
+    },
+    "Accounts & Registration": {
+        "Registration submitted": ("REGISTRATION_SUBMITTED", "REGISTRATION_CONTACT_CHANGED"),
+        "Email or mobile verified": ("EMAIL_VERIFIED", "MOBILE_VERIFIED"),
+        "Certificate reviewed": ("CERTIFICATE_VERIFIED", "CERTIFICATE_REJECTED"),
+        "Account approved or rejected": ("ACCOUNT_APPROVED", "ACCOUNT_REJECTED"),
+        "Account created": ("ACCOUNT_CREATED",),
+        "Account suspended or deactivated": ("ACCOUNT_SUSPENDED", "ACCOUNT_DEACTIVATED"),
+        "Account reactivated": ("ACCOUNT_REACTIVATED",),
+        "Access reset by administrator": ("PASSWORD_RESET_BY_ADMIN", "ACCOUNT_SIGNED_OUT"),
+    },
+    "Profile & Password": {
+        "Profile and contact changes": (
+            "PROFILE_UPDATED", "PROFILE_EMAIL_CODE_SENT", "PROFILE_EMAIL_CHANGED", "PROFILE_PHONE_CODE_SENT",
+            "PROFILE_PHONE_CHANGED", "PROFILE_CHANGE_FAILED", "ACCOUNT_CANCEL_CHANGE", "ACCOUNT_UPDATE_NAME",
+        ),
+        "Password changed": ("PASSWORD_CHANGED", "PASSWORD_RESET_COMPLETED"),
+        "Other devices signed out": ("SESSIONS_ENDED",),
+        "Terms and Conditions acknowledged": ("TERMS_ACKNOWLEDGED",),
+    },
+    "System Configuration": {
+        "System name": ("SYSTEM_NAME_UPDATED",),
+        "Appearance": (
+            "SYSTEM_THEME_UPDATED", "SYSTEM_THEME_RESET", "SYSTEM_LOGO_UPDATED", "SYSTEM_LOGO_RESET",
+            "LOGIN_BACKGROUND_UPDATED", "LOGIN_BACKGROUND_RESET",
+        ),
+        "Registration positions": (
+            "POSITION_CREATED", "POSITION_UPDATED", "POSITION_DEACTIVATED", "POSITION_ACTIVATED", "POSITION_DELETED",
+        ),
+        "Proposal offices": (
+            "OFFICE_CREATED", "OFFICE_RENAMED", "OFFICE_ACTIVATED", "OFFICE_DEACTIVATED", "OFFICE_MOVED",
+            "OFFICE_DEFAULT_CHANGED",
+        ),
+        "Terms & Conditions": ("TERMS_DRAFT_SAVED", "TERMS_VERSION_PUBLISHED", "TERMS_VERSION_RESTORED"),
+    },
+    "Backup & Reports": {
+        "Backups": ("BACKUP_CREATED", "BACKUP_DOWNLOADED", "BACKUP_VERIFIED", "BACKUP_DELETED", "BACKUP_FAILED"),
+        "Database restored": ("BACKUP_RESTORED",),
+        "Reports exported": ("REPORT_EXPORTED",),
+    },
+    "Events": {
+        "Event created": ("PROCUREMENT_EVENT_CREATED", "PROCUREMENT_CREATE_EVENT"),
+        "Event updated": (
+            "PROCUREMENT_EVENT_UPDATED", "PROCUREMENT_EVENT_MANAGEMENT", "PROCUREMENT_EVENT_PO_IDS_UPDATED",
+            "PROCUREMENT_EVENT_DOCUMENTS_ADDED", "PROCUREMENT_EVENT_DOCUMENT_REMOVED",
+        ),
+        "Event submitted": ("PROCUREMENT_EVENT_SUBMITTED",),
+        "Event archived or deleted": ("PROCUREMENT_EVENT_ARCHIVED", "PROCUREMENT_EVENT_PURGED"),
+        "Event restored": ("PROCUREMENT_EVENT_RESTORED",),
+        "Event exported": ("PROCUREMENT_EVENT_EXPORTED",),
+    },
+    "Proposals": {
+        "Proposal created": ("PROCUREMENT_PROPOSAL_CREATED",),
+        "Proposal office updated": ("PROCUREMENT_PROPOSAL_OFFICE_UPDATED", "PROCUREMENT_PROPOSAL_REVIEWED"),
+        "Proposal archived or deleted": ("PROCUREMENT_PROPOSAL_ARCHIVED", "PROCUREMENT_PROPOSAL_PURGED"),
+        "Proposal restored": ("PROCUREMENT_PROPOSAL_RESTORED",),
+        "Proposal exported": ("PROCUREMENT_PROPOSAL_EXPORTED",),
+        "Proposal completed or undone": ("PROCUREMENT_PROPOSAL_COMPLETED", "PROCUREMENT_PROPOSAL_REOPENED"),
+    },
+    "Deliveries": {
+        "Delivery created": ("PROCUREMENT_DELIVERY_RECORD_CREATED", "PROCUREMENT_DELIVERIES_IMPORTED"),
+        "Delivery updated": (
+            "PROCUREMENT_DELIVERY_RECORD_UPDATED", "PROCUREMENT_DELIVERY_ITEM_CREATED",
+            "PROCUREMENT_DELIVERY_ITEM_UPDATED", "PROCUREMENT_DELIVERY_ITEM_REMOVED",
+            "PROCUREMENT_DELETE_DELIVERY_ITEM",
+        ),
+        "Delivery received": ("PROCUREMENT_DELIVERY_RECEIVED", "PROCUREMENT_DELIVERY_CONFIRMED"),
+        "Delivery corrected or reversed": (
+            "PROCUREMENT_DELIVERY_CORRECTED", "PROCUREMENT_DELIVERY_CORRECTION_REFUSED", "PROCUREMENT_DELIVERY_REVERSED",
+        ),
+        "Delivery archived or deleted": (
+            "PROCUREMENT_DELIVERY_RECORD_DELETED", "PROCUREMENT_DELIVERY_ARCHIVED", "PROCUREMENT_DELIVERY_PURGED",
+        ),
+        "Delivery restored": ("PROCUREMENT_DELIVERY_RESTORED",),
+        "Delivery exported": ("PROCUREMENT_DELIVERY_EXPORTED",),
+    },
+    "IT Asset Management": {
+        "Inventory file imported": ("IT_ASSETS_IMPORTED",),
+        "Condition updated": ("IT_ASSET_CONDITION_UPDATED",),
+        "Location changed": ("IT_ASSET_LOCATION_UPDATED",),
+        "Accountable person changed": ("IT_ASSET_ACCOUNTABLE_UPDATED",),
+        "Assigned user changed": ("IT_ASSET_ASSIGNEE_UPDATED",),
+        "Remarks updated": ("IT_ASSET_REMARKS_UPDATED",),
+        "Acquisition date filled in": ("IT_ASSET_DATE_FILLED",),
+    },
+    "Laboratories": {
+        "Laboratories file imported": ("LAB_IMPORTED",),
+        "Laboratory added": ("LAB_CREATED",),
+        "Laboratory updated": ("LAB_UPDATED",),
+        "Laboratory deleted": ("LAB_DELETED",),
+        "Stations added or removed": ("LAB_STATIONS_ADDED", "LAB_STATION_REMOVED"),
+        "Station renamed": ("LAB_STATION_RENAMED",),
+        "Station condition updated": ("LAB_STATION_CONDITION_UPDATED",),
+        "Equipment put at or taken from a station": ("LAB_STATION_ASSET_ASSIGNED", "LAB_STATION_ASSET_REMOVED"),
+    },
+    "Notifications": {
+        "Notification opened or read": (
+            "PROCUREMENT_OPEN_NOTIFICATION", "PROCUREMENT_MARK_NOTIFICATION", "ADMIN_OPEN_NOTIFICATION",
+            "ADMIN_MARK_NOTIFICATION", "ADMIN_BULK_NOTIFICATIONS", "SUPERADMIN_MARK_ALERTS_READ",
+        ),
+        "Notification archived or deleted": (
+            "PROCUREMENT_NOTIFICATION_ARCHIVED", "PROCUREMENT_NOTIFICATION_PURGED", "ADMIN_DELETE_NOTIFICATION",
+        ),
+        "Notification restored": ("PROCUREMENT_NOTIFICATION_RESTORED",),
+    },
+}
+OTHER_ACTIVITY = "Other activity"  # actions without a choice of their own
 
 # Actions recorded by the Procurement Officer module (also listed in the Procurement Officer's own Activity Logs).
 PROCUREMENT_ACTION_PREFIX = "PROCUREMENT_"
@@ -144,6 +308,56 @@ def action_label(action):
             break
 
     return action.replace("_", " ").strip().capitalize() or "Activity recorded"
+
+
+def parse_actions(value):
+    """The actions chosen in the Actions filter ("EVENT_A,EVENT_B"), cleaned and without repeats."""
+    codes = [code.strip() for code in (value or "").split(",")]
+    return list(dict.fromkeys(code for code in codes if code and len(code) <= 50))[:150]
+
+
+def action_names(value):
+    """The same choice in the words of the filter, e.g. "Event created, Event updated"."""
+    chosen = parse_actions(value)
+    names = []
+    for choices in ACTION_FILTER.values():
+        for label, codes in choices.items():
+            if any(code in chosen for code in codes):
+                names.append(label)
+                chosen = [code for code in chosen if code not in codes]
+    return ", ".join(names + ([OTHER_ACTIVITY] if chosen else []))
+
+
+def action_choices(every, matching, chosen):
+    """Choices of the Actions filter: [{"name": area, "count", "actions": [{"label", "value", "count", "checked"}]}].
+
+    every: the actions found in this log (an area or choice without any is left out); matching: {action: entries under
+    the other filters}; chosen: codes in use.
+    """
+    present = set(every) | set(chosen)
+    known = {code for choices in ACTION_FILTER.values() for codes in choices.values() for code in codes}
+    areas = []
+
+    for name, choices in {**ACTION_FILTER, OTHER_ACTIVITY: {OTHER_ACTIVITY: sorted(present - known)}}.items():
+        actions = [{
+            "label": label,
+            "value": ",".join(codes),
+            "count": sum(matching.get(code, 0) for code in codes),
+            "checked": any(code in chosen for code in codes),
+        } for label, codes in choices.items() if present.intersection(codes)]
+        if actions:
+            areas.append({"name": name, "count": sum(a["count"] for a in actions), "actions": actions})
+
+    return areas
+
+
+def sign_in_history(user_id):
+    """SIGN_IN_HISTORY of one account, newest first. A failed sign-in has no actor, only the account that was tried."""
+    log = AdminActivityLog
+    return log.query.filter(
+        log.action.in_(SIGN_IN_HISTORY),
+        or_(log.administrator_id == user_id, and_(log.administrator_id.is_(None), log.target_user_id == user_id)),
+    ).order_by(log.created_at.desc(), log.id.desc())
 
 
 def client_ip():

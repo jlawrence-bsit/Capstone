@@ -63,8 +63,26 @@
         tick();
     });
 
+    /* Password rules: each one is ticked as soon as it is met. The server checks them again. */
+    var rules = document.querySelector("[data-password-rules]");
+    if (rules) {
+        var fresh = document.getElementById("pw-new"), again = document.getElementById("pw-confirm");
+        var check = function () {
+            var value = fresh.value;
+            var met = {
+                length: value.length >= 8, letter: /[A-Za-z]/.test(value), number: /\d/.test(value),
+                match: value !== "" && value === again.value
+            };
+            rules.querySelectorAll("[data-rule]").forEach(function (item) {
+                item.classList.toggle("is-met", met[item.getAttribute("data-rule")]);
+            });
+        };
+        fresh.addEventListener("input", check);
+        again.addEventListener("input", check);
+    }
+
     /* My Profile shows one view at a time: the overview, or the section named in the address
-       (#personal, #email, #phone, #password). Links and Back change the hash, so the browser's Back button
+       (#personal, #email, #phone, #password, #activity). Links and Back change the hash, so the browser's Back button
        also returns to the overview; after a save or an error the server sends the user back to the same
        section. Without this script every section stays visible. */
     var page = document.querySelector("[data-profile-sections]");

@@ -27,7 +27,6 @@
 
 .task-list,
 .activity-list,
-.alert-list,
 .hbar-list {
   display: grid;
   gap: 0;
@@ -65,10 +64,10 @@
 
 .activity-list li {
   display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: start;
-  gap: 12px;
-  padding: 11px 0;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 10px 0;
   border-top: 1px solid #edf1f6;
   font-size: 0.82rem;
 }
@@ -77,28 +76,33 @@
   border-top: 0;
 }
 
-.activity-list strong {
-  display: block;
+.activity-head .muted {
+  margin-left: 4px;
+  font-size: 0.78rem;
 }
 
+/* Two lines at most: Activity Logs has the whole text. */
 .activity-remarks {
-  display: block;
-  margin-top: 2px;
+  display: -webkit-box;
+  grid-column: 2 / -1;
+  margin: 0;
+  overflow: hidden;
   color: #53647c;
+  line-height: 1.45;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.activity-list time,
-.alert-list time {
+.activity-list time {
   color: var(--muted);
   font-size: 0.74rem;
   white-space: nowrap;
 }
 
 .activity-dot {
-  width: 9px;
-  height: 9px;
-  margin-top: 5px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   background: var(--theme-primary);
 }
@@ -113,59 +117,6 @@
 
 .activity-user {
   background: #64748b;
-}
-
-.stat-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.stat {
-  padding: 12px;
-  border: 1px solid #e5ebf3;
-  border-radius: 12px;
-  background: #fbfcfe;
-}
-
-.stat strong {
-  display: block;
-  color: var(--navy);
-  font-size: 1.35rem;
-  line-height: 1.1;
-}
-
-.stat span {
-  color: var(--muted);
-  font-size: 0.72rem;
-}
-
-.stat-alert {
-  border-color: #f0c5cb;
-  background: #fff3f4;
-}
-
-.stat-alert strong {
-  color: #a21e34;
-}
-
-.alert-list li {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 0;
-  border-top: 1px solid #edf1f6;
-  font-size: 0.78rem;
-}
-
-.alert-text {
-  min-width: 0;
-  overflow: hidden;
-  color: #53647c;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .status-list {
@@ -203,7 +154,7 @@
   grid-template-columns: repeat(7, minmax(0, 1fr));
   align-items: end;
   gap: 10px;
-  height: 150px;
+  height: 130px;
 }
 
 .bar-col {
@@ -225,6 +176,26 @@
   opacity: 0.85;
 }
 
+.bar.is-zero {
+  background: #dfe6ef;
+}
+
+.trend-total {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.trend-total strong {
+  color: var(--ws-ink);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
 .bar-value,
 .bar-label {
   color: var(--muted);
@@ -243,6 +214,23 @@
   gap: 10px;
   margin-bottom: 6px;
   font-size: 0.82rem;
+}
+
+.hbar-head a {
+  color: var(--muted);
+  font-size: 0.78rem;
+  text-decoration: none;
+}
+
+.hbar-head a strong {
+  margin-right: 4px;
+  color: var(--ws-ink);
+  font-size: 0.86rem;
+}
+
+.hbar-head a:hover strong {
+  color: var(--theme-primary);
+  text-decoration: underline;
 }
 
 .hbar-track {
@@ -271,16 +259,17 @@
     grid-template-columns: auto 1fr;
   }
 
-  .task .btn-sm {
+  .task :is(.btn-sm, .view-btn) {
     grid-column: 2;
     justify-self: start;
   }
 
   .activity-list li {
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
   .activity-list time {
+    grid-row: 3;
     grid-column: 2;
   }
 }

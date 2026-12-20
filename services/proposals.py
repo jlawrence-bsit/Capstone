@@ -2,23 +2,34 @@
 
 Every office change is one transaction that writes exactly one tracking entry and moves the proposal's
 office and tracking date together, so the list, the details page and the history can never disagree.
+
+Once a proposal has been at every active office, the Procurement Officer confirms that its process is complete
+(complete_proposal). A completed proposal can no longer be moved, and needs no follow-up, until the completion is
+undone (reopen_proposal).
 """
 
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import func
+
 from database.connection import db
 from database.models import (
     ProcurementOffice,
     ProcurementProposal,
     ProcurementProposalTracking,
+    utcnow,
 )
 
 MANILA_TZ = ZoneInfo("Asia/Manila")
 MAX_OFFICE_LENGTH = 150
 OFFICE_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,&'()/-]{1,149}$")
 SYSTEM_ACTOR = "System"
+# Stored as ACCEPTED, a value the database already allows and that reminders and alerts already treat as finished;
+# shown to people as Completed.
+COMPLETED_STATUS = "ACCEPTED"
+OPEN_STATUS = "SUBMITTED"  # every proposal starts so (create_proposals_for_event); an undone completion returns to it
 
 
 def normalize_office_name(value):
@@ -51,19 +62,69 @@ def default_office():
     return ProcurementOffice.query.filter_by(is_default=True).first()
 
 
+def _office_order():
+    """The starting office always comes first; the others follow in the order set in System Configuration."""
+    return ProcurementOffice.is_default.desc(), ProcurementOffice.sort_order, ProcurementOffice.office_name
+
+
 def office_choices():
     """Offices that can be chosen now (active ones), in configured order."""
     return (
         ProcurementOffice.query.filter_by(is_active=True)
-        .order_by(ProcurementOffice.sort_order, ProcurementOffice.office_name)
+        .order_by(*_office_order())
         .all()
     )
 
 
 def all_offices():
-    return ProcurementOffice.query.order_by(
-        ProcurementOffice.sort_order, ProcurementOffice.office_name
-    ).all()
+    return ProcurementOffice.query.order_by(*_office_order()).all()
+
+
+def office_usage():
+    """{office_id: {"current": proposals there now, "received": proposals that ever went there, "last": latest arrival}}."""
+    T = ProcurementProposalTracking
+    usage = {}
+    for office_id, received, last in (
+        db.session.query(T.new_office_id, func.count(func.distinct(T.proposal_id)), func.max(T.created_at))
+        .join(ProcurementProposal, ProcurementProposal.proposal_id == T.proposal_id)
+        .filter(ProcurementProposal.event_id.isnot(None))
+        .group_by(T.new_office_id)
+    ):
+        usage[office_id] = {"current": 0, "received": received, "last": last}
+    for office_id, current in (
+        db.session.query(ProcurementProposal.office_id, func.count(ProcurementProposal.proposal_id))
+        .filter(ProcurementProposal.event_id.isnot(None), ProcurementProposal.is_deleted.is_(False))
+        .group_by(ProcurementProposal.office_id)
+    ):
+        usage.setdefault(office_id, {"received": current, "last": None})["current"] = current
+    return usage
+
+
+def move_office(office, place):
+    """Put an office at a place (1 is the top) in the list of offices. Returns its old place, or None when it is
+    already there. The starting office keeps the first place, so nothing goes above it. The caller commits."""
+    if office.is_default:
+        return None
+    order = all_offices()
+    place = max(place, 2 if order[0].is_default else 1)
+    old = next(i for i, row in enumerate(order) if row.office_id == office.office_id)
+    new = min(max(place - 1, 0), len(order) - 1)
+    if new == old:
+        return None
+    order.insert(new, order.pop(old))
+    for number, row in enumerate(order, start=1):
+        row.sort_order = number
+    return old + 1
+
+
+def set_default_office(office):
+    """New proposals start in this office from now on. Returns the one before it. The caller commits."""
+    previous = default_office()
+    if previous is not None:
+        previous.is_default = False
+        db.session.flush()  # only one office may be the default at any moment
+    office.is_default = True
+    return previous
 
 
 def valid_event_documents(event):
@@ -133,6 +194,64 @@ class OfficeUpdateError(Exception):
     """Raised with a message that is safe to show the user; nothing has been written."""
 
 
+def is_completed(proposal):
+    return proposal.proposal_status == COMPLETED_STATUS
+
+
+def offices_left(proposal):
+    """Active offices the proposal has not been at yet, in the configured order."""
+    visited = {t.new_office_id for t in proposal.tracking} | {proposal.office_id}
+    return [o for o in office_choices() if o.office_id not in visited]
+
+
+def can_complete(proposal):
+    """Its process can be confirmed as complete: it has been at every active office."""
+    return not proposal.is_deleted and not is_completed(proposal) and not offices_left(proposal)
+
+
+def complete_proposal(proposal_id, expected_office_id):
+    """Confirm that the proposal has completed its process. Locked like assign_office; the caller commits."""
+    proposal = (
+        db.session.query(ProcurementProposal)
+        .filter(ProcurementProposal.proposal_id == proposal_id)
+        .with_for_update().first()
+    )
+    if proposal is None or proposal.event_id is None or proposal.is_deleted:
+        raise OfficeUpdateError("This proposal no longer exists.")
+    if is_completed(proposal):
+        raise OfficeUpdateError("This proposal is already completed.")
+    if expected_office_id is not None and expected_office_id != proposal.office_id:
+        raise OfficeUpdateError(
+            "This proposal was moved by someone else while you were viewing it. Review the latest office and try again."
+        )
+    left = offices_left(proposal)
+    if left:
+        raise OfficeUpdateError(
+            "This proposal has not yet been at every office: " + ", ".join(o.office_name for o in left) + "."
+        )
+    proposal.proposal_status = COMPLETED_STATUS
+    proposal.updated_at = utcnow()
+    db.session.flush()
+    return proposal
+
+
+def reopen_proposal(proposal_id):
+    """Undo the completion: the proposal is In Progress again and can be moved. The caller commits."""
+    proposal = (
+        db.session.query(ProcurementProposal)
+        .filter(ProcurementProposal.proposal_id == proposal_id)
+        .with_for_update().first()
+    )
+    if proposal is None or proposal.event_id is None or proposal.is_deleted:
+        raise OfficeUpdateError("This proposal no longer exists.")
+    if not is_completed(proposal):
+        raise OfficeUpdateError("This proposal is not completed.")
+    proposal.proposal_status = OPEN_STATUS
+    proposal.updated_at = utcnow()
+    db.session.flush()
+    return proposal
+
+
 def assign_office(proposal_id, new_office_id, expected_office_id, user):
     """Move a proposal to another office. Returns (proposal, entry) or (proposal, None) if nothing changed.
 
@@ -147,6 +266,8 @@ def assign_office(proposal_id, new_office_id, expected_office_id, user):
     )
     if proposal is None or proposal.event_id is None or proposal.is_deleted:
         raise OfficeUpdateError("This proposal no longer exists.")
+    if is_completed(proposal):
+        raise OfficeUpdateError("This proposal is already completed, so its office can no longer be changed.")
     if expected_office_id is not None and expected_office_id != proposal.office_id:
         raise OfficeUpdateError(
             "This proposal was moved by someone else while you were viewing it. Review the latest office and try again."

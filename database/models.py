@@ -1574,7 +1574,8 @@ class DeliveryRecord(db.Model):
     # Delivery ID shown to people (e.g. DEL-2026-001); filled in by a database trigger.
     delivery_code = db.Column(db.String(20), nullable=False, server_default=FetchedValue())
     po_reference_no = db.Column(db.String(100))  # kept from older records; no longer entered
-    po_file_name = db.Column(db.String(255))     # uploaded purchase order document
+    # From when a record held one purchase order file; now empty (po_files, migrations/manual/18_...).
+    po_file_name = db.Column(db.String(255))
     po_stored_name = db.Column(db.String(255))
     po_file_size = db.Column(db.BigInteger)
     supplier = db.Column(db.String(200), nullable=False)
@@ -1586,10 +1587,19 @@ class DeliveryRecord(db.Model):
     updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+    # Archive (soft delete): a deleted record stays here, hidden everywhere but the Archive, so it can be restored.
+    is_deleted = db.Column(db.Boolean, nullable=False, default=False, server_default=text("FALSE"))
+    deleted_at = db.Column(db.DateTime(timezone=True))
+    deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    deleted_by_name = db.Column(db.String(255))
 
     items = db.relationship(
         "DeliveryItem", back_populates="record", cascade="all, delete-orphan", passive_deletes=True,
         order_by="DeliveryItem.item_id",
+    )
+    po_files = db.relationship(
+        "DeliveryPoFile", back_populates="record", cascade="all, delete-orphan", passive_deletes=True,
+        order_by="DeliveryPoFile.file_id",
     )
 
     @property
@@ -1610,6 +1620,30 @@ class DeliveryRecord(db.Model):
         CheckConstraint("BTRIM(category) <> ''", name="ck_delivery_record_category"),
         Index("idx_delivery_records_updated", text("updated_at DESC")),
         Index("idx_delivery_records_expected", "expected_date"),
+        Index("idx_delivery_records_deleted", "is_deleted", text("deleted_at DESC")),
+        CheckConstraint("is_deleted = (deleted_at IS NOT NULL)", name="ck_delivery_record_deleted"),
+    )
+
+
+class DeliveryPoFile(db.Model):
+    """One purchase order file of a delivery record."""
+
+    __tablename__ = "delivery_po_files"
+
+    file_id = db.Column(db.BigInteger, primary_key=True)
+    record_id = db.Column(db.BigInteger, db.ForeignKey("delivery_records.record_id", ondelete="CASCADE"), nullable=False)
+    file_name = db.Column(db.String(255), nullable=False)
+    stored_name = db.Column(db.String(255), nullable=False)
+    file_size = db.Column(db.BigInteger)
+    uploaded_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    uploaded_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    record = db.relationship("DeliveryRecord", back_populates="po_files")
+
+    __table_args__ = (
+        UniqueConstraint("stored_name", name="uq_delivery_po_file_stored"),
+        CheckConstraint("BTRIM(file_name) <> ''", name="ck_delivery_po_file_name"),
+        Index("idx_delivery_po_files_record", "record_id", "file_id"),
     )
 
 
@@ -1695,4 +1729,128 @@ class DeliveryTransaction(db.Model):
         CheckConstraint("delivered_total >= 0", name="ck_delivery_tx_total"),
         Index("idx_delivery_tx_item", "item_id", text("created_at DESC")),
         Index("uq_delivery_tx_reverses", "reverses_id", unique=True),
+    )
+
+
+class ItAssetImport(db.Model):
+    """One imported Excel or CSV file of official property records (IT Asset Management, Laboratory Custodian).
+    The file itself is kept in uploads/it_asset_imports under stored_name."""
+
+    __tablename__ = "it_asset_imports"
+
+    import_id = db.Column(db.BigInteger, primary_key=True)
+    file_name = db.Column(db.String(255), nullable=False)
+    stored_name = db.Column(db.String(255), nullable=False)
+    file_size = db.Column(db.BigInteger)
+    sheet_name = db.Column(db.String(150))
+    column_map = db.Column(db.Text)
+    total_rows = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    added_count = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    updated_count = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    unchanged_count = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    skipped_count = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    report = db.Column(db.Text)
+    imported_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    imported_by_name = db.Column(db.String(255))
+    imported_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("stored_name", name="uq_it_asset_import_stored"),
+        CheckConstraint("BTRIM(file_name) <> ''", name="ck_it_asset_import_name"),
+        Index("idx_it_asset_imports_at", text("imported_at DESC")),
+    )
+
+
+class ItAsset(db.Model):
+    """A laboratory IT asset of the master inventory, identified by its Property Number. Official fields come only
+    from imports; condition, location, accountable person, assigned user and remarks can also be edited. Never deleted."""
+
+    __tablename__ = "it_assets"
+
+    asset_id = db.Column(db.BigInteger, primary_key=True)
+    property_number = db.Column(db.String(100), nullable=False)
+    old_property_code = db.Column(db.String(100))
+    new_property_code = db.Column(db.String(100))
+    description = db.Column(db.Text)
+    acquisition_year = db.Column(db.SmallInteger)  # only the year is kept
+    acquisition_date_text = db.Column(db.String(100))
+    acquisition_cost = db.Column(db.Numeric(14, 2))
+    accountable_person = db.Column(db.String(255))
+    assigned_to = db.Column(db.String(255))
+    office = db.Column(db.String(255))
+    location = db.Column(db.String(255))
+    condition = db.Column(db.String(100))
+    remarks = db.Column(db.Text)
+    first_import_id = db.Column(db.BigInteger, db.ForeignKey("it_asset_imports.import_id", ondelete="SET NULL"))
+    last_import_id = db.Column(db.BigInteger, db.ForeignKey("it_asset_imports.import_id", ondelete="SET NULL"))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    # The laboratory station the asset is at, and what it is there (System Unit, Monitor, ...).
+    station_id = db.Column(db.BigInteger, db.ForeignKey("lab_stations.station_id", ondelete="SET NULL"))
+    station_slot = db.Column(db.String(20))
+
+    first_import = db.relationship("ItAssetImport", foreign_keys=[first_import_id])
+    station = db.relationship("LabStation", back_populates="assets")
+    last_import = db.relationship("ItAssetImport", foreign_keys=[last_import_id])
+
+    __table_args__ = (
+        CheckConstraint("BTRIM(property_number) <> ''", name="ck_it_asset_property_number"),
+        CheckConstraint("acquisition_cost IS NULL OR acquisition_cost >= 0", name="ck_it_asset_cost"),
+        CheckConstraint("acquisition_year IS NULL OR acquisition_year BETWEEN 1900 AND 2100",
+                        name="ck_it_asset_acquisition_year"),
+        Index("uq_it_assets_property_number", func.lower(property_number), unique=True),
+        Index("idx_it_assets_acquisition_year", "acquisition_year"),
+        Index("idx_it_assets_office", "office"),
+        Index("idx_it_assets_location", "location"),
+        CheckConstraint(
+            "(station_id IS NULL AND station_slot IS NULL) OR (station_id IS NOT NULL AND station_slot IN "
+            "('system_unit', 'monitor', 'keyboard', 'mouse', 'ups'))", name="ck_it_asset_station_slot"),
+        Index("uq_it_assets_station_slot", "station_id", "station_slot", unique=True,
+              postgresql_where=text("station_id IS NOT NULL")),
+    )
+
+
+class Laboratory(db.Model):
+    """A computer laboratory of the Laboratory Custodian, with its stations."""
+
+    __tablename__ = "laboratories"
+
+    lab_id = db.Column(db.BigInteger, primary_key=True)
+    name = db.Column(db.String(150), nullable=False)
+    room = db.Column(db.String(255))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+
+    stations = db.relationship("LabStation", back_populates="lab", cascade="all, delete-orphan", passive_deletes=True,
+                               order_by="(LabStation.position, LabStation.station_id)")
+
+    __table_args__ = (
+        CheckConstraint("BTRIM(name) <> ''", name="ck_laboratory_name"),
+        Index("uq_laboratories_name", func.lower(name), unique=True),
+    )
+
+
+class LabStation(db.Model):
+    """One computer station of a laboratory (PC-01, PC-02, ...) and its condition."""
+
+    __tablename__ = "lab_stations"
+
+    station_id = db.Column(db.BigInteger, primary_key=True)
+    lab_id = db.Column(db.BigInteger, db.ForeignKey("laboratories.lab_id", ondelete="CASCADE"), nullable=False)
+    name = db.Column(db.String(50), nullable=False)
+    position = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    condition = db.Column(db.String(100))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+
+    lab = db.relationship("Laboratory", back_populates="stations")
+    assets = db.relationship("ItAsset", back_populates="station", passive_deletes=True)
+
+    __table_args__ = (
+        CheckConstraint("BTRIM(name) <> ''", name="ck_lab_station_name"),
+        Index("uq_lab_stations_name", "lab_id", func.lower(name), unique=True),
+        Index("idx_lab_stations_lab", "lab_id", "position"),
     )

@@ -1,0 +1,111 @@
+{# Import of an edited Excel file (delivery records): choose the file, review the changes, confirm.
+   Nothing is saved before Confirm (procurement/sheets.py). #}
+{% extends "procurement_officer/base.html" %}
+{% import "macros.html" as m %}
+
+{% set start = url_for(info.start) %}
+{% set ready = plan and token %}
+
+{% macro change_line(line) %}
+<div class="import-line"><span class="import-label">{{ line.label }}</span>
+    {% if line.old is not none %}<del>{{ line.old }}</del> <span class="import-arrow" aria-label="changes to">&rarr;</span>{% endif %} <span class="import-new">{{ line.new }}</span></div>
+{% endmacro %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/sheet_import.css') }}">
+{% endblock %}
+{% block title %}Import {{ info.noun|title }}s{% endblock %}
+{% block page_heading %}{{ info.heading }}{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact">
+    <header class="page-head">
+        {% if plan %}{{ m.back_button(start, 'Import') }}{% else %}{{ m.back_button(url_for(info.back), info.heading) }}{% endif %}
+        <div class="page-head-text"><h2>Import {{ info.noun|title }}s</h2></div>
+    </header>
+
+    {% if plan and plan.errors %}
+    <section class="schedule-panel import-panel" aria-labelledby="import-errors">
+        <div class="panel-header"><div class="panel-heading"><h3 id="import-errors">Fix These First <span class="reference-count">{{ plan.errors|length }}</span></h3></div></div>
+        <div class="panel-body">
+            <div class="notice notice-danger">{{ m.icon('alert', 16) }}<span>Nothing was imported. Correct these in <strong>{{ file_name }}</strong>, save it and import it again.</span></div>
+            <ul class="import-errors">
+                {% for error in plan.errors[:errors_shown] %}<li>{{ error }}</li>{% endfor %}
+                {% if plan.errors|length > errors_shown %}<li class="muted">and {{ plan.errors|length - errors_shown }} more</li>{% endif %}
+            </ul>
+        </div>
+    </section>
+    {% elif plan and not ready %}
+    <div class="notice import-notice">{{ m.icon('check', 16) }}<span><strong>{{ file_name }}</strong> has no changes. Everything in it is already saved.</span></div>
+    {% endif %}
+
+    {% if ready %}
+    {% set added, updated = plan.count('add'), plan.count('update') %}
+    <section class="schedule-panel import-panel" aria-labelledby="import-review">
+        <div class="panel-header">
+            <div class="panel-heading"><h3 id="import-review">Review Changes</h3></div>
+            <div class="import-counts">
+                {% if added %}<span class="pill import-add">{{ added }} new</span>{% endif %}
+                {% if updated %}<span class="pill import-update">{{ updated }} updated</span>{% endif %}
+                {% if plan.unchanged %}<span class="pill import-same">{{ plan.unchanged }} unchanged</span>{% endif %}
+            </div>
+        </div>
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table import-table card-table">
+                    <thead><tr><th>{{ info.id_label }}</th><th>{{ info.name_label }}</th><th>Changes</th></tr></thead>
+                    <tbody>
+                        {% for entry in plan.entries %}
+                        <tr>
+                            <td data-label="{{ info.id_label }}"><div>{% if entry.kind == 'add' %}<span class="pill import-add">New</span>{% else %}{{ entry.title }}{% endif %}</div></td>
+                            <td data-label="{{ info.name_label }}">{{ entry.name }}</td>
+                            <td data-label="Changes"><div>
+                                {% for line in entry.lines[:8] %}{{ change_line(line) }}{% endfor %}
+                                {% if entry.lines|length > 8 %}
+                                <details class="import-more"><summary>Show {{ entry.lines|length - 8 }} more</summary>
+                                    {% for line in entry.lines[8:] %}{{ change_line(line) }}{% endfor %}
+                                </details>
+                                {% endif %}
+                                {% if entry.note %}<div class="import-note">{{ entry.note }}</div>{% endif %}
+                            </div></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <form method="post" action="{{ url_for(info.confirm) }}" class="form-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="token" value="{{ token }}">
+            <a class="schedule-btn" href="{{ start }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Importing...">Confirm Import</button>
+        </form>
+    </section>
+    {% else %}
+    <section class="schedule-panel import-panel" aria-labelledby="import-file">
+        <div class="panel-header">
+            <div class="panel-heading"><h3 id="import-file">Excel File</h3></div>
+            <div class="panel-actions"><a class="schedule-btn" href="{{ url_for(info.export) }}">{{ m.icon('download', 15) }} Export {{ info.noun|title }}s</a></div>
+        </div>
+        <div class="panel-body">
+            <form method="post" enctype="multipart/form-data" action="{{ start }}" data-import-form data-max-mb="{{ max_mb }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="dropzone" data-import-zone tabindex="0" role="button" aria-label="Choose the Excel file" aria-describedby="import-hint import-status">
+                    <svg class="dropzone-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                    <p class="dropzone-title"><strong>Drag and drop</strong> the edited file here</p>
+                    <p class="dropzone-sub">or <span class="dropzone-link">browse your device</span></p>
+                    <p class="dropzone-hint" id="import-hint">Excel Workbook (.xlsx) &middot; up to {{ max_mb }} MB</p>
+                    <input type="file" name="file" class="dropzone-input" tabindex="-1" aria-label="Excel file" accept=".xlsx" data-import-input>
+                </div>
+                <p class="upload-status" id="import-status" role="status" aria-live="polite" data-import-status></p>
+                <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Review Changes</button></noscript>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/sheet_import.js') }}"></script>{% endblock %}

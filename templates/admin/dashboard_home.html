@@ -6,152 +6,123 @@
 {% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">{% endblock %}
 {% block title %}Dashboard{% endblock %}
 
+{% macro summary(url, tone, icon, label, value, note) %}
+<a class="summary-card-link" href="{{ url }}">
+    <div class="card card-{{ tone }}">
+        <span class="card-icon" aria-hidden="true">{{ m.icon(icon, 18) }}</span>
+        <div>
+            <small>{{ label }}</small>
+            <strong>{{ '{:,}'.format(value) }}</strong>
+            <span class="card-note">{{ note }}</span>
+        </div>
+    </div>
+</a>
+{% endmacro %}
+
 {% block content %}
 
-<!-- SUMMARY -->
 <section class="cards" aria-label="Account summary">
-
-    <a class="summary-card-link" href="{{ url_for('admin.users') }}" aria-label="View all users">
-        <div class="card card-navy">
-            <div>
-                <small>Total Users</small>
-                <strong>{{ counts.total }}</strong>
-                <span class="card-note">{{ new_week }} new in the last 7 days</span>
-            </div>
-        </div>
-    </a>
-
-    <a class="summary-card-link" href="{{ url_for('admin.users', queue='review') }}" aria-label="View registrations awaiting review">
-        <div class="card card-amber">
-            <div>
-                <small>Awaiting Review</small>
-                <strong>{{ counts.review }}</strong>
-            </div>
-        </div>
-    </a>
-
-    <a class="summary-card-link" href="{{ url_for('admin.users', status='Approved') }}" aria-label="View active accounts">
-        <div class="card card-teal">
-            <div>
-                <small>Active Accounts</small>
-                <strong>{{ counts.approved }}</strong>
-            </div>
-        </div>
-    </a>
-
-    <a class="summary-card-link" href="{{ url_for('admin.users', status='Suspended') }}" aria-label="View suspended accounts">
-        <div class="card card-red">
-            <div>
-                <small>Suspended / Inactive</small>
-                <strong>{{ counts.restricted }}</strong>
-                <span class="card-note">{{ counts.suspended }} suspended &middot; {{ counts.inactive }} inactive</span>
-            </div>
-        </div>
-    </a>
-
+    {{ summary(url_for('admin.users'), 'navy', 'users', 'Total Users', counts.total, trend.total ~ ' new in the last 7 days') }}
+    {{ summary(url_for('admin.users', status='Pending', verification='ready'), 'amber', 'clock', 'Awaiting Review', counts.review, counts.incomplete ~ ' still verifying') }}
+    {{ summary(url_for('admin.users', status='Approved'), 'teal', 'check', 'Active Accounts', counts.approved, 'of ' ~ counts.total ~ (' account' if counts.total == 1 else ' accounts')) }}
+    {{ summary(url_for('admin.users', status='Inactive' if counts.inactive and not counts.suspended else 'Suspended'), 'red', 'lock', 'Suspended / Inactive', counts.restricted, counts.suspended ~ ' suspended · ' ~ counts.inactive ~ ' inactive') }}
 </section>
 
 <div class="dash-grid">
 
-    <!-- LEFT COLUMN -->
     <div class="dash-col">
 
         <section class="panel">
             <div class="page-header">
-                <div>
-                    <h2>Needs Your Attention</h2>
-                </div>
-            </div>
-
-            {% if tasks %}
-                <ul class="task-list">
-                    {% for task in tasks %}
-                        <li class="task task-{{ task.level }}">
-                            {{ m.icon('alert' if task.level in ('alert', 'warn') else 'clock', 18) }}
-                            <span>{{ task.text }}</span>
-                            <a class="btn-sm btn-view" href="{{ task.url }}">{{ task.cta }}</a>
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <div class="notice notice-ok">
-                    {{ m.icon('check', 18) }}
-                    <span>All clear. No registrations, alerts or maintenance tasks need attention right now.</span>
-                </div>
-            {% endif %}
-        </section>
-
-        <section class="panel">
-            <div class="page-header">
-                <div>
-                    <h2>Registrations Awaiting Review</h2>
-                </div>
-                <a class="btn-sm btn-view" href="{{ url_for('admin.users', queue='review') }}">View all</a>
+                <div><h2>Registrations to Review</h2></div>
+                {% if counts.review > review_queue|length %}<a class="btn-sm btn-view" href="{{ url_for('admin.users', status='Pending', verification='ready') }}">View All</a>{% endif %}
             </div>
 
             {% if review_queue %}
                 <div class="table-wrap">
-                    <table class="review-table">
+                    <table class="review-table card-table">
                         <thead>
-                            <tr><th>Applicant</th><th>Position</th><th>Registered</th><th></th></tr>
+                            <tr><th>Applicant</th><th>Position</th><th>Registered</th><th>Actions</th></tr>
                         </thead>
                         <tbody>
                             {% for u in review_queue %}
                                 <tr>
-                                    <td><strong>{{ u.full_name }}</strong><br><span class="muted">{{ u.email }}</span></td>
-                                    <td>{{ m.position_badge(u.position) }}</td>
-                                    <td>{{ u.created_at.astimezone().strftime('%b %d, %Y') }}</td>
-                                    <td><a class="btn-sm btn-view" href="{{ url_for('admin.registration_details', user_id=u.id) }}">Review</a></td>
+                                    <td data-label="Applicant"><div><strong>{{ u.full_name }}</strong><br><span class="muted">{{ u.email }}</span></div></td>
+                                    <td data-label="Position">{{ m.position_badge(u.position) }}</td>
+                                    <td data-label="Registered">{{ u.created_at|log_date }}</td>
+                                    <td class="col-actions">{{ m.view_button(url_for('admin.registration_details', user_id=u.id), 'account of ' ~ u.full_name, title='Review') }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
             {% else %}
-                <p class="empty">No registrations are waiting for review.</p>
+                <div class="notice notice-ok">
+                    {{ m.icon('check', 18) }}
+                    <span>No registrations are waiting for review.</span>
+                </div>
+            {% endif %}
+
+            {% if counts.incomplete %}
+                <p class="panel-note">
+                    <span>{{ counts.incomplete }} {{ 'applicant has' if counts.incomplete == 1 else 'applicants have' }} not finished verification.</span>
+                    <a href="{{ url_for('admin.users', status='Pending', verification='incomplete') }}">View</a>
+                </p>
             {% endif %}
         </section>
 
         <section class="panel">
             <div class="page-header">
-                <div>
-                    <h2>Recent Activity</h2>
-                </div>
-                <a class="btn-sm btn-view" href="{{ url_for('admin.activity') }}">Open activity logs</a>
+                <div><h2>Recent Activity</h2></div>
+                <a class="btn-sm btn-view" href="{{ url_for('admin.activity') }}">View All</a>
             </div>
-
-            {% if recent_activity %}
-                <ul class="activity-list">
-                    {% for e in recent_activity %}
-                        <li>
-                            <span class="activity-dot activity-{{ e.category|lower }}" aria-hidden="true"></span>
-                            <div>
-                                <strong>{{ action_label(e.action) }}</strong>
-                                <span class="muted">
-                                    {% if e.administrator %}by {{ e.administrator.full_name }}{% endif %}
-                                    {% if e.target_user %}&middot; {{ e.target_user.full_name }}{% endif %}
-                                </span>
-                                <span class="activity-remarks">{{ activity_details(e, e.target_user) }}</span>
-                            </div>
-                            <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at|log_datetime }}</time>
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p class="empty">No activity has been recorded yet.</p>
-            {% endif %}
+            {% include "admin/_activity_feed.html" %}
         </section>
 
     </div>
 
-    <!-- RIGHT COLUMN -->
     <div class="dash-col">
 
         <section class="panel">
             <div class="page-header">
-                <div>
-                    <h2>System Status</h2>
-                </div>
+                <div><h2>New Registrations</h2></div>
+                <span class="head-note">Last 7 days</span>
+            </div>
+
+            <p class="trend-total"><strong>{{ trend.total }}</strong> <span>new &middot; {{ trend.before }} in the previous 7 days</span></p>
+            <div class="bar-chart" role="img" aria-label="Registrations per day: {% for day in trend.days %}{{ day.date }}, {{ day.value }}{{ '; ' if not loop.last }}{% endfor %}">
+                {% for day in trend.days %}
+                    <div class="bar-col" title="{{ day.date }}: {{ day.value }}">
+                        <span class="bar-value">{{ day.value or '' }}</span>
+                        <span class="bar {{ '' if day.value else 'is-zero' }}" style="--size: {{ (day.value / trend.peak * 100)|round|int }}%"></span>
+                        <span class="bar-label">{{ day.label }}</span>
+                    </div>
+                {% endfor %}
+            </div>
+        </section>
+
+        <section class="panel">
+            <div class="page-header">
+                <div><h2>Active Accounts by Position</h2></div>
+            </div>
+
+            {% if distribution %}
+                <ul class="hbar-list">
+                    {% for row in distribution %}
+                        <li>
+                            <div class="hbar-head">{{ m.position_badge(row.name) }}<a href="{{ url_for('admin.users', position=row.name, status='Approved') }}" aria-label="{{ row.count }} active, {{ row.name }}"><strong>{{ row.count }}</strong> <span>{{ row.percent }}%</span></a></div>
+                            <div class="hbar-track"><span class="hbar-fill" style="--size: {{ row.percent }}%; --bar-color: {{ position_color(row.name) }}"></span></div>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <p class="empty">No positions are configured.</p>
+            {% endif %}
+        </section>
+
+        <section class="panel">
+            <div class="page-header">
+                <div><h2>System Status</h2></div>
             </div>
 
             <dl class="status-list">
@@ -161,52 +132,12 @@
                 <dt>Email service</dt>
                 <dd>{% if operations.email_ok %}<span class="pill pill-approved">Active</span>{% else %}<span class="pill pill-pending">Not set up</span>{% endif %}</dd>
 
-                <dt>Positions</dt>
-                <dd>{{ operations.active_positions }} positions on the registration form</dd>
+                <dt>Registration positions</dt>
+                <dd><a href="{{ url_for('admin.positions') }}">{{ operations.positions }}</a></dd>
 
-                <dt>Unread notifications</dt>
-                <dd><a href="{{ url_for('admin.notifications', state='unread') }}">{{ unread }}</a></dd>
+                <dt>Active proposal offices</dt>
+                <dd><a href="{{ url_for('admin.offices') }}">{{ operations.offices }}</a></dd>
             </dl>
-        </section>
-
-        <section class="panel">
-            <div class="page-header">
-                <div>
-                    <h2>Registrations &middot; Last 7 Days</h2>
-                </div>
-            </div>
-
-            <div class="bar-chart" role="img" aria-label="Registrations per day over the last 7 days">
-                {% for day in trend %}
-                    <div class="bar-col" title="{{ day.date }}: {{ day.value }}">
-                        <span class="bar-value">{{ day.value }}</span>
-                        <span class="bar" style="--size: {{ (day.value / trend_peak * 100)|round|int }}%"></span>
-                        <span class="bar-label">{{ day.label }}</span>
-                    </div>
-                {% endfor %}
-            </div>
-        </section>
-
-        <section class="panel">
-            <div class="page-header">
-                <div>
-                    <h2>Active Accounts by Position</h2>
-                </div>
-                <a class="btn-sm btn-view" href="{{ url_for('admin.positions') }}">Positions</a>
-            </div>
-
-            {% if distribution %}
-                <ul class="hbar-list">
-                    {% for row in distribution %}
-                        <li>
-                            <div class="hbar-head">{{ m.position_badge(row.name) }}<strong>{{ row.count }}</strong></div>
-                            <div class="hbar-track"><span class="hbar-fill" style="--size: {{ row.percent }}%; --bar-color: {{ position_color(row.name) }}"></span></div>
-                        </li>
-                    {% endfor %}
-                </ul>
-            {% else %}
-                <p class="empty">No approved accounts yet.</p>
-            {% endif %}
         </section>
 
     </div>

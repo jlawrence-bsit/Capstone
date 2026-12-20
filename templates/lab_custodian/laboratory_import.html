@@ -1,0 +1,81 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{# Review of an imported laboratories file (one row per station, columns matched by name): what will be added and
+   updated, then Confirm. Nothing is saved before Confirm. Context: records/laboratories.py. #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/sheet_import.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}Import Laboratories{% endblock %}
+{% block page_heading %}Laboratories{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
+        <div class="page-head-text"><h2>Import Laboratories</h2></div>
+    </header>
+
+    {% if plan.errors %}
+    <section class="schedule-panel import-panel" aria-labelledby="import-errors">
+        <div class="panel-header"><div class="panel-heading"><h3 id="import-errors">Fix These First <span class="reference-count">{{ plan.errors|length }}</span></h3></div></div>
+        <div class="panel-body">
+            <div class="notice notice-danger">{{ m.icon('alert', 16) }}<span>Nothing was imported. Correct these in <strong>{{ data.file_name }}</strong>, save it and import it again.</span></div>
+            <ul class="import-errors">{% for error in plan.errors %}<li>{{ error }}</li>{% endfor %}</ul>
+        </div>
+        <form method="post" action="{{ url_for('records.cancel_laboratory_import', token=token) }}" class="form-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="schedule-btn">Cancel</button>
+        </form>
+    </section>
+    {% endif %}
+
+    {% if not plan.errors and plan.entries %}
+    {% set added, updated = plan.count('add'), plan.count('update') %}
+    <section class="schedule-panel import-panel" aria-labelledby="import-review">
+        <div class="panel-header">
+            <div class="panel-heading"><h3 id="import-review">Review Changes</h3></div>
+            <div class="import-counts">
+                {% if added %}<span class="pill import-add">{{ '{:,}'.format(added) }} new</span>{% endif %}
+                {% if updated %}<span class="pill import-update">{{ '{:,}'.format(updated) }} updated</span>{% endif %}
+                {% if plan.unchanged %}<span class="pill import-same">{{ '{:,}'.format(plan.unchanged) }} unchanged</span>{% endif %}
+                {% if plan.skipped %}<span class="pill import-skip">{{ '{:,}'.format(plan.skipped|length) }} skipped</span>{% endif %}
+            </div>
+        </div>
+        <div class="panel-body">
+            {% with total = data.rows|length %}{% include "lab_custodian/_it_asset_file_table.html" %}{% endwith %}
+        </div>
+        <form method="post" action="{{ url_for('records.confirm_laboratory_import', token=token) }}" class="form-actions">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="digest" value="{{ digest }}">
+            <button type="submit" class="schedule-btn" formaction="{{ url_for('records.cancel_laboratory_import', token=token) }}" formnovalidate>Cancel</button>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Importing...">Confirm Import</button>
+        </form>
+    </section>
+    {% endif %}
+
+    {% if not plan.errors and plan.skipped %}
+    <section class="schedule-panel import-panel" aria-labelledby="import-skipped">
+        <div class="panel-header"><div class="panel-heading"><h3 id="import-skipped">Skipped Rows <span class="reference-count">{{ plan.skipped|length }}</span></h3></div></div>
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table skipped-table card-table">
+                    <thead><tr><th>Row</th><th>Station</th><th>Reason</th></tr></thead>
+                    <tbody>
+                        {% for item in plan.skipped[:shown] %}
+                        <tr><td data-label="Row">{{ item.row }}</td><td data-label="Station">{{ item.number or '—' }}</td><td data-label="Reason">{{ item.reason }}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if plan.skipped|length > shown %}<p class="muted asset-more">and {{ '{:,}'.format(plan.skipped|length - shown) }} more</p>{% endif %}
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

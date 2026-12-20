@@ -9,67 +9,83 @@
 
 {% block content %}
 
-<header class="page-head">
-    {{ m.back_button(url_for('admin.settings'), 'System Configuration') }}
-    <div class="page-head-text">
-        <h2>Proposal Offices</h2>
-    </div>
-</header>
-
 <section class="panel">
     <div class="page-header">
-        <div><h2>Offices</h2></div>
-    </div>
-    <form method="post" action="{{ url_for('admin.create_office') }}" class="office-add">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <label for="new-office">Add an office</label>
-        <div class="office-add-row">
-            <input type="text" id="new-office" name="office_name" maxlength="{{ max_length }}" required autocomplete="off">
-            <button type="submit" class="btn-sm btn-view">Add office</button>
+        <div><h2>Offices <span class="count-badge" aria-label="{{ offices|length }} {{ 'office' if offices|length == 1 else 'offices' }}">{{ offices|length }}</span></h2></div>
+        <div class="page-actions">
+            <button type="button" class="btn-sm btn-main" data-office-add aria-haspopup="dialog">{{ m.icon('plus', 15) }} Add Office</button>
         </div>
-    </form>
+    </div>
+
+    {% call m.filter_bar(url_for('admin.offices'), 'Filter offices', has_filters, q=filters.q, search='office name') %}
+        {{ m.select_filter('status', [('', 'All Statuses'), ('active', 'Active'), ('inactive', 'Inactive')], filters.status, 'Filter by Status') }}
+    {% endcall %}
 
     <div class="table-wrap">
-        <table class="offices-table">
-            <thead>
-                <tr>
-                    <th>Office</th>
-                    <th>Status</th>
-                    <th>Proposals</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
+        <table class="offices-table card-table" data-csrf="{{ csrf_token() }}">
+            <thead><tr><th>Order</th><th>Office</th><th>Current Proposals</th><th>Total Received</th><th>Last Received</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
                 {% for o in offices %}
-                    <tr class="{{ '' if o.is_active else 'is-inactive' }}">
-                        <td>
-                            <form method="post" action="{{ url_for('admin.rename_office', office_id=o.office_id) }}" class="row-form">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <input type="text" name="office_name" value="{{ o.office_name }}" maxlength="{{ max_length }}" required aria-label="Name of {{ o.office_name }}">
-                                <button type="submit" class="btn-sm btn-view">Rename</button>
-                            </form>
-                            {% if o.is_default %}<small class="office-note">Where new proposals start</small>{% endif %}
-                        </td>
-                        <td><span class="office-status {{ 'on' if o.is_active else 'off' }}">{{ 'Active' if o.is_active else 'Inactive' }}</span></td>
-                        <td>{{ usage.get(o.office_id, 0) }}</td>
-                        <td>
-                            {% if o.is_default %}
-                                <span class="office-note">Always active</span>
-                            {% else %}
-                            <form method="post" action="{{ url_for('admin.toggle_office', office_id=o.office_id) }}"
-                                  {% if o.is_active %}data-confirm="Deactivate &ldquo;{{ o.office_name }}&rdquo;? It can no longer be selected for proposals. Proposals already in this office and the history keep it." data-confirm-title="Deactivate office?" data-confirm-label="Deactivate"{% endif %}>
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn-sm btn-view">{{ 'Deactivate' if o.is_active else 'Activate' }}</button>
-                            </form>
+                    {% set use = usage.get(o.office_id, {}) %}
+                    <tr class="{{ '' if o.is_active else 'is-inactive' }}" data-office>
+                        <td data-label="Order"><div class="office-order">
+                            {% if not has_filters and offices|length > 1 %}
+                            <button type="button" class="office-grip" {% if o.is_default %}title="The starting office stays first" aria-label="{{ o.office_name }} is the starting office and stays first." data-office-locked{% else %}title="Drag to reorder" aria-label="Reorder {{ o.office_name }}. Use the up and down arrow keys."{% endif %} data-office-grip
+                                    data-url="{{ url_for('admin.move_office', office_id=o.office_id) }}">{{ m.icon('grip', 18) }}</button>
                             {% endif %}
+                            <span data-office-place>{{ positions[o.office_id] }}</span>
+                        </div></td>
+                        <td data-label="Office"><div class="office-cell">
+                            <strong class="office-name">{{ o.office_name }}</strong>
+                            {% if o.is_default %}<span class="pill pill-info">Starting office</span>{% endif %}
+                        </div></td>
+                        <td data-label="Current Proposals">{{ use.current or 0 }}</td>
+                        <td data-label="Total Received">{{ use.received or 0 }}</td>
+                        <td class="nowrap" data-label="Last Received">{% if use.last %}<span title="{{ use.last|display_datetime }}">{{ use.last|log_date }}</span>{% else %}<span class="muted">Never</span>{% endif %}</td>
+                        <td data-label="Status"><span class="office-status {{ 'on' if o.is_active else 'off' }}">{{ 'Active' if o.is_active else 'Inactive' }}</span></td>
+                        <td class="col-actions">
+                            <div class="row-actions">
+                                <button type="button" class="btn-sm btn-view btn-icon" title="Edit" aria-label="Edit {{ o.office_name }}" aria-haspopup="dialog" data-office-edit
+                                        data-url="{{ url_for('admin.update_office', office_id=o.office_id) }}" data-name="{{ o.office_name }}" {{ 'data-default' if o.is_default }} {{ 'data-active' if o.is_active }}>{{ m.icon('edit', 15) }}</button>
+                                <form method="post" action="{{ url_for('admin.toggle_office', office_id=o.office_id) }}"
+                                      {% if o.is_active %}data-confirm="&ldquo;{{ o.office_name }}&rdquo; will no longer be available for proposals." data-confirm-title="Deactivate office?" data-confirm-label="Deactivate"{% endif %}>
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="btn-sm btn-view office-toggle" {% if o.is_default %}disabled title="New proposals start here, so it stays active"{% endif %}>{{ 'Deactivate' if o.is_active else 'Activate' }}</button>
+                                </form>
+                            </div>
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="4" class="empty">No offices are configured.</td></tr>
+                    <tr><td colspan="7" class="empty">{% if has_filters %}No offices match these filters. <a href="{{ url_for('admin.offices') }}">Clear filters</a>.{% else %}No offices are configured.{% endif %}</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    <p class="visually-hidden" role="status" data-office-status></p>
 </section>
 
+{# One dialog for Add Office and Edit Office: offices.js fills it. #}
+<dialog class="logout-dialog confirm-dialog office-dialog" id="office-dialog" aria-labelledby="office-dialog-title">
+    <form method="post" action="{{ url_for('admin.create_office') }}" data-add-url="{{ url_for('admin.create_office') }}" class="logout-dialog-content">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h3 id="office-dialog-title">Add Office</h3>
+        <label class="office-field">
+            <span>Office name</span>
+            <input class="config-input" type="text" name="office_name" maxlength="{{ max_length }}" required autocomplete="off">
+        </label>
+        <label class="office-check" data-office-default>
+            <input type="checkbox" name="is_default" value="1">
+            <span>Starting office for new proposals</span>
+        </label>
+        <div class="logout-dialog-actions">
+            <button type="button" class="logout-cancel" data-office-close>Cancel</button>
+            <button type="submit" class="logout-confirm" data-loading-text="Saving...">Save</button>
+        </div>
+    </form>
+</dialog>
+
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='admin/offices.js') }}"></script>
 {% endblock %}

@@ -45,10 +45,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.users-table .email-cell {
-  min-width: 150px;
-  overflow-wrap: break-word;
-  word-break: normal;
+.users-table .user-email {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
 }
 
 .users-table th,
@@ -58,10 +59,14 @@
 }
 
 .users-table .position-badge {
-  max-width: 150px;
-  white-space: normal;
+  max-width: 100%;
+  white-space: nowrap;  /* one line on a laptop; it may wrap only on narrower screens (below) */
   line-height: 1.25;
 }
+@media (max-width: 1199px) {
+  .users-table .position-badge { white-space: normal; }
+}
+
 
 /* Sortable headers */
 .users-table .sort-link {
@@ -84,20 +89,6 @@
 
 .users-table .sort-link.is-active .sort-arrow {
   opacity: 1;
-}
-
-/* Appointment certificate link (Super Administrator list) */
-.users-table .cert-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-weight: 600;
-}
-
-.users-table .cert-link span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .users-table thead th {

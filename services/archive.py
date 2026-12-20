@@ -1,4 +1,4 @@
-"""Archive Management: soft delete, restore and permanent delete of events, proposals and notifications.
+"""Archive Management: soft delete, restore and permanent delete of events, proposals, deliveries and notifications.
 
 Archiving only flags a row (is_deleted, deleted_at, deleted_by), so its id, codes and links are untouched and
 restoring it brings back exactly the same record. Every function here changes the session only; the caller
@@ -10,8 +10,10 @@ from pathlib import Path
 from flask import current_app
 from sqlalchemy import case, exists, func, literal, or_, union_all
 
+from services.search import like_pattern
 from database.connection import db
 from database.models import (
+    DeliveryRecord,
     ProgramEvent,
     Notification,
     ProcurementEventDocument,
@@ -22,9 +24,9 @@ from database.models import (
     utcnow,
 )
 
-EVENT, PROPOSAL, NOTIFICATION = "EVENT", "PROPOSAL", "NOTIFICATION"
-TYPE_LABELS = {EVENT: "Event", PROPOSAL: "Proposal", NOTIFICATION: "Notification"}
-TYPE_FILTERS = {"events": EVENT, "proposals": PROPOSAL, "notifications": NOTIFICATION}
+EVENT, PROPOSAL, DELIVERY, NOTIFICATION = "EVENT", "PROPOSAL", "DELIVERY", "NOTIFICATION"
+TYPE_LABELS = {EVENT: "Event", PROPOSAL: "Proposal", DELIVERY: "Delivery", NOTIFICATION: "Notification"}
+TYPE_FILTERS = {"events": EVENT, "proposals": PROPOSAL, "deliveries": DELIVERY, "notifications": NOTIFICATION}
 MANILA = "Asia/Manila"
 
 
@@ -179,11 +181,12 @@ def remove_files(paths):
 
 # ------------------------------------------------------------------ the unified list
 def unified_query(user, filters):
-    """All archived records in one list: (record_type, record_id, title, code, details, created_at, deleted_at, deleted_by).
+    """All archived records in one list: (record_type, record_id, title, code, details, created_at, deleted_at, deleted_by,
+    trigger); trigger is what kind of notification it is (empty for the others).
 
-    Notifications are the user's own; events and proposals are shared by every Procurement Officer.
+    Notifications are the user's own; events, proposals and deliveries are shared by every Procurement Officer.
     """
-    E, P, N = ProgramEvent, ProcurementProposal, Notification
+    E, P, N, R = ProgramEvent, ProcurementProposal, Notification, DeliveryRecord
     D, O = SharedDocument, ProcurementOffice
 
     events = (
@@ -194,6 +197,7 @@ def unified_query(user, filters):
              + func.to_char(E.start_date, "Mon DD, YYYY") + literal(" – ") + func.to_char(E.end_date, "Mon DD, YYYY")
              ).label("details"),
             E.created_at.label("created_at"), E.deleted_at.label("deleted_at"), E.deleted_by_name.label("deleted_by"),
+            literal("").label("trigger"),
         ).filter(E.is_deleted.is_(True), E.purged_at.is_(None))
     )
     proposals = (
@@ -203,6 +207,7 @@ def unified_query(user, filters):
             (literal("Event ") + E.event_code + literal(" · ") + E.event_title + literal(" · Office: ") + O.office_name
              ).label("details"),
             P.created_at.label("created_at"), P.deleted_at.label("deleted_at"), P.deleted_by_name.label("deleted_by"),
+            literal("").label("trigger"),
         )
         .join(E, E.event_id == P.event_id)
         .join(O, O.office_id == P.office_id)
@@ -210,23 +215,32 @@ def unified_query(user, filters):
         .outerjoin(D, D.document_id == ProcurementEventDocument.document_id)
         .filter(P.is_deleted.is_(True), P.purged_at.is_(None), P.event_id.isnot(None))
     )
+    deliveries = (
+        db.session.query(
+            literal(DELIVERY).label("record_type"), R.record_id.label("record_id"), R.supplier.label("title"),
+            R.delivery_code.label("code"), R.category.label("details"),
+            R.created_at.label("created_at"), R.deleted_at.label("deleted_at"), R.deleted_by_name.label("deleted_by"),
+            literal("").label("trigger"),
+        ).filter(R.is_deleted.is_(True))
+    )
     notifications = (
         db.session.query(
             literal(NOTIFICATION).label("record_type"), N.notification_id.label("record_id"), N.title.label("title"),
             literal("").label("code"), N.message.label("details"),
             N.created_at.label("created_at"), N.deleted_at.label("deleted_at"), N.deleted_by_name.label("deleted_by"),
+            func.coalesce(N.event_trigger, literal("")).label("trigger"),
         ).filter(N.is_deleted.is_(True), N.recipient_user_id == user.id, N.channel == "IN_SYSTEM")
     )
 
     kind = filters.get("type")
-    selected = {EVENT: events, PROPOSAL: proposals, NOTIFICATION: notifications}
-    queries = [selected[kind]] if kind in selected else [events, proposals, notifications]
+    selected = {EVENT: events, PROPOSAL: proposals, DELIVERY: deliveries, NOTIFICATION: notifications}
+    queries = [selected[kind]] if kind in selected else [events, proposals, deliveries, notifications]
     sub = (queries[0].subquery() if len(queries) == 1
            else union_all(*[q.statement for q in queries]).subquery())
     query = db.session.query(sub)
 
     if filters.get("q"):
-        like = f"%{filters['q']}%"
+        like = like_pattern(filters['q'])
         query = query.filter(or_(sub.c.title.ilike(like), sub.c.details.ilike(like), sub.c.code.ilike(like),
                                  sub.c.deleted_by.ilike(like)))
     if filters.get("deleted_until"):

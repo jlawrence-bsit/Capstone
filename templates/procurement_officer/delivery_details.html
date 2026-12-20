@@ -6,10 +6,10 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
 {% endblock %}
 {% block title %}{{ record.delivery_code }} · Delivery{% endblock %}
-{% block page_heading %}Delivery Monitoring{% endblock %}
+{% block page_heading %}{{ 'Archive' if archived else 'Delivery Monitoring' }}{% endblock %}
 
 {% block content %}
-<div class="schedule-page event-compact delivery-details-page">
+<div class="schedule-page event-compact delivery-details-page record-view">
     {% include "_delivery_details.html" %}
 </div>
 {% endblock %}

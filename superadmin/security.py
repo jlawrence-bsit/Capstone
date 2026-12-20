@@ -10,10 +10,11 @@ from sqlalchemy import func
 
 from admin.routes import (
     RANGE_PRESETS,
+    _action_choices,
     _activity_filters,
+    _activity_position_options,
     _activity_query,
     _export_response,
-    _filter_chips,
     _range_label,
 )
 from auth.authentication import super_admin_required
@@ -25,13 +26,6 @@ from services import activity_text
 from . import superadmin_bp
 
 SUSPICIOUS_THRESHOLD = 5  # failed sign-ins from one source within 24 hours
-
-
-def _security_actions():
-    return [
-        row[0] for row in db.session.query(AdminActivityLog.action)
-        .filter(AdminActivityLog.category == "SECURITY").distinct().order_by(AdminActivityLog.action)
-    ]
 
 
 @superadmin_bp.route("/security")
@@ -58,12 +52,23 @@ def security():
         .all()
     )
 
+    # The same failures grouped by the email that was typed: one account tried from several addresses.
+    targeted = [
+        (remarks.removeprefix("Failed sign-in for "), attempts, latest) for remarks, attempts, latest in
+        db.session.query(AdminActivityLog.remarks, func.count(), func.max(AdminActivityLog.created_at))
+        .filter(AdminActivityLog.action == "LOGIN_FAILED", AdminActivityLog.created_at >= since,
+                AdminActivityLog.remarks.like("Failed sign-in for %"))
+        .group_by(AdminActivityLog.remarks)
+        .having(func.count() >= SUSPICIOUS_THRESHOLD)
+        .order_by(func.count().desc()).limit(10).all()
+    ]
+
     return render_template(
         "super_admin/security.html",
         nav="security",
         pagination=pagination,
         filters=filters,
-        known_actions=_security_actions(),
+        action_choices=_action_choices(filters, only="SECURITY"),
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         summary={
@@ -72,17 +77,10 @@ def security():
             "denied": by_action.get("ACCESS_DENIED", 0),
             "success": by_action.get("LOGIN_SUCCESS", 0),
         },
-        suspicious=suspicious,
-        threshold=SUSPICIOUS_THRESHOLD,
-        has_filters=any(filters[k] for k in ("q", "action", "alerts", "range")),
+        suspicious=[("IP address", *row) for row in suspicious] + [("Account", *row) for row in targeted],
+        position_options=_activity_position_options(True),
+        has_filters=any(filters[k] for k in ("q", "position", "action", "alerts", "range")),
         filters_query={k: v for k, v in filters.items() if v and k not in ("per_page", "category")},
-        chips=_filter_chips("superadmin.security", filters, [
-            ("q", "Search", None),
-            ("action", "Event", audit.action_label),
-            ("alerts", "Show", "Alerts only"),
-            ("range", "When", _range_label(filters)),
-        ]),
-        more_count=sum([filters["range"] == "custom", filters["per_page"] != 20]),
         range_presets=RANGE_PRESETS,
     )
 
@@ -104,7 +102,9 @@ def security_export():
             activity_text.describe(entry.action, entry.remarks, target),
         ])
 
-    summary = [(label, filters[key]) for key, label in (("q", "Search"), ("action", "Event")) if filters[key]]
+    summary = [(label, filters[key]) for key, label in (("q", "Search"), ("position", "Position")) if filters[key]]
+    if filters["action"]:
+        summary.append(("Event", audit.action_names(filters["action"])))
     if filters["range"]:
         summary.append(("When", _range_label(filters)))
     if filters["alerts"]:

@@ -1,0 +1,34 @@
+{# The assets an import removes (preview) or removed (import history): saved assets its file does not list, with every
+   value they had and the station they were at. Context: removed ({number, name, lines: [{label, value}], station}),
+   fields (rules.FIELDS), shown. #}
+{% set used = [] %}
+{% for entry in removed %}{% for line in entry.lines %}{% if line.label not in used %}{% set _ = used.append(line.label) %}{% endif %}{% endfor %}{% endfor %}
+{% set columns = fields[1:]|selectattr('label', 'in', used)|map(attribute='label')|list %}
+{% set with_station = removed|selectattr('station')|list %}
+<div class="table-wrap asset-changes-wrap">
+    <table class="event-table asset-changes-table card-table">
+        <thead>
+            <tr>
+                <th>Property Number</th>
+                {% for label in columns %}<th class="{{ 'col-wide' if label == 'Description' }}">{{ label }}</th>{% endfor %}
+                {% if with_station %}<th class="col-wide">Station</th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in removed[:shown] %}
+            <tr>
+                <td data-label="Property Number"><div class="import-number">
+                    <strong>{{ entry.number }}</strong>
+                    <span class="pill import-remove">Removed</span>
+                </div></td>
+                {% for label in columns %}
+                {% set line = entry.lines|selectattr('label', 'equalto', label)|first %}
+                <td data-label="{{ label }}" class="{{ 'col-wide' if label == 'Description' }}">{% if line %}{{ line.value }}{% endif %}</td>
+                {% endfor %}
+                {% if with_station %}<td data-label="Station" class="col-wide">{{ entry.station or '' }}</td>{% endif %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if removed|length > shown %}<p class="muted asset-more">and {{ '{:,}'.format(removed|length - shown) }} more</p>{% endif %}

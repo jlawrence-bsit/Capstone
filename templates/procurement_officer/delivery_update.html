@@ -22,7 +22,7 @@
         </div>
     </header>
 
-    <form method="post" enctype="multipart/form-data" class="schedule-panel event-edit delivery-form" data-delivery-form
+    <form method="post" enctype="multipart/form-data" class="schedule-panel event-edit delivery-form" data-delivery-form data-guard-changes{{ ' data-changed' if unsaved }}
           action="{{ url_for('procurement.update_delivery', record_id=record.record_id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="version" value="{{ version }}">
@@ -105,4 +105,5 @@
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/delivery.js') }}"></script>{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/delivery.js') }}"></script>
+<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endblock %}

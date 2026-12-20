@@ -195,7 +195,7 @@
 #logout-dialog-title,
 #confirm-dialog-title,
 #restore-title,
-.cert-viewer-title {
+.file-viewer-title {
   margin: 0;
   color: var(--hdr-ink);
   font-size: var(--hdr-dialog-size);

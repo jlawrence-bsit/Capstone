@@ -36,16 +36,18 @@ from database.models import (
 )
 from services.audit import record_event, register_request_audit
 from services.formatting import duration, filesize
-from services import activity_text
+from services import activity_text, date_filters, listing
+from services import notification_popups
 from services.notification_service import as_utc, unread_count
 from services.event_reminders import process_event_sms_reminders, start_background_sender
 from services import positions as positions_service
 from services.positions import ensure_default_positions, position_color
 from extensions import limiter
 from procurement import procurement_bp
-from procurement.delivery import MAX_REQUEST_BYTES
+from procurement.delivery import MAX_FORM_BYTES, MAX_REQUEST_BYTES
 from procurement.schedule import MAX_DOCUMENT_BYTES, MAX_FILES_PER_UPLOAD
 from property_office import property_bp
+from records import records_bp
 from services import email_service
 
 
@@ -54,8 +56,8 @@ csrf = CSRFProtect()
 # Largest request accepted by the pages that take bigger files, with 1 MB for the rest of the form.
 LARGE_UPLOADS = {
     "procurement.upload_event_documents": MAX_FILES_PER_UPLOAD * MAX_DOCUMENT_BYTES + 1024 * 1024,
-    "procurement.create_delivery": MAX_REQUEST_BYTES,
-    "procurement.edit_delivery": MAX_REQUEST_BYTES,
+    "procurement.create_delivery": MAX_FORM_BYTES,
+    "procurement.edit_delivery": MAX_FORM_BYTES,
     "procurement.update_delivery": MAX_REQUEST_BYTES,
 }
 login_manager = LoginManager()
@@ -74,7 +76,7 @@ REQUIRED_TABLES = (
     "procurement_notification_settings", "registration_positions",
     "procurement_event_notification_schedules", "procurement_event_documents",
     "procurement_offices", "procurement_proposal_tracking",
-    "delivery_items", "delivery_records", "delivery_transactions",
+    "delivery_items", "delivery_records", "delivery_transactions", "delivery_po_files",
 )
 
 MANILA_TZ = ZoneInfo("Asia/Manila")
@@ -166,7 +168,7 @@ def verify_database(app: Flask) -> None:
         "program_events": {"event_code", "is_deleted", "purged_at"},
         "notifications": {"is_deleted"},
         "user_otp_records": {"otp_target"},
-        "delivery_records": {"delivery_code", "po_file_name", "po_stored_name", "po_file_size"},
+        "delivery_records": {"delivery_code", "po_file_name", "po_stored_name", "po_file_size", "is_deleted", "deleted_at", "deleted_by_name"},
         "delivery_items": {"record_id", "delivered_quantity"},
         "delivery_transactions": {"reverses_id"},
     }
@@ -709,6 +711,7 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(superadmin_bp)
     app.register_blueprint(procurement_bp)
     app.register_blueprint(property_bp)
+    app.register_blueprint(records_bp)
     app.register_blueprint(account_bp)
 
     @app.url_defaults
@@ -734,6 +737,11 @@ def create_app(config_class=Config) -> Flask:
 
         if record and record.updated_at and signed_in_at:
             if as_utc(record.updated_at).timestamp() > signed_in_at + 1:
+                return None
+
+        # Changing the password signs out every other device.
+        if signed_in_at and user.password_changed_at:
+            if as_utc(user.password_changed_at).timestamp() > signed_in_at + 1:
                 return None
 
         return user
@@ -802,14 +810,22 @@ def create_app(config_class=Config) -> Flask:
         return f"{parsed:%b} {parsed.day}, {parsed.year}"
 
     app.jinja_env.globals["range_date_label"] = range_date_label
+    app.jinja_env.globals["page_sizes"] = listing.PAGE_SIZES
+    app.jinja_env.globals["past_presets"] = date_filters.past_presets
+    app.jinja_env.globals["today_iso"] = lambda: date_filters.today().isoformat()
     app.jinja_env.filters["filesize"] = filesize
     # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
     app.jinja_env.globals["activity_details"] = activity_text.describe_entry
     app.jinja_env.filters["log_date"] = activity_text.short_date
     app.jinja_env.filters["log_time"] = activity_text.short_time
     app.jinja_env.filters["log_datetime"] = activity_text.timestamp
+    app.jinja_env.filters["log_day"] = activity_text.day_heading
+    app.jinja_env.filters["log_when"] = activity_text.short_when
     app.jinja_env.filters["display_datetime"] = activity_text.friendly_datetime
     app.jinja_env.filters["duration"] = duration
+
+    # Operational roles with a Notifications page (procurement/activity.py, records/routes.py).
+    NOTIFIED_POSITIONS = ("Procurement Officer", "Supply and Property Officer", "Laboratory Custodian")
 
     @app.context_processor
     def inject_globals():
@@ -822,7 +838,7 @@ def create_app(config_class=Config) -> Flask:
             if current_user.is_authenticated and (
                 current_user.is_admin
                 or current_user.is_super_admin
-                or (current_user.position or "").strip() == "Procurement Officer"
+                or (current_user.position or "").strip() in NOTIFIED_POSITIONS
             ):
                 unread = unread_count(current_user.id)
         except Exception:
@@ -841,6 +857,8 @@ def create_app(config_class=Config) -> Flask:
             "app_name": name,
             "page_primary": theme_primary,
             "admin_unread_notifications": unread,
+            # Pop-up notifications (static/js/notification_popup.js), for the roles that have notifications.
+            "notice": notification_popups.settings(current_user) if unread is not None else None,
             "ns": namespace,
             "base_template": "super_admin/base.html" if namespace == "superadmin" else "admin/base.html",
         }
@@ -950,6 +968,8 @@ def create_app(config_class=Config) -> Flask:
         if results["unavailable"]:
             click.echo("Event SMS reminders skipped: SMS delivery is not available (see the application log).")
         else:
+            texts = results.get("notifications", {})
+            click.echo(f"Notification SMS sent: {texts.get('sent', 0)}, failed: {texts.get('failed', 0)}")
             click.echo(
                 "Event SMS reminders complete. "
                 f"Sent: {results['sent']}, "

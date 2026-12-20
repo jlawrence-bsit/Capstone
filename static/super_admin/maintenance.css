@@ -1,69 +1,4 @@
-/* Administrator: system maintenance */
-
-.banner {
-  margin-bottom: 18px;
-}
-
-.info-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
-}
-
-.info-tile {
-  padding: 16px;
-  border: 1px solid #e5ebf3;
-  border-radius: 12px;
-  background: #fbfcfe;
-}
-
-.info-tile h3 {
-  margin: 0 0 10px;
-  color: color-mix(in srgb, var(--theme-primary, #000034) 70%, #18385f);
-  font-size: 0.86rem;
-  font-weight: 750;
-}
-
-.info-tile dl {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px 12px;
-  margin: 0;
-  font-size: 0.8rem;
-}
-
-.info-tile dt {
-  color: var(--muted);
-  font-weight: 600;
-}
-
-.info-tile dd {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.info-tile .path {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.72rem;
-}
-
-.file-name {
-  display: inline-block;
-  margin-right: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.78rem;
-  overflow-wrap: anywhere;
-}
-
-.footnote {
-  margin: 14px 0 0;
-  font-size: 0.78rem;
-}
+/* Super Administrator: Backup & Recovery (history list and restore dialog) */
 
 .history-list {
   display: grid;
@@ -90,21 +25,6 @@
   color: var(--muted);
   font-size: 0.74rem;
   white-space: nowrap;
-}
-
-.menu-form {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 20;
-  display: grid;
-  gap: 12px;
-  width: 260px;
-  padding: 14px;
-  border: 1px solid #e5ebf3;
-  border-radius: 12px;
-  background: #ffffff;
-  box-shadow: 0 12px 30px rgba(15, 35, 65, 0.12);
 }
 
 .restore-dialog .logout-dialog-content {
@@ -136,10 +56,5 @@
   .history-list li {
     grid-template-columns: 1fr;
     gap: 2px;
-  }
-
-  .menu-form {
-    right: auto;
-    left: 0;
   }
 }

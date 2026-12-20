@@ -1,0 +1,20 @@
+{# Restore and Delete permanently, on the page of one archived record. Needs: archived (procurement/archive.py).
+   head_extra (optional): more actions shown first, e.g. a delivery's Export menu. #}
+{% import "macros.html" as m %}
+<div class="page-head-actions">
+    {{ head_extra if head_extra is defined and head_extra }}
+    <form method="post" action="{{ url_for(ns ~ '.restore_archived', kind=archived.kind, record_id=archived.id) }}"
+          data-confirm="&ldquo;{{ archived.title }}&rdquo; will be restored to {{ archived.home }}."
+          data-confirm-title="Restore {{ archived.label|lower }}?" data-confirm-label="Restore">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ archived.back_url }}">
+        <button type="submit" class="schedule-btn">{{ m.icon('restore', 15) }}<span>Restore</span></button>
+    </form>
+    <form method="post" action="{{ url_for(ns ~ '.purge_archived', kind=archived.kind, record_id=archived.id) }}"
+          data-confirm="&ldquo;{{ archived.title }}&rdquo; will be permanently deleted. This cannot be undone."
+          data-confirm-title="Delete permanently?" data-confirm-label="Delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="next" value="{{ archived.back_url }}">
+        {{ m.delete_button('Permanently delete ' ~ archived.title, 'Delete permanently') }}
+    </form>
+</div>

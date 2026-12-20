@@ -1,0 +1,34 @@
+/* Super Administrator: User Management (selecting accounts, Add Account, temporary password) */
+
+.user-page { display: flex; flex-direction: column; gap: var(--ws-gap); min-width: 0; }
+.user-page .page-head, .user-page > .panel { margin: 0; }
+
+/* Add Account */
+.user-group { margin: 0 0 10px; color: var(--ws-ink); font-size: 13.5px; font-weight: 650; }
+.user-grid + .user-group { margin-top: 20px; padding-top: 16px; border-top: 1px solid #edf1f6; }
+.user-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+.user-field { min-width: 0; }
+.user-field label { display: block; margin: 0 0 5px; color: var(--ws-text); font-size: 12.5px; font-weight: 600; }
+.user-field .optional { color: var(--ws-soft); font-weight: 500; }
+.user-field .smenu, .user-field .smenu-trigger { width: 100%; max-width: none; }
+.user-field .config-input[aria-invalid="true"] { border-color: #c0394f; }
+.field-error { margin: 5px 0 0; color: #a21e34; font-size: 12.5px; }
+
+/* Temporary password */
+.user-password dl { display: grid; gap: 12px; margin: 0 0 16px; }
+.user-password dl > div { display: grid; grid-template-columns: 170px minmax(0, 1fr); align-items: center; gap: 4px 12px; }
+.user-password dt { color: var(--ws-soft); font-size: 12.5px; font-weight: 600; }
+.user-password dd { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin: 0; color: var(--ws-ink); font-size: 13.5px; overflow-wrap: anywhere; }
+.user-password code { padding: 8px 14px; border: 1px dashed #b9c5d6; border-radius: 9px; background: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 16px; font-weight: 650; letter-spacing: .04em; user-select: all; }
+.user-password .notice { margin: 0; }
+
+/* Actions for the ticked accounts: only there while something is ticked */
+.users-bulk { position: sticky; z-index: 5; bottom: 14px; margin: 12px 0 0; box-shadow: 0 8px 24px rgba(15, 35, 65, .14); }
+.users-bulk:not(.is-active) { display: none; }
+
+@media (max-width: 640px) {
+  .users-table.card-table tbody tr td.pick-cell { border-bottom: 0; }
+  .users-table.card-table tbody tr td.pick-cell:not(:has(input)) { display: none; }
+  .user-grid { grid-template-columns: minmax(0, 1fr); }
+  .user-password dl > div { grid-template-columns: minmax(0, 1fr); }
+}

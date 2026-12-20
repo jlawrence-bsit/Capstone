@@ -1,7 +1,7 @@
 
 """Administrator-only dashboard, user management, registration review workflow, and system settings."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 import re
@@ -23,12 +23,14 @@ from sqlalchemy.orm import aliased, selectinload
 
 from auth.authentication import admin_required, staff_required, validate_password
 from config import (
+    DEFAULT_SYSTEM_NAME,
     STATUS_APPROVED,
     STATUS_INACTIVE,
     STATUS_PENDING,
     STATUS_REJECTED,
     STATUS_SUSPENDED,
 )
+from services.search import like_pattern
 from database.connection import db
 from database.models import (
     AdminActivityLog,
@@ -40,7 +42,8 @@ from database.models import (
     utcnow,
 )
 from services import audit, email_service, reports, sms_service
-from services import activity_text
+from services import activity_text, date_filters, listing
+from services.date_filters import MANILA
 
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -86,8 +89,9 @@ def _date_string(value):
 
 
 def _day_bounds(date_from, date_to):
-    start = datetime.strptime(date_from, "%Y-%m-%d").replace(tzinfo=timezone.utc) if date_from else None
-    end = (datetime.strptime(date_to, "%Y-%m-%d").replace(tzinfo=timezone.utc) + timedelta(days=1)) if date_to else None
+    """The moments a chosen day starts and ends in Philippine time, the time every page shows."""
+    start = datetime.strptime(date_from, "%Y-%m-%d").replace(tzinfo=MANILA) if date_from else None
+    end = (datetime.strptime(date_to, "%Y-%m-%d").replace(tzinfo=MANILA) + timedelta(days=1)) if date_to else None
     return start, end
 
 
@@ -115,8 +119,7 @@ def _range_filters(args):
 def _effective_dates(filters):
     preset = RANGE_PRESETS.get(filters["range"])
     if preset:
-        today = datetime.now(timezone.utc).date()
-        return (today - timedelta(days=preset[1])).isoformat(), ""
+        return (date_filters.today() - timedelta(days=preset[1])).isoformat(), ""
     return filters["date_from"], filters["date_to"]
 
 
@@ -126,27 +129,6 @@ def _range_label(filters):
     if filters["range"] == "custom":
         return f"{filters['date_from'] or 'Any'} to {filters['date_to'] or 'Any'}"
     return ""
-
-
-def _filter_chips(endpoint, filters, spec):
-    """Removable chips for every active filter. spec: [(key, label, display_value_or_None)]."""
-    base = {k: v for k, v in filters.items() if v and k != "per_page"}
-    chips = []
-
-    for key, label, shown in spec:
-        value = filters.get(key)
-
-        if not value:
-            continue
-
-        drop = {key, "date_from", "date_to"} if key == "range" else {key}
-        chips.append({
-            "label": label,
-            "value": shown(value) if callable(shown) else (shown or value),
-            "remove": url_for(endpoint, **{k: v for k, v in base.items() if k not in drop}),
-        })
-
-    return chips
 
 
 def _export_response(fmt, **report):
@@ -366,6 +348,8 @@ def _render_appearance(settings):
         "admin/appearance.html",
         nav="settings",
         settings=settings,
+        system_name=settings.system_name or "",
+        default_system_name=DEFAULT_SYSTEM_NAME,
     )
 
 
@@ -390,14 +374,15 @@ def no_cache(response):
 USER_SORTS = {
     "newest": "Newest first",
     "oldest": "Oldest first",
-    "id_asc": "User ID ↑",
-    "id_desc": "User ID ↓",
     "name": "Name A–Z",
     "name_desc": "Name Z–A",
-    "position": "Position",
-    "status": "Status",
+    "id_asc": "User ID: lowest first",
+    "id_desc": "User ID: highest first",
+    "position": "Position A–Z",
+    "status": "Account status",
+    "sign_in_desc": "Last sign-in: newest",
+    "sign_in": "Last sign-in: oldest",
 }
-PER_PAGE_CHOICES = (10, 25, 50)
 REGISTERED_STATUSES = (STATUS_APPROVED, STATUS_INACTIVE, STATUS_SUSPENDED)
 USER_STATUS_CHOICES = (STATUS_PENDING, STATUS_APPROVED, STATUS_SUSPENDED, STATUS_INACTIVE, STATUS_REJECTED)
 
@@ -416,7 +401,6 @@ def _user_filters():
     status = args.get("status", "").strip()
     queue = args.get("queue", "").strip()
     sort = args.get("sort", "newest")
-    per_page = args.get("per_page", 10, type=int)
     view = args.get("view", "").strip()  # older links used view= / queue= to pick a section
 
     if status not in USER_STATUS_CHOICES:
@@ -445,7 +429,7 @@ def _user_filters():
         "date_from": date_from,
         "date_to": date_to,
         "sort": sort if sort in USER_SORTS else "newest",
-        "per_page": per_page if per_page in PER_PAGE_CHOICES else 10,
+        "per_page": listing.page_size(args),
     }
 
 
@@ -470,7 +454,7 @@ def _apply_user_filters(query, filters):
 
     if filters["q"]:
         term = filters["q"]
-        like = f"%{term}%"
+        like = like_pattern(term)
         digits = "".join(ch for ch in term if ch.isdigit())
         conditions = [
             User.first_name.ilike(like),
@@ -498,6 +482,16 @@ def _apply_user_filters(query, filters):
     if end:
         query = query.filter(User.created_at < end)
 
+    last = None
+    if filters["sort"].startswith("sign_in"):
+        signed = (
+            db.session.query(AdminActivityLog.administrator_id.label("uid"), func.max(AdminActivityLog.created_at).label("at"))
+            .filter(AdminActivityLog.action == "LOGIN_SUCCESS").group_by(AdminActivityLog.administrator_id).subquery()
+        )
+        query = query.outerjoin(signed, signed.c.uid == User.id)
+        # Accounts that never signed in come first in "Oldest sign-in", so unused accounts are easy to find.
+        last = signed.c.at.desc().nullslast() if filters["sort"] == "sign_in_desc" else signed.c.at.asc().nullsfirst()
+
     order = {
         "newest": (User.created_at.desc(),),
         "oldest": (User.created_at.asc(),),
@@ -507,6 +501,8 @@ def _apply_user_filters(query, filters):
         "name_desc": (func.lower(User.last_name).desc(), func.lower(User.first_name).desc()),
         "position": (func.lower(User.position), func.lower(User.last_name)),
         "status": (UserAccountStatus.account_status, User.created_at.desc()),
+        "sign_in": (last,),
+        "sign_in_desc": (last,),
     }[filters["sort"]]
 
     return query.order_by(*order, User.id.asc())
@@ -558,6 +554,17 @@ def _account_counts():
     }
 
 
+def last_sign_ins(user_ids):
+    """{user_id: when the account last signed in}, from the audit log."""
+    if not user_ids:
+        return {}
+    return dict(
+        db.session.query(AdminActivityLog.administrator_id, func.max(AdminActivityLog.created_at))
+        .filter(AdminActivityLog.action == "LOGIN_SUCCESS", AdminActivityLog.administrator_id.in_(user_ids))
+        .group_by(AdminActivityLog.administrator_id).all()
+    )
+
+
 def _rejection_reviews(user_ids):
     """{user_id: (administrator name, date)} from the audit log; the status row clears approved_by on rejection."""
     if not user_ids:
@@ -589,25 +596,13 @@ def users():
         nav="users",
         counts=_account_counts(),
         pagination=pagination,
+        last_sign_ins=last_sign_ins([u.id for u in pagination.items]),
         filters=filters,
         sorts=USER_SORTS,
-        per_page_choices=PER_PAGE_CHOICES,
         status_choices=USER_STATUS_CHOICES,
         position_options=RegistrationPosition.query.order_by(RegistrationPosition.sort_order, RegistrationPosition.name).all(),
         has_filters=any(filters[k] for k in ("q", "status", "verification", "position", "range")),
         filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
-        chips=_filter_chips(_ep("users"), filters, [
-            ("q", "Search", None),
-            ("status", "Status", None),
-            ("verification", "Verification", lambda v: "Ready for review" if v == "ready" else "Incomplete"),
-            ("position", "Position", None),
-            ("range", "Registered", _range_label(filters)),
-        ]),
-        more_count=sum([
-            filters["sort"] != "newest",
-            filters["per_page"] != 10,
-            filters["range"] == "custom",
-        ]),
         range_presets=RANGE_PRESETS,
     )
 
@@ -626,6 +621,7 @@ def users_export():
         .all()
     )
     reviews = _rejection_reviews([u.id for u in people if u.account_status == STATUS_REJECTED])
+    sign_ins = last_sign_ins([u.id for u in people])
 
     def yes_no(value):
         return "Yes" if value else "No"
@@ -638,7 +634,7 @@ def users_export():
             yes_no(u.email_verified_at),
             yes_no(u.phone_verified_at) if u.phone_number else "No mobile on file",
             u.account_status, u.certificate_verification_status,
-            u.created_at, u.approved_at,
+            u.created_at, u.approved_at, sign_ins.get(u.id),
             reviewer, reviewed_at,
             u.rejection_reason or u.status_reason or "",
         ])
@@ -648,7 +644,7 @@ def users_export():
         title="Users Report",
         stem="users",
         columns=["User ID", "Full name", "Email", "Mobile number", "Position", "Email verified", "Mobile verified",
-                 "Account status", "Certificate status", "Registered at", "Approved at",
+                 "Account status", "Certificate status", "Registered at", "Approved at", "Last sign-in",
                  "Rejected by", "Rejected at", "Reason"],
         rows=rows,
         filters=_filter_summary(filters),
@@ -699,23 +695,31 @@ def change_account_status(user_id):
 
 # Registration details
 
+ACCOUNT_LOG_LIMIT = 20  # latest entries on the details page; the rest are in Activity Logs
+
 @admin_bp.route("/registrations/<int:user_id>")
 @staff_required
 def registration_details(user_id):
     user = _get_user(user_id)
 
-    logs = (
-        AdminActivityLog.query
-        .filter_by(target_user_id=user.id)
-        .order_by(AdminActivityLog.created_at.desc())
-        .all()
-    )
+    logs = AdminActivityLog.query.filter_by(target_user_id=user.id)
+    sign_ins, sign_in_total = [], 0
+    if current_user.is_super_admin:
+        # The Super Administrator sees sign-ins and security apart from what was done to the account.
+        history = audit.sign_in_history(user.id)
+        sign_ins, sign_in_total = history.limit(ACCOUNT_LOG_LIMIT // 2).all(), history.count()
+        logs = logs.filter(AdminActivityLog.action.notin_(audit.SIGN_IN_HISTORY))
 
     return render_template(
         "admin/registration_details.html",
         nav="users",
         user=user,
-        logs=logs,
+        logs=logs.order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc()).limit(ACCOUNT_LOG_LIMIT // 2 if current_user.is_super_admin else ACCOUNT_LOG_LIMIT).all(),
+        sign_ins=sign_ins,
+        sign_in_total=sign_in_total,
+        alert_actions=audit.SECURITY_ALERT_ACTIONS,
+        log_total=logs.count(),
+        last_sign_in=last_sign_ins([user.id]).get(user.id),
         certificate=_certificate_info(user),
         action_label=audit.action_label,
     )
@@ -1081,19 +1085,18 @@ ACTIVITY_CATEGORIES = audit.CATEGORY_LABELS
 def _activity_filters(allow_alerts=False, all_categories=False):
     args = request.args
     category = args.get("category", "").strip()
-    per_page = args.get("per_page", 20, type=int)
     date_range, date_from, date_to = _range_filters(args)
 
     return {
         "q": args.get("q", "").strip()[:100],
         "category": "",  # the Activity Logs no longer have a category filter
-        "action": args.get("action", "").strip()[:50],
+        "action": ",".join(audit.parse_actions(args.get("action"))),  # one or more, separated by commas
         "position": args.get("position", "").strip()[:100],
         "alerts": "1" if allow_alerts and args.get("alerts") == "1" else "",
         "range": date_range,
         "date_from": date_from,
         "date_to": date_to,
-        "per_page": per_page if per_page in (20, 50, 100) else 20,
+        "per_page": listing.page_size(args, default=25),
     }
 
 
@@ -1129,7 +1132,7 @@ def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, acto
         )
 
     if filters["q"]:
-        like = f"%{filters['q']}%"
+        like = like_pattern(filters['q'])
         query = query.filter(or_(
             AdminActivityLog.remarks.ilike(like),
             AdminActivityLog.action.ilike(like),
@@ -1148,7 +1151,7 @@ def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, acto
         query = query.filter(AdminActivityLog.action.in_(audit.SECURITY_ALERT_ACTIONS))
 
     if filters["action"]:
-        query = query.filter(AdminActivityLog.action == filters["action"])
+        query = query.filter(AdminActivityLog.action.in_(audit.parse_actions(filters["action"])))
 
     if filters.get("position"):
         wanted = filters["position"].lower()
@@ -1171,6 +1174,22 @@ def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, acto
     return query.order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
 
 
+def _action_choices(filters, **scope):
+    """Choices of the Actions filter for one log (scope: the same limits as its _activity_query), with the number of
+    entries each has under the other filters in use."""
+    def count(applied):
+        query = _activity_query(applied, **scope).order_by(None)
+        return dict(
+            query.with_entities(AdminActivityLog.action, func.count(AdminActivityLog.id))
+            .group_by(AdminActivityLog.action).all()
+        )
+
+    every = count(dict.fromkeys(filters, ""))
+    others = {**filters, "action": ""}
+    narrowed = any(value for key, value in others.items() if key != "per_page")
+    return audit.action_choices(every, count(others) if narrowed else every, audit.parse_actions(filters["action"]))
+
+
 def _activity_position_options(include_super_admin):
     """Positions that can appear as the person who did something: every registration position plus the admin roles."""
     names = [row.name for row in RegistrationPosition.query.order_by(RegistrationPosition.sort_order, RegistrationPosition.name)]
@@ -1189,12 +1208,6 @@ def activity():
         per_page=filters["per_page"],
         error_out=False,
     )
-    known_actions = [
-        row[0] for row in db.session.query(AdminActivityLog.action)
-        .filter(AdminActivityLog.category.notin_(ACTIVITY_HIDDEN_CATEGORIES))
-        .distinct().order_by(AdminActivityLog.action)
-    ]
-
     return render_template(
         "admin/activity.html",
         nav="activity",
@@ -1202,18 +1215,11 @@ def activity():
         filters=filters,
         categories={k: v for k, v in ACTIVITY_CATEGORIES.items() if k not in ACTIVITY_HIDDEN_CATEGORIES},
         position_options=_activity_position_options(False),
-        known_actions=known_actions,
+        action_choices=_action_choices(filters, exclude=ACTIVITY_HIDDEN_CATEGORIES, hide_super_admin=True),
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         has_filters=any(filters[k] for k in ("q", "position", "action", "alerts", "range")),
         filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
-        chips=_filter_chips("admin.activity", filters, [
-            ("q", "Search", None),
-            ("position", "Position", None),
-            ("action", "Action", audit.action_label),
-            ("range", "When", _range_label(filters)),
-        ]),
-        more_count=sum([filters["action"] != "", filters["range"] == "custom", filters["per_page"] != 20]),
         range_presets=RANGE_PRESETS,
     )
 
@@ -1237,8 +1243,9 @@ def activity_export():
             entry.ip_address or "",
         ])
 
-    summary = [(label, filters[key]) for key, label in (
-        ("q", "Search"), ("position", "Position"), ("action", "Action")) if filters[key]]
+    summary = [(label, filters[key]) for key, label in (("q", "Search"), ("position", "Position")) if filters[key]]
+    if filters["action"]:
+        summary.append(("Action", audit.action_names(filters["action"])))
     if filters["range"]:
         summary.append(("When", _range_label(filters)))
 

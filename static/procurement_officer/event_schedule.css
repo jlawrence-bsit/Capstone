@@ -52,17 +52,6 @@
   white-space: nowrap;
 }
 
-.event-link {
-  color: #172033;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.event-link:hover {
-  color: var(--theme-primary, #000034);
-  text-decoration: underline;
-}
-
 .deadline-note {
   display: block;
   margin-top: 2px;
@@ -82,11 +71,18 @@
 /* Event whose submission deadline is today or past and not yet submitted (and a delivery expected today or
    overdue): a red edge on the row and a red tag under the date - the same items the red sidebar count counts. */
 .schedule-table tr.is-due-today > td:first-child {
-  box-shadow: inset 3px 0 0 #dc2626;
+  box-shadow: inset 4px 0 0 #dc2626;
 }
 
-.schedule-table tr.is-due-today {
-  background: #fffafa;
+/* A clear but soft red, also while the pointer is on the row (the cells would otherwise paint over it). */
+.schedule-table tr.is-due-today,
+.schedule-table tr.is-due-today > td {
+  background: #fdeeee;
+}
+
+.schedule-table tr.is-due-today:hover,
+.schedule-table tr.is-due-today:hover > td {
+  background: #fbe3e3;
 }
 
 .due-today-tag {
@@ -113,6 +109,18 @@
 
 /* Event status "Due": the pill with the red mark. */
 .pill.pill-due { display: inline-flex; align-items: center; gap: 6px; background: #fef2f2; color: #b91c1c; }
+/* "Due Soon": yellow-orange, like the "Due Soon" mark of a notification; "Pending" stays neutral grey. */
+.pill.pill-due-soon { display: inline-flex; align-items: center; gap: 6px; background: #fef3c7; color: #b45309; }
+.pill.pill-due-soon .due-today-dot { background: #f59e0b; box-shadow: none; animation: none; }
+.pill.pill-event-pending { background: #eef2f6; color: #475569; }
+
+/* An event due soon: the same row treatment in yellow-orange. */
+.schedule-table tr.is-due-soon > td:first-child { box-shadow: inset 4px 0 0 #f59e0b; }
+.schedule-table tr.is-due-soon,
+.schedule-table tr.is-due-soon > td { background: #fffbeb; }
+.schedule-table tr.is-due-soon:hover,
+.schedule-table tr.is-due-soon:hover > td { background: #fef5d6; }
+.schedule-panel.is-due-soon { border-left: 4px solid #f59e0b; }
 
 /* "2 due today" "1 overdue" beside a panel title (attention_tags() macro). */
 .panel-heading h3 .due-summary { display: inline-flex; margin: 0 0 0 4px; vertical-align: middle; font-size: 11px; }
@@ -180,15 +188,6 @@
   background: #f4f6f9;
   color: #64748b;
   cursor: default;
-}
-
-/* Add Event: the automatic Event ID, visibly locked next to the editable fields. */
-.event-edit .field input[data-event-code],
-.event-edit .field input[data-event-code]:focus {
-  background: #e9edf3 !important;
-  color: #64748b !important;
-  font-weight: 600;
-  cursor: not-allowed;
 }
 
 .field input:focus,
@@ -400,6 +399,8 @@
 .doc-actions form {
   margin: 0;
 }
+
+/* Keeps the place of a View button a file type does not have, so the buttons of every row line up. */
 
 .schedule-btn-danger {
   color: #a21e34;

@@ -1,0 +1,101 @@
+{% extends "_record_print.html" %}
+{#- The Event Record of one event, for documentation and proof. Context: procurement.schedule.event_record_html. -#}
+{%- macro day(d) -%}{{ d.strftime('%B %d, %Y') if d else '—' }}{%- endmacro -%}
+{% block title %}{{ event.event_code }} Event Record{% endblock %}
+{% block area %}Procurement Office · Program &amp; Activity Schedule{% endblock %}
+{% block doc_title %}Event Record{% endblock %}
+{% block doc_code %}{{ event.event_code }}{% endblock %}
+{% block archived_note %}
+  {% if archived %}
+  <p class="archived-note">This event is in the Archive. It was deleted on {{ stamp(event.deleted_at) }}{% if event.deleted_by_name %} by {{ event.deleted_by_name }}{% endif %}.</p>
+  {% endif %}
+{% endblock %}
+
+{% block body %}
+  <h2>Event Overview</h2>
+  <dl class="facts">
+    <div><dt>Event ID</dt><dd>{{ event.event_code }}</dd></div>
+    <div><dt>Status</dt><dd>{{ row.status_label }}</dd></div>
+    <div class="wide"><dt>Event Title</dt><dd class="strong">{{ event.event_title }}</dd></div>
+    <div><dt>Event Period</dt><dd>{{ row.period }}</dd></div>
+    <div><dt>Period Starts</dt><dd>{{ day(event.start_date) }}</dd></div>
+    <div><dt>Lead Time</dt><dd>{{ (event.proposal_lead_days ~ ' calendar days') if event.proposal_lead_days is not none else 'Not set' }}</dd></div>
+    <div><dt>Submission Deadline</dt><dd>{{ day(row.deadline) if row.deadline else 'Not set' }}{% if row.state_text and not row.submitted %}<span class="small">{{ row.state_text|capitalize }}</span>{% endif %}</dd></div>
+    <div><dt>Created</dt><dd>{{ stamp(event.created_at) }}{% if creator %}<span class="small">by {{ creator.full_name }}</span>{% endif %}</dd></div>
+    <div><dt>Submitted</dt><dd>{% if row.submitted %}{{ stamp(event.submitted_at) }}{% if submitter %}<span class="small">by {{ submitter.full_name }}</span>{% endif %}{% else %}Not yet submitted{% endif %}</dd></div>
+    <div class="wide"><dt>Description</dt><dd>{{ event.event_description or '—' }}</dd></div>
+  </dl>
+
+  <h2>SMS Reminders</h2>
+  {% if schedules %}
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th class="c">#</th><th>Reminder</th><th>Timing</th><th>Reminder Date</th></tr></thead>
+    <tbody>
+      {% for s in schedules %}
+      <tr><td class="c">{{ loop.index }}</td><td>{{ s.label }}</td><td>{{ s.kind }}</td><td>{{ day(s.date) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="none">No reminders configured.</p>
+  {% endif %}
+
+  <h2>Proposal Documents</h2>
+  {% if documents %}
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th class="c">#</th><th>File Name</th><th>Type</th><th class="num">Size</th><th>Uploaded</th></tr></thead>
+    <tbody>
+      {% for d in documents %}
+      <tr><td class="c">{{ loop.index }}</td><td>{{ d.document.file_name }}</td><td>{{ d.extension }}</td><td class="num">{{ d.size }}</td><td>{{ stamp(d.document.uploaded_at) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="none">No documents uploaded.</p>
+  {% endif %}
+
+  {% if proposals %}
+  <h2>Proposals</h2>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>PROP ID</th><th>Current Office</th><th>Last Update</th></tr></thead>
+    <tbody>
+      {% for proposal, office in proposals %}
+      <tr><td>{{ proposal.po_code }}{% if proposal.is_deleted %}<span class="small tag">Deleted</span>{% endif %}</td><td>{{ office.office_name }}</td><td>{{ stamp(proposal.tracked_at) }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+
+  {% if history %}
+  <h2>Reminder History</h2>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Reminder</th><th>Scheduled For</th><th>Status</th><th>Last Attempt</th></tr></thead>
+    <tbody>
+      {% for n in history %}
+      <tr>
+        <td>{{ n.title.split(':')[0] }}</td>
+        <td>{{ stamp(n.scheduled_for) if n.scheduled_for else '—' }}</td>
+        <td>{{ n.delivery_status|capitalize }}{% if n.error_message %}<span class="small">{{ n.error_message }}</span>{% endif %}</td>
+        <td>{{ stamp(n.last_attempt_at) if n.last_attempt_at else '—' }}{% if n.attempt_count > 1 %}<span class="small">{{ n.attempt_count }} attempts</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+{% endblock %}
+
+{% block sign_2 %}
+    <div>
+      <p>Checked by:</p>
+      <div class="line"></div>
+      <div class="role">Event Head</div>
+    </div>
+{% endblock %}

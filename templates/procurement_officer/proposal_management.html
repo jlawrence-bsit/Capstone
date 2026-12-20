@@ -11,36 +11,25 @@
 
 {% block content %}
 <div class="schedule-page">
-    <section class="schedule-panel">
+    {% set follow_up = proposal_follow_up_count() %}
+    <section class="schedule-panel{{ ' is-due-today' if follow_up }}">
         <div class="panel-header">
             <div class="panel-heading">
-                <h3>Proposals</h3>
+                <h3>Proposals {% if follow_up %}<span class="due-today-tag due-summary"><span class="due-today-dot" aria-hidden="true"></span>{{ follow_up }} need{{ 's' if follow_up == 1 }} follow-up</span>{% endif %}</h3>
+            </div>
+            <div class="panel-actions">
+                <a class="schedule-btn" href="{{ url_for('procurement.export_proposals') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the proposals as an Excel file">{{ m.icon('download', 15) }} Export</a>
             </div>
         </div>
 
         <div class="panel-body">
-            <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter proposals">
-                <div class="filter-search">
-                    {{ m.icon('search', 16) }}
-                    <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by PROP ID or name" maxlength="100" aria-label="Search by PROP ID, Event ID, proposal name or event title" data-keep-focus>
-                    {{ m.filter_clear(url_for('procurement.proposal_management'), has_filters) }}
-                </div>
-                <select data-menu name="office" aria-label="Filter by Office">
-                    <option value="">All Offices</option>
-                    {% for o in offices %}<option value="{{ o.office_id }}" {{ 'selected' if filters.office == o.office_id }}>{{ o.office_name }}{{ '' if o.is_active else ' (inactive)' }}</option>{% endfor %}
-                </select>
-                <select data-menu name="year" aria-label="Filter by Year">
-                    <option value="">All Years</option>
-                    {% for y in years %}<option value="{{ y }}" {{ 'selected' if filters.year == y }}>{{ y }}</option>{% endfor %}
-                </select>
-                <select data-menu name="sort" aria-label="Sort by">
-                {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
-            </select>
-                <select data-menu name="per_page" aria-label="Rows per page">
-                {% for n in per_page_choices %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
-            </select>
-                <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Apply</button></noscript>
-            </form>
+            {% set office_options = [('', 'All Offices')] %}
+            {% for o in offices %}{% set _ = office_options.append((o.office_id, o.office_name ~ ('' if o.is_active else ' (inactive)'))) %}{% endfor %}
+            {% call m.filter_bar(url_for('procurement.proposal_management'), 'Filter proposals', has_filters, q=filters.q, search='PROP ID, Event ID, proposal name or event title', sorts=sorts, sort=filters.sort) %}
+                {{ m.select_filter('office', office_options, filters.office, 'Filter by Office') }}
+                {{ m.select_filter('status', [('', 'All Proposals')] + status_filters.items()|list, filters.status, 'Filter by Status') }}
+                {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Last Update") }}
+            {% endcall %}
 
             {% if rows %}
             <div class="table-wrap">
@@ -57,17 +46,18 @@
                     </thead>
                     <tbody>
                         {% for r in rows %}
-                        <tr>
+                        <tr{% if r.waiting %} class="is-due-today"{% endif %}>
                             <td class="id-cell" data-label="PROP ID">{{ r.proposal.po_code }}</td>
                             <td class="id-cell" data-label="Event ID">{{ r.event.event_code }}</td>
-                            <td class="proposal-name" data-label="Proposal"><a class="event-link" href="{{ url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id) }}">{{ r.name or r.event.event_title }}</a></td>
-                            <td data-label="Last Update"><div>{{ m.two_line(stamp(r.proposal.tracked_at)) }}</div></td>
-                            <td data-label="Office">{{ r.office.office_name }}</td>
+                            <td class="proposal-name" data-label="Proposal"><span>{{ r.name or r.event.event_title }}</span></td>
+                            <td data-label="Last Update"><div>{{ m.two_line(stamp(r.proposal.tracked_at)) }}{{ m.follow_up_tag(r.waiting) }}</div></td>
+                            <td data-label="Office"><div>{{ r.office.office_name }}{% if r.proposal.proposal_status == completed_status %}<span class="pill pill-approved proposal-done">Completed</span>{% endif %}</div></td>
                             <td class="col-actions">
                                 <div class="row-actions">
                                     {{ m.view_button(url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id), 'PROP ID ' ~ r.proposal.po_code) }}
+                                    {% if r.proposal.proposal_status != completed_status %}<a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=r.proposal.proposal_id) }}" title="Update" aria-label="Update PROP ID {{ r.proposal.po_code }}">{{ m.icon('edit', 15) }}</a>{% endif %}
                                     <form method="post" action="{{ url_for('procurement.archive_proposal', proposal_id=r.proposal.proposal_id) }}"
-                                          data-confirm="Delete proposal {{ r.proposal.po_code }} &ldquo;{{ r.name or '' }}&rdquo;? It moves to the Archive and no longer appears here. You can restore it from the Archive."
+                                          data-confirm="PROP ID {{ r.proposal.po_code }} will be moved to the Archive."
                                           data-confirm-title="Delete proposal?" data-confirm-label="Delete">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
@@ -80,7 +70,7 @@
                     </tbody>
                 </table>
             </div>
-            {{ m.pager(pagination, 'procurement.proposal_management', 'Pages of proposals') }}
+            {{ m.pager(pagination, 'procurement.proposal_management', 'Pages of proposals', sizes=True) }}
             {% elif has_filters %}
             {% call m.empty_state('search', 'No matching proposals') %}Try another search, or <a href="{{ url_for('procurement.proposal_management') }}">clear the filters</a>.{% endcall %}
             {% else %}

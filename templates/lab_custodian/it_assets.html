@@ -1,0 +1,40 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}IT Asset Management{% endblock %}
+{% block page_heading %}IT Asset Management{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+<section class="schedule-panel asset-panel">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Inventory</h3></div>
+        <div class="panel-actions">
+            <a class="schedule-btn" href="{{ url_for('records.it_asset_imports') }}">{{ m.icon('clock', 15) }} Import History</a>
+            <a class="schedule-btn" href="{{ url_for('records.export_it_assets') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the assets as an Excel file">{{ m.icon('download', 15) }} Export</a>
+            {% set back = "list" %}{% include "lab_custodian/_it_asset_import_button.html" %}
+        </div>
+    </div>
+
+    <div class="panel-body">
+        {% call m.filter_bar(url_for('records.it_assets'), 'Filter assets', has_filters, q=filters.q, search='Property Number, property codes, description, accountable person, assigned user, office or location', sorts=sorts, sort=filters.sort, results='asset-results') %}
+            {{ m.select_filter('office', [('', 'All Offices')] + offices, filters.office, 'Filter by Office') }}
+            {{ m.select_filter('location', [('', 'All Locations')] + locations, filters.location, 'Filter by Location') }}
+            {{ m.select_filter('condition', [('', 'All Conditions')] + conditions, filters.condition, 'Filter by Condition') }}
+        {% endcall %}
+
+        <div id="asset-results" class="live-results" aria-live="polite">
+            {% include "lab_custodian/_it_asset_results.html" %}
+        </div>
+    </div>
+</section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

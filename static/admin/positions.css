@@ -1,44 +1,34 @@
-/* Administrator: registration positions */
+/* Administrator: registration positions (the color fields are in panel.css) */
 
-.color-pair {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
+.position-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 16px; }
+.position-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--ws-line); border-radius: 12px; background: #fff; }
 
-.color-pair input[type="color"] {
-  width: 43px;
-  height: 43px;
-  padding: 3px;
-  border: 1px solid #dce5ef;
-  border-radius: 10px;
-  background: #fbfcfe;
-  cursor: pointer;
-}
+/* A small page in the color of the position, as its users see it */
+.mini-page { display: grid; grid-template-columns: 64px minmax(0, 1fr); height: 84px; border-bottom: 1px solid var(--ws-line); background: #f6f8fb; }
+.mini-side { display: grid; align-content: start; gap: 7px; padding: 13px 10px; background: var(--position-color); transition: background-color .15s ease; }
+.mini-side i { height: 7px; border-radius: 3px; background: rgba(255, 255, 255, .28); }
+.mini-side i:first-child { background: rgba(255, 255, 255, .7); }
+.mini-main { padding: 10px 12px; }
+.mini-main u { display: block; width: 34%; height: 6px; border-radius: 3px; background: #cfd7e2; }
+.mini-main > div { position: relative; display: grid; gap: 6px; margin-top: 9px; padding: 10px; border: 1px solid var(--ws-line); border-radius: 7px; background: #fff; }
+.mini-main > div u { width: 55%; background: #e6ebf2; }
+.mini-main > div u + u { width: 38%; }
+.mini-main b { position: absolute; right: 10px; bottom: 9px; width: 34px; height: 13px; border-radius: 4px; background: var(--position-color); transition: background-color .15s ease; }
 
-.color-pair input[type="text"] {
-  width: 104px;
-  min-height: 43px;
-  padding: 0 10px;
-  border: 1px solid #dce5ef;
-  border-radius: 10px;
-  background: #fbfcfe;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.82rem;
-  text-transform: uppercase;
-}
+.position-body { flex: 1; padding: 14px 16px; }
+.position-modules { margin: 9px 0 0; color: var(--ws-soft); font-size: 12.5px; line-height: 1.5; }
 
-.color-pair input[aria-invalid="true"] {
-  border-color: #c0394f;
-}
+.position-counts { display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--ws-line); background: #fbfcfe; }
+.position-counts a { display: grid; gap: 1px; padding: 10px 4px; color: var(--ws-soft); font-size: 12px; text-align: center; text-decoration: none; transition: background-color .15s ease; }
+.position-counts a + a { border-left: 1px solid var(--ws-line); }
+.position-counts a:hover { background: #f1f5fa; }
+.position-counts a:focus-visible { outline-offset: -2px; }
+.position-counts strong { color: var(--ws-ink); font-size: 16px; font-weight: 700; }
 
-.row-form {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.positions-table td {
-  vertical-align: middle;
-}
+.position-color { padding: 13px 16px 15px; }
+.position-color-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--ws-ink); font-size: 13px; font-weight: 650; }
+.position-swatches { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+.position-swatches button { width: 20px; height: 20px; min-height: 0; padding: 0; border: 2px solid #fff; border-radius: 50%; background: var(--swatch); box-shadow: 0 0 0 1px #d5deea; cursor: pointer; }
+.position-swatches button:hover { box-shadow: 0 0 0 2px #b9c5d6; }
+.position-swatches button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--swatch); }
+.position-swatches button:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 3px; }

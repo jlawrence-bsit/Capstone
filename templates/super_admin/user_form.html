@@ -1,0 +1,65 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{# Add Account. Afterwards only the owner changes these details, in My Profile. #}
+{% set back = url_for('superadmin.users') %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/users.css') }}">{% endblock %}
+{% block title %}Add Account{% endblock %}
+
+{% macro field(key, label, required=false, type='text', maxlength=none, extra='') -%}
+    <div class="user-field">
+        <label for="user-{{ key }}">{{ label }}{% if not required %} <span class="optional">(optional)</span>{% endif %}</label>
+        <input class="config-input" id="user-{{ key }}" name="{{ key }}" type="{{ type }}" value="{{ form[key] }}" autocomplete="off"
+               {% if maxlength %}maxlength="{{ maxlength }}"{% endif %} {{ 'required' if required }} {{ extra|safe }}
+               {% if errors.get(key) %}aria-invalid="true" aria-describedby="user-{{ key }}-error"{% endif %}>
+        {% if errors.get(key) %}<p class="field-error" id="user-{{ key }}-error">{{ errors[key] }}</p>{% endif %}
+    </div>
+{%- endmacro %}
+
+{% block content %}
+<div class="user-page">
+    <header class="page-head">
+        {{ m.back_button(back, 'User Management') }}
+        <div class="page-head-text">
+            <h2>Add Account</h2>
+        </div>
+    </header>
+
+    <form method="post" class="panel user-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <h3 class="user-group">Personal Information</h3>
+        <div class="user-grid">
+            {{ field('first_name', 'First name', true, maxlength=limits.first_name) }}
+            {{ field('middle_name', 'Middle name', maxlength=limits.middle_name) }}
+            {{ field('last_name', 'Last name', true, maxlength=limits.last_name) }}
+            {{ field('suffix', 'Suffix', maxlength=limits.suffix) }}
+        </div>
+
+        <h3 class="user-group">Contact</h3>
+        <div class="user-grid">
+            {{ field('email', 'Email address', true, 'email', 255) }}
+            {{ field('phone', 'Mobile number', type='tel', maxlength=20, extra='inputmode="tel" placeholder="+63 917 123 4567"') }}
+        </div>
+
+        <h3 class="user-group">Access</h3>
+        <div class="user-grid">
+            <div class="user-field">
+                <label for="user-position">Position</label>
+                <select data-menu id="user-position" name="position" aria-label="Position" required>
+                    <option value="" {{ 'selected' if not form.position }} disabled>Select a position</option>
+                    {% for name in positions %}<option value="{{ name }}" {{ 'selected' if form.position == name }}>{{ name }}</option>{% endfor %}
+                </select>
+                {% if errors.get('position') %}<p class="field-error">{{ errors.position }}</p>{% endif %}
+            </div>
+        </div>
+
+        <footer class="form-foot">
+            <p>A temporary password is shown after the account is created.</p>
+            <a class="btn-sm btn-view" href="{{ back }}">Cancel</a>
+            <button type="submit" class="btn-sm btn-main" data-loading-text="Saving...">Create Account</button>
+        </footer>
+    </form>
+</div>
+{% endblock %}

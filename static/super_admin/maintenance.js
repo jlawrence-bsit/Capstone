@@ -36,8 +36,4 @@
     cancel.addEventListener("click", function () {
         dialog.close();
     });
-
-    dialog.addEventListener("click", function (event) {
-        if (event.target === dialog) dialog.close();
-    });
 })();

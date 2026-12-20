@@ -1,4 +1,6 @@
-"""System Maintenance: backups, recovery, system information and maintenance reports."""
+"""Backup & Recovery: backups, checks, restore and backup reports."""
+from types import SimpleNamespace
+
 from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, logout_user
 from sqlalchemy import func
@@ -7,13 +9,12 @@ from auth.authentication import clear_remember_cookie, super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, User
 from extensions import limiter
-from services import audit, backup_service, reports
+from services import audit, backup_service, reports, system_health
 from services.backup_service import BackupError
 from services.notification_service import as_utc, safe_notify_admins
 from services.positions import ensure_default_positions
 
 from admin.routes import (
-    RANGE_PRESETS,
     _day_bounds,
     _effective_dates,
     _export_response,
@@ -25,7 +26,8 @@ from admin.routes import (
 from . import superadmin_bp
 
 RESTORE_PHRASE = "RESTORE"
-SYSTEM_ACTIONS = ("BACKUP_CREATED", "BACKUP_DOWNLOADED", "BACKUP_DELETED", "BACKUP_RESTORED", "BACKUP_FAILED")
+BACKUPS_PER_PAGE = 10
+SYSTEM_ACTIONS = ("BACKUP_CREATED", "BACKUP_DOWNLOADED", "BACKUP_VERIFIED", "BACKUP_DELETED", "BACKUP_RESTORED", "BACKUP_FAILED")
 
 
 def _backup_filters():
@@ -52,6 +54,16 @@ def _filtered_backups(filters):
     return items
 
 
+def _page_of(items, page):
+    """One page of a list, with the fields the pager macro reads."""
+    pages = max(1, -(-len(items) // BACKUPS_PER_PAGE))
+    page = min(max(1, page), pages)
+    return SimpleNamespace(
+        items=items[(page - 1) * BACKUPS_PER_PAGE: page * BACKUPS_PER_PAGE], total=len(items), page=page, pages=pages,
+        has_prev=page > 1, prev_num=page - 1, has_next=page < pages, next_num=page + 1,
+    )
+
+
 @superadmin_bp.route("/maintenance")
 @super_admin_required
 def maintenance():
@@ -59,20 +71,26 @@ def maintenance():
         AdminActivityLog.query
         .filter(AdminActivityLog.action.in_(SYSTEM_ACTIONS))
         .order_by(AdminActivityLog.created_at.desc())
-        .limit(10)
+        .limit(5)
         .all()
     )
+    filters = _backup_filters()
+    backups = backup_service.list_backups()
 
     return render_template(
         "super_admin/maintenance.html",
         nav="maintenance",
         info=backup_service.system_information(),
-        backups=backup_service.list_backups(),
+        status=system_health.backup_check(backups),
+        manual_total=sum(1 for b in backups if b["kind"] != "pre-restore"),
+        safety_total=sum(1 for b in backups if b["kind"] == "pre-restore"),
+        pagination=_page_of(_filtered_backups(filters), request.args.get("page", 1, type=int)),
+        filters=filters,
+        has_filters=bool(filters["kind"] or filters["range"]),
+        filters_query={k: v for k, v in filters.items() if v},
         history=history,
         action_label=audit.action_label,
         restore_phrase=RESTORE_PHRASE,
-        range_presets=RANGE_PRESETS,
-        stale_days=current_app.config["BACKUP_RETENTION_WARNING_DAYS"],
     )
 
 
@@ -109,6 +127,23 @@ def download_backup(filename):
     response = send_file(path, as_attachment=True, download_name=filename, mimetype="application/zip")
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@superadmin_bp.route("/maintenance/backups/<filename>/verify", methods=["POST"])
+@super_admin_required
+@limiter.limit("30 per hour")
+def verify_backup(filename):
+    """Read the whole backup and compare every checksum, without changing anything."""
+    try:
+        backup_service.verify_backup(backup_service.backup_path(filename))
+    except BackupError as exc:
+        _log("BACKUP_FAILED", None, f"Backup check failed ({filename}): {exc}", category="SYSTEM")
+        flash(str(exc), "error")
+    else:
+        _log("BACKUP_VERIFIED", None, filename, category="SYSTEM")
+        flash("The backup is complete and can be restored.", "success")
+    db.session.commit()
+    return redirect(url_for("superadmin.maintenance"))
 
 
 @superadmin_bp.route("/maintenance/backups/<filename>/delete", methods=["POST"])

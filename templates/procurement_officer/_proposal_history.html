@@ -1,0 +1,29 @@
+{# Tracking history, oldest first. Entries are never changed. Needs: history, stamp. #}
+<ol class="tracking-timeline">
+    {# History is oldest first, so "visited" holds every office the proposal has been at so far:
+       a move to one of them is worded as a return. #}
+    {% set track = namespace(visited=[]) %}
+    {% for t in history %}
+    <li class="{{ 'is-latest' if loop.last }}">
+        <div class="tracking-move">
+            {% if not t.previous_office_name %}
+            <span class="tracking-word">Received at</span> {{ t.new_office_name }}
+            {% elif t.new_office_name in track.visited %}
+            <span class="tracking-word">Returned to</span> {{ t.new_office_name }}
+            <span class="tracking-word">from</span> {{ t.previous_office_name }}
+            {% else %}
+            <span class="tracking-word">From</span> {{ t.previous_office_name }}
+            <span class="tracking-word">to</span> {{ t.new_office_name }}
+            {% endif %}
+        </div>
+        {% set track.visited = track.visited + [t.previous_office_name, t.new_office_name] %}
+        <div class="tracking-meta">
+            <span>{{ stamp(t.created_at) }}</span>
+            {# The first entry is made by the system itself, so it names nobody. #}
+            {% if t.updated_by_name != 'System' %}<span>Updated by {{ t.updated_by_name }}</span>{% endif %}
+        </div>
+    </li>
+    {% else %}
+    <li><div class="tracking-move">No tracking entries.</div></li>
+    {% endfor %}
+</ol>

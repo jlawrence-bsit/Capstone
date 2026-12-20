@@ -1,0 +1,55 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{# Add a laboratory (with its first stations), or edit one's name and room. #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}{{ 'Edit ' ~ lab.name if lab else 'Add Laboratory' }}{% endblock %}
+{% block page_heading %}Laboratories{% endblock %}
+
+{% block content %}
+{% set back_url = url_for('records.laboratory', lab_id=lab.lab_id) if lab else url_for('records.laboratories') %}
+<div class="schedule-page event-compact record-view asset-page">
+    <header class="page-head">
+        {{ m.back_button(back_url, lab.name if lab else 'Laboratories') }}
+        <div class="page-head-text">
+            <h2>{{ 'Edit ' ~ lab.name if lab else 'Add Laboratory' }}</h2>
+        </div>
+    </header>
+
+    {% if problems %}
+    <div class="notice notice-danger" role="alert">{{ m.icon('alert', 16) }}<span>{{ problems|join(' ') }}</span></div>
+    {% endif %}
+
+    <form method="post" class="schedule-panel event-edit asset-form" data-guard-changes{{ ' data-changed' if problems }} aria-labelledby="sec-lab">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if lab %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-lab">Laboratory</h3></div></div>
+        <div class="panel-body asset-fields lab-fields">
+            <label class="field">
+                <span class="field-label">Laboratory Name <span class="form-required">*</span></span>
+                <input type="text" name="name" value="{{ values.name }}" maxlength="150" required autocomplete="off">
+            </label>
+            <label class="field">
+                <span class="field-label">Room / Building</span>
+                <input type="text" name="room" value="{{ values.room }}" maxlength="255" autocomplete="off">
+            </label>
+            {% if not lab %}
+            <label class="field">
+                <span class="field-label">Number of Stations</span>
+                <input type="number" name="stations" value="{{ values.stations }}" min="0" max="{{ most }}" step="1" inputmode="numeric">
+            </label>
+            {% endif %}
+        </div>
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">{{ 'Save Changes' if lab else 'Add Laboratory' }}</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endblock %}

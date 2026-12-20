@@ -197,7 +197,7 @@ table tbody tr:has(td.empty):hover {
 .content.is-updating .table-wrap,
 .content.is-updating table,
 .content.is-updating .notification-list,
-.content.is-updating .pager,
+.content.is-updating :is(.pager, .pager-size),
 .content.is-updating .empty-panel,
 .content.is-updating .reference-empty {
   opacity: .55;
@@ -255,6 +255,13 @@ dialog.logout-dialog[open] {
   margin: auto;
   height: fit-content;
 }
+
+dialog.logout-dialog { width: min(380px, calc(100% - 32px)); }
+.logout-dialog h3 + p { margin-top: 6px; font-size: .84rem; overflow-wrap: anywhere; }
+/* Ordinary actions (submit, update, restore): the theme colour and no warning sign. */
+.confirm-dialog:not(.is-danger, .is-warning) .logout-dialog-icon { display: none; }
+.confirm-dialog.is-warning .logout-dialog-icon { background: #fff7e0 !important; color: #b45309 !important; }
+.confirm-dialog:not(.is-danger) .logout-confirm { border-color: var(--theme-primary, #000034) !important; background: var(--theme-primary, #000034) !important; }  /* layout.css sets red with !important */
 
 /* Notification bell: real icon, themed */
 .topbar-notification { color: var(--theme-primary, #000034); }
@@ -343,3 +350,17 @@ dialog.reminder-dialog[open] { animation: rpop-in .18s ease-out; }
 .sidebar-admin-profile.is-link:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: 2px; }
 /* Always open the proposal reminder in the centre of the screen, whatever other dialog rules say. */
 dialog.reminder-dialog[open] { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: calc(100dvh - 32px); z-index: 1000; }
+
+/* Terms and Conditions update notice (layouts/app_shell.html, js/terms_notice.js): the pop-up format, wider while
+   the updated terms are shown. */
+dialog.reminder-dialog.terms-notice { width: min(460px, calc(100% - 32px)); max-width: 460px; transition: max-width .18s ease, width .18s ease; }
+dialog.reminder-dialog.terms-notice.is-reading { width: min(640px, calc(100% - 32px)); max-width: 640px; }
+dialog.terms-notice[open] { display: flex; flex-direction: column; }
+.terms-notice-document {
+  flex: 1 1 auto; min-height: 120px; max-height: min(46vh, 420px); overflow-y: auto; margin: 16px 22px 0; padding: 14px 16px;
+  border: 1px solid #eceef2; border-radius: 10px; background: #fff; color: #1f2937; font-size: .84rem; line-height: 1.6;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.terms-notice-document:focus-visible { outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 40%, transparent); outline-offset: 2px; }
+.terms-notice-error { margin: 12px 22px 0; color: #b91c1c; font-size: .8rem; }
+.terms-notice .rpop-open[disabled] { opacity: .65; cursor: progress; }
