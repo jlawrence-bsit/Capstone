@@ -103,21 +103,6 @@
   margin-bottom: 9px;
 }
 
-.terms-history-panel details summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--navy);
-  font-size: .75rem;
-  font-weight: 700;
-  cursor: pointer;
-  list-style-position: outside;
-}
-
-.terms-history-panel details summary:hover {
-  color: var(--red);
-}
-
 .terms-history-panel td form {
   display: block;
   margin: 0;

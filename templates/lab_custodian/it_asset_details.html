@@ -1,0 +1,142 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{# One asset: the official property information (read-only, from the imported records), its assignment and condition
+   (editable) and its change history (shelf life hidden for now). `editing` shows the operational fields as a form. #}
+{% macro fact(key) -%}
+<div><dt>{{ fields[key].label }}</dt><dd>{{ show(fields[key], asset[key], asset) }}</dd></div>
+{%- endmacro %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}{{ asset.property_number }} · IT Asset{% endblock %}
+{% block page_heading %}{{ 'Laboratories' if from_lab else 'IT Asset Management' }}{% endblock %}
+
+{% block content %}
+{% set details_url = url_for('records.it_asset_details', asset_id=asset.asset_id, back=back_query or None, **origin) %}
+<div class="schedule-page event-compact record-view asset-page">
+    <header class="page-head">
+        {% if editing %}{{ m.back_button(details_url, 'Asset Details') }}{% else %}{{ m.back_button(back_url, back_label) }}{% endif %}
+        <div class="page-head-text">
+            <h2>{{ 'Edit ' if editing }}{{ asset.property_number }}</h2>
+            <p>
+                {{ asset.description|truncate(90) if asset.description else 'No description' }}
+                {% if asset.condition %}<span class="pill asset-condition" data-condition="{{ asset.condition|condition_tone }}">{{ asset.condition }}</span>{% endif %}
+            </p>
+        </div>
+        {% if not editing %}
+        <div class="page-head-actions">
+            <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back_query or None, **origin) }}" title="Edit" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }}</a>
+        </div>
+        {% endif %}
+    </header>
+
+    {% if problems %}
+    <div class="notice notice-danger" role="alert">{{ m.icon('alert', 16) }}<span>{{ problems|join(' ') }}</span></div>
+    {% endif %}
+
+    <!-- ASSIGNMENT AND CONDITION: the fields the Laboratory Custodian can edit -->
+    {% if editing %}
+    <form method="post" action="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id) }}" class="schedule-panel event-edit asset-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-labelledby="sec-assignment">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="version" value="{{ version }}">
+        <input type="hidden" name="back" value="{{ back_query }}">
+        {% for key, value in origin.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-assignment">Assignment and Condition</h3></div></div>
+        <div class="panel-body asset-fields">
+            <label class="field">
+                <span class="field-label">Condition</span>
+                <select name="condition" data-menu>
+                    <option value="">Not set</option>
+                    {% for c in conditions %}<option value="{{ c }}" {{ 'selected' if c == values.condition }}>{{ c }}</option>{% endfor %}
+                </select>
+            </label>
+            <label class="field">
+                <span class="field-label">Location</span>
+                <input type="text" name="location" value="{{ values.location }}" maxlength="255" list="asset-locations" autocomplete="off">
+            </label>
+            <label class="field">
+                <span class="field-label">Accountable Person</span>
+                <input type="text" name="accountable_person" value="{{ values.accountable_person }}" maxlength="255" list="asset-accountable" autocomplete="off">
+            </label>
+            <label class="field">
+                <span class="field-label">Assigned To</span>
+                <input type="text" name="assigned_to" value="{{ values.assigned_to }}" maxlength="255" list="asset-assigned" autocomplete="off">
+            </label>
+            <label class="field asset-remarks">
+                <span class="field-label">Remarks</span>
+                <textarea name="remarks" rows="2" maxlength="4000">{{ values.remarks }}</textarea>
+            </label>
+            {% for key, id in (('location', 'asset-locations'), ('accountable_person', 'asset-accountable'), ('assigned_to', 'asset-assigned')) %}
+            <datalist id="{{ id }}">{% for v in suggestions[key] %}<option value="{{ v }}"></option>{% endfor %}</datalist>
+            {% endfor %}
+        </div>
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ details_url }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">Save Changes</button>
+        </div>
+    </form>
+    {% endif %}
+
+    <div class="asset-grid asset-grid-single">
+        <!-- OFFICIAL PROPERTY INFORMATION: from the imported records only -->
+        <section class="schedule-panel" aria-labelledby="sec-property">
+            <div class="panel-header">
+                <div class="panel-heading"><h3 id="sec-property">Property Information</h3></div>
+                <span class="official-tag" title="Comes from the imported property records and cannot be edited">{{ m.icon('lock', 13) }} Official record</span>
+            </div>
+            <div class="panel-body">
+                <dl class="overview">
+                    {{ fact('property_number') }}
+                    {{ fact('old_property_code') }}
+                    {{ fact('new_property_code') }}
+                    <div class="overview-wide"><dt>Description</dt><dd class="asset-long">{{ asset.description or '—' }}</dd></div>
+                    {{ fact('acquisition_year') }}
+                    {{ fact('acquisition_cost') }}
+                    {{ fact('office') }}
+                </dl>
+            </div>
+        </section>
+    </div>
+
+    {% if not editing %}
+    <section class="schedule-panel" aria-labelledby="sec-assignment">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-assignment">Assignment and Condition</h3></div></div>
+        <div class="panel-body">
+            <dl class="overview">
+                <div><dt>Condition</dt><dd>{% if asset.condition %}<span class="pill asset-condition" data-condition="{{ asset.condition|condition_tone }}">{{ asset.condition }}</span>{% else %}—{% endif %}</dd></div>
+                {{ fact('location') }}
+                {{ fact('accountable_person') }}
+                {{ fact('assigned_to') }}
+                <div class="overview-wide"><dt>Remarks</dt><dd class="asset-long">{{ asset.remarks or '—' }}</dd></div>
+            </dl>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if not editing %}
+    <!-- SOURCE AND HISTORY -->
+    <section class="schedule-panel" aria-labelledby="sec-history">
+        <div class="panel-header">
+            <div class="panel-heading"><h3 id="sec-history">Record History</h3></div>
+        </div>
+        <div class="panel-body">
+            <ul class="asset-history">
+                {% for item in timeline %}
+                <li>
+                    <time datetime="{{ item.when.isoformat() }}">{{ item.when|log_datetime }}</time>
+                    <span>{% if item.link %}{{ item.text }} <a href="{{ item.link }}">{{ item.file }}</a>.{% else %}{{ item.text }}{% endif %}</span>
+                    <span class="muted">by {{ item.who }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}{% if editing %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endif %}{% endblock %}

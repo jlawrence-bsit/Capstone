@@ -49,7 +49,7 @@
         var button = event.target.closest("[data-bulk-confirm]");
         if (!button || !button.form) return;
         var n = boxes().filter(function (box) { return box.checked; }).length;
-        var records = n === 1 ? "the selected record" : "the " + n + " selected records";
+        var records = n === 1 ? "The selected record" : "The " + n + " selected records";
         button.form.setAttribute("data-confirm", button.getAttribute("data-bulk-confirm").replace("{records}", records));
         button.form.setAttribute("data-confirm-title", button.getAttribute("data-bulk-title"));
         button.form.setAttribute("data-confirm-label", button.getAttribute("data-bulk-label"));

@@ -1,6 +1,7 @@
 {# Delivery details: supplier and classification, items and quantities, and delivery monitoring (status, progress
    and the transaction history). Shared by the Procurement Officer (can_edit) and the Supply and
-   Property Officer (read-only). Context: procurement.delivery.render_delivery_details. #}
+   Property Officer (read-only), and by the Archive (archived: procurement/archive.py). Context:
+   procurement.delivery.render_delivery_details. #}
 {% import "macros.html" as m %}
 {% import "_delivery_items.html" as sheet with context %}
 
@@ -14,6 +15,11 @@
 {# Entered with each delivery; older records kept it on the record itself. #}
 {% set offices = accepted|map(attribute='receiving_office')|select|unique|list or [record.receiving_office or '—'] %}
 
+{#- Export: the printable Delivery Record, in a new tab, to print or save as PDF. -#}
+{% set head_extra %}{% if record_endpoint %}
+<a class="schedule-btn" href="{{ url_for(record_endpoint, record_id=record.record_id) }}" target="_blank" rel="noopener" title="Print or save this delivery record as PDF">{{ m.icon('download', 15) }} Export</a>
+{% endif %}{% endset %}
+
 <header class="page-head">
     {{ m.back_button(back_url, back_label) }}
     <div class="page-head-text">
@@ -25,16 +31,19 @@
             {% elif expected_today %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Expected today</span>{% endif %}
         </p>
     </div>
+    {% if archived %}{% include "procurement_officer/_archived_actions.html" %}{% endif %}
+    {% if not archived and not can_edit and record_endpoint %}<div class="page-head-actions">{{ head_extra }}</div>{% endif %}
     {% if can_edit %}
     <div class="page-head-actions">
-            <a class="schedule-btn" href="{{ url_for('procurement.edit_delivery', record_id=record.record_id) }}">{{ m.icon('edit', 15) }} Edit Record</a>
+            {{ head_extra }}
+            <a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_delivery', record_id=record.record_id) }}" title="Edit" aria-label="Edit delivery record {{ record.delivery_code }}">{{ m.icon('edit', 15) }}</a>
             {% if status != 'DELIVERED' %}
             <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.update_delivery', record_id=record.record_id) }}">{{ m.icon('package-check', 15) }} Update Delivery</a>
             {% endif %}
             {% if status != 'DELIVERED' %}
             <form method="post" action="{{ url_for('procurement.delete_delivery', record_id=record.record_id) }}"
-                  data-confirm="Delete {{ record.delivery_code }} ({{ record.supplier }}) with its items and delivery history? This cannot be undone."
-                  data-confirm-title="Delete record?" data-confirm-label="Delete">
+                  data-confirm="{{ record.delivery_code }} will be moved to the Archive."
+                  data-confirm-title="Delete delivery?" data-confirm-label="Delete">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {{ m.delete_button('Delete delivery record ' ~ record.delivery_code) }}
             </form>
@@ -52,9 +61,10 @@
         <dl class="overview">
             <div><dt>Delivery ID</dt><dd>{{ record.delivery_code }}</dd></div>
             {% if record.po_reference_no %}<div><dt>PO Reference Number</dt><dd>{{ record.po_reference_no }}</dd></div>{% endif %}
-            <div><dt>Purchase Order File</dt><dd>
-                {%- if record.po_stored_name %}<a class="file-chip" href="{{ url_for(po_file_endpoint, record_id=record.record_id) }}" target="_blank" rel="noopener">{{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ record.po_file_name }}</span></a>{% else %}—{% endif -%}
+            <div><dt>Purchase Order File{{ 's' if record.po_files|length > 1 }}</dt><dd>
+                {%- if record.po_files %}<span class="file-chips">{% for f in record.po_files %}<a class="file-chip" {{ m.file_attrs(url_for(po_file_endpoint, record_id=record.record_id, file_id=f.file_id), f.file_name, f.file_size, 'Purchase order') }} title="View {{ f.file_name }}">{{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ f.file_name }}</span></a>{% endfor %}</span>{% else %}—{% endif -%}
             </dd></div>
+            {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
             <div><dt>Supplier Name</dt><dd>{{ record.supplier }}</dd></div>
             <div><dt>Supply Category</dt><dd>{{ record.category }}</dd></div>
             <div><dt>Expected Delivery Date</dt><dd>{{ record.expected_date.strftime('%B %d, %Y') if record.expected_date else '—' }}</dd></div>
@@ -131,7 +141,8 @@
                             {% if tx.received_by %}<span>Received by {{ tx.received_by }}</span>{% endif %}
                             {% if tx.reference_no %}<span>Ref. {{ tx.reference_no }}</span>{% endif %}
                             {% if tx.proof_stored_name %}
-                            <a class="file-chip" href="{{ url_for(proof_endpoint, record_id=record.record_id, transaction_id=tx.transaction_id) }}" target="_blank" rel="noopener">
+                            {% set proof_name = tx.proof_file_name or ('Proof of delivery.' ~ tx.proof_stored_name.rsplit('.', 1)[-1]) %}
+                            <a class="file-chip" {{ m.file_attrs(url_for(proof_endpoint, record_id=record.record_id, transaction_id=tx.transaction_id), proof_name, tx.proof_file_size, 'Proof of delivery' ~ (', received by ' ~ tx.received_by if tx.received_by else '')) }} title="View {{ proof_name }}">
                                 {{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ tx.proof_file_name or 'Proof of delivery' }}</span>
                             </a>
                             {% endif %}
@@ -142,7 +153,7 @@
                         <td class="col-actions">
                             {% if tx.action in reversible and not undone %}
                             <form method="post" action="{{ url_for('procurement.reverse_delivery', record_id=record.record_id, transaction_id=tx.transaction_id) }}"
-                                  data-confirm="Reverse the delivery of {{ qty(tx.quantity) }} {{ tx.item.unit or '' }} of {{ tx.item.item_name }}? Both entries stay in the history."
+                                  data-confirm="The delivery of {{ qty(tx.quantity) }} {{ tx.item.unit or '' }} of {{ tx.item.item_name }} will be reversed."
                                   data-confirm-title="Reverse delivery?" data-confirm-label="Reverse">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="schedule-btn" title="Undo a delivery recorded by mistake">{{ m.icon('restore', 15) }} Reverse</button>

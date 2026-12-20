@@ -13,13 +13,12 @@
 
 .office-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
   background: color-mix(in srgb, var(--theme-primary, #1d4ed8) 10%, #fff); color: var(--theme-primary, #1d4ed8); }
-.doc-chip { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; padding: 10px 14px; border: 1px solid #e3e8ef; border-radius: 10px; background: #f8fafc; }
-.doc-chip svg { flex: 0 0 auto; color: var(--theme-primary, #1d4ed8); }
-.doc-chip a { color: #172033; text-decoration: none; overflow-wrap: anywhere; }
-.doc-chip a:hover { color: var(--theme-primary, #1d4ed8); text-decoration: underline; }
 
-.proposal-columns { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
-.proposal-columns .schedule-panel { margin-bottom: 0; overflow: visible; }
+
+.office-current + .tracking-timeline { margin-top: 20px; }
+.proposal-edit { overflow: visible; }  /* the list of offices can pass the edge of the panel */
+.proposal-edit > .panel-header { border-radius: inherit; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.proposal-edit > .form-actions { border-radius: 0 0 14px 14px; }
 
 .office-form { display: flex; flex-direction: column; gap: 18px; }
 .office-current { padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e3e8ef; }
@@ -27,10 +26,8 @@
 .office-current strong { font-size: 15.5px; color: #172033; }
 .office-field { display: flex; flex-direction: column; gap: 7px; }
 .office-field label { color: #475569; font-size: 13px; font-weight: 600; }
-.office-submit { align-self: stretch; justify-content: center; min-height: 44px; }
-.office-submit:disabled { opacity: .5; cursor: not-allowed; }
 
-.tracking-timeline { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 2px solid #e3e8ef; }
+.tracking-timeline { list-style: none; margin: 0 0 0 6px; padding: 0 0 0 22px; border-left: 2px solid #e3e8ef; }
 .tracking-timeline li { position: relative; padding: 0 0 20px 10px; }
 .tracking-timeline li:last-child { padding-bottom: 0; }
 .tracking-timeline li::before { content: ""; position: absolute; left: -32px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #b6c2d3; }
@@ -41,7 +38,6 @@
 .tracking-meta { display: flex; flex-wrap: wrap; gap: 3px 16px; margin-top: 3px; color: #6b7686; font-size: 13px; }
 
 @media (max-width: 900px) {
-  .proposal-columns { grid-template-columns: 1fr; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .facts-wide { grid-column: 1 / -1; }
 }

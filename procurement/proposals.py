@@ -1,44 +1,72 @@
 """Proposal Management: one proposal per uploaded document of a submitted event, with office tracking."""
 
-from flask import abort, current_app, flash, redirect, render_template, request, url_for
+from datetime import datetime, time, timedelta
+
+from flask import abort, current_app, flash, make_response, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import func, or_
+from werkzeug.exceptions import NotFound
 
 from auth.authentication import procurement_officer_required
+from services.search import like_pattern
 from database.connection import db
 from database.models import (
+    AdminActivityLog,
     ProgramEvent,
     ProcurementEventDocument,
     ProcurementOffice,
     ProcurementProposal,
     ProcurementProposalTracking,
     SharedDocument,
+    User,
 )
-from services import audit
+from services import audit, listing, proposal_reminders, record_print
 from services import proposals as proposal_rules
+from services.date_filters import MANILA
 
 from . import procurement_bp
+from .schedule import _stored_file
 
-PER_PAGE_CHOICES = (10, 25, 50)
+# The Status filter: a value besides "All Proposals" (empty).
+STATUS_FILTERS = {"in_progress": "In Progress", "follow_up": "Needs follow-up", "completed": "Completed"}
+
 SORTS = {
-    "latest": "Newest update",
-    "oldest": "Oldest update",
-    "po": "PROP ID",
-    "name": "Name A–Z",
+    "latest": "Recently updated",
+    "oldest": "Least recently updated",
+    "po": "PROP ID: newest",
+    "name": "Proposal name A–Z",
 }
 
 
+def proposal_follow_up_count():
+    """Proposals that stayed in one office too long (services/proposal_reminders.py): the red count beside "Proposal
+    Management" in the sidebar and beside the panel title."""
+    try:
+        return proposal_reminders.follow_up_count()
+    except Exception:  # noqa: BLE001 - a sidebar count must never stop a page from loading
+        db.session.rollback()
+        current_app.logger.exception("Proposals to follow up could not be counted")
+        return 0
+
+
+@procurement_bp.app_context_processor
+def _sidebar_counts():
+    # A function, not a number: the query runs only where the Procurement Officer sidebar asks for it.
+    return {"proposal_follow_up_count": proposal_follow_up_count}
+
+
 def _filters():
-    per_page = request.args.get("per_page", 10, type=int)
     office = request.args.get("office", type=int)
     sort = request.args.get("sort", "latest")
-    year = request.args.get("year", "").strip()
+    start, end = listing.date_span(request.args)
     return {
         "q": request.args.get("q", "").strip()[:100],
-        "year": year if year.isdigit() and len(year) == 4 else "",
+        "status": request.args.get("status") if request.args.get("status") in STATUS_FILTERS else "",
+        "date_from": start,
+        "date_to": end,
         "office": office if office and office > 0 else None,
         "sort": sort if sort in SORTS else "latest",
-        "per_page": per_page if per_page in PER_PAGE_CHOICES else 10,
+        "per_page": listing.page_size(request.args),
     }
 
 
@@ -57,14 +85,22 @@ def _query(filters):
     if filters["q"]:
         # PROP ID looks like 2026-0007 and Event ID like EVT-2026-0007; "0007" or "2026" also match. The proposal name and the event title
         # are searched too.
-        like = f"%{filters['q']}%"
+        like = like_pattern(filters['q'])
         query = query.filter(or_(
             P.po_code.ilike(like), E.event_code.ilike(like), D.file_name.ilike(like), E.event_title.ilike(like)
         ))
     if filters["office"]:
         query = query.filter(P.office_id == filters["office"])
-    if filters["year"]:
-        query = query.filter(P.po_code.like(f"{filters['year']}-%"))
+    if filters["status"] == "follow_up":
+        query = query.filter(proposal_reminders.needs_follow_up())
+    elif filters["status"] == "completed":
+        query = query.filter(P.proposal_status == proposal_rules.COMPLETED_STATUS)
+    elif filters["status"] == "in_progress":
+        query = query.filter(P.proposal_status != proposal_rules.COMPLETED_STATUS)
+    if filters["date_from"]:
+        query = query.filter(P.tracked_at >= datetime.combine(filters["date_from"], time.min, MANILA))
+    if filters["date_to"]:
+        query = query.filter(P.tracked_at < datetime.combine(filters["date_to"] + timedelta(days=1), time.min, MANILA))
     order = {
         "latest": (P.tracked_at.desc(), P.proposal_id.desc()),
         "oldest": (P.tracked_at.asc(), P.proposal_id.asc()),
@@ -72,12 +108,6 @@ def _query(filters):
         "name": (name.asc(), P.po_code.asc()),
     }[filters["sort"]]
     return query.order_by(*order)
-
-
-def _years():
-    rows = db.session.query(func.substr(ProcurementProposal.po_code, 1, 4)).filter(
-        ProcurementProposal.event_id.isnot(None), ProcurementProposal.is_deleted.is_(False)).distinct().order_by(func.substr(ProcurementProposal.po_code, 1, 4).desc()).all()
-    return [r[0] for r in rows]
 
 
 @procurement_bp.route("/proposals")
@@ -90,13 +120,13 @@ def proposal_management():
     return render_template(
         "procurement_officer/proposal_management.html",
         nav="proposal_management",
-        rows=[{"proposal": p, "event": e, "office": o, "name": n} for p, e, o, n in pagination.items],
+        rows=[{"proposal": p, "event": e, "office": o, "name": n, "waiting": proposal_reminders.waiting_days(p)} for p, e, o, n in pagination.items],
         pagination=pagination,
         filters=filters,
-        has_filters=bool(filters["q"] or filters["office"] or filters["year"] or filters["sort"] != "latest"),
-        years=_years(),
-        per_page_choices=PER_PAGE_CHOICES,
+        has_filters=any(filters[k] for k in ("q", "office", "status", "date_from", "date_to")),
         sorts=SORTS,
+        status_filters=STATUS_FILTERS,
+        completed_status=proposal_rules.COMPLETED_STATUS,
         offices=proposal_rules.all_offices(),
         stamp=proposal_rules.format_short,
     )
@@ -112,36 +142,150 @@ def _get_proposal(proposal_id):
     return proposal, event
 
 
-@procurement_bp.route("/proposals/<int:proposal_id>")
-@procurement_officer_required
-def proposal_details(proposal_id):
-    proposal, event = _get_proposal(proposal_id)
+def _document(proposal):
+    """What the page shows of the proposal's document, or None when it has none. It opens in the file viewer."""
     link = db.session.get(ProcurementEventDocument, proposal.event_document_id) if proposal.event_document_id else None
+    if link is None or link.document is None:
+        return None
+    try:
+        size = _stored_file(link.document)[2].stat().st_size
+        available = True
+    except (NotFound, OSError):
+        size, available = None, False
+    uploaded = link.document.uploaded_at
+    url = url_for("procurement.view_event_document", event_id=proposal.event_id, event_document_id=link.event_document_id)
+    return {"name": link.document.file_name, "url": url, "available": available, "size": size,
+            "meta": "Uploaded " + uploaded.astimezone().strftime("%b %d, %Y") if uploaded else None}
+
+
+def _completion(proposal):
+    """When and by whom the proposal was confirmed as completed (from its Activity Log entry), or None."""
+    if not proposal_rules.is_completed(proposal):
+        return None
+    entry = (AdminActivityLog.query
+             .filter(AdminActivityLog.action == "PROCUREMENT_PROPOSAL_COMPLETED",
+                     AdminActivityLog.remarks.like(like_pattern(f"PROP ID {proposal.po_code}:")[1:]))
+             .order_by(AdminActivityLog.created_at.desc()).first())
+    user = db.session.get(User, entry.administrator_id) if entry and entry.administrator_id else None
+    return {"at": proposal_rules.format_stamp(entry.created_at if entry else proposal.updated_at),
+            "by": user.full_name if user else None}
+
+
+def _contents(proposal, event):
+    """What both the View and the Update page show."""
     history = (
         ProcurementProposalTracking.query.filter_by(proposal_id=proposal.proposal_id)
         .order_by(ProcurementProposalTracking.tracking_id).all()
     )
-    current_office = db.session.get(ProcurementOffice, proposal.office_id)
+    return {
+        "nav": "proposal_management",
+        "proposal": proposal,
+        "event": event,
+        "document": _document(proposal),
+        "current_office": db.session.get(ProcurementOffice, proposal.office_id),
+        "history": history,
+        "waiting": proposal_reminders.waiting_days(proposal),
+        "completed": _completion(proposal),
+        "can_complete": proposal_rules.can_complete(proposal),
+        "stamp": proposal_rules.format_stamp,
+        "latest_stamp": proposal_rules.format_stamp(history[-1].created_at if history else proposal.tracked_at),
+    }
+
+
+@procurement_bp.route("/proposals/<int:proposal_id>")
+@procurement_officer_required
+def proposal_details(proposal_id):
+    """The proposal, its document, its current office and tracking history. Nothing is changed here (see edit_proposal)."""
+    proposal, event = _get_proposal(proposal_id)
+    return render_template("procurement_officer/proposal_details.html", **_contents(proposal, event))
+
+
+# ------------------------------------------------------------------ export of one proposal (documentation and proof)
+def send_proposal_record(proposal, event, archived=False):
+    """The printable Proposal Record, opened in its own tab (the proposal's page and the Archive)."""
+    audit.record_event("PROCUREMENT_PROPOSAL_EXPORTED", category="USER",
+                       remarks=f"PROP ID {proposal.po_code}: printable record")
+    response = make_response(render_template(
+        "proposal_record_print.html", **_contents(proposal, event), archived=archived, **record_print.page_context()))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@procurement_bp.route("/proposals/<int:proposal_id>/record")
+@procurement_officer_required
+def proposal_record(proposal_id):
+    return send_proposal_record(*_get_proposal(proposal_id))
+
+
+@procurement_bp.route("/proposals/<int:proposal_id>/edit")
+@procurement_officer_required
+def edit_proposal(proposal_id):
+    """The same contents, with the form that moves the proposal to another office."""
+    proposal, event = _get_proposal(proposal_id)
+    if proposal_rules.is_completed(proposal):
+        flash(f"PROP ID {proposal.po_code} is completed, so its office can no longer be changed.", "info")
+        return redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))
     return render_template(
-        "procurement_officer/proposal_details.html",
-        nav="proposal_management",
-        proposal=proposal,
-        event=event,
-        link=link,
-        document_name=link.document.file_name if link is not None and link.document is not None else None,
-        current_office=current_office,
+        "procurement_officer/proposal_edit.html",
         choices=[o for o in proposal_rules.office_choices() if o.office_id != proposal.office_id],
-        history=history,
-        stamp=proposal_rules.format_stamp,
-        latest_stamp=proposal_rules.format_stamp(history[-1].created_at if history else proposal.tracked_at),
+        **_contents(proposal, event),
     )
+
+
+@procurement_bp.route("/proposals/<int:proposal_id>/complete", methods=["POST"])
+@procurement_officer_required
+def complete_proposal(proposal_id):
+    """Confirm that the proposal has gone through every office and its process is complete."""
+    _get_proposal(proposal_id)
+    back = redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))
+    try:
+        proposal = proposal_rules.complete_proposal(proposal_id, request.form.get("current_office_id", type=int))
+        office = db.session.get(ProcurementOffice, proposal.office_id)
+        audit.log_event("PROCUREMENT_PROPOSAL_COMPLETED", category="USER",
+                        remarks=f"PROP ID {proposal.po_code}: completed at {office.office_name}")
+        db.session.commit()
+    except proposal_rules.OfficeUpdateError as error:
+        db.session.rollback()
+        flash(str(error), "error")
+        return back
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to complete proposal %s.", proposal_id)
+        flash("Unable to confirm the completion. Nothing was changed. Please try again.", "error")
+        return back
+    flash(f"PROP ID {proposal.po_code} is marked as completed.", "success")
+    return back
+
+
+@procurement_bp.route("/proposals/<int:proposal_id>/reopen", methods=["POST"])
+@procurement_officer_required
+def reopen_proposal(proposal_id):
+    """Undo a completion confirmed by mistake: the proposal is In Progress again."""
+    _get_proposal(proposal_id)
+    back = redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))
+    try:
+        proposal = proposal_rules.reopen_proposal(proposal_id)
+        audit.log_event("PROCUREMENT_PROPOSAL_REOPENED", category="USER",
+                        remarks=f"PROP ID {proposal.po_code}: completion undone")
+        db.session.commit()
+    except proposal_rules.OfficeUpdateError as error:
+        db.session.rollback()
+        flash(str(error), "error")
+        return back
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to reopen proposal %s.", proposal_id)
+        flash("Unable to undo the completion. Nothing was changed. Please try again.", "error")
+        return back
+    flash(f"PROP ID {proposal.po_code} is back in progress.", "success")
+    return back
 
 
 @procurement_bp.route("/proposals/<int:proposal_id>/office", methods=["POST"])
 @procurement_officer_required
 def update_proposal_office(proposal_id):
     _get_proposal(proposal_id)
-    back = redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))
+    back = redirect(url_for("procurement.edit_proposal", proposal_id=proposal_id))
     new_office_id = request.form.get("office_id", type=int)
     expected = request.form.get("current_office_id", type=int)
     try:
@@ -165,4 +309,4 @@ def update_proposal_office(proposal_id):
         flash("Unable to update the office. Nothing was changed. Please try again.", "error")
         return back
     flash(f"Office updated to {entry.new_office_name}.", "success")
-    return back
+    return redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))

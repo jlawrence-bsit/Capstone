@@ -5,7 +5,8 @@ raw remarks) into a clear, professional sentence when the row is displayed or ex
 its exports and the dashboard activity lists use it, so the same entry reads the same everywhere.
 
 Conventions:
-  * Details are full sentences that start with a past-tense verb ("Created event ...", "Moved proposal ...").
+  * Details are formal, complete statements about the record: what it is, then what was done to it ("The proposal with
+    PROP ID 2026-0001 was forwarded from CCSFP to Budget Office."). Who did it is in its own column.
   * Records are named with the IDs shown in the rest of the system: "Event ID EVT-2026-0001", "PROP ID 2026-0001".
   * Dates read "Dec 14, 2026"; timestamps are shown in Philippine time (Asia/Manila).
   * When a stored remark does not match a known pattern, it is shown tidied rather than hidden, so no audit
@@ -57,6 +58,28 @@ def friendly_datetime(value):
     return f"{short_date(local)} at {local.hour % 12 or 12}:{local.minute:02d} {'AM' if local.hour < 12 else 'PM'}"
 
 
+def _day_word(day):
+    age = (datetime.now(MANILA).date() - day).days
+    return {0: "Today", 1: "Yesterday"}.get(age)
+
+
+def day_heading(value):
+    """datetime -> 'Today, Dec 17, 2026' or 'Monday, Dec 14, 2026' in Manila time (a day's group in a log)."""
+    if value is None:
+        return ""
+    local = _manila(value)
+    return f"{_day_word(local.date()) or local.strftime('%A')}, {short_date(local)}"
+
+
+def short_when(value):
+    """datetime -> 'Today, 4:51 PM' or 'Dec 14, 4:51 PM' in Manila time (dashboards); older years keep the year."""
+    if value is None:
+        return ""
+    local = _manila(value)
+    day = _day_word(local.date()) or short_date(local).replace(f", {datetime.now(MANILA).year}", "")
+    return f"{day}, {friendly_datetime(local).rsplit(' at ', 1)[1]}"
+
+
 def _manila(value):
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
@@ -92,12 +115,21 @@ def _sentence(text):
     return text if text.endswith((".", "!", "?")) else text + "."
 
 
+def _were(number):
+    return "was" if int(str(number).replace(",", "")) == 1 else "were"
+
+
 def _event(code, title=None):
-    return f"event {_quote(title)} (Event ID {code})" if title else f"the event with Event ID {code}"
+    return f"the event {_quote(title)} (Event ID {code})" if title else f"Event ID {code}"
 
 
 def _po(code):
-    return f"proposal PROP ID {code}"
+    return f"the proposal with PROP ID {code}"
+
+
+def _curly(text):
+    """Straight double quotes around a name -> curly ones."""
+    return re.sub(r'"([^"]*)"', r"“\1”", text or "")
 
 
 def _offset_words(offset):
@@ -139,6 +171,10 @@ _AREAS = {
 }
 
 
+def _account(user):
+    return "the account" if user is None else f"the account of {_person(user)}"
+
+
 def _page(path):
     """'/property-officer/delivery-status' -> 'Property Officer › Delivery Status'."""
     parts = [p for p in (path or "").split("?")[0].split("/") if p and not p.isdigit()]
@@ -156,16 +192,17 @@ def _event_created(r, _t):
         return None
     code, title, period, deadline, reminders = m.groups()
     tail = "no reminders" if reminders == "0" else _count(reminders, "reminder")
-    return (f"Created {_event(code, title)} for {period}, with a proposal submission deadline of "
+    return (f"{_event(code, title)} was created and scheduled for {period}, with a proposal submission deadline of "
             f"{deadline} and {tail}.")
 
 
 _CHANGE_PATTERNS = (
-    (r"title '(.*)' -> '(.*)'", lambda a, b: f"changed the title from {_quote(a)} to {_quote(b)}"),
-    (r"description updated", lambda: "updated the description"),
-    (r"period (.+) -> (.+)", lambda a, b: f"changed the event period from {a} to {b}"),
-    (r"lead time (\S+) -> (\S+) days", lambda a, b: f"changed the proposal lead time from {_lead(a)} to {_lead(b)}"),
-    (r"reminders (\[.*\]) -> (\[.*\])", lambda a, b: f"changed the reminders from {_reminders(a)} to {_reminders(b)}"),
+    (r"title '(.*)' -> '(.*)'", lambda a, b: f"the title was changed from {_quote(a)} to {_quote(b)}"),
+    (r"description updated", lambda: "the description was revised"),
+    (r"period (.+) -> (.+)", lambda a, b: f"the event period was changed from {a} to {b}"),
+    (r"lead time (\S+) -> (\S+) days", lambda a, b: f"the proposal lead time was changed from {_lead(a)} to {_lead(b)}"),
+    (r"reminders (\[.*\]) -> (\[.*\])",
+     lambda a, b: f"the reminder schedule was changed from {_reminders(a)} to {_reminders(b)}"),
 )
 
 
@@ -187,7 +224,7 @@ def _event_updated(r, _t):
                 break
         else:
             changes.append(part)
-    return f"Updated {_event(code)}: {_join(changes)}."
+    return f"{_event(code)} was updated: {'; '.join(changes)}."
 
 
 def _po_ids_updated(r, _t):  # entries from when PO IDs were typed in
@@ -196,10 +233,10 @@ def _po_ids_updated(r, _t):  # entries from when PO IDs were typed in
         return None
     parts = []
     if m[2]:
-        parts.append(f"added PROP ID {m[2]}")
+        parts.append(f"PROP ID {m[2]} was added")
     if m[3]:
-        parts.append(f"removed PROP ID {m[3]}")
-    return f"Updated {_event(m[1])}: {_join(parts)}."
+        parts.append(f"PROP ID {m[3]} was removed")
+    return f"{_event(m[1])} was updated: {_join(parts)}."
 
 
 def _documents_added(r, _t):
@@ -209,44 +246,43 @@ def _documents_added(r, _t):
     code, names = m.groups()
     files = [n.strip() for n in names.split(", ") if n.strip()]
     if len(files) == 1:
-        return f"Uploaded the document {_quote(files[0])} to {_event(code)}."
-    return f"Uploaded {_count(len(files), 'document')} to {_event(code)}: {', '.join(files)}."
+        return f"The document {_quote(files[0])} was uploaded to {_event(code)}."
+    return f"{_count(len(files), 'document')} were uploaded to {_event(code)}: {_join([_quote(f) for f in files])}."
 
 
 def _document_removed(r, _t):
     m = re.match(r"Event (\S+): (.+)", r)
-    return m and f"Deleted the document {_quote(m[2])} from {_event(m[1])}."
+    return m and f"The document {_quote(m[2])} was deleted from {_event(m[1])}."
 
 
 def _event_submitted(r, _t):
     m = re.match(r"Event (\S+): (.*); (\d+) PO ID", r)  # entries from when PO IDs were typed in
     if m:
-        return f"Submitted the proposal for {_event(m[1], m[2])} with {_count(m[3], 'PROP ID')}."
+        return f"The proposal for {_event(m[1], m[2])} was submitted with {_count(m[3], 'PROP ID')}."
     m = re.match(r"Event (\S+): (.*); (\d+) document", r)
-    return m and f"Submitted the proposal for {_event(m[1], m[2])} with {_count(m[3], 'document')}."
+    return m and f"The proposal for {_event(m[1], m[2])} was submitted with {_count(m[3], 'document')}."
 
 
 def _proposal_created(r, _t):
     m = re.match(r"(?:PROP ID|PO) (\S+) created from Event (\S+): (.*?)(?: \(document \d+\))?; office (.+)", r)
-    return m and (f"Created {_po(m[1])} from the submitted {_event(m[2], m[3])} and assigned it to "
-                  f"{m[4]}.")
+    return m and f"{_po(m[1])} was created from {_event(m[2], m[3])} and assigned to {m[4]}."
 
 
 def _proposal_office(r, _t):
     m = re.match(r"(?:PROP ID|PO) (\S+) office: (.+) -> (.+)", r)
-    return m and f"Moved {_po(m[1])} from {m[2]} to {m[3]}."
+    return m and f"{_po(m[1])} was forwarded from {m[2]} to {m[3]}."
 
 
-def _event_archive(verb, place):
+def _event_archive(done):
     def render(r, _t):
         m = re.match(r"Event (\S+): (.*?)(?:; (\d+) proposal\(s\)(?: and (\d+) document\(s\))? \w+ with it)?$", r)
         if not m:
             return None
         code, title, proposals, documents = m.groups()
-        text = f"{verb} {_event(code, title)}{place}"
+        text = f"{_event(code, title)} was {done}"
         extras = []
         if proposals and proposals != "0":
-            extras.append(_count(proposals, "proposal"))
+            extras.append(_count(proposals, "related proposal"))
         if documents and documents != "0":
             extras.append(_count(documents, "document"))
         if extras:
@@ -255,75 +291,301 @@ def _event_archive(verb, place):
     return render
 
 
-def _proposal_archive(verb, place):
+def _proposal_archive(done):
     def render(r, _t):
         m = re.match(r"(?:PROP ID|PO) (\S+)(?: \(with Event (\S+)\))?$", r)
         if not m:
             return None
-        text = f"{verb} {_po(m[1])}{place}"
-        if m[2]:
-            text += f" as part of {_event(m[2])}"
-        return text + "."
+        return f"{_po(m[1])} was {done}" + (f", together with {_event(m[2])}." if m[2] else ".")
     return render
 
 
-def _notification_archive(verb, place):
+def _notification_archive(done):
     def render(r, _t):
         m = re.match(r"Notification \"(.*)\"$", r)
         if m:
-            return f"{verb} the notification {_quote(m[1])}{place}."
+            return f"The notification {_quote(m[1])} was {done}."
         m = re.match(r"(\d+) read notification\(s\) moved to the Archive", r)
-        if m:
-            return f"Moved {_count(m[1], 'read notification')} to the Archive."
-        return None
+        return m and f"{_count(m[1], 'read notification')} {_were(m[1])} moved to the Archive."
     return render
 
 
-def _delivery(verb):
+# ------------------------------------------------------------------ deliveries (remarks by services/delivery.py)
+_RECORD = r"(\S+ \(.+?\))"  # DEL-2026-001 (supplier)
+
+
+def _delivery_created(r, _t):
+    m = re.match(rf"Added the delivery record {_RECORD}, (.+?): (.+)$", r, re.S)
+    return m and (f"The delivery record {m[1]} was created under the category {_quote(m[2])} with the following "
+                  f"items: {m[3]}.")
+
+
+def _delivery_change(part):
+    """One change of a delivery record -> a clause; None for the bare name of a changed field."""
+    for pattern, text in (
+        (r"replaced the purchase order file \((.+)\)", lambda m: f"the purchase order file was replaced with {_quote(m[1])}"),
+        (r"(uploaded|removed) the purchase order file \((.+)\)",
+         lambda m: f"the purchase order file {_quote(m[2])} was {m[1]}"),
+        (r"added (.+)", lambda m: f"{m[1]} was added"),
+        (r"changed (.+ \([\d,]+[^()]*\)) to (.+)", lambda m: f"{m[1]} was changed to {m[2]}"),
+        (r"removed (.+)", lambda m: f"{m[1]} was removed"),
+    ):
+        m = re.fullmatch(pattern, part, re.S)
+        if m:
+            return text(m)
+    return None
+
+
+def _delivery_updated(r, _t):
+    m = re.match(rf"Updated the delivery record {_RECORD}: (.+)$", r, re.S)
+    if not m:
+        return None
+    fields, changes = [], []
+    for part in m[2].split("; "):
+        clause = _delivery_change(part)
+        if clause:
+            changes.append(clause)
+        else:
+            fields.append(part.lower())
+    if fields:
+        verb = "were" if len(fields) > 1 or fields == ["remarks"] else "was"
+        changes.insert(0, f"the {_join(fields)} {verb} changed")
+    return f"The delivery record {m[1]} was updated: {'; '.join(changes)}."
+
+
+def _delivery_deleted(r, _t):
+    m = re.match(rf"Deleted the delivery record {_RECORD}, (.+) \((\d+ items?), (.+)\)$", r, re.S)
+    return m and f"The delivery record {m[1]} under the category {_quote(m[2])} was deleted ({m[3]}; status: {m[4]})."
+
+
+def _delivery_archive(done):
     def render(r, _t):
-        m = re.match(r"(\w+) \"(.*)\": ([\d,]+) ?(.*?), (.+?) / (.+)$", r)
+        m = re.match(rf"Delivery {_RECORD}$", r or "", re.S)
+        return m and f"The delivery record {m[1]} was {done}."
+    return render
+
+
+def _proposal_completed(r, _t):
+    m = re.match(r"PROP ID (\S+): completed at (.+)$", r or "", re.S)
+    return m and f"{_po(m[1])[0].upper()}{_po(m[1])[1:]} was confirmed as completed at the {m[2]}."
+
+
+def _proposal_reopened(r, _t):
+    m = re.match(r"PROP ID (\S+): completion undone$", r or "")
+    return m and f"The completion of {_po(m[1])} was undone; the proposal is in progress again."
+
+
+def _proposal_exported(r, _t):
+    m = re.match(r"PROP ID (\S+): printable record$", r or "")
+    return m and f"The printable record of {_po(m[1])} was opened."
+
+
+def _event_exported(r, _t):
+    m = re.match(r"Event (\S+): (.*); printable record$", r or "", re.S)
+    return m and f"The printable record of {_event(m[1], m[2])} was opened."
+
+
+def _assets_imported(r, _t):
+    m = re.match(r"Imported “(.+)”: ([\d,]+) added, ([\d,]+) updated, ([\d,]+) unchanged, ([\d,]+) skipped"
+                 r"(?:, ([\d,]+) removed)?", r or "", re.S)
+    if not m:
+        return None
+    parts = [f"{_count(m[2], 'asset')} added", f"{m[3]} updated", f"{m[4]} unchanged"]
+    if m[5] != "0":
+        parts.append(f"{_count(m[5], 'row')} skipped")
+    if m[6]:
+        parts.append(f"{_count(m[6], 'asset')} not in the file removed from the inventory (kept in the import history)")
+    return f"The inventory file {_quote(m[1])} was imported: {', '.join(parts[:-1])} and {parts[-1]}"
+
+
+def _asset_changed(r, _t):
+    """Property 2019-01-001 (Desktop computer): Location changed from “Lab 1” to “Lab 2”."""
+    m = re.match(r"Property (.+?) \((.*)\): (.+?) changed from “(.*)” to “(.*)”$", r or "", re.S)
+    if not m:
+        return None
+    number, name, label, old, new = m[1], m[2], m[3], m[4], m[5]
+    noun = {"Assigned To": "assignee", "Accountable Person": "accountable person"}.get(label, label.lower())
+    what = f"the {noun} of property {number} ({name})"
+    if not old:
+        return f"{what[0].upper() + what[1:]} was set to {_quote(new)}"
+    if not new:
+        return f"{what[0].upper() + what[1:]} was cleared; it was {_quote(old)}"
+    return f"{what[0].upper() + what[1:]} was changed from {_quote(old)} to {_quote(new)}"
+
+
+_STATION = r"Laboratory (.+?), station (.+?) \(#\d+\): "
+
+
+def _changed_text(what, old, new):
+    what = what[0].upper() + what[1:]
+    if not old:
+        return f"{what} was set to {_quote(new)}"
+    if not new:
+        return f"{what} was cleared; it was {_quote(old)}"
+    return f"{what} was changed from {_quote(old)} to {_quote(new)}"
+
+
+def _labs_imported(r, _t):
+    m = re.match(r"Imported “(.+)”: (.+)$", r or "", re.S)
+    if not m:
+        return None
+    words = {"new": "added", "updated": "updated"}
+    parts = [f"{_count(n, 'row')} {words[w]}" for n, w in re.findall(r"([\d,]+) (new|updated)", m[2])]
+    return f"The laboratories file {_quote(m[1])} was imported: {' and '.join(parts) or 'no changes'}."
+
+
+def _lab_created(r, _t):
+    m = re.match(r"Laboratory (.+?)(?: \((.+)\))? added with (\d+) stations?$", r or "", re.S)
+    where = f" ({m[2]})" if m and m[2] else ""
+    return m and f"Laboratory {_quote(m[1])}{where} was added with {m[3]} station{'s' if m[3] != '1' else ''}."
+
+
+def _lab_updated(r, _t):
+    m = re.match(r"Laboratory (.+?): (.+?) changed from “(.*)” to “(.*)”$", r or "", re.S)
+    if m and m[2] == "Name":
+        return f"Laboratory {_quote(m[3])} was renamed {_quote(m[4])}."
+    return m and _changed_text(f"the {m[2].lower()} of laboratory {_quote(m[1])}", m[3], m[4]) + "."
+
+
+def _lab_deleted(r, _t):
+    m = re.match(r"Laboratory (.+) deleted with (\d+) stations?$", r or "", re.S)
+    return m and f"Laboratory {_quote(m[1])} was deleted with its {m[2]} station{'s' if m[2] != '1' else ''}."
+
+
+def _stations_added(r, _t):
+    m = re.match(r"Laboratory (.+?): (\d+) stations? added \((.+)\)$", r or "", re.S)
+    return m and f"{m[2]} station{'s were' if m[2] != '1' else ' was'} added to {_quote(m[1])}: {m[3]}."
+
+
+def _station_removed(r, _t):
+    m = re.match(r"Laboratory (.+?): station (.+) removed$", r or "", re.S)
+    return m and f"Station {m[2]} was removed from {_quote(m[1])}."
+
+
+def _station_renamed(r, _t):
+    m = re.match(_STATION + r"Name changed from “(.*)” to “(.*)”$", r or "", re.S)
+    return m and f"Station {_quote(m[3])} of {_quote(m[1])} was renamed {_quote(m[4])}."
+
+
+def _station_condition(r, _t):
+    m = re.match(_STATION + r"Condition changed from “(.*)” to “(.*)”$", r or "", re.S)
+    return m and _changed_text(f"the condition of station {m[2]} of {_quote(m[1])}", m[3], m[4]) + "."
+
+
+def _station_asset_assigned(r, _t):
+    m = re.match(_STATION + r"(.+?) set to property (.+)$", r or "", re.S)
+    return m and f"Property {m[4]} was put at station {m[2]} of {_quote(m[1])} as its {m[3]}."
+
+
+def _station_asset_removed(r, _t):
+    gone = re.match(_STATION + r"property (.+) removed from (.+?); not in the imported inventory file$", r or "", re.S)
+    if gone:
+        return (f"Property {gone[3]} was taken from the {gone[4]} of station {gone[2]} of {_quote(gone[1])}, "
+                f"because it was not in the imported inventory file.")
+    gone = re.match(_STATION + r"property (.+) removed from (.+?); (station|laboratory) deleted$", r or "", re.S)
+    if gone:
+        return (f"Property {gone[3]} was taken from the {gone[4]} of station {gone[2]} of {_quote(gone[1])}, "
+                f"because the {gone[5]} was deleted.")
+    m = re.match(_STATION + r"property (.+) removed from (.+?)(?:; moved to (.+))?$", r or "", re.S)
+    if not m:
+        return None
+    moved = f", and moved to {m[5]}" if m[5] else ""
+    return f"Property {m[3]} was taken from the {m[4]} of station {m[2]} of {_quote(m[1])}{moved}."
+
+
+def _delivery_exported(r, _t):
+    m = re.match(rf"Delivery {_RECORD}: printable record$", r or "", re.S)
+    return m and f"The printable record of delivery {m[1]} was opened."
+
+
+def _delivery_received(r, _t):
+    m = re.match(rf"{_RECORD}: (.+) on (\w{{3}} \d+, \d{{4}}); received by (.+?); status (.+?)(?:; proof of delivery: (.+))?$",
+                 r, re.S)
+    if m:
+        return (f"A delivery for {m[1]} was received by {m[4]} on {m[3]}: {m[2]}. The delivery status is {_quote(m[5])}."
+                + (f" Proof of delivery: {_quote(m[6])}." if m[6] else ""))
+    return _item_received(r, _t) or (r and f"A delivery was recorded for {_curly(r)}")
+
+
+def _item_received(r, _t):  # from before supplier records
+    m = re.match(r"\"(.*)\": received (.+?) on (\w{3} \d+, \d{4})(?: \(received by (.+?)\))?; ([\d,]+) of ([\d,]+) "
+                 r"delivered(; delivery confirmed)?$", r)
+    if not m:
+        return None
+    name, amount, on, who, done, total, confirmed = m.groups()
+    by = f" by {who}" if who else ""
+    return (f"A delivery of {amount} of {_quote(name)} was received{by} on {on}. Total delivered: {done} of {total}."
+            + (" The delivery was confirmed as complete." if confirmed else ""))
+
+
+def _delivery_confirmed(r, _t):
+    return _item_received(r, _t) or (r and f"The delivery was confirmed as complete: {_curly(r)}")
+
+
+def _delivery_reversed(r, _t):
+    m = re.match(rf"Reversed the delivery of (.+) on (.+?) in {_RECORD}; ([\d,]+) of ([\d,]+) delivered; status (.+)$", r, re.S)
+    return m and (f"The delivery of {m[1]} on {m[2]} was reversed in the delivery record {m[3]}. "
+                  f"Total delivered: {m[4]} of {m[5]}. The delivery status is {_quote(m[6])}.")
+
+
+def _imported(r, _t):
+    m = re.match(r"Imported “(.*)”: (.+?)\.?$", r, re.S)
+    if not m:
+        return None
+    done = [f"{n} {noun} {_were(n)} {verb}"
+            for verb, n, noun in re.findall(r"(added|updated) ([\d,]+) (.+?)(?= and |$)", m[2])]
+    return f"The file {_quote(m[1])} was imported: {_join(done) or m[2]}."
+
+
+def _delivery_item(done):  # from before supplier records
+    def render(r, _t):
+        m = re.match(r"(Added|Updated|Deleted) the (\w+ item) \"(.*?)\"(?: \(([^)]*)\))?(?:, ([^,:;]+)|: (.+))?$", r)
+        if m:
+            facts = "; ".join(x for x in (m[4], m[5] and f"status: {m[5]}") if x)
+            return (f"The {m[2]} {_quote(m[3])} was {m[1].lower()}" + (f" ({facts})" if facts else "")
+                    + (f": {_curly(m[6])}" if m[6] else "") + ".")
+        m = re.match(r"(\w+) \"(.*)\": ([\d,]+) ?(.*?), (?:(.+?) / )?(.+)$", r)
         if m:
             kind, name, qty, unit, stage, status = m.groups()
-            amount = f"{qty} {unit}".strip()
-            if verb == "Added":
-                return (f"Added the {kind.lower()} item {_quote(name)} (quantity: {amount}) to the {stage} stage "
-                        f"with the status {_quote(status)}.")
-            return (f"Updated the {kind.lower()} item {_quote(name)} (quantity: {amount}); it is now in the "
-                    f"{stage} stage with the status {_quote(status)}.")
+            place = f"; stage: {stage}" if stage else ""
+            return (f"The {kind.lower()} item {_quote(name)} was {done} (quantity: {f'{qty} {unit}'.strip()}{place}; "
+                    f"status: {status}).")
         m = re.match(r"(\w+) \"(.*)\" \((.+)\)$", r)
-        if m:
-            return f"Deleted the {m[1].lower()} item {_quote(m[2])} from the {m[3]} stage."
-        # Newer entries are already written as sentences (services/delivery.py).
-        return r if r.startswith(("Added ", "Updated ", "Deleted ")) else None
+        return m and f"The {m[1].lower()} item {_quote(m[2])} was deleted from the {m[3]} stage."
     return render
 
 
+def _as_written(r, _t):
+    return _curly(r) or None
+
+
+# ------------------------------------------------------------------ sign-in, accounts and profile
 def _signed_in(r, _t):
     if not r:
-        return "Signed in to the system."
+        return "The account was signed in to the system."
     if r.startswith("Restored from remember me"):
-        return "Signed in automatically from a saved “Remember me” session."
-    method = "with Google" if r.startswith("Google") else "with email and password"
+        return "The account was signed in automatically through a saved “Remember me” session."
+    method = "a Google account" if r.startswith("Google") else "an email address and password"
     extra = ", with “Remember me” enabled" if "remember me" in r else ""
-    return f"Signed in {method}{extra}."
+    return f"The account was signed in using {method}{extra}."
 
 
 def _failed_sign_in(r, _t):
     m = re.match(r"Failed sign-in for (.*)", r)
-    return m and f"Unsuccessful sign-in attempt for {m[1] or 'an unknown account'}."
+    return m and f"A sign-in attempt for {m[1] or 'an unknown account'} was unsuccessful."
 
 
 def _blocked(r, _t):
     m = re.match(r"Sign-in refused: account is (\w+)", r)
-    return m and f"Sign-in was refused because the account is {STATUS_WORDS.get(m[1], m[1]).lower()}."
+    return m and f"The sign-in was refused because the account is {STATUS_WORDS.get(m[1], m[1]).lower()}."
 
 
 def _access_denied(r, _t):
     m = re.match(r"(GET|POST|PUT|PATCH|DELETE) (\S+)", r)
     if not m:
         return None
-    what = "open" if m[1] == "GET" else "perform an action on"
-    return f"Attempted to {what} the {_page(m[2])} page without permission."
+    what = "Access to" if m[1] == "GET" else "An action on"
+    return f"{what} the {_page(m[2])} page was denied due to insufficient permission."
 
 
 def _status_change(r, target):
@@ -331,44 +593,66 @@ def _status_change(r, target):
     if not m:
         return None
     old, new, reason = m.groups()
-    text = (f"Changed the account status of {_person(target)} from {STATUS_WORDS.get(old, old.title())} "
+    text = (f"The status of {_account(target)} was changed from {STATUS_WORDS.get(old, old.title())} "
             f"to {STATUS_WORDS.get(new, new.title())}.")
     return text + (f" Reason: {_sentence(reason)}" if reason else "")
 
 
+def _account_created(r, target):
+    m = re.match(r"Position: (.+)", r)
+    return f"{_account(target)} was created" + (f" with the position of {m[1]}." if m else ".")
+
+
 def _rejected(r, target):
-    text = f"Rejected the registration of {_person(target)}."
+    text = f"The registration of {_person(target)} was rejected."
     return text + (f" Reason: {_sentence(r)}" if r else "")
 
 
+# ------------------------------------------------------------------ system configuration
 def _system_name(r, _t):
     m = re.match(r"(.*) -> (.*)", r)
     if not m:
         return None
     new = "the default name" if m[2] == "default" else _quote(m[2])
     old = "the default name" if m[1] in ("None", "", "default") else _quote(m[1])
-    return f"Changed the system name from {old} to {new}."
+    if old == new:
+        return f"The system name was saved without changes and remains {new}."
+    return f"The system name was changed from {old} to {new}."
 
 
 def _theme(r, _t):
     m = re.match(r"Primary: (\S+); Accent: (\S+)", r)
-    return m and f"Updated the system colors: primary {m[1]}, accent {m[2]}."
+    return m and f"The system colors were updated (primary: {m[1]}; accent: {m[2]})."
 
 
 def _position_updated(r, _t):
     m = re.match(r"(.*): colou?r (\S+) -> (\S+)", r)
-    return m and f"Changed the color of the {_quote(m[1])} position from {m[2]} to {m[3]}."
+    return m and f"The color of the {_quote(m[1])} position was changed from {m[2]} to {m[3]}."
 
 
-def _office(verb):
+def _office(done):
     def render(r, _t):
         m = re.match(r"Office(?: added| renamed)?: (.+?)(?: -> (.+))?$", r)
         if not m:
             return None
         if m[2]:
-            return f"Renamed the office {_quote(m[1])} to {_quote(m[2])}."
-        return f"{verb} the office {_quote(m[1])}."
+            return f"The proposal office {_quote(m[1])} was renamed to {_quote(m[2])}."
+        return f"The proposal office {_quote(m[1])} was {done}."
     return render
+
+
+def _office_moved(r, _t):
+    m = re.match(r"Office moved: (.+) from (\d+) to (\d+)$", r)
+    return m and f"The proposal office {_quote(m[1])} was moved from position {m[2]} to position {m[3]} in the office list."
+
+
+def _office_default(r, _t):
+    m = re.match(r"Starting office: (.*) -> (.+)", r)
+    if not m:
+        return None
+    if m[1] in ("", "none"):
+        return f"The starting office for new proposals was set to {_quote(m[2])}."
+    return f"The starting office for new proposals was changed from {_quote(m[1])} to {_quote(m[2])}."
 
 
 def _terms_draft(r, _t):
@@ -376,31 +660,55 @@ def _terms_draft(r, _t):
     if not m:
         return None
     version = m[1].rstrip(".")
-    tail = "No version has been published yet." if version == "None" else f"The published version is still version {version}."
-    return f"Saved a draft of the Terms and Conditions. {tail}"
+    tail = "No version has been published yet." if version == "None" else f"The published version remains version {version}."
+    return f"A draft of the Terms and Conditions was saved. {tail}"
+
+
+def _terms_published(r, _t):
+    m = re.match(r"Published Terms and Conditions version (\d+)", r)
+    return m and f"Version {m[1]} of the Terms and Conditions was published."
+
+
+def _terms_acknowledged(r, _t):
+    m = re.match(r"Acknowledged Terms and Conditions version (\d+)", r or "")
+    return m and f"The update to the Terms and Conditions (version {m[1]}) was acknowledged."
+
+
+def _terms_restored(r, _t):
+    m = re.match(r"Restored content from Terms and Conditions version (\d+) and published it as new version (\d+)", r)
+    return m and f"Version {m[1]} of the Terms and Conditions was restored and published as version {m[2]}."
+
+
+# ------------------------------------------------------------------ reports and backups
+_FILE_KINDS = {"XLSX": "an Excel file", "CSV": "a CSV file", "PDF": "a PDF file"}
 
 
 def _report(r, _t):
     m = re.match(r"(.*) \((\w+)\), (\d+) record", r)
-    return m and f"Exported the {m[1]} as {m[2]} ({_count(m[3], 'record')})."
+    if not m:
+        return None
+    title = m[1].removesuffix(" for editing")
+    what = f"list of {title}" if title[:1].islower() else title
+    return f"The {what} was exported as {_FILE_KINDS.get(m[2], m[2])} ({_count(m[3], 'record')})."
 
 
 def _backup_created(r, _t):
     m = re.match(r"(\S+) \((\d+) rows, (\d+) files\)", r)
-    return m and f"Created the backup {_quote(m[1])} ({_count(m[2], 'record')}, {_count(m[3], 'file')})."
+    return m and f"The backup {_quote(m[1])} was created ({_count(m[2], 'record')}, {_count(m[3], 'file')})."
 
 
-def _backup_file(verb):
-    return lambda r, _t: r and f"{verb} the backup {_quote(r)}."
+def _backup_file(done):
+    return lambda r, _t: r and f"The backup {_quote(r)} was {done}."
 
 
 def _backup_failed(r, _t):
     for pattern, render in (
         (r"Backup creation failed: (\w+)", lambda m: f"The backup could not be created ({m[1]})."),
+        (r"Backup check failed \((.+?)\): (.+)", lambda m: f"The backup {_quote(m[1])} did not pass verification: {m[2]}"),
         (r"Recovery refused: wrong password \((.+)\)",
-         lambda m: f"Database recovery from {_quote(m[1])} was refused: the password was incorrect."),
-        (r"Recovery refused \((.+?)\): (.+)", lambda m: f"Database recovery from {_quote(m[1])} was refused: {m[2]}"),
-        (r"Recovery failed \((.+?)\): (\w+)", lambda m: f"Database recovery from {_quote(m[1])} failed ({m[2]})."),
+         lambda m: f"The database recovery from {_quote(m[1])} was refused because the password was incorrect."),
+        (r"Recovery refused \((.+?)\): (.+)", lambda m: f"The database recovery from {_quote(m[1])} was refused: {m[2]}"),
+        (r"Recovery failed \((.+?)\): (\w+)", lambda m: f"The database recovery from {_quote(m[1])} was unsuccessful ({m[2]})."),
     ):
         m = re.match(pattern, r)
         if m:
@@ -410,46 +718,55 @@ def _backup_failed(r, _t):
 
 def _restored(r, _t):
     m = re.match(r"Restored (\S+): (\d+) rows, (\d+) files\. Safety copy: (\S+)", r)
-    return m and (f"Restored the database from {_quote(m[1])} ({_count(m[2], 'record')}, {_count(m[3], 'file')}). "
-                  f"A safety copy was saved as {_quote(m[4])}.")
+    return m and (f"The database was restored from the backup {_quote(m[1])} ({_count(m[2], 'record')}, "
+                  f"{_count(m[3], 'file')}). A safety copy of the previous data was saved as {_quote(m[4])}.")
 
 
+# ------------------------------------------------------------------ profile and registration
 def _profile_updated(r, _t):
     m = re.match(r"Name updated: (.*)", r)
-    return m and f"Updated the account name ({_join([f.strip() for f in m[1].split(',')])})."
+    if not m:
+        return None
+    fields = [f.strip() for f in m[1].split(",") if f.strip()]
+    return f"The {_join(fields)} on the account {_were(len(fields))} updated."
 
 
 def _code_sent(r, _t):
     m = re.match(r"Code requested to confirm a new (.+)", r)
-    return m and f"Requested a verification code to confirm a new {m[1]}."
+    return m and f"A verification code was requested to confirm a new {m[1]}."
 
 
 def _contact_changed(r, _t):
     m = re.match(r"(.+?) changed from (.*) to (.*?)(?: \(verified by code\))?$", r)
     if not m:
         return None
-    old = "none" if m[2] in ("none", "") else m[2]
-    return f"Changed the {m[1].lower()} from {old} to {m[3]} after confirming it with a verification code."
+    change = f"set to {m[3]}" if m[2] in ("none", "") else f"changed from {m[2]} to {m[3]}"
+    return f"The {m[1].lower()} was {change} after confirmation with a verification code."
 
 
 def _change_failed(r, _t):
     m = re.match(r"Incorrect or expired code for a new (.+)", r)
     if m:
-        return f"The {m[1]} change was not completed: the verification code was incorrect or expired."
+        return f"The {m[1]} was not changed because the verification code was incorrect or expired."
     m = re.match(r"(.+?) change refused: wrong password", r)
     if m:
-        return f"The {m[1].lower()} change was refused: the current password was incorrect."
+        return f"The {m[1].lower()} was not changed because the current password entered was incorrect."
     return None
 
 
 def _password_changed(r, _t):
     forced = "required at first sign-in" in (r or "")
-    return "Changed the account password" + (", as required at first sign-in." if forced else ".")
+    return "The account password was changed" + (", as required at the first sign-in." if forced else ".")
+
+
+def _registration_submitted(r, _t):
+    m = re.match(r"Registered as (.+)", r)
+    return m and f"A registration was submitted for the position of {m[1]}."
 
 
 def _registration_contact(r, _t):
     m = re.match(r"(.+?) changed; verification restarted", r)
-    return m and f"Changed the {m[1].lower()} during registration; verification was restarted."
+    return m and f"The {m[1].lower()} was changed during registration, and its verification was restarted."
 
 
 def _generic_request(r, _t):
@@ -457,44 +774,53 @@ def _generic_request(r, _t):
     m = re.match(r"(GET|POST|PUT|PATCH|DELETE) (\S+)(?: \((.+)\))?$", r)
     if not m:
         return None
-    text = f"Performed an action on the {_page(m[2])} page"
+    text = f"An action was performed on the {_page(m[2])} page"
     if m[3]:
         text += f" ({m[3].replace('_', ' ').replace('-', ' ')})"
     return text + "."
 
 
 FIXED = {
-    "LOGOUT": "Signed out of the system.",
-    "CERTIFICATE_VERIFIED": "Verified the appointment certificate of {target}.",
-    "CERTIFICATE_REJECTED": "Rejected the appointment certificate of {target}.",
-    "ACCOUNT_APPROVED": "Approved the registration of {target} after verifying the email address, mobile number and appointment certificate.",
-    "PASSWORD_RESET_COMPLETED": "Reset the account password through the Forgot Password process.",
-    "EMAIL_VERIFIED": "Verified the email address during registration.",
-    "MOBILE_VERIFIED": "Verified the mobile number during registration.",
-    "SYSTEM_THEME_RESET": "Restored the system colors to the default CCSFP theme.",
-    "SYSTEM_LOGO_UPDATED": "Uploaded a new system logo.",
-    "SYSTEM_LOGO_RESET": "Restored the default CCSFP system logo.",
-    "LOGIN_BACKGROUND_UPDATED": "Uploaded a new background image for the sign-in pages.",
-    "LOGIN_BACKGROUND_RESET": "Restored the default background image of the sign-in pages.",
-    "ACCOUNT_CANCEL_CHANGE": "Cancelled a pending email address or mobile number change.",
-    "SUPERADMIN_MARK_ALERTS_READ": "Marked the security alerts as read.",
-    "PROCUREMENT_MARK_NOTIFICATION": "Marked a notification as read.",
-    "PROCUREMENT_OPEN_NOTIFICATION": "Opened a notification.",
-    "ADMIN_MARK_NOTIFICATION": "Marked a notification as read.",
-    "ADMIN_OPEN_NOTIFICATION": "Opened a notification.",
-    "ADMIN_DELETE_NOTIFICATION": "Deleted a notification.",
+    "LOGOUT": "The account was signed out of the system.",
+    "SESSIONS_ENDED": "The account was signed out on all other devices.",
+    "PASSWORD_RESET_BY_ADMIN": "The password of {target} was reset. A new password is required at the next sign-in.",
+    "ACCOUNT_SIGNED_OUT": "{account} was signed out on all devices.",
+    "CERTIFICATE_VERIFIED": "The appointment certificate of {target} was reviewed and verified.",
+    "CERTIFICATE_REJECTED": "The appointment certificate of {target} was reviewed and rejected.",
+    "ACCOUNT_APPROVED": "The registration of {target} was approved following verification of the email address, mobile number and appointment certificate.",
+    "PASSWORD_RESET_COMPLETED": "The account password was reset through the Forgot Password process.",
+    "EMAIL_VERIFIED": "The email address was verified during registration.",
+    "MOBILE_VERIFIED": "The mobile number was verified during registration.",
+    "SYSTEM_THEME_RESET": "The system colors were restored to the default CCSFP theme.",
+    "SYSTEM_LOGO_UPDATED": "A new system logo was uploaded.",
+    "SYSTEM_LOGO_RESET": "The system logo was restored to the default CCSFP logo.",
+    "LOGIN_BACKGROUND_UPDATED": "A new background image was uploaded for the sign-in page.",
+    "LOGIN_BACKGROUND_RESET": "The background image of the sign-in page was restored to the default.",
+    "ACCOUNT_CANCEL_CHANGE": "A pending change of email address or mobile number was cancelled.",
+    "SUPERADMIN_MARK_ALERTS_READ": "The security alerts were marked as read.",
+    "PROCUREMENT_MARK_NOTIFICATION": "A notification was marked as read.",
+    "PROCUREMENT_OPEN_NOTIFICATION": "A notification was opened.",
+    "ADMIN_MARK_NOTIFICATION": "A notification was marked as read.",
+    "ADMIN_OPEN_NOTIFICATION": "A notification was opened.",
+    "ADMIN_DELETE_NOTIFICATION": "A notification was deleted.",
+    "PROCUREMENT_EVENT_MANAGEMENT": "The event settings were updated on the Event Management page.",
+    # Older entries, recorded under the name of the page without saying which record.
+    "ACCOUNT_UPDATE_NAME": "An update to the account name was submitted.",
+    "PROCUREMENT_CREATE_EVENT": "A new event was submitted for creation.",
+    "PROCUREMENT_DELETE_DELIVERY_ITEM": "The deletion of a delivery item was requested.",
 }
 
 _BULK_NOTIFICATION_ACTIONS = {
-    "read all": "Marked all notifications as read.",
-    "delete read": "Deleted all read notifications.",
+    "read all": "All notifications were marked as read.",
+    "delete read": "All read notifications were deleted.",
 }
 
 
 def _bulk_notifications(r, _t):
     m = re.search(r"\((.+)\)$", r)
     choice = (m[1] if m else "").replace("_", " ").replace("-", " ").strip().lower()
-    return _BULK_NOTIFICATION_ACTIONS.get(choice, "Updated the selected notifications.")
+    return _BULK_NOTIFICATION_ACTIONS.get(choice, "The selected notifications were updated.")
+
 
 RENDERERS = {
     "PROCUREMENT_EVENT_CREATED": _event_created,
@@ -505,28 +831,53 @@ RENDERERS = {
     "PROCUREMENT_EVENT_SUBMITTED": _event_submitted,
     "PROCUREMENT_PROPOSAL_CREATED": _proposal_created,
     "PROCUREMENT_PROPOSAL_OFFICE_UPDATED": _proposal_office,
-    "PROCUREMENT_EVENT_ARCHIVED": _event_archive("Moved", " to the Archive"),
-    "PROCUREMENT_EVENT_RESTORED": _event_archive("Restored", " from the Archive"),
-    "PROCUREMENT_EVENT_PURGED": _event_archive("Permanently deleted", ""),
-    "PROCUREMENT_PROPOSAL_ARCHIVED": _proposal_archive("Moved", " to the Archive"),
-    "PROCUREMENT_PROPOSAL_RESTORED": _proposal_archive("Restored", " from the Archive"),
-    "PROCUREMENT_PROPOSAL_PURGED": _proposal_archive("Permanently deleted", ""),
-    "PROCUREMENT_NOTIFICATION_ARCHIVED": _notification_archive("Moved", " to the Archive"),
-    "PROCUREMENT_NOTIFICATION_RESTORED": _notification_archive("Restored", " from the Archive"),
-    "PROCUREMENT_NOTIFICATION_PURGED": _notification_archive("Permanently deleted", ""),
-    # Written as sentences by services/delivery.py.
-    "PROCUREMENT_DELIVERY_RECORD_CREATED": lambda r, _t: r or None,
-    "PROCUREMENT_DELIVERY_RECORD_UPDATED": lambda r, _t: r or None,
-    "PROCUREMENT_DELIVERY_RECORD_DELETED": lambda r, _t: r or None,
-    "PROCUREMENT_DELIVERY_REVERSED": lambda r, _t: r or None,
+    "PROCUREMENT_EVENT_ARCHIVED": _event_archive("moved to the Archive"),
+    "PROCUREMENT_EVENT_EXPORTED": _event_exported,
+    "PROCUREMENT_EVENT_RESTORED": _event_archive("restored from the Archive"),
+    "PROCUREMENT_EVENT_PURGED": _event_archive("permanently deleted"),
+    "PROCUREMENT_PROPOSAL_ARCHIVED": _proposal_archive("moved to the Archive"),
+    "PROCUREMENT_PROPOSAL_EXPORTED": _proposal_exported,
+    "PROCUREMENT_PROPOSAL_COMPLETED": _proposal_completed,
+    "PROCUREMENT_PROPOSAL_REOPENED": _proposal_reopened,
+    "PROCUREMENT_PROPOSAL_RESTORED": _proposal_archive("restored from the Archive"),
+    "PROCUREMENT_PROPOSAL_PURGED": _proposal_archive("permanently deleted"),
+    "PROCUREMENT_NOTIFICATION_ARCHIVED": _notification_archive("moved to the Archive"),
+    "PROCUREMENT_NOTIFICATION_RESTORED": _notification_archive("restored from the Archive"),
+    "PROCUREMENT_NOTIFICATION_PURGED": _notification_archive("permanently deleted"),
+    "PROCUREMENT_DELIVERY_RECORD_CREATED": _delivery_created,
+    "PROCUREMENT_DELIVERY_RECORD_UPDATED": _delivery_updated,
+    "PROCUREMENT_DELIVERY_RECORD_DELETED": _delivery_deleted,
+    "PROCUREMENT_DELIVERY_ARCHIVED": _delivery_archive("moved to the Archive"),
+    "PROCUREMENT_DELIVERY_EXPORTED": _delivery_exported,
+    "IT_ASSETS_IMPORTED": _assets_imported,
+    "IT_ASSET_CONDITION_UPDATED": _asset_changed,
+    "IT_ASSET_LOCATION_UPDATED": _asset_changed,
+    "IT_ASSET_ACCOUNTABLE_UPDATED": _asset_changed,
+    "IT_ASSET_ASSIGNEE_UPDATED": _asset_changed,
+    "IT_ASSET_REMARKS_UPDATED": _asset_changed,
+    "IT_ASSET_DATE_FILLED": _asset_changed,
+    "LAB_IMPORTED": _labs_imported,
+    "LAB_CREATED": _lab_created,
+    "LAB_UPDATED": _lab_updated,
+    "LAB_DELETED": _lab_deleted,
+    "LAB_STATIONS_ADDED": _stations_added,
+    "LAB_STATION_REMOVED": _station_removed,
+    "LAB_STATION_RENAMED": _station_renamed,
+    "LAB_STATION_CONDITION_UPDATED": _station_condition,
+    "LAB_STATION_ASSET_ASSIGNED": _station_asset_assigned,
+    "LAB_STATION_ASSET_REMOVED": _station_asset_removed,
+    "PROCUREMENT_DELIVERY_RESTORED": _delivery_archive("restored from the Archive"),
+    "PROCUREMENT_DELIVERY_PURGED": _delivery_archive("permanently deleted"),
+    "PROCUREMENT_DELIVERY_REVERSED": _delivery_reversed,
+    "PROCUREMENT_DELIVERIES_IMPORTED": _imported,
     # From before supplier records.
-    "PROCUREMENT_DELIVERY_ITEM_CREATED": _delivery("Added"),
-    "PROCUREMENT_DELIVERY_ITEM_UPDATED": _delivery("Updated"),
-    "PROCUREMENT_DELIVERY_ITEM_REMOVED": _delivery("Deleted"),
-    "PROCUREMENT_DELIVERY_RECEIVED": lambda r, _t: f"Recorded a delivery for {r}" if r else None,
-    "PROCUREMENT_DELIVERY_CONFIRMED": lambda r, _t: f"Confirmed the completed delivery of {r}" if r else None,
-    "PROCUREMENT_DELIVERY_CORRECTED": lambda r, _t: r or None,
-    "PROCUREMENT_DELIVERY_CORRECTION_REFUSED": lambda r, _t: r or None,
+    "PROCUREMENT_DELIVERY_ITEM_CREATED": _delivery_item("added"),
+    "PROCUREMENT_DELIVERY_ITEM_UPDATED": _delivery_item("updated"),
+    "PROCUREMENT_DELIVERY_ITEM_REMOVED": _delivery_item("deleted"),
+    "PROCUREMENT_DELIVERY_RECEIVED": _delivery_received,
+    "PROCUREMENT_DELIVERY_CONFIRMED": _delivery_confirmed,
+    "PROCUREMENT_DELIVERY_CORRECTED": _as_written,
+    "PROCUREMENT_DELIVERY_CORRECTION_REFUSED": _as_written,
     "LOGIN_SUCCESS": _signed_in,
     "LOGIN_FAILED": _failed_sign_in,
     "LOGIN_BLOCKED": _blocked,
@@ -535,18 +886,25 @@ RENDERERS = {
     "ACCOUNT_DEACTIVATED": _status_change,
     "ACCOUNT_REACTIVATED": _status_change,
     "ACCOUNT_REJECTED": _rejected,
+    "ACCOUNT_CREATED": _account_created,
     "SYSTEM_NAME_UPDATED": _system_name,
     "SYSTEM_THEME_UPDATED": _theme,
     "POSITION_UPDATED": _position_updated,
-    "OFFICE_CREATED": _office("Created"),
-    "OFFICE_RENAMED": _office("Renamed"),
-    "OFFICE_ACTIVATED": _office("Activated"),
-    "OFFICE_DEACTIVATED": _office("Deactivated"),
+    "OFFICE_CREATED": _office("added"),
+    "OFFICE_RENAMED": _office("renamed"),
+    "OFFICE_ACTIVATED": _office("activated"),
+    "OFFICE_DEACTIVATED": _office("deactivated"),
+    "OFFICE_MOVED": _office_moved,
+    "OFFICE_DEFAULT_CHANGED": _office_default,
     "TERMS_DRAFT_SAVED": _terms_draft,
+    "TERMS_VERSION_PUBLISHED": _terms_published,
+    "TERMS_VERSION_RESTORED": _terms_restored,
+    "TERMS_ACKNOWLEDGED": _terms_acknowledged,
     "REPORT_EXPORTED": _report,
     "BACKUP_CREATED": _backup_created,
-    "BACKUP_DOWNLOADED": _backup_file("Downloaded"),
-    "BACKUP_DELETED": _backup_file("Deleted"),
+    "BACKUP_DOWNLOADED": _backup_file("downloaded"),
+    "BACKUP_VERIFIED": _backup_file("verified and can be restored"),
+    "BACKUP_DELETED": _backup_file("deleted"),
     "BACKUP_FAILED": _backup_failed,
     "BACKUP_RESTORED": _restored,
     "PROFILE_UPDATED": _profile_updated,
@@ -556,10 +914,9 @@ RENDERERS = {
     "PROFILE_PHONE_CHANGED": _contact_changed,
     "PROFILE_CHANGE_FAILED": _change_failed,
     "PASSWORD_CHANGED": _password_changed,
-    "REGISTRATION_SUBMITTED": lambda r, _t: (m := re.match(r"Registered as (.+)", r)) and f"Submitted a registration as {m[1]}.",
+    "REGISTRATION_SUBMITTED": _registration_submitted,
     "REGISTRATION_CONTACT_CHANGED": _registration_contact,
     "ADMIN_BULK_NOTIFICATIONS": _bulk_notifications,
-    "PROCUREMENT_EVENT_MANAGEMENT": lambda r, _t: "Updated the event settings on the Event Management page.",
 }
 
 
@@ -570,7 +927,7 @@ def describe(action, remarks, target=None):
 
     try:
         if action in FIXED:
-            return FIXED[action].format(target=_person(target))
+            return _sentence(FIXED[action].format(target=_person(target), account=_account(target)))
 
         render = RENDERERS.get(action)
         text = render(remarks, target) if render else None

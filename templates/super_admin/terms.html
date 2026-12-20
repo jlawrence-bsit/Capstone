@@ -1,5 +1,6 @@
 
 {% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
 {% set nav = 'terms' %}
 
 {% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/terms.css') }}">{% endblock %}
@@ -145,7 +146,7 @@
       method="post"
       action="{{ url_for('superadmin.publish_terms') }}"
       class="terms-publish-form"
-      data-confirm="Publish this draft as a new Terms and Conditions version? Existing users will not be changed, and new registrations must accept this version." data-confirm-title="Publish Terms and Conditions?" data-confirm-label="Publish"
+      data-confirm="This draft will become the current version for new registrations." data-confirm-title="Publish Terms and Conditions?" data-confirm-label="Publish"
     >
       <input
         type="hidden"
@@ -153,7 +154,7 @@
         value="{{ csrf_token() }}"
       >
 
-      <p class="terms-publish-note">Publishing creates a new version that new registrations must accept. Existing users are not changed.</p>
+      <p class="terms-publish-note">Publishing creates a new version. Every user is asked to acknowledge it.</p>
 
       <button
         class="btn btn-primary"
@@ -173,43 +174,44 @@
     </div>
 
     <div class="table-wrap">
-      <table>
+      <table class="card-table">
         <thead>
           <tr>
             <th>Version</th>
             <th>Published</th>
             <th>Published By</th>
             <th>Restored From</th>
-            <th>Action</th>
+            <th>Actions</th>
           </tr>
         </thead>
 
         <tbody>
           {% for item in history %}
           <tr>
-            <td>
-              v{{ item.version_number }}
+            <td data-label="Version">
+              <div>v{{ item.version_number }}
 
               {% if latest and item.id == latest.id %}
                 <span class="pill pill-green">Current</span>
-              {% endif %}
+              {% endif %}</div>
             </td>
 
-            <td>
+            <td data-label="Published">
               {{ item.published_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}
             </td>
 
-            <td>
+            <td data-label="Published by">
               {{ item.publisher.full_name if item.publisher else '—' }}
             </td>
 
-            <td>
+            <td data-label="Restored from">
               {{ 'v' ~ item.restored_from_version if item.restored_from_version else '—' }}
             </td>
 
-            <td>
+            <td class="col-actions">
+              <div class="row-actions">
               <details>
-                <summary>View Content</summary>
+                <summary class="view-btn btn-icon" title="View content" aria-label="View content of version {{ item.version_number }}">{{ m.icon('eye', 15) }}</summary>
                 <pre class="terms-version-content">{{ item.content }}</pre>
               </details>
 
@@ -217,7 +219,7 @@
               <form
                 method="post"
                 action="{{ url_for('superadmin.restore_terms', version_id=item.id) }}"
-                data-confirm="Restore version {{ item.version_number }}? Its content will be published as a new version. Existing version history will remain unchanged." data-confirm-title="Restore version {{ item.version_number }}?" data-confirm-label="Restore"
+                data-confirm="Its content will be published as a new version." data-confirm-title="Restore version {{ item.version_number }}?" data-confirm-label="Restore"
               >
                 <input
                   type="hidden"
@@ -226,10 +228,11 @@
                 >
 
                 <button class="btn btn-secondary btn-small" type="submit">
-                  Restore as New Version
+                  Restore
                 </button>
               </form>
               {% endif %}
+              </div>
             </td>
           </tr>
 

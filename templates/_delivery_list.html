@@ -11,6 +11,10 @@
         </div>
         {% if can_edit %}
         <div class="panel-actions">
+            <a class="schedule-btn" href="{{ url_for('procurement.export_deliveries') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the delivery records as an Excel file">{{ m.icon('download', 15) }} Export</a>
+            {% if delivery_import_enabled %}
+            <a class="schedule-btn" href="{{ url_for('procurement.import_deliveries') }}" title="Add or update records from an Excel file">{{ m.icon('upload', 15) }} Import</a>
+            {% endif %}
             <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.create_delivery') }}">
                 {{ m.icon('plus', 15) }} Add Delivery Record
             </a>
@@ -19,24 +23,10 @@
     </div>
 
     <div class="panel-body">
-        <form method="get" action="{{ url_for(list_endpoint) }}" class="filter-toolbar delivery-filters"
-              data-live-filters data-results="delivery-results" role="search" aria-label="Filter deliveries">
-            <div class="filter-search">
-                {{ m.icon('search', 16) }}
-                <input type="search" name="q" value="{{ filters.q }}" placeholder="Search Delivery ID, supplier, category or item" maxlength="100"
-                       aria-label="Search by Delivery ID, reference number, supplier, category or item" data-keep-focus>
-                {{ m.filter_clear(url_for(list_endpoint), has_filters) }}
-            </div>
+        {% call m.filter_bar(url_for(list_endpoint), 'Filter deliveries', has_filters, q=filters.q, search='Delivery ID, reference number, supplier, category or item', sorts=sorts, sort=filters.sort, results='delivery-results') %}
             {{ m.select_filter('status', [('', 'All Statuses'), ('OVERDUE', 'Overdue')] + statuses.items()|list, filters.status, 'Filter by Status') }}
             {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Expected Delivery", presets=date_presets) }}
-            <select data-menu name="sort" aria-label="Sort by">
-                {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
-            </select>
-            <select data-menu name="per_page" aria-label="Rows per page" data-not-a-filter>
-                {% for n in per_page_choices %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
-            </select>
-            <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Apply</button></noscript>
-        </form>
+        {% endcall %}
 
         <div id="delivery-results" class="live-results" aria-live="polite">
             {% include "_delivery_results.html" %}

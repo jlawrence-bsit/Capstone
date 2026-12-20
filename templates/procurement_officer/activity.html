@@ -1,4 +1,4 @@
-{% extends "procurement_officer/base.html" %}
+{% extends layout|default("procurement_officer/base.html") %}
 {% import "macros.html" as m %}
 
 {% set nav = 'activity' %}
@@ -22,31 +22,18 @@
             <details class="menu">
                 <summary>{{ m.icon('download', 16) }} Export Report</summary>
                 <div class="menu-list">
-                    <a href="{{ url_for('procurement.activity_export', format='csv', **filters_query) }}">CSV (.csv)</a>
-                    <a href="{{ url_for('procurement.activity_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
+                    <a href="{{ url_for(ns ~ '.activity_export', format='csv', **filters_query) }}">CSV (.csv)</a>
+                    <a href="{{ url_for(ns ~ '.activity_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
                 </div>
             </details>
         </div>
     </div>
 
     <div class="panel-body">
-    <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter activity">
-        <div class="filter-search">
-            {{ m.icon('search', 16) }}
-            <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by action or details" maxlength="100" aria-label="Search by action or details" data-keep-focus>
-            {{ m.filter_clear(url_for('procurement.activity'), has_filters) }}
-        </div>
-        <select data-menu name="action" aria-label="Filter by Action">
-            <option value="">All Actions</option>
-            {% for a in known_actions %}<option value="{{ a }}" {{ 'selected' if filters.action == a }}>{{ action_label(a) }}</option>{% endfor %}
-        </select>
+    {% call m.filter_bar(url_for(ns ~ '.activity'), 'Filter activity', has_filters, q=filters.q, search='action or details') %}
+        {{ m.action_filter(action_choices, filters.action) }}
         {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Any Date", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
-        <select data-menu name="per_page" aria-label="Rows per page">
-        {% for n in (20, 50, 100) %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
-    </select>
-        {% if filters.alerts %}<input type="hidden" name="alerts" value="1">{% endif %}
-        <noscript><button type="submit" class="btn-solid">Apply</button></noscript>
-    </form>
+    {% endcall %}
 
 
     {% if pagination.items %}
@@ -74,9 +61,9 @@
         </table>
     </div>
 
-    {{ m.pager(pagination, 'procurement.activity', 'Pages of entries') }}
+    {{ m.pager(pagination, ns ~ '.activity', 'Pages of entries', sizes=True) }}
     {% elif has_filters %}
-    {% call m.empty_state('search', 'No matching activity') %}Try another search, or <a href="{{ url_for('procurement.activity') }}">clear the filters</a>.{% endcall %}
+    {% call m.empty_state('search', 'No matching activity') %}Try another search, or <a href="{{ url_for(ns ~ '.activity') }}">clear the filters</a>.{% endcall %}
     {% else %}
     {% call m.empty_state('clipboard-list', 'No activity yet') %}What you do in the system is listed here.{% endcall %}
     {% endif %}

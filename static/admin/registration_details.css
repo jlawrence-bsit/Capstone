@@ -1,6 +1,6 @@
 /* Registration details (Administrator and Super Administrator share this page).
-   Layout: full-width sections stacked vertically: applicant information, account management, activity.
-   The certificate is the last row of the information list and opens in a modal viewer. */
+   Layout: information beside the decision or account controls, then the histories over the full width.
+   The name of the certificate, in the last row of the information list, opens it in the file viewer (css/file_viewer.css). */
 
 .reg-page {
   display: flex;
@@ -26,6 +26,36 @@
   font-weight: 700;
   text-align: center;
 }
+
+.reg-head-end { display: inline-flex; align-items: center; flex: none; gap: 10px; }
+.reg-all { color: var(--theme-primary, #000034); font-size: .8rem; font-weight: 600; text-decoration: none; }
+.reg-all:hover { text-decoration: underline; }
+
+/* Information on the left, decision or controls on the right */
+/* One panel under another: information, then controls or the review, then sign-ins and activity. */
+.reg-columns { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
+.reg-columns > .reg-panel:only-child { grid-column: 1 / -1; }
+.reg-page .reg-reason { margin: 0; }
+.reg-group { margin: 0; padding: 9px 16px; border-bottom: 1px solid #f0f3f7; background: #fafbfd; color: #66758c; font-size: .72rem; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.reg-list + .reg-group { border-top: 1px solid #f0f3f7; }
+
+.control-list { margin: 0; padding: 0; list-style: none; }
+.control-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding: 12px 16px; }
+.control-list li + li { border-top: 1px solid #f0f3f7; }
+.control-list li > div { flex: 1 1 150px; min-width: 0; }
+.control-list strong { display: block; color: #1f2a3d; font-size: .84rem; font-weight: 650; }
+.control-list span { color: #66758c; font-size: .8rem; }
+.control-list form { margin: 0; }
+.control-list button { min-width: 148px; }
+
+/* Sign-ins of the account */
+.reg-panel > .table-wrap { margin: 0; border: 0; border-radius: 0; }
+.reg-panel .sign-in-table { table-layout: fixed; width: 100%; min-width: 0; }
+.sign-in-table th:nth-child(1) { width: 22%; }
+.sign-in-table th:nth-child(2) { width: 20%; }
+.sign-in-table th:nth-child(3) { width: 42%; }
+.sign-in-table th:nth-child(4) { width: 16%; }
+.sign-in-table :is(th, td) { padding-block: 8px; overflow-wrap: anywhere; }
 
 /* ---------------------------------------------------------------- information list */
 .reg-list {
@@ -121,231 +151,19 @@
 .reg-chip-bad { background: #fdecec; color: #a32121; }
 .reg-chip-off { background: #eff2f6; color: #5a6679; }
 
-/* ---------------------------------------------------------------- certificate entry */
-.reg-row-cert {
-  padding-top: 12px;
-  padding-bottom: 12px;
-}
-
-.cert-entry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid #dfe6ef;
-  border-radius: 10px;
-  background: #fff;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color .15s, box-shadow .15s, background-color .15s;
-}
-
-.cert-entry:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--theme-primary, #000034) 35%, #dfe6ef);
-  background: #fafcff;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, .06);
-}
-
-.cert-entry:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 45%, transparent);
-  outline-offset: 2px;
-}
-
-.cert-entry:disabled {
-  cursor: not-allowed;
-  opacity: .75;
-}
-
-.cert-entry-icon {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 9px;
-  background: #fdecec;
-  color: #b42318;
-}
-
-.cert-entry-text {
-  display: flex;
-  flex: 1 1 180px;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.cert-entry-name {
-  overflow: hidden;
-  color: #1f2a3d;
-  font-size: .86rem;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cert-entry-meta {
-  color: #74839a;
-  font-size: .76rem;
-}
-
-/* Status and Preview stay together, pushed to the far right of the row. */
-.cert-entry-actions {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-}
-
-.cert-entry-action {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--theme-primary, #000034) 8%, #fff);
-  color: var(--theme-primary, #000034);
-  font-size: .78rem;
-  font-weight: 650;
-}
-
 /* ---------------------------------------------------------------- account management */
-.reg-manage {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding: 16px 20px 18px;
-}
-
-.reg-manage .notice {
-  margin: 0;
-}
-
-.manage-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.manage-actions form {
-  margin: 0;
-}
-
-.manage-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 14px;
-  border: 1px solid #e4e9f0;
-  border-radius: 10px;
-  background: #fcfdfe;
-}
-
-.manage-card-head label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  color: #1f2a3d;
-  font-size: .84rem;
-  font-weight: 650;
-}
-
-.manage-card-head p,
-.manage-card-inline p {
-  margin: 3px 0 0;
-  color: #74839a;
-  font-size: .77rem;
-  line-height: 1.45;
-}
-
-.manage-required {
-  padding: 1px 7px;
-  border-radius: 999px;
-  font-size: .66rem;
-  font-weight: 700;
-  letter-spacing: .02em;
-  text-transform: uppercase;
-}
-
-.manage-required { background: #fdecec; color: #a32121; }
-
-.manage-card textarea {
-  width: 100%;
-  min-height: 76px;
-  margin: 0;
-  padding: 9px 12px;
-  border: 1px solid #d9e1eb;
-  border-radius: 8px;
-  background: #fff;
-  color: #1f2a3d;
-  font: inherit;
-  font-size: .84rem;
-  line-height: 1.5;
-  resize: vertical;
-  transition: border-color .15s, box-shadow .15s;
-}
-
-.manage-card textarea::placeholder {
-  color: #9aa6b8;
-}
-
-.manage-card textarea:focus {
-  border-color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #d9e1eb);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary, #000034) 10%, transparent);
-  outline: none;
-}
-
-.manage-card-foot {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: auto;
-}
-
-.manage-card-foot button,
-.manage-actions button {
-  min-height: 38px;
-  padding: 0 18px;
-  width: auto;
-}
-
-.manage-card-inline {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.manage-card-inline p {
-  margin: 0;
-}
-
-.manage-btn-outline-danger {
-  min-height: 38px;
-  padding: 0 18px;
-  border: 1px solid #e3b4b4;
-  border-radius: 8px;
-  background: #fff;
-  color: #a32121;
-  font: inherit;
-  font-size: .82rem;
-  font-weight: 650;
-  cursor: pointer;
-  transition: background-color .15s, border-color .15s;
-}
-
-.manage-btn-outline-danger:hover {
-  border-color: #d78f8f;
-  background: #fdf3f3;
-}
+.check-list { margin: 0; padding: 0; list-style: none; }
+.check-list li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 11px 16px; }
+.check-list li + li { border-top: 1px solid #f0f3f7; }
+.check-list li > div:not(.check-actions) { flex: 1 1 140px; min-width: 0; }
+.check-list .icon { flex: none; }
+.check-list .is-done .icon { color: #1f8a4c; }
+.check-list .is-open .icon { color: #b7791f; }
+.check-list strong { display: block; color: #1f2a3d; font-size: .84rem; font-weight: 650; }
+.check-list span { color: #66758c; font-size: .8rem; }
+.check-actions, .decision-foot { display: flex; flex-wrap: wrap; gap: 8px; }
+.check-list form, .decision-foot form { margin: 0; }
+.decision-foot { justify-content: flex-end; padding: 12px 16px; border-top: 1px solid #e9eef5; background: #fbfcfe; }
 
 /* ---------------------------------------------------------------- activity */
 .reg-activity {
@@ -395,182 +213,19 @@
   white-space: nowrap;
 }
 
-/* ---------------------------------------------------------------- certificate viewer */
-dialog.cert-viewer {
-  width: min(1100px, calc(100vw - 48px));
-  max-width: none;
-  height: min(92vh, 1000px);
-  height: min(92dvh, 1000px);
-  max-height: none;
-  padding: 0;
-  border: 0;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #fff;
-  box-shadow: 0 24px 70px rgba(15, 23, 42, .3);
-}
-
-dialog.cert-viewer[open] {
-  display: flex;
-  flex-direction: column;
-}
-
-dialog.cert-viewer:focus {
-  outline: none;
-}
-
-dialog.cert-viewer::backdrop {
-  background: rgba(15, 23, 42, .6);
-}
-
-.cert-viewer-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-  padding: 12px 14px 12px 16px;
-  border-bottom: 1px solid #e8edf3;
-}
-
-.cert-viewer-head .cert-entry-icon {
-  width: 36px;
-  height: 36px;
-}
-
-.cert-viewer-title {
-  flex: 1;
-  min-width: 0;
-}
-
-.cert-viewer-title h3 {
-  margin: 0;
-  overflow: hidden;
-  color: #1f2a3d;
-  font-size: .92rem;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cert-viewer-title p {
-  margin: 1px 0 0;
-  overflow: hidden;
-  color: #74839a;
-  font-size: .76rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cert-viewer-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.cert-viewer-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 12px;
-  border: 1px solid #dfe6ef;
-  border-radius: 8px;
-  background: #fff;
-  color: #1f2a3d;
-  font-size: .8rem;
-  font-weight: 600;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.cert-viewer-btn:hover {
-  background: #f5f8fb;
-}
-
-.cert-viewer-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: #4b5a70;
-  cursor: pointer;
-}
-
-.cert-viewer-close:hover {
-  background: #eef2f7;
-}
-
-.cert-viewer-btn:focus-visible,
-.cert-viewer-close:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 45%, transparent);
-  outline-offset: 2px;
-}
-
-.cert-viewer-body {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-  background: #eef1f5;
-  overflow: auto;
-}
-
-.cert-viewer-body iframe {
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: #fff;
-}
-
-.cert-viewer-body img {
-  display: block;
-  max-width: 100%;
-  max-height: 100%;
-  object-fit: contain;
-  background: #fff;
-}
-
-.cert-viewer-note {
-  margin: 0;
-  padding: 8px 16px;
-  border-top: 1px solid #e8edf3;
-  color: #74839a;
-  font-size: .74rem;
-}
-
-.cert-viewer-note a {
-  color: var(--theme-primary, #000034);
-  font-weight: 600;
-}
-
-html.cert-viewer-open {
-  overflow: hidden;
-}
-
 /* ---------------------------------------------------------------- tablet */
 @media (max-width: 900px) {
   .reg-row {
     grid-template-columns: minmax(130px, 170px) minmax(0, 1fr);
   }
-
-  .cert-viewer-btn span {
-    display: none;
-  }
-
-  .cert-viewer-btn {
-    width: 36px;
-    padding: 0;
-    justify-content: center;
-  }
 }
 
 /* ---------------------------------------------------------------- mobile */
 @media (max-width: 600px) {
+  .page-head .reg-status { flex: none; width: auto; margin-left: auto; }
+  .reg-group, .control-list li { padding-left: 12px; padding-right: 12px; }
+  .reg-panel > .table-wrap { padding: 10px; }
+
   .reg-panel-head,
   .reg-row,
   .reg-activity li,
@@ -591,75 +246,10 @@ html.cert-viewer-open {
     font-size: .74rem;
   }
 
-  /* Phones: file details on the first line; status left and Preview right on the second. */
-  .cert-entry-text {
-    flex-basis: calc(100% - 52px);
-  }
-
-  .cert-entry-actions {
-    flex-basis: 100%;
-    justify-content: space-between;
-  }
-
-  .reg-manage {
-    padding: 14px;
-  }
-
-  .manage-actions,
-  .manage-actions form {
-    flex-direction: column;
-    width: 100%;
-  }
-
-  .manage-actions button,
-  .manage-card-foot button,
-  .manage-card-foot .manage-btn-outline-danger {
-    width: 100%;
-    min-height: 44px;
-  }
-
-  .manage-card-inline {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .manage-card-inline button {
-    min-height: 44px;
-  }
+  .decision-foot > *, .decision-foot button { flex: 1 1 auto; width: 100%; }
 
   .reg-activity li {
     flex-direction: column;
     gap: 4px;
-  }
-
-  dialog.cert-viewer {
-    width: 100vw;
-    height: 100vh;
-    height: 100dvh;
-    max-height: none;
-    margin: 0;
-    border-radius: 0;
-  }
-
-  .cert-viewer-head {
-    padding: 10px 10px 10px 12px;
-  }
-
-  /* Row 1: icon, file name, close. Row 2: status, then Download and Open in new tab. */
-  .cert-viewer-title {
-    flex: 1 1 calc(100% - 100px);
-  }
-
-  .cert-viewer-close {
-    order: 1;
-  }
-
-  .cert-viewer-head > .reg-chip {
-    order: 2;
-  }
-
-  .cert-viewer-actions {
-    order: 2;
-    margin-left: auto;
   }
 }

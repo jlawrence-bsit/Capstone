@@ -1,27 +1,43 @@
 {% extends "layouts/app_shell.html" %}
 {% import "macros.html" as m %}
 
-{% block title %}Dashboard{% endblock %}
+{% block title %}Notifications{% endblock %}
+{% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">{% endblock %}
 {% block nav_label %}Laboratory Custodian{% endblock %}
 
 {% block sidebar_nav %}
+            <p class="sidebar-section">Inventory</p>
             <a
-                href="{{ url_for('auth.user_dashboard') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'dashboard' else '' }}"
-                {% if nav|default('') == 'dashboard' %}aria-current="page"{% endif %}
+                href="{{ url_for('records.it_assets') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'it_assets' else '' }}"
+                {% if nav|default('') == 'it_assets' %}aria-current="page"{% endif %}
             >
-                {{ m.icon('layout-dashboard', 18) }}
-                <span>Dashboard</span>
+                {{ m.icon('monitor', 18) }}
+                <span>IT Asset Management</span>
+            </a>
+            <a
+                href="{{ url_for('records.laboratories') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'laboratories' else '' }}"
+                {% if nav|default('') == 'laboratories' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('building', 18) }}
+                <span>Laboratories</span>
             </a>
 
-            <a
-                href="{{ url_for('account.profile') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
-                {% if nav|default('') == 'profile' %}aria-current="page"{% endif %}
-            >
-                {{ m.icon('user', 18) }}
-                <span>My Profile</span>
-            </a>
+            {% include "_records_nav.html" %}
 {% endblock %}
 
-{% block topbar_title %}{% block page_heading %}Dashboard{% endblock %}{% endblock %}
+{% block notification_link %}
+    <a
+        class="topbar-notification"
+        href="{{ url_for('records.notifications') }}"
+        aria-label="Notifications{% if admin_unread_notifications %}, {{ admin_unread_notifications }} unread{% endif %}"
+    >
+        <span class="topbar-bell" aria-hidden="true">{{ m.icon('bell', 20) }}</span>
+        {% if admin_unread_notifications %}
+            <span class="notification-count">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>
+        {% endif %}
+    </a>
+{% endblock %}
+
+{% block topbar_title %}{% block page_heading %}Notifications{% endblock %}{% endblock %}

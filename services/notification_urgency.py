@@ -2,16 +2,18 @@
 
 A notification is marked only while the action it asks for is still open AND a real time rule applies:
 
-  red    ("urgent") - needs action now
-  orange ("soon")   - needs attention soon
+  red    ("urgent")   - needs action now
+  orange ("soon")     - needs attention (overdue reminders, follow-ups)
+  amber  ("upcoming") - coming up soon (an event deadline 1 to 7 days away)
 
   Proposal submission reminder (EVENT_REMINDER, about an event)
       the event's proposal is not submitted and the event is not deleted, and its submission deadline
       (first day of the event minus the lead time, Asia/Manila) is
         today             -> red    until midnight
-        1 to 7 days away  -> orange until the deadline day starts (then red)
-      A past deadline is no longer marked: the reminder keeps its content, without an expired indicator.
-      7 days is the "soon" window the schedule already uses (services.event_schedule.deadline_state).
+        not yet, but a reminder before the deadline has been triggered or sent
+                          -> amber  ("Due Soon", the event status of the same name) until the deadline day (then red)
+        past              -> orange ("Due") until the proposal is submitted or the event deleted
+      "Due Soon" follows the event's own reminders, not the days left (services.event_reminders.is_due_soon).
 
   Proposal not moving (PROPOSAL_NOT_MOVING, about a proposal)
       the proposal is still in the office it was reported in (same stay: tracked_at unchanged) and is not
@@ -24,13 +26,20 @@ A notification is marked only while the action it asks for is still open AND a r
       one alert is raised per clock hour (services.security), so an alert stands for its hour
       -> red until that hour ends.
 
+  Delivery needs attention (DELIVERY_DUE, about a delivery record)
+      the record is not fully delivered and still has the expected date the notification was raised for
+        expected today    -> red    until midnight
+        past that date    -> red    ("Overdue") until it is delivered or given another date.
+
 Anything else (e.g. "Database restored") asks for no action and is never marked.
 
 Three statuses are kept apart: read/unread (stored on the notification, changed only by the user), urgency
 (worked out here) and action/resolution (also worked out here: open, resolved, no longer applicable, or no
 action required). Reading a notification never removes its urgency or resolves its action; only the record's
 state or the passing of the urgent period does. Nothing here changes a notification. Deleting the record does not
-undo a resolved action: the notification stays "Completed".
+undo a resolved action: the notification stays "Completed". Nor does it take away an urgency mark: a notification
+about a deleted event, proposal or delivery keeps the mark it would have had (its action is then "No longer
+applicable", so it is not raised again at sign-in); one that had no mark gets none.
 
 evaluate() returns {"level", "label", "until"} or None; "until" (UTC, or None) is when the mark changes on
 time alone, so the page knows when to ask again.
@@ -40,13 +49,12 @@ from zoneinfo import ZoneInfo
 
 from config import STATUS_PENDING
 from database.connection import db
-from database.models import Notification, ProcurementProposal, ProgramEvent, User
+from database.models import DeliveryRecord, Notification, ProcurementProposal, ProgramEvent, User
 from services import event_schedule
 
 MANILA = ZoneInfo("Asia/Manila")
-SOON_DAYS = 7
 FINISHED_PROPOSAL_STATUSES = ("ACCEPTED", "REJECTED")
-LEVELS = {"urgent": "red", "soon": "orange"}
+LEVELS = {"urgent": "red", "soon": "orange", "upcoming": "amber"}
 
 
 def _utc(value):
@@ -79,9 +87,16 @@ def _event_reminder(item, now):
     # permanently deleted before such rows were kept, so there is nothing left to do about it either.
     if event is None or event.submission_status == "SUBMITTED":
         return _state(RESOLVED)
-    if event.is_deleted:
-        return _state(GONE, note="The event was deleted.")
     deadline = event_schedule.submission_deadline(event.start_date, event.proposal_lead_days)
+    state = _event_due(event, deadline, now)
+    if event.is_deleted:  # the mark stays as it was; there is just nothing left to do
+        return _state(GONE, state["urgency"], "The event was deleted.")
+    return state
+
+
+def _event_due(event, deadline, now):
+    from services import event_reminders
+
     if deadline is None:
         return _state(OPEN, note="Submit the proposal.")
     today = now.astimezone(MANILA).date()
@@ -89,12 +104,12 @@ def _event_reminder(item, now):
     note = f"Submit the proposal by {deadline:%B} {deadline.day}, {deadline.year}."
     if days == 0:
         return _state(OPEN, _mark("urgent", "Due today", _manila_midnight(today + timedelta(days=1))), note)
-    if 0 < days <= SOON_DAYS:
-        return _state(OPEN, _mark("soon", "Due tomorrow" if days == 1 else f"Due in {days} days", _manila_midnight(deadline)), note)
+    if days > 0 and event_reminders.is_due_soon(event, deadline, now):
+        return _state(OPEN, _mark("upcoming", "Due Soon", _manila_midnight(deadline)), note)
     if days < 0:
-        # Past the deadline: the urgency period is over, the action is still open.
-        return _state(OPEN, None, f"The deadline was {deadline:%B} {deadline.day}, {deadline.year}; the proposal is still not submitted.")
-    return _state(OPEN, None, note)  # not near yet; marked once the deadline is 7 days away
+        # Past the deadline and still not submitted: marked "Due" like a proposal that needs follow-up, until submitted.
+        return _state(OPEN, _mark("soon", "Due"), f"The deadline was {deadline:%B} {deadline.day}, {deadline.year}; the proposal is still not submitted.")
+    return _state(OPEN, None, note)  # no reminder before the deadline has gone out yet
 
 
 def _same_stay(item, proposal):
@@ -112,9 +127,9 @@ def _proposal_not_moving(item, now):
     # As above: what was done stays done, whatever is deleted later.
     if proposal is None or proposal.proposal_status in FINISHED_PROPOSAL_STATUSES or not _same_stay(item, proposal):
         return _state(RESOLVED)
-    if proposal.is_deleted:
-        return _state(GONE, note="The proposal was deleted.")
-    return _state(OPEN, _mark("soon", "Follow up"), "Follow up with the office and update the proposal once it moves.")
+    if proposal.is_deleted:  # the mark stays as it was; there is just nothing left to do
+        return _state(GONE, _mark("soon", "Needs follow-up"), "The proposal was deleted.")
+    return _state(OPEN, _mark("soon", "Needs follow-up"), "Follow up with the office and update the proposal once it has been forwarded.")
 
 
 def _registration(item, now):
@@ -133,7 +148,40 @@ def _failed_logins(item, now):
     return _state(NONE, urgency, "Check Security Monitoring for the sign-in attempts.")
 
 
+def _delivery_due(item, now):
+    from services import delivery, delivery_reminders
+
+    record = db.session.get(DeliveryRecord, item.reference_id) if item.reference_id else None
+    expected = delivery_reminders.expected_of(item)
+    if record is None or record.is_deleted:
+        # Deleted (in the Archive, or permanently): the mark stays as it was, from the date the notification was
+        # raised for; there is just nothing left to do.
+        if expected is None:
+            return _state(GONE, note="The delivery record was deleted.")
+        return _state(GONE, _delivery_mark(expected, now), "The delivery record was deleted.")
+    # Received in full, or given another expected date (that date gets its own notification): done here.
+    if record.status == "DELIVERED" or record.expected_date != expected:
+        return _state(RESOLVED)
+    # The Supply and Property Officer's copy asks them to be ready to receive it (services/delivery_reminders.py).
+    if delivery_reminders.FOLLOW_UP_PROPERTY in (item.message or ""):
+        return _state(OPEN, _delivery_mark(record.expected_date, now),
+                      "Coordinate with the Procurement Office and be ready to receive the delivery.")
+    return _state(OPEN, _delivery_mark(record.expected_date, now),
+                  "Follow up with the supplier and record the delivery once it is received.")
+
+
+def _delivery_mark(expected, now):
+    today = now.astimezone(MANILA).date()
+    days = (today - expected).days
+    if days == 0:
+        return _mark("urgent", "Expected today", _manila_midnight(today + timedelta(days=1)))
+    if days > 0:
+        return _mark("urgent", "Overdue")
+    return None
+
+
 RULES = {
+    "DELIVERY_DUE": _delivery_due,
     "EVENT_REMINDER": _event_reminder,
     "PROPOSAL_NOT_MOVING": _proposal_not_moving,
     "REGISTRATION_READY": _registration,

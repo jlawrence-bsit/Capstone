@@ -1,0 +1,47 @@
+{# Activity Logs of the Administrator and the Super Administrator. Needs `pagination`, `ns` and the activity() variables. #}
+{% import "macros.html" as m %}
+<div class="table-wrap">
+    <table class="admin-activity-table card-table">
+        <thead><tr><th>Time</th><th>Action</th><th>Performed by</th><th>Details</th><th>IP address</th></tr></thead>
+        <tbody>
+            {% for entry, actor, target in pagination.items %}
+                {% if loop.changed(entry.created_at|log_date) %}
+                <tr class="log-day"><th colspan="5" scope="rowgroup">{{ entry.created_at|log_day }}</th></tr>
+                {% endif %}
+                <tr>
+                    <td class="nowrap" data-label="Time"><time datetime="{{ entry.created_at.isoformat() }}" title="{{ entry.created_at|log_datetime }}">{{ entry.created_at|log_time }}</time></td>
+                    <td data-label="Action"><div>
+                        <strong class="action-name">{{ action_label(entry.action) }}</strong>
+                        {% if entry.category != 'USER' or entry.action in alert_actions %}<span class="log-tags">
+                            <span class="pill {{ {'ADMIN': 'pill-navy', 'SECURITY': 'pill-pending', 'SYSTEM': 'pill-green'}.get(entry.category, 'pill-info') }}">{{ categories.get(entry.category, entry.category) }}</span>
+                            {% if entry.action in alert_actions %}<span class="pill pill-rejected">Alert</span>{% endif %}
+                        </span>{% endif %}
+                    </div></td>
+                    <td data-label="Performed by"><div>
+                        {% if actor %}
+                            <span class="log-actor" title="{{ actor.email }}">{{ actor.full_name }}</span>
+                            {{ m.user_badge(actor) }}
+                        {% else %}
+                            <span class="muted">Unknown / not signed in</span>
+                        {% endif %}
+                    </div></td>
+                    <td class="details-cell" data-label="Details"><div>
+                        {{ activity_details(entry, target) }}
+                        {% if target and (not actor or target.id != actor.id) %}<span class="affected">{% if target.is_super_admin or (target.is_admin and ns != 'superadmin') %}{{ target.email }}{% else %}<a href="{{ url_for(ns ~ '.registration_details', user_id=target.id) }}" title="View account of {{ target.full_name }}">{{ target.email }}</a>{% endif %}</span>{% endif %}
+                    </div></td>
+                    <td class="nowrap" data-label="IP address"><span class="muted">{{ entry.ip_address or '—' }}</span></td>
+                </tr>
+            {% else %}
+                <tr>
+                    <td colspan="5" class="empty">
+                        {% if has_filters %}
+                            No activity matches these filters. <a href="{{ url_for(ns ~ '.activity') }}">Clear filters</a> to see all events.
+                        {% else %}
+                            No activity has been recorded yet.
+                        {% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>

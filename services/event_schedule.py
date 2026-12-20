@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 
 MIN_LEAD_DAYS = 90  # the standard lead time; an event can have more, not less
 MAX_LEAD_DAYS = 365
+ADVANCE_NOTICE_DAYS = 90  # an event that starts sooner than this can still be saved, after a warning
 MAX_OFFSET_DAYS = 365
 DEFAULT_LEAD_DAYS = MIN_LEAD_DAYS
 MAX_REMINDERS = 20
@@ -190,20 +191,32 @@ def reminder_date(deadline, offset):
     return deadline + timedelta(days=offset)
 
 
+# What every event reminder asks for, on the screen and in the pop-up. Once the deadline has passed, "on or before the
+# deadline" is no longer possible, so the overdue reminder asks for it as soon as possible.
+COORDINATE = "Please coordinate with the Event Head and ensure that the required document is submitted on or before the specified deadline."
+COORDINATE_OVERDUE = "Please coordinate with the Event Head and ensure that the required document is submitted as soon as possible."
+SMS_LENGTH = 160  # one text message
+
+
 def reminder_message(title, event_id, deadline, offset):
-    """The SMS text. It depends only on the offset (not on the clock), so a retry sends the same words."""
+    """The SMS text, kept within one message (SMS_LENGTH) by shortening a long event title. It depends only on the
+    offset (not on the clock), so a retry sends the same words."""
     title = " ".join((title or "").split())
-    if len(title) > 41:
-        title = title[:38].rstrip() + "..."
     when = f"{deadline.strftime('%b')} {deadline.day}, {deadline.year}"
-    head = f'CCSFP Reminder: Obtain and submit the proposal for "{title}" (Event ID {event_id}).'
+    days = f"{abs(offset)} day{'s' if abs(offset) != 1 else ''}"
+    ask = "Please coordinate with the Event Head to submit it"
 
     if offset < 0:
-        days = abs(offset)
-        return f"{head} Due {when} - {days} day{'s' if days != 1 else ''} remaining."
-    if offset == 0:
-        return f"{head} It is due today, {when}. Submit it today."
-    return f"{head} It was due {when} - {offset} day{'s' if offset != 1 else ''} overdue. Submit it now."
+        rest = f"is due {when} ({days} left). {ask} on time."
+    elif offset == 0:
+        rest = f"is due today, {when}. {ask} today."
+    else:
+        rest = f"was due {when} ({days} overdue). {ask} now."
+
+    room = SMS_LENGTH - len(f'CCSFP: Proposal for "" ({event_id}) {rest}')
+    if len(title) > room:
+        title = title[:room - 3].rstrip() + "..."
+    return f'CCSFP: Proposal for "{title}" ({event_id}) {rest}'
 
 
 def in_app_reminder_text(title, event_code, deadline, offset):
@@ -218,25 +231,26 @@ def in_app_reminder_text(title, event_code, deadline, offset):
     if offset < -1:
         heading = f"Proposal due in {days} days: {name}"
         message = (f"The proposal for {event} is due on {when}, {days} days from now. "
-                   "Obtain it from the event head and submit it before the deadline.")
+                   f"{COORDINATE}")
     elif offset == -1:
         heading = f"Proposal due tomorrow: {name}"
         message = (f"The proposal for {event} is due tomorrow, {when}. "
-                   "Obtain it from the event head and submit it before the deadline.")
+                   f"{COORDINATE}")
     elif offset == 0:
         heading = f"Proposal due today: {name}"
         message = (f"The proposal for {event} is due today, {when}. "
-                   "Obtain it from the event head and submit it before the end of the day.")
+                   f"{COORDINATE}")
     else:
         heading = f"Proposal overdue: {name}"
         message = (f"The proposal for {event} was due on {when} and is now {days} day{plural} overdue. "
-                   "Obtain it from the event head and submit it as soon as possible.")
+                   f"{COORDINATE_OVERDUE}")
 
     return heading[:200], message
 
 
-def deadline_state(deadline, today, submitted):
-    """('', text) or ('overdue'|'soon', text) for the details page."""
+def deadline_state(deadline, today, submitted, reminded=False):
+    """('', text) or ('overdue'|'soon', text) for the details page. reminded: the event is "Due Soon" (a reminder
+    before the deadline has gone out), which is what marks the days remaining."""
     if deadline is None:
         return "", "No lead time set"
     if submitted:
@@ -246,4 +260,4 @@ def deadline_state(deadline, today, submitted):
         return "overdue", f"{abs(remaining)} day{'s' if remaining != -1 else ''} overdue"
     if remaining == 0:
         return "soon", "Due today"
-    return ("soon" if remaining <= 7 else ""), f"{remaining} day{'s' if remaining != 1 else ''} remaining"
+    return ("soon" if reminded else ""), f"{remaining} day{'s' if remaining != 1 else ''} remaining"

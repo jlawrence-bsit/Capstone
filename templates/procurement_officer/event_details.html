@@ -7,38 +7,42 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 {% endblock %}
 {% block title %}Event {{ event.event_code }}{% endblock %}
-{% block page_heading %}Program &amp; Activity Schedule{% endblock %}
+{% block page_heading %}{{ 'Archive' if archived else 'Program & Activity Schedule' }}{% endblock %}
 
 {% macro due_today_tag(text='Due today') -%}
     <span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ text }}</span>
 {%- endmacro %}
 
 {% block content %}
-<div class="schedule-page event-compact">
+<div class="schedule-page event-compact record-view">
 
+    {#- Export: the printable Event Record, in a new tab, to print or save as PDF. -#}
+    {% set head_extra %}<a class="schedule-btn" href="{{ url_for('procurement.archived_event_record' if archived else 'procurement.event_record', event_id=event.event_id) }}" target="_blank" rel="noopener" title="Print or save this event record as PDF">{{ m.icon('download', 15) }} Export</a>{% endset %}
     <header class="page-head">
-        {{ m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}
+        {{ m.back_button(archived.back_url, 'Archive') if archived else m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}
         <div class="page-head-text">
             <h2>{{ event.event_title }}</h2>
             <p>Event ID {{ event.event_code }} {{ m.event_status(row) }}</p>
         </div>
         {% if can_edit %}
         <div class="page-head-actions" data-view-actions {{ 'hidden' if editing }}>
-            <button type="button" class="schedule-btn" id="edit-event-btn" aria-controls="configuration" aria-expanded="false">
-                {{ m.icon('edit', 15) }} Edit Event
-            </button>
+            {{ head_extra }}
+            <button type="button" class="schedule-btn btn-icon" id="edit-event-btn" title="Edit" aria-label="Edit event" aria-controls="configuration" aria-expanded="false">{{ m.icon('edit', 15) }}</button>
             <form method="post" action="{{ url_for('procurement.submit_event', event_id=event.event_id) }}"
-                  data-confirm="Submit the proposal for &ldquo;{{ event.event_title }}&rdquo;? Each of its {{ documents|length }} document{{ '' if documents|length == 1 else 's' }} becomes a proposal in Proposal Management, and the event and its documents can no longer be changed."
+                  data-confirm="&ldquo;{{ event.event_title }}&rdquo; can no longer be edited once submitted."
                   data-confirm-title="Submit proposal?" data-confirm-label="Submit">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="schedule-btn schedule-btn-primary" {{ 'disabled title="Upload at least one document first"' if not documents }}>Submit</button>
             </form>
             </div>
+        {% elif not archived %}
+        <div class="page-head-actions">{{ head_extra }}</div>
         {% endif %}
+        {% if archived %}{% include "procurement_officer/_archived_actions.html" %}{% endif %}
     </header>
 
     <!-- OVERVIEW -->
-    <section class="schedule-panel{{ ' is-due-today' if row.due_today or row.overdue }}" id="overview" {{ 'hidden' if editing }}>
+    <section class="schedule-panel{{ ' is-due-today' if row.due_today or row.overdue else (' is-due-soon' if row.status == 'due_soon') }}" id="overview" {{ 'hidden' if editing }}>
         <div class="panel-header">
             <div class="panel-heading">
                 <h3>Event Overview</h3>
@@ -60,8 +64,8 @@
                         {% if row.deadline %}{{ row.deadline.strftime('%B %d, %Y') }}
                             {% if row.due_today %}{{ due_today_tag() }}
                             {% elif row.overdue %}{{ due_today_tag(row.state_text|capitalize) }}
-                            {% else %}<span class="deadline-note {{ row.state_class }}">{{ row.state_text }}</span>{% endif %}
-                        {% else %}Not set. Set a lead time below.{% endif %}
+                            {% elif row.state_text %}<span class="deadline-note {{ row.state_class }}">{{ row.state_text }}</span>{% endif %}
+                        {% else %}Not set.{{ ' Set a lead time below.' if can_edit }}{% endif %}
                     </dd>
                 </div>
                 <div>
@@ -73,6 +77,7 @@
                         {% endif %}
                     </dd>
                 </div>
+                {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
                 <div class="overview-wide">
                     <dt>SMS Reminders</dt>
                     <dd>
@@ -90,7 +95,8 @@
                 </div>
             </dl>
 
-            {% if schedules and not row.submitted %}
+            {% if archived %}
+            {% elif schedules and not row.submitted %}
                 {% if not sms_ready %}
                     <div class="schedule-note warn">SMS delivery is not available ({{ sms_reason }}) so reminders will not be sent until it is set up.</div>
                 {% elif not recipient_count %}
@@ -111,13 +117,14 @@
             </div>
         </div>
 
-        <form method="post" action="{{ url_for('procurement.update_event_schedule', event_id=event.event_id) }}" class="event-edit">
+        {# unsaved: the form came back with changes that were not saved (static/js/unsaved_changes.js) #}
+        <form method="post" action="{{ url_for('procurement.update_event_schedule', event_id=event.event_id) }}" class="event-edit" data-guard-changes{{ ' data-changed' if unsaved }}>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="panel-body">
-                {{ f.event_fields(values, preview_deadline, max_lead, max_offset, suggested, min_lead=min_lead) }}
+                {{ f.event_fields(values, preview_deadline, max_lead, max_offset, suggested, min_lead=min_lead, notice=notice) }}
             </div>
             <div class="form-actions">
-                <a class="schedule-btn" href="{{ url_for('procurement.event_details', event_id=event.event_id) }}" id="cancel-edit">Cancel</a>
+                <a class="schedule-btn" href="{{ cancel_url }}" id="cancel-edit">Cancel</a>
                 <button type="submit" class="schedule-btn schedule-btn-primary">Save Changes</button>
             </div>
         </form>
@@ -168,13 +175,13 @@
                             <td class="nowrap" data-label="Uploaded">{{ d.document.uploaded_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</td>
                             <td class="col-actions">
                                 <div class="doc-actions row-actions">
-                                    {% if d.previewable %}
-                                        <a class="schedule-btn" href="{{ url_for('procurement.view_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) }}" target="_blank" rel="noopener">Preview</a>
-                                    {% endif %}
-                                    <a class="schedule-btn" href="{{ url_for('procurement.view_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id, download=1) }}">Download</a>
+                                    {#- Every row has the same buttons: View (the file viewer), Download, then Delete. #}
+                                    {% set file_url = url_for('procurement.view_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) %}
+                                    {{ m.view_file_button(file_url, d.document.file_name, d.size if d.size != '—' else None, 'Uploaded ' ~ d.document.uploaded_at.astimezone().strftime('%b %d, %Y')) }}
+                                    {{ m.download_button(file_url ~ '?download=1', d.document.file_name) }}
                                     {% if can_edit %}
                                     <form method="post" action="{{ url_for('procurement.delete_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) }}"
-                                          data-confirm="&ldquo;{{ d.document.file_name }}&rdquo; will be deleted from this event." data-confirm-title="Delete document?" data-confirm-label="Delete">
+                                          data-confirm="&ldquo;{{ d.document.file_name }}&rdquo; will be removed from this event." data-confirm-title="Delete document?" data-confirm-label="Delete">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         {{ m.delete_button('Delete ' ~ d.document.file_name) }}
                                     </form>
@@ -210,7 +217,7 @@
                         {% for proposal, office in proposals %}
                         <tr>
                             <td data-label="PROP ID">{{ proposal.po_code }}</td>
-                            <td data-label="Office">{{ office.office_name }}</td>
+                            <td data-label="Office"><div>{{ office.office_name }}{% if proposal.proposal_status == 'ACCEPTED' %}<span class="pill pill-approved proposal-done">Completed</span>{% endif %}</div></td>
                             <td class="nowrap" data-label="Last Update">{{ stamp(proposal.tracked_at) }}</td>
                             <td class="col-actions">{% if proposal.is_deleted %}<span class="muted">Deleted</span>{% else %}{{ m.view_button(url_for('procurement.proposal_details', proposal_id=proposal.proposal_id), 'PROP ID ' ~ proposal.po_code) }}{% endif %}</td>
                         </tr>
@@ -257,4 +264,5 @@
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/event_schedule.js') }}"></script>
 <script src="{{ url_for('static', filename='procurement_officer/event_details.js') }}"></script>
-<script src="{{ url_for('static', filename='procurement_officer/document_upload.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='procurement_officer/document_upload.js') }}"></script>
+{% if can_edit %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endif %}{% endblock %}

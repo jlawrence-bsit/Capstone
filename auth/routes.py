@@ -1099,20 +1099,17 @@ def user_dashboard():
             url_for("procurement.program_activity_schedule")
         )
 
-    dashboard_templates = {
-        "Laboratory Custodian": "lab_custodian/dashboard.html",
-        "Supply and Property Officer": "property_officer/dashboard.html"
+    # No dashboard of their own: each opens on its main page.
+    homes = {
+        "Laboratory Custodian": "records.it_assets",
+        "Supply and Property Officer": "property.delivery_status",
     }
+    home = homes.get((current_user.position or "").strip())
+    if home:
+        return redirect(url_for(home))
 
-    template = dashboard_templates.get(
-        (current_user.position or "").strip()
-    )
-
-    if not template:
-        # Positions added by the administrator have no dedicated module yet; they get a neutral workspace.
-        template = "general_user/dashboard.html"
-
-    return render_template(template, nav="dashboard")
+    # Positions added by the administrator have no dedicated module yet; they get a neutral workspace.
+    return render_template("general_user/dashboard.html", nav="dashboard")
 
 
 # ------------------------------------------------------------------ mobile (SMS) verification

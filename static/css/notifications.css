@@ -164,6 +164,8 @@
   overflow-wrap: anywhere;
 }
 
+.notif-deleted { color: #b42318; font-size: .76rem; font-weight: 600; }
+
 .notif-muted {
   color: #7b8798;
   font-weight: 500;
@@ -236,6 +238,7 @@
 }
 
 .notif-head-meta .urgency-tag { margin-left: 0; font-size: .72rem; }
+.notif-head-meta .action-tag { margin-left: 0; font-size: .72rem; }
 
 .urgency-dot {
   width: 6px;
@@ -246,6 +249,8 @@
 
 .urgency-red { background: #fef2f2; color: #b91c1c; }
 .urgency-orange { background: #fff7ed; color: #c2410c; }
+.urgency-amber { background: #fef3c7; color: #b45309; }
+.urgency-amber .urgency-dot { background: #f59e0b; }
 
 .urgency-red .urgency-dot { animation: urgency-pulse 1.6s ease-in-out infinite; }
 
@@ -256,17 +261,40 @@
 
 /* Rows and the details panel: a coloured edge while the mark lasts. */
 .notification.has-urgency-red,
-.task.is-notification.has-urgency-red { box-shadow: inset 3px 0 0 #dc2626; }
+.task.is-notification.has-urgency-red { box-shadow: inset 4px 0 0 #dc2626; }
+/* Needs action now: the same soft red as the rows of the lists. */
+.notification.has-urgency-red, .notification.has-urgency-red.is-unread { background: #fdeeee; }
+.notification.has-urgency-red:hover, .notification.has-urgency-red.is-unread:hover { background: #fbe3e3; }
 .notification.has-urgency-orange,
 .task.is-notification.has-urgency-orange { box-shadow: inset 3px 0 0 #ea580c; }
+.notification.has-urgency-amber,
+.task.is-notification.has-urgency-amber { box-shadow: inset 4px 0 0 #f59e0b; }
+.notification.has-urgency-amber, .notification.has-urgency-amber.is-unread { background: #fffbeb; }
+.notification.has-urgency-amber:hover, .notification.has-urgency-amber.is-unread:hover { background: #fef5d6; }
 .task.is-notification.has-urgency { margin-left: -10px; padding-left: 10px; } /* edge in the margin; content stays aligned */
 
 .notif-page.has-urgency-red .notif-panel { border-left: 4px solid #dc2626; }
 .notif-page.has-urgency-orange .notif-panel { border-left: 4px solid #ea580c; }
+.notif-page.has-urgency-amber .notif-panel { border-left: 4px solid #f59e0b; }
 
 @media (prefers-reduced-motion: reduce) {
   .urgency-red .urgency-dot { animation: none; }
 }
 
 .notif-facts .urgency-tag { margin-left: 0; font-size: .74rem; }
+.action-tag {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.action-done { background: #dcfce7; color: #15803d; }
+.action-gone { background: #f1f5f9; color: #64748b; }
+.action-open { background: #e0f2fe; color: #0369a1; }
+
 .notif-completed { color: #15803d; font-weight: 700; }

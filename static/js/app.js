@@ -1,6 +1,15 @@
 (function () {
     "use strict";
 
+    /* A pop-up is answered with its own buttons: a click outside it does nothing (no page closes one that way), and
+       Escape does not close it either. Escape still reaches the pop-up's own menus and fields. */
+    document.addEventListener("cancel", function (event) {
+        if (event.target instanceof HTMLDialogElement) event.preventDefault();
+    }, true);
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && document.querySelector("dialog[open]")) event.preventDefault();
+    }, true);
+
     /* Same notification as the server-rendered flashes, for messages raised in the browser. */
     window.showToast = function (type, message) {
         var kind = type === "success" ? "success" : (type === "warning" ? "warning" : (type === "info" ? "info" : "error"));
@@ -190,11 +199,6 @@
             });
         });
 
-        dialog.addEventListener("click", function (event) {
-            if (event.target === dialog) {
-                dialog.close();
-            }
-        });
     });
     }
 
@@ -205,6 +209,8 @@
         initDialogs(root);
         if (typeof window.enhanceSelectMenus === "function") window.enhanceSelectMenus(root);
         if (typeof window.initDateRanges === "function") window.initDateRanges(root);
+        if (typeof window.initActionFilters === "function") window.initActionFilters(root);
+        if (typeof window.initUrgencyScopes === "function") window.initUrgencyScopes(root);
     };
     initToasts(document);
     initDialogs(document);
@@ -302,13 +308,6 @@
         openButton.focus();
     });
 
-    dialog.addEventListener("click", function (event) {
-        if (event.target === dialog) {
-            dialog.close();
-            openButton.focus();
-        }
-    });
-
     dialog.addEventListener("close", function () {
         openButton.focus();
     });
@@ -386,6 +385,8 @@
 
     /* =====================================================
        CONFIRMATION DIALOG  (<form data-confirm="Message" data-confirm-title data-confirm-label>)
+       "{choice}" in the message becomes the option chosen in the form's list. Deleting and the like is red with a
+       warning sign; every other action has the theme colour and no sign, or an amber sign with data-confirm-tone="warning".
        LOADING STATE        (<button data-loading-text="Working...">)
        ===================================================== */
 
@@ -430,9 +431,15 @@
             typeof dialog.showModal === "function") {
             event.preventDefault();
             pending = { form: form, submitter: event.submitter || null };
+            cancelButton.textContent = "Cancel";
             titleEl.textContent = form.getAttribute("data-confirm-title") || "Please confirm";
-            messageEl.textContent = form.getAttribute("data-confirm");
+            var choice = form.querySelector("select");
+            messageEl.textContent = form.getAttribute("data-confirm").replace("{choice}", function () {
+                return choice && choice.selectedIndex >= 0 ? choice.options[choice.selectedIndex].text : "";
+            });
             acceptButton.textContent = form.getAttribute("data-confirm-label") || "Confirm";
+            dialog.classList.toggle("is-danger", /^(Delete|Suspend|Deactivate|Reverse)/.test(acceptButton.textContent));
+            dialog.classList.toggle("is-warning", form.getAttribute("data-confirm-tone") === "warning");
             dialog.showModal();
             cancelButton.focus();
             return;
@@ -452,6 +459,11 @@
 
         if (!target) return;
 
+        if (target.action) {
+            target.action();
+            return;
+        }
+
         target.form.setAttribute("data-confirmed", "1");
 
         if (typeof target.form.requestSubmit === "function") {
@@ -461,16 +473,22 @@
         }
     });
 
+    /* The same dialog for a script: {title, message, accept, cancel, onAccept}, with the amber sign. */
+    window.confirmAction = function (options) {
+        pending = { action: options.onAccept };
+        titleEl.textContent = options.title;
+        messageEl.textContent = options.message;
+        acceptButton.textContent = options.accept;
+        cancelButton.textContent = options.cancel || "Cancel";
+        dialog.classList.remove("is-danger");
+        dialog.classList.add("is-warning");
+        if (!dialog.open) dialog.showModal();
+        cancelButton.focus();
+    };
+
     cancelButton.addEventListener("click", function () {
         pending = null;
         dialog.close();
-    });
-
-    dialog.addEventListener("click", function (event) {
-        if (event.target === dialog) {
-            pending = null;
-            dialog.close();
-        }
     });
 })();
 
@@ -479,7 +497,7 @@
 
     /* =====================================================
        FILTER TOOLBARS  (<form data-autosubmit>)
-       - selects apply instantly, search applies after a short pause
+       - selects apply instantly, search follows the typing (a pause of one keystroke, so a fast typist sends one request)
        - controls inside [data-no-autosubmit] wait for their own Apply button
        - empty fields are left out so the address stays short and shareable
        SOFT NAVIGATION
@@ -492,6 +510,7 @@
     var content = document.querySelector(".content");
     var canSoftLoad = !!(content && window.fetch && window.DOMParser && window.history && history.pushState);
     var request = null;     // the AbortController of the update in progress
+    var currentPage = Date.now();   // tells the history entries of the page on screen apart from those of other pages
     var busyTimer = null;
     var typingTimer = null; // one search pause for every filter bar, so a replaced bar cannot fire late
 
@@ -519,9 +538,54 @@
         window.location.assign(url.href || url);
     }
 
-    function setBusy(on) {
+    /* Put the new content in place by changing only what differs, so nothing that stays the same is redrawn:
+       an element equal to its new version is left alone, one with the same tag and attributes is updated inside,
+       a child no longer there is removed and a new one put in its place. Form fields are always swapped (their
+       typed value or tick is not in the markup).
+       keep: {old, twin}, an element left exactly as it is where twin would go (the filter bar being typed in). */
+    var FIELD_TAGS = /^(INPUT|SELECT|TEXTAREA|OPTION)$/;
+
+    function sameShell(a, b) {
+        if (a.nodeType !== 1 || b.nodeType !== 1 || a.tagName !== b.tagName || FIELD_TAGS.test(a.tagName)) return false;
+        if (a.attributes.length !== b.attributes.length) return false;
+        for (var i = 0; i < a.attributes.length; i++) {
+            if (b.getAttribute(a.attributes[i].name) !== a.attributes[i].value) return false;
+        }
+        return true;
+    }
+
+    function pairs(o, n, keep) {
+        if (keep && o === keep.old) return n === keep.twin;
+        if (o.nodeType !== n.nodeType) return false;
+        if (o.nodeType === 3 || o.nodeType === 8) return true;
+        return sameShell(o, n);
+    }
+
+    function morph(oldParent, newParent, keep) {
+        var olds = Array.prototype.slice.call(oldParent.childNodes);
+        var news = Array.prototype.slice.call(newParent.childNodes);
+        var oi = 0;
+        news.forEach(function (n) {
+            // A child that is gone (e.g. a row no longer matching) is dropped; a new one is put in place.
+            var at = -1;
+            for (var j = oi; j < olds.length; j++) { if (pairs(olds[j], n, keep)) { at = j; break; } }
+            if (at < 0) { oldParent.insertBefore(n, olds[oi] || null); return; }
+            for (; oi < at; oi++) olds[oi].remove();
+            var o = olds[oi++];
+            if (keep && o === keep.old) return;
+            if (o.nodeType === 3 || o.nodeType === 8) { if (o.data !== n.data) o.data = n.data; return; }
+            if (!o.isEqualNode(n)) morph(o, n, keep);
+        });
+        for (; oi < olds.length; oi++) olds[oi].remove();
+    }
+    window.morphChildren = morph;
+
+    function setBusy(on, quiet) {
         window.clearTimeout(busyTimer);
-        if (on) {
+        if (on && quiet) {
+            // Typing: the results on screen stay as they are until the new ones arrive, with no dimming.
+            content.setAttribute("aria-busy", "true");
+        } else if (on) {
             // Only dim when the update is noticeably slow; fast updates swap with no intermediate state.
             busyTimer = window.setTimeout(function () { content.classList.add("is-updating"); }, 180);
             content.setAttribute("aria-busy", "true");
@@ -540,7 +604,8 @@
         if (request) request.abort();
         var controller = new AbortController();
         request = controller;
-        setBusy(true);
+        var typing = options.mode === "replace" && !!options.keepForm;
+        setBusy(true, typing);
 
         fetch(url.href, {
             credentials: "same-origin",
@@ -566,13 +631,28 @@
                 var fragment = document.createDocumentFragment();
                 while (next.firstChild) fragment.appendChild(document.adoptNode(next.firstChild));
 
-                // The filter bar comes from the server too (its counts, Clear link and conditional filters
-                // follow the results). Only the live search box is carried over, so typing is never
-                // interrupted: it keeps its newest text, focus and caret.
-                var keep = options.keepForm, focused = null, caret = null;
+                // While typing, the filter bar stays exactly as it is (only the search changed, and nothing in
+                // the bar depends on it but "Clear"), so the box keeps its text, focus and caret and the
+                // dropdowns are not rebuilt. Otherwise the bar comes from the server (its conditional filters
+                // follow the other choices) and only the search box and an open Actions filter are carried over.
+                var keep = options.keepForm, focused = null, caret = null, listAt = null, keepPair = null;
                 if (keep && content.contains(keep)) {
                     var forms = Array.prototype.slice.call(content.querySelectorAll("form[data-autosubmit]"));
                     var twin = fragment.querySelectorAll("form[data-autosubmit]")[forms.indexOf(keep)];
+                    if (typing && twin) {
+                        var clearNow = keep.querySelector("[data-filter-clear]");
+                        var clearNew = twin.querySelector("[data-filter-clear]");
+                        if (clearNow && clearNew) {
+                            clearNow.hidden = clearNew.hidden;
+                            clearNow.setAttribute("href", clearNew.getAttribute("href"));
+                        }
+                        if (keep.contains(document.activeElement)) {
+                            focused = document.activeElement;
+                            try { caret = [focused.selectionStart, focused.selectionEnd]; } catch (e) { caret = null; }
+                        }
+                        keepPair = { old: keep, twin: twin };
+                        twin = null;   // nothing is moved out of the bar
+                    }
                     var search = keep.querySelector("input[type=search][name]");
                     var twinSearch = twin && search
                         ? twin.querySelector('input[type=search][name="' + search.name + '"]') : null;
@@ -581,21 +661,34 @@
                         caret = focused ? [search.selectionStart, search.selectionEnd] : null;
                         twinSearch.replaceWith(search);
                     }
+
+                    // An Actions filter that is open stays open, where it was scrolled to, with the box in focus.
+                    var picking = keep.querySelector("[data-action-filter].is-open");
+                    var twinPicking = twin && picking ? twin.querySelector("[data-action-filter]") : null;
+                    if (twinPicking) {
+                        if (picking.contains(document.activeElement)) focused = document.activeElement;
+                        var list = picking.querySelector("[data-af-list]");
+                        listAt = [list, list.scrollTop];
+                        twinPicking.replaceWith(picking);
+                    }
                 }
 
                 var scrollY = window.scrollY;
-                content.replaceChildren(fragment);
+                morph(content, fragment, keepPair);
+                // Something around the bar changed shape: the new bar took its place, so put the one in use back.
+                if (keepPair && !keep.isConnected && keepPair.twin.isConnected) keepPair.twin.replaceWith(keep);
                 if (!options.scrollTop) window.scrollTo(0, scrollY);
+                if (listAt) listAt[0].scrollTop = listAt[1];
 
                 // Moving the form detaches it for a moment, which drops focus: give it back where it was.
                 if (focused && focused.isConnected && document.activeElement !== focused) {
                     focused.focus({ preventScroll: true });
-                    try { focused.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text field */ }
+                    try { if (caret) focused.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text field */ }
                 }
 
                 if (doc.title) document.title = doc.title;
-                if (options.mode === "push") history.pushState({ soft: true }, "", url.href);
-                else if (options.mode === "replace") history.replaceState({ soft: true }, "", url.href);
+                if (options.mode === "push") history.pushState({ soft: true, page: currentPage }, "", url.href);
+                else if (options.mode === "replace") history.replaceState({ soft: true, page: currentPage }, "", url.href);
 
                 window.initPageUI(content);
                 initFilterForms(content);
@@ -639,7 +732,7 @@
                     // The search box may have moved into a newer filter bar meanwhile: apply that one.
                     var current = event.target.form;
                     if (current) softLoad(filterUrl(current), { keepForm: current, mode: "replace" });
-                }, 350);
+                }, 120);
             });
 
             // Enter in the search box, or an explicit Apply button.
@@ -660,8 +753,27 @@
 
     initFilterForms(document);
 
+    // The × of a search box empties it and shows the full list again at once.
+    document.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-search-clear]");
+        var search = button && button.parentNode.querySelector("input[type=search]");
+        if (!search) return;
+        search.value = "";
+        search.focus();
+        search.form.requestSubmit();
+    });
+
+    // Rows per page sits beside the page number; the filter bar holds the value, so it goes with every filter.
+    document.addEventListener("change", function (event) {
+        var size = event.target.closest("select[data-page-size]");
+        var field = size && document.querySelector(".filter-toolbar input[name=per_page]");
+        if (!field) return;
+        field.value = size.value;
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+
     if (canSoftLoad) {
-        // Tabs, list pages and the filter bar's "Clear all" of the same screen.
+        // Tabs, list pages and the filter bar's "Clear" of the same screen.
         content.addEventListener("click", function (event) {
             var link = event.target.closest(".tabs a[href], .pager a[href], a[data-filter-clear][href], a[data-soft-link]");
             if (!link || event.defaultPrevented || event.button !== 0 ||
@@ -673,6 +785,12 @@
             event.preventDefault();
             var tabs = link.closest(".tabs");
             if (tabs) {
+                // A tab chosen while still typing keeps the newest search text, not the one the tab was drawn with.
+                window.clearTimeout(typingTimer);
+                var search = content.querySelector("form[data-autosubmit] input[type=search][name=q]");
+                if (search) {
+                    if (search.value.trim()) url.searchParams.set("q", search.value); else url.searchParams.delete("q");
+                }
                 // Show the chosen tab as active straight away, so the indicator never lags behind.
                 tabs.querySelectorAll("a").forEach(function (a) {
                     var on = a === link;
@@ -683,13 +801,336 @@
             softLoad(url, { mode: "push", scrollTop: !!link.closest(".pager") });
         });
 
-        history.replaceState({ soft: true }, "", window.location.href);
+        history.replaceState(stateWithScroll(), "", window.location.href);
 
         window.addEventListener("popstate", function (event) {
             if (!event.state || !event.state.soft) return;
             var url = new URL(window.location.href);
+            if (!sameScreen(url) || event.state.page !== currentPage) {
+                // Back/forward to another page opened from the sidebar: it comes back where it was scrolled to.
+                openPage(url, { mode: "none", scroll: event.state.scroll || 0, page: event.state.page });
+                return;
+            }
             // Back/forward between filter states: the filter bar must show those values, so it is not kept.
             softLoad(url, { mode: "none" });
+        });
+
+        // A page left by an ordinary load and come back to with Back: put it where it was scrolled to.
+        var entry = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+        if (entry && entry.type === "back_forward" && history.state && history.state.scroll) {
+            window.scrollTo(0, history.state.scroll);
+        }
+        window.addEventListener("pagehide", function () {
+            try { history.replaceState(stateWithScroll(), "", window.location.href); } catch (e) { /* ignore */ }
+        });
+    }
+
+    /* =====================================================
+       SIDEBAR NAVIGATION
+       A page chosen in the sidebar replaces only the content area, like the filters above: the sidebar, top bar and
+       everything else stay on screen, so rapid clicking never makes the screen flash.
+       - Clicking the page already open does nothing; clicking a page already on its way is not sent again.
+       - Only the last page chosen is shown: a newer click cancels the request before it (no page in between flashes).
+       - The item clicked is marked active at once; the server's sidebar (badges, active item) follows with the page.
+       - Back and Forward return to each page with its filters and scroll position.
+       A page is swapped in place only when it needs exactly the scripts of the page on screen and those scripts can
+       stay loaded (the shared ones re-run their setup through initPageUI). Any other page, a page with a form that
+       guards unsaved changes, or any problem, is opened by an ordinary page load, which is remembered for that page.
+       ===================================================== */
+
+    // Loaded by the shell on every page (some only when they have something to show once).
+    var SHELL_SCRIPTS = ["js/app.js", "js/file_viewer.js", "js/select_menu.js", "js/date_range.js", "js/action_filter.js",
+        "js/notification_urgency.js", "js/notification_popup.js", "js/terms_notice.js"];
+    // Page scripts that can stay loaded for the next page: they only listen on the document, or act once on opening.
+    var KEEPABLE_SCRIPTS = ["js/unsaved.js", "procurement_officer/reminder_popup.js"];
+
+    function scriptPath(src) {
+        var path = new URL(src, window.location.href).pathname;
+        return path.replace(/^\/static\//, "");
+    }
+
+    // What a page needs besides its stylesheets: its own scripts.
+    function pageKind(doc) {
+        var scripts = Array.prototype.map.call(doc.querySelectorAll("script[src]"), function (s) {
+            return scriptPath(s.getAttribute("src"));
+        }).filter(function (s) { return SHELL_SCRIPTS.indexOf(s) === -1; });
+        var inline = doc.querySelectorAll("script:not([src])").length;
+        var swappable = !inline && scripts.every(function (s) { return KEEPABLE_SCRIPTS.indexOf(s) !== -1; });
+        return { key: scripts.join(",") + "|" + inline, swappable: swappable };
+    }
+
+    // Read once the page is fully parsed: this script runs before the script tags that follow it exist.
+    var hereKind = null;
+    function here() {
+        if (!hereKind) hereKind = pageKind(document);
+        return hereKind;
+    }
+    var KIND_STORE = "softPageKinds";
+    var known = {};
+    try { known = JSON.parse(sessionStorage.getItem(KIND_STORE) || "{}"); } catch (e) { known = {}; }
+    function remember(path, key) {
+        known[path] = key;
+        try { sessionStorage.setItem(KIND_STORE, JSON.stringify(known)); } catch (e) { /* storage full or off */ }
+    }
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", function () { remember(window.location.pathname, here().key); });
+    } else {
+        remember(window.location.pathname, here().key);
+    }
+
+    function stateWithScroll() {
+        return Object.assign({}, history.state || {}, { soft: true, scroll: window.scrollY, page: currentPage });
+    }
+
+    var sidebar = document.querySelector(".sidebar");
+    var pending = null;     // {href, controller} of the page on its way
+    var leaving = null;     // href of an ordinary page load already started
+
+    function guarded() {
+        return !!content.querySelector("form[data-guard-changes], form.event-edit");
+    }
+
+    function canSwapTo(url) {
+        if (!canSoftLoad || !here().swappable || guarded()) return false;
+        var key = known[url.pathname];
+        return !key || key === here().key;
+    }
+
+    // An ordinary page load under way: a second click on the same link does not start it again.
+    function noteLeaving(url) {
+        leaving = url.href;
+        window.setTimeout(function () { if (leaving === url.href) leaving = null; }, 4000);
+    }
+
+    function hardOpen(url, replace) {
+        if (leaving === url.href) return;
+        noteLeaving(url);
+        if (replace) window.location.replace(url.href); else window.location.assign(url.href);
+    }
+
+    // The sidebar shows the chosen page as active straight away.
+    function markActive(url) {
+        if (!sidebar) return;
+        sidebar.querySelectorAll("a[href]").forEach(function (a) {
+            var on = new URL(a.href, window.location.href).pathname === url.pathname;
+            if (!a.classList.contains("sidebar-link") && !a.classList.contains("sidebar-sublink")) return;
+            a.classList.toggle("active", on);
+            if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+        });
+    }
+
+    // The sidebar and top bar of the new page: active item, open group, badges, page title. Elements are updated, not
+    // replaced, so their listeners (group toggles, the mobile menu) keep working.
+    function syncShell(doc) {
+        var newSidebar = doc.querySelector(".sidebar");
+        if (sidebar && newSidebar) {
+            var olds = sidebar.querySelectorAll("a[href]");
+            var news = newSidebar.querySelectorAll("a[href]");
+            if (olds.length === news.length) {
+                Array.prototype.forEach.call(olds, function (a, i) {
+                    var n = news[i];
+                    a.className = n.className;
+                    if (n.hasAttribute("aria-current")) a.setAttribute("aria-current", n.getAttribute("aria-current"));
+                    else a.removeAttribute("aria-current");
+                    var badgeOld = a.querySelector(".nav-badge"), badgeNew = n.querySelector(".nav-badge");
+                    if (badgeOld && !badgeNew) badgeOld.remove();
+                    else if (badgeNew && (!badgeOld || !badgeOld.isEqualNode(badgeNew))) {
+                        var copy = document.importNode(badgeNew, true);
+                        if (badgeOld) badgeOld.replaceWith(copy); else a.appendChild(copy);
+                    }
+                });
+            }
+            var groups = sidebar.querySelectorAll("[data-nav-group]");
+            var newGroups = newSidebar.querySelectorAll("[data-nav-group]");
+            Array.prototype.forEach.call(groups, function (g, i) {
+                var n = newGroups[i];
+                if (!n) return;
+                g.classList.toggle("is-current", n.classList.contains("is-current"));
+                if (n.classList.contains("is-open") && !g.classList.contains("is-open")) {
+                    var toggle = g.querySelector(".sidebar-group-toggle");
+                    if (toggle) toggle.click();
+                }
+            });
+        }
+        [".topbar-page-title", ".topbar-notification", ".topbar-account"].forEach(function (selector) {
+            var old = document.querySelector(selector), now = doc.querySelector(selector);
+            if (old && now && !old.isEqualNode(now)) {
+                if (old.tagName === now.tagName) {
+                    Array.prototype.slice.call(old.attributes).forEach(function (at) { old.removeAttribute(at.name); });
+                    Array.prototype.forEach.call(now.attributes, function (at) { old.setAttribute(at.name, at.value); });
+                    old.replaceChildren.apply(old, Array.prototype.map.call(now.childNodes, function (c) { return document.importNode(c, true); }));
+                } else {
+                    old.replaceWith(document.importNode(now, true));
+                }
+            }
+        });
+        var style = doc.documentElement.getAttribute("style");
+        if (style !== null && style !== document.documentElement.getAttribute("style")) {
+            document.documentElement.setAttribute("style", style);
+        }
+    }
+
+    /* The new page's stylesheets, in its order. Missing ones are loaded first without applying (media "not all"),
+       so the switch happens in one step with every rule ready; sheets the new page does not use are removed then. */
+    function prepareStyles(doc, base) {
+        var head = document.head;
+        var have = {};
+        Array.prototype.forEach.call(head.querySelectorAll("link[rel=stylesheet]"), function (l) { have[l.href] = l; });
+        var wanted = Array.prototype.map.call(doc.head.querySelectorAll("link[rel=stylesheet]"), function (l) {
+            return { href: new URL(l.getAttribute("href"), base).href, attr: l.getAttribute("href"), media: l.getAttribute("media") };
+        });
+        // The sheets both pages use must keep their order, or the rules would cascade differently.
+        var shared = wanted.filter(function (w) { return have[w.href]; }).map(function (w) { return w.href; });
+        var current = Object.keys(have).filter(function (h) { return shared.indexOf(h) !== -1; });
+        if (shared.join() !== current.join()) return null;
+
+        var added = [];
+        var loads = wanted.map(function (w, i) {
+            if (have[w.href]) return Promise.resolve();
+            var link = document.createElement("link");
+            link.rel = "stylesheet";
+            link.setAttribute("href", w.attr);
+            link.media = "not all";
+            link.setAttribute("data-soft-style", "");
+            // Put it after the sheet before it on the new page, so the cascade matches an ordinary load.
+            var prev = null;
+            for (var j = i - 1; j >= 0 && !prev; j--) prev = have[wanted[j].href] || null;
+            for (var k = 0; k < added.length && prev; k++) if (added[k].index === i - 1) prev = added[k].link;
+            var anchor = prev ? prev.nextSibling : head.querySelector("link[rel=stylesheet]");
+            head.insertBefore(link, anchor);
+            have[w.href] = link;
+            added.push({ index: i, link: link, media: w.media });
+            return new Promise(function (resolve, reject) {
+                link.onload = resolve;
+                link.onerror = reject;
+            });
+        });
+        return Promise.all(loads).then(function () {
+            return function apply() {
+                added.forEach(function (a) { if (a.media) a.link.media = a.media; else a.link.removeAttribute("media"); });
+                var keep = wanted.map(function (w) { return w.href; });
+                Array.prototype.forEach.call(head.querySelectorAll("link[rel=stylesheet]"), function (l) {
+                    if (keep.indexOf(l.href) === -1) l.remove();
+                });
+            };
+        }, function (error) {
+            added.forEach(function (a) { a.link.remove(); });
+            throw error;
+        });
+    }
+
+    function openPage(url, options) {
+        options = options || {};
+        if (!canSwapTo(url)) { hardOpen(url, options.mode === "none"); return; }
+        if (pending && pending.href === url.href) return;        // already on its way
+
+        if (request) request.abort();
+        var controller = new AbortController();
+        request = controller;
+        pending = { href: url.href, controller: controller };
+        markActive(url);
+        setBusy(true);
+
+        var finished = false;
+        fetch(url.href, {
+            credentials: "same-origin",
+            headers: { "Accept": "text/html", "X-Soft-Navigation": "1" },
+            signal: controller.signal
+        })
+            .then(function (response) {
+                var landed = new URL(response.url || url.href);
+                var type = response.headers.get("Content-Type") || "";
+                if (!response.ok || landed.pathname !== url.pathname || type.indexOf("text/html") === -1) {
+                    throw new Error("fallback");
+                }
+                return response.text();
+            })
+            .then(function (html) {
+                if (request !== controller) return null;
+                var doc = new DOMParser().parseFromString(html, "text/html");
+                var next = doc.querySelector(".content");
+                var kind = pageKind(doc);
+                remember(url.pathname, kind.key);
+                if (!next || kind.key !== here().key || !kind.swappable) throw new Error("fallback");
+                var styles = prepareStyles(doc, url);
+                if (!styles) throw new Error("fallback");
+                return styles.then(function (applyStyles) { return { doc: doc, next: next, applyStyles: applyStyles }; });
+            })
+            .then(function (page) {
+                if (!page || request !== controller) return;
+                finished = true;
+
+                // Leaving: remember where this page was scrolled to, for Back.
+                history.replaceState(stateWithScroll(), "", window.location.href);
+                history.scrollRestoration = "manual";
+
+                // Everything changes in one step: styles, content, sidebar and top bar.
+                page.applyStyles();
+                Array.prototype.slice.call(content.attributes).forEach(function (at) { content.removeAttribute(at.name); });
+                Array.prototype.forEach.call(page.next.attributes, function (at) { content.setAttribute(at.name, at.value); });
+                var fragment = document.createDocumentFragment();
+                while (page.next.firstChild) fragment.appendChild(document.adoptNode(page.next.firstChild));
+                content.replaceChildren(fragment);
+                syncShell(page.doc);
+                if (page.doc.title) document.title = page.doc.title;
+
+                currentPage = options.page || Date.now();
+                if (options.mode !== "none") history.pushState({ soft: true, scroll: 0, page: currentPage }, "", url.href);
+                else history.replaceState(Object.assign({}, history.state, { page: currentPage }), "", url.href);
+                window.scrollTo(0, options.scroll || 0);
+
+                window.initPageUI(content);
+                initFilterForms(content);
+                document.dispatchEvent(new CustomEvent("soft:page", { detail: { url: url.href } }));
+            })
+            .catch(function (error) {
+                if (error && error.name === "AbortError") return;
+                if (request !== controller) return;
+                if (error && error.message !== "fallback" && window.console) console.warn("Sidebar page swap:", error);
+                hardOpen(url, options.mode === "none");
+            })
+            .finally(function () {
+                if (pending && pending.controller === controller) pending = null;
+                if (request === controller) { request = null; if (finished || !leaving) setBusy(false); }
+            });
+    }
+
+    if (sidebar) {
+        sidebar.addEventListener("click", function (event) {
+            var link = event.target.closest("a[href]");
+            if (!link || event.defaultPrevented || event.button !== 0 ||
+                event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+                (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+            var url = new URL(link.href, window.location.href);
+            if (url.origin !== window.location.origin) return;
+
+            if (guarded()) return;   // the unsaved-changes check of the form decides (unsaved_changes.js, unsaved.js)
+
+            // The page already open (with any filters in use) is not loaded again.
+            var here = url.pathname === window.location.pathname;
+            if (here && !pending) { event.preventDefault(); return; }
+            if (here && pending) {
+                // Back to the page on screen while another was loading: stop that one.
+                event.preventDefault();
+                if (request) request.abort();
+                request = null;
+                pending = null;
+                setBusy(false);
+                markActive(url);
+                return;
+            }
+            if (leaving === url.href) { event.preventDefault(); return; }   // an ordinary load of it is under way
+            if (!canSwapTo(url)) {
+                // The browser opens it; a page still on its way must not be swapped in meanwhile.
+                if (request) request.abort();
+                request = null;
+                pending = null;
+                noteLeaving(url);
+                return;
+            }
+
+            event.preventDefault();
+            openPage(url, { mode: "push" });
         });
     }
 

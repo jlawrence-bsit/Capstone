@@ -32,13 +32,29 @@
 
   // Urgency only: read/unread is never touched here, and a read notification keeps its mark.
   function apply(item, mark) {
-    item.classList.remove("has-urgency", "has-urgency-red", "has-urgency-orange");
+    item.classList.remove("has-urgency", "has-urgency-red", "has-urgency-orange", "has-urgency-amber");
     item.querySelectorAll("[data-urgency-slot]").forEach(function (slot) {
       slot.textContent = "";
       if (mark) { slot.appendChild(tagHtml(mark)); }
     });
     item.querySelectorAll("[data-urgency-none]").forEach(function (el) { el.hidden = !!mark; });
     if (mark) { item.classList.add("has-urgency", "has-urgency-" + mark.color); }
+  }
+
+  // The chip of where the concern stands (templates/macros.html action_tag).
+  var ACTION_TAGS = { resolved: ["done", "Completed"], gone: ["gone", "No longer applicable"], open: ["open", "Action required"] };
+
+  function applyActionTag(item, action, mark) {
+    if (!action) { return; }
+    item.querySelectorAll("[data-action-slot]").forEach(function (slot) {
+      slot.textContent = "";
+      var tag = ACTION_TAGS[action.state];
+      if (!tag || (action.state === "open" && mark)) { return; }
+      var span = document.createElement("span");
+      span.className = "action-tag action-" + tag[0];
+      span.textContent = tag[1];
+      slot.appendChild(span);
+    });
   }
 
   // Whether the action is still open: the details page shows its Action line only then.
@@ -93,6 +109,7 @@
             var mark = data.items[id];
             apply(el, mark);
             applyAction(el, (data.actions || {})[id]);
+            applyActionTag(el, (data.actions || {})[id], mark);
             // Ask again the moment a mark is due to change on time alone (e.g. midnight, end of the hour).
             if (mark && mark.until) { next = Math.min(next, new Date(mark.until).getTime() - now + 1500); }
           });
@@ -105,5 +122,12 @@
     schedule(POLL_MS);
   }
 
-  document.querySelectorAll("[data-urgency-scope]").forEach(setUp);
+  // On load, and for a page swapped in by the sidebar (app.js): each panel is set up once.
+  window.initUrgencyScopes = function (root) {
+    (root || document).querySelectorAll("[data-urgency-scope]:not([data-urgency-ready])").forEach(function (scope) {
+      scope.setAttribute("data-urgency-ready", "");
+      setUp(scope);
+    });
+  };
+  window.initUrgencyScopes(document);
 })();

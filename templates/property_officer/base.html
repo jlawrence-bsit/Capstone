@@ -1,19 +1,12 @@
 {% extends "layouts/app_shell.html" %}
 {% import "macros.html" as m %}
 
-{% block title %}Dashboard{% endblock %}
+{% block title %}Delivery Status{% endblock %}
+{% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">{% endblock %}
 {% block nav_label %}Property Officer{% endblock %}
 
 {% block sidebar_nav %}
-            <a
-                href="{{ url_for('auth.user_dashboard') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'dashboard' else '' }}"
-                {% if nav|default('') == 'dashboard' %}aria-current="page"{% endif %}
-            >
-                {{ m.icon('layout-dashboard', 18) }}
-                <span>Dashboard</span>
-            </a>
-
+            <p class="sidebar-section">Supply and Property</p>
             <a
                 href="{{ url_for('property.delivery_status') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'delivery_status' else '' }}"
@@ -24,14 +17,20 @@
                 {{ m.attention_badge(delivery_attention_counts(), 'delivery', 'deliveries', 'expected today') }}
             </a>
 
-            <a
-                href="{{ url_for('account.profile') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
-                {% if nav|default('') == 'profile' %}aria-current="page"{% endif %}
-            >
-                {{ m.icon('user', 18) }}
-                <span>My Profile</span>
-            </a>
+            {% include "_records_nav.html" %}
 {% endblock %}
 
-{% block topbar_title %}{% block page_heading %}Dashboard{% endblock %}{% endblock %}
+{% block notification_link %}
+    <a
+        class="topbar-notification"
+        href="{{ url_for('records.notifications') }}"
+        aria-label="Notifications{% if admin_unread_notifications %}, {{ admin_unread_notifications }} unread{% endif %}"
+    >
+        <span class="topbar-bell" aria-hidden="true">{{ m.icon('bell', 20) }}</span>
+        {% if admin_unread_notifications %}
+            <span class="notification-count">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>
+        {% endif %}
+    </a>
+{% endblock %}
+
+{% block topbar_title %}{% block page_heading %}Delivery Status{% endblock %}{% endblock %}

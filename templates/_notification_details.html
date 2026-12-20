@@ -1,13 +1,14 @@
 {# One notification in full; shared by every panel's notification details page.
    Needs: item (Notification), details (services.notification_view.details), back_url, back_label,
    read_url (mark read/unread), status (services.notification_urgency.status: action and urgency) with
-   urgency_url (its live update), and optionally delete_url with delete_text (omit to offer no Delete). #}
+   urgency_url (its live update), and optionally delete_url with delete_text (omit to offer no Delete).
+   archived: set on the page of a deleted notification (procurement/archive.py). #}
 {% import "macros.html" as m %}
 {% set rel = details.related %}
 {% set urgency = status.urgency %}
 {% set received = item.created_at.astimezone() %}
 
-<div class="notif-page{{ m.urgency_class(urgency) }}" data-urgency-scope data-urgency-url="{{ urgency_url }}" data-notification-id="{{ item.notification_id }}">
+<div class="notif-page record-view{{ m.urgency_class(urgency) }}" data-urgency-scope data-urgency-url="{{ urgency_url }}" data-notification-id="{{ item.notification_id }}">
     <header class="page-head">
         {{ m.back_button(back_url, back_label) }}
         <div class="page-head-text">
@@ -16,8 +17,10 @@
                 <span class="notif-type">{{ m.icon('bell', 13) }} {{ details.type }}</span>
                 <span class="notif-state {{ 'is-read' if item.is_read else 'is-unread' }}">{{ 'Read' if item.is_read else 'Unread' }}</span>
                 <span class="urgency-slot" data-urgency-slot>{{ m.urgency_tag(urgency) }}</span>
+                <span class="urgency-slot" data-action-slot>{{ m.action_tag(status) }}</span>
             </p>
         </div>
+        {% if archived %}{% include "procurement_officer/_archived_actions.html" %}{% endif %}
     </header>
 
     <section class="panel notif-panel" aria-labelledby="notif-message-title">
@@ -31,11 +34,13 @@
 
             <dl class="notif-facts">
                 <div><dt>Type</dt><dd>{{ details.type }}</dd></div>
-                <div>
-                    <dt>Concerns</dt>
-                    <dd>{% if rel %}{{ rel.concern }}{% else %}<span class="notif-muted">No particular record</span>{% endif %}</dd>
-                </div>
-                <div><dt>Received</dt><dd>{{ received.strftime('%A, %B %d, %Y') }}<br><span class="notif-muted">{{ received.strftime('%I:%M %p') }}</span></dd></div>
+                {% if rel and (rel.id_value or rel.title) %}
+                {% if rel.id_value %}<div><dt>{{ rel.id_label }}</dt><dd>{{ rel.id_value }}{% if rel.deleted %} <span class="notif-deleted">Deleted</span>{% endif %}</dd></div>{% endif %}
+                {% if rel.title %}<div><dt>{{ rel.title_label }}</dt><dd>{{ rel.title }}{% if rel.deleted and not rel.id_value %} <span class="notif-deleted">Deleted</span>{% endif %}</dd></div>{% endif %}
+                {% else %}
+                <div><dt>Concerns</dt><dd><span class="notif-muted">{{ rel.concern if rel else 'No particular record' }}</span></dd></div>
+                {% endif %}
+                <div><dt>Received</dt><dd>{{ received.strftime('%A, %B %d, %Y') }} <span class="notif-muted">{{ received.strftime('%I:%M %p') }}</span></dd></div>
                 {#- Shown only while something still needs doing; once done, the urgency mark simply goes away. #}
                 <div data-action-row {{ 'hidden' if status.action != 'open' }}>
                     <dt>Action</dt>
@@ -49,16 +54,19 @@
                 </div>
                 <div>
                     <dt>Read</dt>
-                    <dd>{% if item.is_read and item.read_at %}{% set read = item.read_at.astimezone() %}{{ read.strftime('%B %d, %Y') }}<br><span class="notif-muted">{{ read.strftime('%I:%M %p') }}</span>
+                    <dd>{% if item.is_read and item.read_at %}{% set read = item.read_at.astimezone() %}{{ read.strftime('%B %d, %Y') }} <span class="notif-muted">{{ read.strftime('%I:%M %p') }}</span>
                         {% elif item.is_read %}Yes{% else %}<span class="notif-muted">Not yet</span>{% endif %}</dd>
                 </div>
+                {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="notif-muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
             </dl>
         </div>
 
+        {% if not archived or (rel and rel.url) %}
         <footer class="notif-panel-foot">
             {% if rel and rel.url %}
             <a class="notif-action" href="{{ rel.url }}">{{ m.icon(rel.icon or 'arrow', 15) }}<span>{{ rel.action }}</span></a>
             {% endif %}
+            {% if read_url %}
             <div class="notif-foot-actions">
                 <form method="post" action="{{ read_url }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -72,6 +80,8 @@
                 </form>
                 {% endif %}
             </div>
+            {% endif %}
         </footer>
+        {% endif %}
     </section>
 </div>

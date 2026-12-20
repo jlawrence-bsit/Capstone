@@ -1,0 +1,410 @@
+"""Laboratory Custodian and Supply and Property Officer: Activity Logs, Archive and Notifications.
+
+The same pages as the Procurement Officer's (procurement/activity.py, procurement/archive.py), with the same
+templates, for the roles that have no records of their own to delete: their Activity Logs are their own work, their
+Notifications are the in-system notifications sent to them, and their Archive holds the notifications they deleted.
+"""
+from datetime import datetime, timezone
+from functools import wraps
+
+from flask import abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request, url_for
+from flask_login import current_user
+from sqlalchemy.exc import SQLAlchemyError
+
+from admin import routes as admin_routes
+from database.connection import db
+from database.models import Notification, utcnow
+from services import activity_text, audit, listing, notification_urgency, notification_view, reports
+from services import archive as archive_service
+from services import proposals as proposal_rules
+
+from . import records_bp
+
+# Each role's own sidebar and top bar.
+LAYOUTS = {
+    "Laboratory Custodian": "lab_custodian/base.html",
+    "Supply and Property Officer": "property_officer/base.html",
+}
+NOTIFICATIONS_PER_PAGE = 15
+SORTS = {"newest": "Newest first", "oldest": "Oldest first"}
+KIND = "notifications"  # the only kind of record these roles can delete
+
+
+def _position():
+    return (getattr(current_user, "position", None) or "").strip()
+
+
+def records_user_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not current_user.is_authenticated:
+            return redirect(url_for("auth.login"))
+        if not current_user.is_approved or _position() not in LAYOUTS:
+            abort(403)
+        return view(*args, **kwargs)
+    return wrapped
+
+
+@records_bp.context_processor
+def _layout():
+    return {"layout": LAYOUTS.get(_position(), "lab_custodian/base.html")}
+
+
+def _quiet():
+    """Reading, marking and deleting one's own notifications is housekeeping, not audited activity."""
+    g.audit_logged = True
+
+
+# ------------------------------------------------------------------ activity logs
+def _activity_filters():
+    filters = admin_routes._activity_filters()
+    filters["category"] = ""  # one list of the user's own activity; no category switch
+    return filters
+
+
+def _scope():
+    """The signed-in user's own work, without sign-in events (those are on the Administrator's Activity Logs)."""
+    return {"exclude": admin_routes.ACTIVITY_HIDDEN_CATEGORIES, "actor_id": current_user.id,
+            "exclude_actions": audit.SIGN_IN_ACTIONS}
+
+
+def _activity_query(filters):
+    return admin_routes._activity_query(filters, **_scope())
+
+
+@records_bp.route("/activity")
+@records_user_required
+def activity():
+    filters = _activity_filters()
+    pagination = _activity_query(filters).paginate(
+        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
+    return render_template(
+        "procurement_officer/activity.html",
+        nav="activity",
+        pagination=pagination,
+        filters=filters,
+        action_choices=admin_routes._action_choices(filters, **_scope()),
+        action_label=audit.action_label,
+        alert_actions=audit.SECURITY_ALERT_ACTIONS,
+        has_filters=any(filters[k] for k in ("q", "action", "range")),
+        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
+        range_presets=admin_routes.RANGE_PRESETS,
+    )
+
+
+@records_bp.route("/activity/export")
+@records_user_required
+def activity_export():
+    filters = _activity_filters()
+    rows = [
+        [activity_text.timestamp(entry.created_at), audit.action_label(entry.action),
+         activity_text.describe(entry.action, entry.remarks)]
+        for entry, _actor, _target in _activity_query(filters).limit(reports.MAX_ROWS).all()
+    ]
+    summary = [(label, filters[key]) for key, label in (("q", "Search"),) if filters[key]]
+    if filters["action"]:
+        summary.append(("Action", audit.action_names(filters["action"])))
+    if filters["range"]:
+        summary.append(("When", admin_routes._range_label(filters)))
+    return admin_routes._export_response(
+        request.args.get("format", "csv"),
+        title=f"{_position()} Activity Report",
+        stem="my-activity",
+        columns=["Timestamp", "Action", "Details"],
+        rows=rows,
+        filters=summary,
+    )
+
+
+# ------------------------------------------------------------------ notifications
+def _base_query():
+    return Notification.query.filter_by(recipient_user_id=current_user.id, channel="IN_SYSTEM", is_deleted=False)
+
+
+def _own(notification_id):
+    _quiet()
+    item = _base_query().filter_by(notification_id=notification_id).first()
+    if item is None:
+        abort(404)
+    return item
+
+
+def _list_url(source):
+    return url_for("records.notifications", **notification_view.list_args(source))
+
+
+@records_bp.route("/notifications")
+@records_user_required
+def notifications():
+    inbox = notification_view.inbox(_base_query(), request.args, NOTIFICATIONS_PER_PAGE)
+    return render_template(
+        "procurement_officer/notifications.html",
+        nav="notifications",
+        statuses=notification_urgency.for_items(inbox["pagination"].items),
+        **inbox,
+    )
+
+
+@records_bp.route("/notifications/urgency")
+@records_user_required
+def notification_urgency_state():
+    _quiet()
+    response = jsonify(notification_urgency.payload(
+        current_user.id, notification_urgency.parse_ids(request.args.get("ids"))))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@records_bp.route("/notifications/<int:notification_id>")
+@records_user_required
+def notification_details(notification_id):
+    item = _own(notification_id)
+    if notification_view.mark_read(item, utcnow()):
+        db.session.commit()
+    return render_template(
+        "procurement_officer/notification_details.html",
+        nav="notifications",
+        item=item,
+        details=notification_view.details(item, "records"),
+        status=notification_urgency.status(item),
+        back_url=_list_url(request.args),
+    )
+
+
+@records_bp.route("/notifications/<int:notification_id>/read", methods=["POST"])
+@records_user_required
+def mark_notification(notification_id):
+    item = _own(notification_id)
+    read = request.form.get("read", "1") == "1"
+    item.is_read, item.read_at = read, (utcnow() if read else None)
+    db.session.commit()
+    return redirect(_list_url(request.form))
+
+
+@records_bp.route("/notifications/<int:notification_id>/delete", methods=["POST"])
+@records_user_required
+def delete_notification(notification_id):
+    item = _own(notification_id)
+    try:
+        archive_service.archive_notification(item, current_user)
+        audit.log_event("PROCUREMENT_NOTIFICATION_ARCHIVED", category="USER", remarks=f"Notification \"{item.title}\"")
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        flash("Unable to delete the notification. Nothing was changed.", "error")
+        return redirect(_list_url(request.form))
+    flash("Notification moved to the Archive.", "success")
+    return redirect(_list_url(request.form))
+
+
+@records_bp.route("/notifications/bulk", methods=["POST"])
+@records_user_required
+def bulk_notifications():
+    _quiet()
+    action = request.form.get("action")
+    query = _base_query()
+    if action == "read_all":
+        changed = query.filter(Notification.is_read.is_(False)).update(
+            {"is_read": True, "read_at": utcnow()}, synchronize_session=False)
+        flash(f"{changed} notification(s) marked as read." if changed else "Nothing to mark as read.",
+              "success" if changed else "info")
+    elif action == "delete_read":
+        items = query.filter(Notification.is_read.is_(True)).all()
+        for item in items:
+            archive_service.archive_notification(item, current_user)
+        if items:
+            audit.log_event("PROCUREMENT_NOTIFICATION_ARCHIVED", category="USER",
+                            remarks=f"{len(items)} read notification(s) moved to the Archive")
+        flash(f"{len(items)} read notification(s) moved to the Archive." if items
+              else "There are no read notifications to delete.", "success" if items else "info")
+    else:
+        abort(400)
+    db.session.commit()
+    return redirect(url_for("records.notifications"))
+
+
+# ------------------------------------------------------------------ archive (the user's deleted notifications)
+def _archive_filters():
+    start, end = listing.date_span(request.args)
+    sort = request.args.get("sort", "newest")
+    return {
+        "type": archive_service.NOTIFICATION,
+        "type_key": "",
+        "q": request.args.get("q", "").strip()[:100],
+        "date_from": start,
+        "date_to": end,
+        "sort": sort if sort in SORTS else "newest",
+        "per_page": listing.page_size(request.args),
+    }
+
+
+def _archive_url():
+    return url_for("records.archive")
+
+
+def _safe_next(default):
+    target = request.form.get("next", "")
+    return target if target.startswith(_archive_url()) and "//" not in target[:2] else default
+
+
+def _find(kind, record_id):
+    """The user's own archived notification; anything else is a 404."""
+    row = None
+    if kind == KIND:
+        row = Notification.query.filter_by(
+            notification_id=record_id, recipient_user_id=current_user.id, channel="IN_SYSTEM").first()
+    if row is None or not row.is_deleted:
+        abort(404)
+    return row
+
+
+def _label(row):
+    return f"Notification \"{row.title}\""
+
+
+@records_bp.route("/archive")
+@records_user_required
+def archive():
+    filters = _archive_filters()
+    query = archive_service.unified_query(current_user, filters)
+    pagination = query.paginate(page=request.args.get("page", 1, type=int), per_page=filters["per_page"],
+                                error_out=False)
+    if not pagination.items and pagination.total:
+        pagination = query.paginate(page=pagination.pages, per_page=filters["per_page"], error_out=False)
+    filtered = bool(filters["q"] or filters["date_from"] or filters["date_to"])
+    context = dict(
+        nav="archive",
+        pagination=pagination,
+        filters=filters,
+        has_filters=filtered,
+        sorts=SORTS,
+        type_labels=archive_service.TYPE_LABELS,
+        notice_labels=notification_view.TYPE_LABELS,
+        next_url=request.full_path.rstrip("?"),
+        back_to=request.full_path if request.query_string else None,
+        bulk_url=url_for("records.bulk_archive", **{
+            key: value for key, value in (
+                ("q", filters["q"]),
+                ("from", filters["date_from"] and filters["date_from"].isoformat()),
+                ("to", filters["date_to"] and filters["date_to"].isoformat())) if value}),
+        bulk_filtered=filtered,
+        as_of=datetime.now(timezone.utc).isoformat(),
+        stamp=proposal_rules.format_short,
+        route_kinds={archive_service.NOTIFICATION: KIND},
+        homes={KIND: "Notifications"},
+    )
+    partial = request.headers.get("X-Requested-With") == "fetch"
+    response = make_response(render_template(
+        "procurement_officer/_archive_results.html" if partial else "procurement_officer/archive.html", **context))
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Vary"] = "X-Requested-With"
+    return response
+
+
+@records_bp.route("/archive/<kind>/<int:record_id>")
+@records_user_required
+def archived_record(kind, record_id):
+    """An archived notification, read-only; it can be restored or permanently deleted from here."""
+    row = _find(kind, record_id)
+    back, home = request.args.get("next", ""), _archive_url()
+    archived = {
+        "kind": kind, "id": record_id, "label": "Notification", "home": "Notifications", "title": row.title,
+        "back_url": back if back.startswith(home + "?") else home,
+        "deleted": proposal_rules.format_stamp(row.deleted_at), "deleted_by": row.deleted_by_name,
+    }
+    return render_template(
+        "procurement_officer/notification_details.html", nav="archive", item=row, archived=archived,
+        details=notification_view.details(row, "records"), status=notification_urgency.status(row),
+        back_url=archived["back_url"])
+
+
+def _restore(row):
+    archive_service.restore_notification(row)
+    audit.log_event("PROCUREMENT_NOTIFICATION_RESTORED", category="USER", remarks=_label(row))
+
+
+def _purge(row):
+    label = _label(row)
+    archive_service.purge_notification(row)
+    audit.log_event("PROCUREMENT_NOTIFICATION_PURGED", category="USER", remarks=label)
+
+
+def _one(kind, record_id, change, done_text, failed_text):
+    row = _find(kind, record_id)
+    back = redirect(_safe_next(_archive_url()))
+    label = _label(row)
+    try:
+        change(row)
+        db.session.commit()
+    except archive_service.ArchiveError as error:
+        db.session.rollback()
+        flash(str(error), "error")
+        return back
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to change archived notification %s.", record_id)
+        flash(failed_text, "error")
+        return back
+    flash(f"{label} was {done_text}.", "success")
+    return back
+
+
+@records_bp.route("/archive/<kind>/<int:record_id>/restore", methods=["POST"])
+@records_user_required
+def restore_archived(kind, record_id):
+    return _one(kind, record_id, _restore, "restored", "Unable to restore the record. Nothing was changed.")
+
+
+@records_bp.route("/archive/<kind>/<int:record_id>/purge", methods=["POST"])
+@records_user_required
+def purge_archived(kind, record_id):
+    return _one(kind, record_id, _purge, "permanently deleted",
+                "Unable to permanently delete the record. Nothing was changed.")
+
+
+@records_bp.route("/archive/bulk", methods=["POST"])
+@records_user_required
+def bulk_archive():
+    back = redirect(_safe_next(_archive_url()))
+    action, _, scope = request.form.get("action", "").partition(":")
+    if action not in ("restore", "purge"):
+        abort(400)
+    if scope == "all":
+        filters = _archive_filters()
+        try:
+            filters["deleted_until"] = datetime.fromisoformat(request.form.get("as_of", ""))
+        except ValueError:
+            abort(400)
+        if filters["deleted_until"].tzinfo is None:
+            abort(400)
+        ids = [r.record_id for r in archive_service.unified_query(current_user, filters)]
+    else:
+        ids = []
+        for value in dict.fromkeys(request.form.getlist("item")):
+            kind, _, record_id = value.partition(":")
+            if kind != KIND or not record_id.isdecimal():
+                abort(400)
+            ids.append(int(record_id))
+    if not ids:
+        flash("Select at least one record.", "error")
+        return back
+
+    rows = Notification.query.filter(
+        Notification.notification_id.in_(ids), Notification.recipient_user_id == current_user.id,
+        Notification.channel == "IN_SYSTEM", Notification.is_deleted.is_(True)).all()
+    try:
+        for row in rows:
+            _restore(row) if action == "restore" else _purge(row)
+        db.session.commit()
+    except (SQLAlchemyError, archive_service.ArchiveError):
+        db.session.rollback()
+        current_app.logger.exception("Unable to %s the selected archived notifications.", action)
+        flash("Unable to complete the action. Nothing was changed.", "error")
+        return back
+
+    verb = "restored" if action == "restore" else "permanently deleted"
+    if rows:
+        flash(f"{len(rows)} record{'s were' if len(rows) != 1 else ' was'} {verb}.", "success")
+    else:
+        flash("Those records are no longer in the Archive.", "info")
+    return back

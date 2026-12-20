@@ -1,0 +1,142 @@
+/* Administrator and Super Administrator panels: the same look as the Procurement Officer's pages. Loaded after css/workspace.css, which has the
+   shared sizes and colours; this file holds only what these pages need on top of it. */
+
+/* ---------------------------------------------------------------- buttons: one height, one text size */
+.btn-sm {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 600; line-height: 1.2;
+}
+table .btn-sm, .notification .row-actions .btn-sm, .task .btn-sm { min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; }
+.btn-main { border: 1px solid var(--theme-primary, #000034); background: var(--theme-primary, #000034); color: #fff; }
+.btn-main:hover { background: color-mix(in srgb, var(--theme-primary, #000034) 86%, #000); }
+.btn-danger { border-color: #f1c9d0; background: #fff; color: #a21e34; }
+.btn-danger:hover:not(:disabled) { border-color: #e7a8b3; background: #fdecef; color: #a21e34; }
+/* How many records a list has, beside its title */
+.count-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: #eef2f7;
+  color: #526077;
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.page-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.page-actions form { margin: 0; }
+
+/* ---------------------------------------------------------------- tables */
+.panel table th { color: var(--ws-soft); font-size: 11.5px; }
+.panel table td { color: var(--ws-text); font-size: 13px; line-height: 1.45; }
+.panel table td strong { color: var(--ws-ink); font-weight: 650; }
+/* Every filter of User Management fits on one line on a laptop. */
+@media (min-width: 1200px) { .filter-toolbar > .filter-search { flex: 1 1 170px; min-width: 170px; } }
+
+.panel .users-table { table-layout: fixed; width: 100%; }
+.panel .users-table th:nth-last-child(7) { width: 7%; }    /* User ID */
+.panel .users-table th:nth-last-child(6) { width: 25%; }   /* User Name, with the email address */
+.panel .users-table th:nth-last-child(5) { width: 22%; }   /* Position: the longest name on one line */
+.panel .users-table th:nth-last-child(4) { width: 13%; }   /* Mobile No. */
+.panel .users-table th:nth-last-child(3) { width: 12%; }   /* Last Sign-in */
+.panel .users-table th:nth-last-child(2) { width: 12%; }   /* Account Status */
+.panel .users-table th:nth-last-child(1) { width: 9%; }    /* Actions */
+.panel .users-table .pick-cell { width: 42px; padding-inline: 0; text-align: center; }
+.users-table tr.is-selected > td { background: color-mix(in srgb, var(--theme-primary, #000034) 6%, #fff); }
+
+/* Activity logs: grouped by day, and the Details column gets the room. */
+.admin-activity-table { table-layout: fixed; width: 100%; }
+.admin-activity-table thead th:nth-child(1) { width: 12%; }    /* Time */
+.admin-activity-table thead th:nth-child(2) { width: 17%; }    /* Action and category */
+.admin-activity-table thead th:nth-child(3) { width: 23%; }    /* Performed by */
+.admin-activity-table thead th:nth-child(4) { width: 36%; }    /* Details, with the account it was done to */
+.admin-activity-table thead th:nth-child(5) { width: 12%; }    /* IP address */
+.admin-activity-table tbody td { padding-block: 10px; }
+.panel .admin-activity-table .log-day th { padding: 8px 16px; border-bottom: 1px solid var(--ws-line); background: #f8fafd; color: var(--ws-text); font-size: 12.5px; font-weight: 650; letter-spacing: 0; text-align: left; text-transform: none; }
+.admin-activity-table .log-day:hover { background: none; }
+.admin-activity-table .log-actor { display: block; margin-bottom: 4px; }
+.admin-activity-table .affected { display: block; margin-top: 3px; color: var(--ws-soft); font-size: 12.5px; }
+.admin-activity-table td { overflow-wrap: anywhere; }
+.admin-activity-table .position-badge { white-space: normal; line-height: 1.25; }
+.admin-activity-table .action-name { display: block; white-space: normal; }
+.admin-activity-table .details-cell { min-width: 0; max-width: none; }
+.admin-activity-table .log-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 5px; }
+.admin-activity-table td .pill-rejected { margin-top: 0; }
+
+/* ---------------------------------------------------------------- dashboard */
+.cards { gap: var(--ws-gap); margin-bottom: 0; }
+.card-note { display: block; margin-top: 4px; color: var(--muted); font-size: .72rem; font-weight: 500; }
+.cards .card { align-items: flex-start; min-height: 104px; padding: 18px 20px; }
+.card-icon { --tone: var(--theme-primary, #000034); display: grid; flex: none; order: 1; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--tone) 10%, #fff); color: var(--tone); }
+.card-amber .card-icon { --tone: #a16207; }
+.card-teal .card-icon { --tone: #1f8a4c; }
+.card.card-teal::before { background: #1f8a4c; }
+.card-red .card-icon { --tone: #b4232f; }
+.head-note { color: var(--ws-soft); font-size: 12.5px; font-weight: 600; }
+.panel-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 0; color: var(--ws-soft); font-size: 12.5px; }
+.panel-note a { color: var(--theme-primary, #000034); font-weight: 600; text-decoration: none; }
+.panel-note a:hover { text-decoration: underline; }
+.dash-grid, .dash-col { gap: var(--ws-gap); }
+.dash-col .panel { --hdr-bar-min-height: 58px; }
+.dash-col .panel:has(> :is(.task-list, .activity-list, .status-list)) { padding-bottom: 10px; }
+.dash-col .panel > :is(.task-list, .activity-list, .status-list) { margin-top: -12px; }
+.panel .review-table { table-layout: fixed; width: 100%; min-width: 0; }
+.review-table :is(th, td) { padding-right: 8px; padding-left: 8px; }
+.panel .review-table th:nth-child(1) { width: 35%; }  /* Applicant */
+.panel .review-table th:nth-child(2) { width: 29%; }  /* Position */
+.panel .review-table th:nth-child(3) { width: 20%; }  /* Registered */
+.panel .review-table th:nth-child(4) { width: 16%; }  /* Actions */
+.review-table td { overflow-wrap: anywhere; }
+.review-table .position-badge { max-width: 100%; white-space: normal; line-height: 1.25; }
+.activity-list strong { color: var(--ws-ink); font-weight: 650; }
+.status-list { grid-template-columns: minmax(0, 1fr) auto; column-gap: 0; }
+.status-list dd { justify-content: flex-end; font-weight: 600; }
+
+.task + .task { border-top: 1px solid #edf1f6; }
+.task-list + .task-list { border-top: 1px solid #edf1f6; margin-top: 0 !important; }
+
+/* ---------------------------------------------------------------- Backup & Recovery */
+.btn-sm.btn-icon.btn-icon { flex: none; width: 38px; min-width: 38px; padding: 0; }
+.backups-table .row-actions { flex-wrap: nowrap; }
+
+/* ---------------------------------------------------------------- Terms and Conditions */
+.terms-admin-page { gap: var(--ws-gap); }
+.terms-admin-page .btn, .terms-admin-page .terms-publish-form .btn, .terms-editor-actions .btn { min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: 13px; font-weight: 600; }
+.terms-history-panel td .btn-small.btn-small { min-height: 34px; padding: 0 12px; border-radius: 8px; font-size: 12.5px; }
+.terms-history-panel td { vertical-align: middle; }
+.terms-history-panel .row-actions { align-items: center; }
+.terms-history-panel .row-actions > :is(form, details) { width: auto; margin: 0; }
+.terms-history-panel td details[open] { flex: 1 1 100%; }  /* the content opens below, over the whole cell */
+
+/* ---------------------------------------------------------------- System Configuration: shared by its sub tabs */
+.config-input { box-sizing: border-box; width: 100%; min-height: 38px; padding: 0 12px; border: 1px solid #d5deea; border-radius: 9px; background: #fff; color: var(--ws-ink); font: inherit; font-size: 13px; }
+.config-input:focus { outline: none; border-color: var(--theme-primary, #000034); }
+.btn-sm:disabled { opacity: .5; cursor: not-allowed; }
+.btn-main:disabled:hover { background: var(--theme-primary, #000034); }
+.btn-sm[hidden] { display: none; }
+/* A color picker with its color code */
+.color-pair { display: inline-flex; flex: none; align-items: center; gap: 8px; }
+.color-pair input { box-sizing: border-box; height: 38px; min-height: 38px; border: 1px solid #d5deea; border-radius: 9px; background: #fff; }
+.color-pair input[type="color"] { width: 38px; padding: 3px; cursor: pointer; }
+.color-pair input[type="text"] { width: 104px; padding: 0 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; text-transform: uppercase; }
+.color-pair input[aria-invalid="true"] { border-color: #c0394f; }
+/* The last line of a panel with a form: a note or a second action on the left, Cancel and Save on the right. */
+.form-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 18px calc(-1 * var(--hdr-bar-pad-x)) calc(-1 * var(--hdr-bar-pad-x)); padding: 12px var(--hdr-bar-pad-x); border-top: 1px solid var(--ws-line); border-radius: 0 0 14px 14px; background: #fbfcfe; }
+.form-foot > p { flex: 1 1 260px; margin: 0; color: var(--ws-soft); font-size: 12.5px; }
+.form-foot > .foot-start { flex: 1 1 auto; margin: 0; }
+
+@media (max-width: 640px) {
+  .terms-history-panel .card-table tbody tr td { white-space: normal; }
+  .panel .card-table tbody tr td:last-child { border-bottom: 0; }
+  .admin-activity-table .log-tags { justify-content: flex-start; }
+  .card-table.admin-activity-table tbody tr.log-day { padding: 4px 0 0; border: 0; background: none; }
+  .panel .admin-activity-table .log-day th { display: block; padding: 0; border: 0; background: none; }
+  .users-table.card-table .row-action { text-align: left; }
+}
+
+/* File name that opens the file (appointment certificate) */
+.file-link { max-width: 100%; padding: 0; border: 0; background: none; color: var(--theme-primary, #000034); font: inherit; font-weight: 600; text-align: left; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; }
+.file-link:hover { text-decoration: underline; }
+.file-link:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; border-radius: 3px; }
+
+/* A confirmation that also asks for a reason */
+.suspend-dialog textarea { box-sizing: border-box; width: 100%; min-height: 84px; margin: 12px 0 0; padding: 9px 12px; border: 1px solid #d5deea; border-radius: 9px; color: var(--ws-ink); font: inherit; font-size: 13px; text-align: left; resize: vertical; }
+.suspend-dialog textarea:focus { outline: none; border-color: var(--theme-primary, #000034); }

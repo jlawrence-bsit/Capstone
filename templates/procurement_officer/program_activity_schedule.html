@@ -18,26 +18,17 @@
             <div class="panel-heading">
                 <h3>Event Schedule {{ m.attention_tags(attention) }}</h3>
             </div>
-            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.create_event') }}">{{ m.icon('plus', 15) }} Add Event</a>
+            <div class="panel-actions">
+                <a class="schedule-btn" href="{{ url_for('procurement.export_events') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the events as an Excel file">{{ m.icon('download', 15) }} Export</a>
+                <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.create_event') }}">{{ m.icon('plus', 15) }} Add Event</a>
+            </div>
         </div>
 
         <div class="panel-body">
-            <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter events">
-                <div class="filter-search">
-                    {{ m.icon('search', 16) }}
-                    <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by Event ID or title" maxlength="100" aria-label="Search by Event ID or Event Title" data-keep-focus>
-                    {{ m.filter_clear(url_for('procurement.program_activity_schedule'), has_filters or filters.sort != 'deadline_asc') }}
-                </div>
-                {{ m.select_filter('status', [('', 'All Statuses'), ('due', 'Due'), ('pending', 'Pending'), ('submitted', 'Submitted')], filters.status, 'Filter by Status') }}
+            {% call m.filter_bar(url_for('procurement.program_activity_schedule'), 'Filter events', has_filters, q=filters.q, search='Event ID or Event Title', sorts=sorts, sort=filters.sort) %}
+                {{ m.select_filter('status', [('', 'All Statuses'), ('due', 'Due'), ('due_soon', 'Due Soon'), ('pending', 'Pending'), ('submitted', 'Submitted')], filters.status, 'Filter by Status') }}
                 {{ m.date_range("from", filters.date_from, "to", filters.date_to, "Event Date", presets=date_presets) }}
-                <select data-menu name="sort" aria-label="Sort by">
-                {% for key, label in sorts.items() %}<option value="{{ key }}" {{ 'selected' if filters.sort == key }}>{{ label }}</option>{% endfor %}
-            </select>
-                <select data-menu name="per_page" aria-label="Rows per page">
-                {% for n in per_page_choices %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
-            </select>
-                <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Apply</button></noscript>
-            </form>
+            {% endcall %}
 
             {% if rows %}
             <div class="table-wrap">
@@ -54,9 +45,9 @@
                     </thead>
                     <tbody>
                         {% for r in rows %}
-                        <tr{% if r.due_today or r.overdue %} class="is-due-today"{% endif %}>
+                        <tr{% if r.due_today or r.overdue %} class="is-due-today"{% elif r.status == 'due_soon' %} class="is-due-soon"{% endif %}>
                             <td class="id-cell" data-label="Event ID">{{ r.event.event_code }}</td>
-                            <td data-label="Event Title"><a class="event-link" href="{{ url_for('procurement.event_details', event_id=r.event.event_id) }}">{{ r.event.event_title }}</a></td>
+                            <td data-label="Event Title"><span class="action-name">{{ r.event.event_title }}</span></td>
                             <td class="nowrap" data-label="Event Date">{{ r.period }}</td>
                             <td data-label="Deadline"><div>
                                 {% if r.deadline %}
@@ -69,8 +60,10 @@
                             <td class="col-actions">
                                 <div class="row-actions">
                                     {{ m.view_button(url_for('procurement.event_details', event_id=r.event.event_id), 'event ' ~ r.event.event_title) }}
+                                    {#- Only a Pending event can be edited; a submitted one is final. #}
+                                    {% if not r.submitted %}<a class="schedule-btn btn-icon" href="{{ url_for('procurement.event_details', event_id=r.event.event_id, edit=1) }}" title="Edit" aria-label="Edit event {{ r.event.event_title }}">{{ m.icon('edit', 15) }}</a>{% endif %}
                                     <form method="post" action="{{ url_for('procurement.archive_event', event_id=r.event.event_id) }}"
-                                          data-confirm="Delete Event {{ r.event.event_code }} &ldquo;{{ r.event.event_title }}&rdquo;? It moves to the Archive and no longer appears here or in reminders. Its submitted proposals stay in Proposal Management. You can restore it from the Archive."
+                                          data-confirm="&ldquo;{{ r.event.event_title }}&rdquo; will be moved to the Archive."
                                           data-confirm-title="Delete event?" data-confirm-label="Delete">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
@@ -83,7 +76,7 @@
                     </tbody>
                 </table>
             </div>
-            {{ m.pager(pagination, 'procurement.program_activity_schedule', 'Pages of events') }}
+            {{ m.pager(pagination, 'procurement.program_activity_schedule', 'Pages of events', sizes=True) }}
             {% elif has_filters %}
             {% call m.empty_state('search', 'No matching events') %}Try another search or filter, or <a href="{{ url_for('procurement.program_activity_schedule') }}">clear the filters</a>.{% endcall %}
             {% else %}

@@ -24,10 +24,11 @@ from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from flask import current_app
+from sqlalchemy import String, and_, cast, exists, func, literal, or_
 from sqlalchemy.exc import IntegrityError
 
 from database.connection import db
-from database.models import ProgramEvent, Notification, User, utcnow
+from database.models import ProcurementEventNotificationSchedule, ProgramEvent, Notification, User, utcnow
 from services import event_schedule as rules
 from services import notification_service, proposal_reminders, sms_service
 
@@ -51,6 +52,49 @@ def _aware(value):
 def due_at(deadline, offset):
     """When the reminder becomes due: SEND_HOUR Manila time on deadline + offset."""
     return datetime.combine(rules.reminder_date(deadline, offset), time(SEND_HOUR), tzinfo=MANILA)
+
+
+# ------------------------------------------------------------------ "Due Soon"
+# An event not submitted yet is "Due Soon" from the moment one of ITS OWN reminders set before the deadline goes out
+# (SEND_HOUR Manila time on that reminder's date), or once such a reminder has been sent for its current deadline,
+# until the deadline day (then it is "Due"). How many days are left plays no part: an event without a reminder before
+# its deadline stays "Pending" until the deadline. procurement/schedule.py (status, filter) and
+# services/notification_urgency.py (the amber mark) use these.
+
+def last_reminder_day(now=None):
+    """The latest date whose reminders have gone out by now: today from SEND_HOUR (Manila), otherwise yesterday."""
+    local = (now or datetime.now(timezone.utc)).astimezone(MANILA)
+    return local.date() if local.time() >= time(SEND_HOUR) else local.date() - timedelta(days=1)
+
+
+def _sent_pattern(event_id, deadline):
+    # Keys of the reminders before this deadline: EVENTSMS:<event>:-<days>:<deadline>:<user>[:INAPP]
+    return f"EVENTSMS:{event_id}:-%:{deadline.isoformat()}:%"
+
+
+def is_due_soon(event, deadline, now=None):
+    """True while a reminder before the deadline has been triggered or sent and the deadline day has not come."""
+    now = now or datetime.now(timezone.utc)
+    if deadline is None or event.submission_status == "SUBMITTED" or deadline <= now.astimezone(MANILA).date():
+        return False
+    last = last_reminder_day(now)
+    if any(s.days_offset < 0 and rules.reminder_date(deadline, s.days_offset) <= last for s in event.notification_schedules):
+        return True
+    return db.session.query(exists().where(
+        Notification.deduplication_key.like(_sent_pattern(event.event_id, deadline)))).scalar()
+
+
+def due_soon_clause(now=None):
+    """is_due_soon as an SQL condition on ProgramEvent, for the "Due Soon" and "Pending" filters."""
+    now = now or datetime.now(timezone.utc)
+    E, S, N = ProgramEvent, ProcurementEventNotificationSchedule, Notification
+    deadline = E.start_date - E.proposal_lead_days  # date - integer = date
+    triggered = exists().where(S.event_id == E.event_id, S.days_offset < 0,
+                               deadline + S.days_offset <= last_reminder_day(now))
+    sent = exists().where(N.deduplication_key.like(
+        literal("EVENTSMS:") + cast(E.event_id, String) + literal(":-%:")
+        + func.to_char(deadline, "YYYY-MM-DD") + literal(":%")))
+    return and_(E.submission_status != "SUBMITTED", deadline > now.astimezone(MANILA).date(), or_(triggered, sent))
 
 
 def in_window(due, now):
@@ -109,7 +153,8 @@ def active_reminders(now=None):
     An event is "being reminded" from its first reminder (SEND_HOUR on that date) until the window of its last
     reminder closes, or until the proposal is submitted. While that is true, the reminder shown is the most
     recent one that has become due, so the officer always sees the latest wording ("3 days remaining", then
-    "due today", ...)."""
+    "due today", ...). An event whose deadline is today or past is always reminded until it is submitted, also without a
+    chosen reminder for that day (offset = days past the deadline; see in_app_key_offset)."""
     now = now or datetime.now(timezone.utc)
     active = []
 
@@ -123,38 +168,69 @@ def active_reminders(now=None):
         .all()
     )
 
+    today = now.astimezone(MANILA).date()
     for event in events:
         deadline = rules.submission_deadline(event.start_date, event.proposal_lead_days)
         if deadline is None:
             continue
 
         offsets = sorted({schedule.days_offset for schedule in event.notification_schedules})
-        if not offsets:
-            continue
-
-        last_window_end = due_at(deadline, offsets[-1]) + timedelta(hours=GRACE_HOURS)
         due_offsets = [offset for offset in offsets if due_at(deadline, offset) <= now]
+        in_window = bool(due_offsets) and now <= due_at(deadline, offsets[-1]) + timedelta(hours=GRACE_HOURS)
 
-        if not due_offsets or now > last_window_end:
+        late_by = (today - deadline).days
+        if deadline <= today and (not due_offsets or due_offsets[-1] < late_by):
+            # Due today or overdue (the red mark of the schedule) with no chosen reminder for today: it is still
+            # reminded, in words that fit today, until the proposal is submitted, whatever reminders were chosen.
+            offset = late_by
+        elif in_window:
+            offset = due_offsets[-1]
+        else:
             continue
-
-        offset = due_offsets[-1]
         message = rules.reminder_message(event.event_title, event.event_code, deadline, offset)
         active.append((event, offset, deadline, message))
 
     return active
 
 
+def in_app_key_offset(event, offset):
+    """The part of the reminder's key that names it: the chosen reminder, or "late" for an overdue event that has no
+    chosen reminder for the current day (its wording follows the days overdue, under one key)."""
+    chosen = {schedule.days_offset for schedule in event.notification_schedules}
+    return offset if offset in chosen or offset == 0 else "late"
+
+
 def in_app_dedup_key(event_id, offset, deadline, user_id):
     return dedup_key(event_id, offset, deadline, user_id) + ":INAPP"
 
 
+# How earlier versions of the reminder ended, and what it says now.
+OLD_WORDING = (
+    ("Obtain it from the event head and submit it before the deadline.", rules.COORDINATE),
+    ("Obtain it from the event head and submit it before the end of the day.", rules.COORDINATE),
+    ("Obtain it from the event head and submit it as soon as possible.", rules.COORDINATE_OVERDUE),
+)
+
+
+def update_old_wording():
+    """Give reminders created before the wording changed the current one: also read and archived ones, and those of
+    events already submitted. Text messages keep the words that were really sent. The caller commits."""
+    N, changed = Notification, 0
+    for old, new in OLD_WORDING:
+        changed += N.query.filter(
+            N.channel == "IN_SYSTEM", N.event_trigger == "EVENT_REMINDER", N.message.endswith(old, autoescape=True),
+        ).update({N.message: func.replace(N.message, old, new)}, synchronize_session=False)
+    return changed
+
+
 def create_in_app_reminders(now=None, users=None):
     """Create the on-screen reminder for every event that is currently being reminded, for each officer. Safe
-    to repeat: one notification per event + reminder + deadline + officer (unique deduplication key). Returns
-    how many were created."""
+    to repeat: one notification per event + reminder + deadline + officer (unique deduplication key); one that is
+    already there gets the current title and wording. Returns how many were created."""
     users = in_app_recipients() if users is None else users
-    created = 0
+    created, updated = 0, update_old_wording()
+    if updated:
+        db.session.commit()
 
     if not users:
         return created
@@ -162,15 +238,19 @@ def create_in_app_reminders(now=None, users=None):
     for event, offset, deadline, _sms_text in active_reminders(now):
         title, message = rules.in_app_reminder_text(event.event_title, event.event_code, deadline, offset)
         for user in users:
+            key = in_app_dedup_key(event.event_id, in_app_key_offset(event, offset), deadline, user.id)
+            updated += Notification.query.filter(  # a deleted one keeps the words it had when it was deleted
+                Notification.deduplication_key == key, Notification.message != message, Notification.is_deleted.is_(False),
+            ).update({Notification.title: title, Notification.message: message}, synchronize_session=False)
             item = notification_service.notify_user(
                 user.id, "EVENT_REMINDER", title, message,
                 reference_type=REFERENCE_TYPE, reference_id=event.event_id,
-                dedup_key=in_app_dedup_key(event.event_id, offset, deadline, user.id),
+                dedup_key=key,
             )
             if item is not None:
                 created += 1
 
-    if created:
+    if created or updated:
         db.session.commit()
 
     return created
@@ -202,7 +282,7 @@ def _start_sender_thread(app):
             with app.app_context():
                 try:
                     stats = process_event_sms_reminders()
-                    if stats.get("sent") or stats.get("failed"):
+                    if stats.get("sent") or stats.get("failed") or any(stats.get("notifications", {}).values()):
                         app.logger.info("Event reminders: %s", stats)
                 except Exception:  # noqa: BLE001 - keep the loop alive
                     db.session.rollback()
@@ -281,6 +361,22 @@ def process_event_sms_reminders(now=None):
     except Exception:  # noqa: BLE001 - the SMS run below must still happen
         db.session.rollback()
         current_app.logger.exception("Could not create the notifications for proposals that are not moving")
+
+    try:
+        from services import delivery_reminders
+
+        delivery_reminders.create_notifications(now)
+    except Exception:  # noqa: BLE001 - the SMS run below must still happen
+        db.session.rollback()
+        current_app.logger.exception("Could not create the notifications for deliveries that need attention")
+
+    try:
+        from services import sms_notifications  # it uses the retry rules above
+
+        stats["notifications"] = sms_notifications.send_notification_sms(now)
+    except Exception:  # noqa: BLE001 - the event reminders below must still go out
+        db.session.rollback()
+        current_app.logger.exception("Could not text the new notifications")
 
     available, reason = sms_service.availability()
     if not available:

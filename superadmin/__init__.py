@@ -1,7 +1,7 @@
 """Super Administrator panel (system developers).
 
-Modules: Dashboard, Users (Administrator accounts only), System Maintenance, Terms & Conditions,
-Security Monitoring. Every route in this blueprint is protected by the guard below, so a new route
+Modules: Dashboard, User Management, System Health, Security Monitoring, Activity Logs, Backup & Recovery,
+Terms & Conditions. Every route in this blueprint is protected by the guard below, so a new route
 cannot be left unprotected by mistake.
 """
 from flask import Blueprint, abort, redirect, request, url_for
@@ -25,7 +25,7 @@ def _no_cache(response):
     return response
 
 
-from . import routes, terms, maintenance, security  # noqa: E402,F401
+from . import routes, users, terms, maintenance, security, health  # noqa: E402,F401
 from admin import routes as _admin_routes  # noqa: E402
 
 # User-management views are shared with the Administrator panel. They scope their data by the

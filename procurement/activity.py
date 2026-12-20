@@ -12,7 +12,7 @@ from flask_login import current_user
 from admin import routes as admin_routes
 from auth.authentication import procurement_officer_required
 from database.connection import db
-from database.models import AdminActivityLog, Notification, utcnow
+from database.models import Notification, utcnow
 from services import archive as archive_service
 from services import activity_text
 from services import audit, reports
@@ -30,11 +30,14 @@ def _filters():
     return filters
 
 
+def _scope():
+    """The limits of this log: the signed-in officer's own work, without sign-in events."""
+    return {"exclude": admin_routes.ACTIVITY_HIDDEN_CATEGORIES, "actor_id": current_user.id,
+            "exclude_actions": audit.SIGN_IN_ACTIONS}
+
+
 def _query(filters):
-    return admin_routes._activity_query(
-        filters, exclude=admin_routes.ACTIVITY_HIDDEN_CATEGORIES, actor_id=current_user.id,
-        exclude_actions=audit.SIGN_IN_ACTIONS,
-    )
+    return admin_routes._activity_query(filters, **_scope())
 
 
 @procurement_bp.route("/activity")
@@ -44,30 +47,17 @@ def activity():
     pagination = _query(filters).paginate(
         page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
     )
-    known_actions = [
-        row[0] for row in db.session.query(AdminActivityLog.action)
-        .filter(AdminActivityLog.administrator_id == current_user.id,
-                AdminActivityLog.category.notin_(admin_routes.ACTIVITY_HIDDEN_CATEGORIES),
-                AdminActivityLog.action.notin_(audit.SIGN_IN_ACTIONS))
-        .distinct().order_by(AdminActivityLog.action)
-    ]
 
     return render_template(
         "procurement_officer/activity.html",
         nav="activity",
         pagination=pagination,
         filters=filters,
-        known_actions=known_actions,
+        action_choices=admin_routes._action_choices(filters, **_scope()),
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         has_filters=any(filters[k] for k in ("q", "action", "range")),
         filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
-        chips=admin_routes._filter_chips("procurement.activity", filters, [
-            ("q", "Search", None),
-            ("action", "Action", audit.action_label),
-            ("range", "When", admin_routes._range_label(filters)),
-        ]),
-        more_count=sum([filters["action"] != "", filters["range"] == "custom", filters["per_page"] != 20]),
         range_presets=admin_routes.RANGE_PRESETS,
     )
 
@@ -81,7 +71,9 @@ def activity_export():
          activity_text.describe(entry.action, entry.remarks)]
         for entry, _actor, _target in _query(filters).limit(reports.MAX_ROWS).all()
     ]
-    summary = [(label, filters[key]) for key, label in (("q", "Search"), ("action", "Action")) if filters[key]]
+    summary = [(label, filters[key]) for key, label in (("q", "Search"),) if filters[key]]
+    if filters["action"]:
+        summary.append(("Action", audit.action_names(filters["action"])))
     if filters["range"]:
         summary.append(("When", admin_routes._range_label(filters)))
 
@@ -114,11 +106,8 @@ def _own(notification_id):
 
 
 def _list_url(source):
-    """The notifications list on the tab and page the user came from (source: request.form or request.args)."""
-    state = source.get("state", "")
-    page = source.get("page", type=int)
-    return url_for("procurement.notifications", state=state if state in ("unread", "read") else None,
-                   page=page if page and page > 1 else None)
+    """The Inbox on the tab, search and page the user came from (source: request.form or request.args)."""
+    return url_for("procurement.notifications", **notification_view.list_args(source))
 
 
 def _back():
@@ -128,29 +117,12 @@ def _back():
 @procurement_bp.route("/notifications")
 @procurement_officer_required
 def notifications():
-    state = request.args.get("state", "")
-    query = _base_query()
-
-    if state == "unread":
-        query = query.filter(Notification.is_read.is_(False))
-    elif state == "read":
-        query = query.filter(Notification.is_read.is_(True))
-    else:
-        state = ""
-
-    pagination = query.order_by(Notification.created_at.desc(), Notification.notification_id.desc()).paginate(
-        page=request.args.get("page", 1, type=int), per_page=NOTIFICATIONS_PER_PAGE, error_out=False
-    )
-    unread = _base_query().filter(Notification.is_read.is_(False)).count()
-
+    inbox = notification_view.inbox(_base_query(), request.args, NOTIFICATIONS_PER_PAGE)
     return render_template(
         "procurement_officer/notifications.html",
         nav="notifications",
-        pagination=pagination,
-        state=state,
-        unread=unread,
-        total=_base_query().count(),
-        statuses=notification_urgency.for_items(pagination.items),
+        statuses=notification_urgency.for_items(inbox["pagination"].items),
+        **inbox,
     )
 
 

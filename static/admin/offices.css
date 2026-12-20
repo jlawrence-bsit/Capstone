@@ -1,30 +1,56 @@
 /* Administrator: proposal offices */
 
-.office-add { margin-bottom: 18px; }
-.office-add label { display: block; font-weight: 600; margin-bottom: 6px; }
-.office-add-row, .offices-table .row-form { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-
-.office-add input[type="text"],
-.offices-table input[type="text"] {
-  min-height: 43px;
-  min-width: 240px;
-  padding: 0 12px;
-  border: 1px solid #dce5ef;
-  border-radius: 10px;
-  background: #fbfcfe;
-  font: inherit;
-}
-
+.panel .offices-table { table-layout: fixed; width: 100%; }
+.offices-table th:nth-child(1) { width: 8%; }   /* Order */
+.offices-table th:nth-child(2) { width: 29%; }  /* Office */
+.offices-table th:nth-child(3) { width: 13%; }  /* Current Proposals */
+.offices-table th:nth-child(4) { width: 12%; }  /* Total Received */
+.offices-table th:nth-child(5) { width: 12%; }  /* Last Received */
+.offices-table th:nth-child(6) { width: 9%; }   /* Status */
+.offices-table th:nth-child(7) { width: 17%; }  /* Actions */
+.panel .offices-table th { line-height: 1.35; white-space: normal; }
 .offices-table td { vertical-align: middle; }
-.offices-table tr.is-inactive td:first-child input { color: #6b7686; }
-.office-note { display: block; margin-top: 4px; color: #6b7686; font-size: 0.78rem; }
+.offices-table tbody tr td { padding-top: 10px; padding-bottom: 10px; overflow-wrap: anywhere; }
+.panel .offices-table tr.is-inactive :is(td, .office-name) { color: #8793a5; }
+/* The name, with the Starting office label under it */
+.office-cell { display: grid; justify-items: center; gap: 4px; }
+.offices-table td .pill { margin: 0; padding: 2px 9px; font-size: 11px; }
+.offices-table .row-actions { flex-wrap: nowrap; }
+.office-toggle { width: 96px; }
 
-.office-status {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-}
+.office-order { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.office-grip { display: grid; place-items: center; width: 28px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: none; color: #a3aec0; cursor: grab; touch-action: none; }
+.office-grip svg { stroke-width: 2.8; }
+.offices-table tr:hover .office-grip { color: #66758c; }
+.office-grip:hover { background: #eaf0f7; }
+.office-grip:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 1px; }
+.office-grip svg { pointer-events: none; }
+.office-grip[data-office-locked] { cursor: not-allowed; }
+.is-reordering body { cursor: grabbing; user-select: none; }
+.is-reordering .offices-table { pointer-events: none; }
+.is-reordering .offices-table tr { transition: transform .14s ease-out; will-change: transform; }
+.offices-table tr.is-dragging { position: relative; z-index: 2; box-shadow: 0 6px 18px rgba(15, 35, 65, .16); }
+.is-reordering .offices-table tr.is-dragging { transition: none; }
+.offices-table tr.is-dragging, .offices-table tr.is-dragging > td { background: color-mix(in srgb, var(--theme-primary, #000034) 7%, #fff); }
+.offices-table tr.is-dragging .office-grip { outline: none; box-shadow: none; }
+.offices-table tr.is-dragging .office-grip { color: var(--theme-primary, #000034); }
+
+.office-status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
 .office-status.on { background: #e3f6ea; color: #17673a; }
 .office-status.off { background: #eceff3; color: #5a6575; }
+
+.office-dialog .logout-dialog-content { text-align: left; }
+.office-dialog h3 { margin-bottom: 14px; }
+.office-field { display: grid; gap: 6px; color: var(--ws-ink); font-size: 13px; font-weight: 600; }
+.office-check { display: flex; align-items: center; gap: 9px; margin-top: 14px; color: var(--ws-text); font-size: 13px; cursor: pointer; }
+.office-check[hidden] { display: none; }
+.office-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--theme-primary, #000034); }
+.office-check:has(:disabled) { color: var(--ws-soft); cursor: default; }
+
+@media (max-width: 640px) {
+  .offices-table .office-toggle { width: 100%; }
+  /* Short cards while dragging: only the place and the name */
+  .is-reordering .offices-table.card-table tbody tr td:nth-child(n+3) { display: none; }
+  .office-cell { justify-items: start; }
+  .office-grip { width: 38px; height: 36px; margin-left: -10px; }
+}

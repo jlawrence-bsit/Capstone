@@ -9,28 +9,30 @@
 {% block content %}
 
 <section class="cards" aria-label="Security summary, last 24 hours">
-    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_FAILED', range='today') }}"><div class="card card-red"><div><small>Failed sign-ins (24 h)</small><strong>{{ summary.failed }}</strong></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_BLOCKED', range='today') }}"><div class="card card-amber"><div><small>Blocked sign-ins (24 h)</small><strong>{{ summary.blocked }}</strong></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='ACCESS_DENIED', range='today') }}"><div class="card card-slate"><div><small>Denied access (24 h)</small><strong>{{ summary.denied }}</strong></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_SUCCESS', range='today') }}"><div class="card card-teal"><div><small>Successful sign-ins (24 h)</small><strong>{{ summary.success }}</strong></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_FAILED', range='today') }}"><div class="card card-red"><div><small>Failed Sign-ins</small><strong>{{ summary.failed }}</strong><span class="card-note">last 24 hours</span></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_BLOCKED', range='today') }}"><div class="card card-amber"><div><small>Blocked Sign-ins</small><strong>{{ summary.blocked }}</strong><span class="card-note">last 24 hours</span></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='ACCESS_DENIED', range='today') }}"><div class="card card-slate"><div><small>Denied Access</small><strong>{{ summary.denied }}</strong><span class="card-note">last 24 hours</span></div></div></a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_SUCCESS', range='today') }}"><div class="card card-teal"><div><small>Successful Sign-ins</small><strong>{{ summary.success }}</strong><span class="card-note">last 24 hours</span></div></div></a>
 </section>
 
 {% if suspicious %}
 <section class="panel">
     <div class="page-header">
         <div>
-            <h2>Suspicious Sources</h2>
+            <h2>Repeated Failed Sign-ins &middot; Last 24 Hours</h2>
         </div>
     </div>
     <div class="table-wrap">
-        <table class="failed-signins-table">
-            <thead><tr><th>IP address</th><th>Failed attempts</th><th>Latest attempt</th></tr></thead>
+        <table class="failed-signins-table card-table">
+            <thead><tr><th>Type</th><th>Source</th><th>Failed attempts</th><th>Latest attempt</th><th>Actions</th></tr></thead>
             <tbody>
-                {% for ip, attempts, latest in suspicious %}
+                {% for kind, source, attempts, latest in suspicious %}
                     <tr>
-                        <td class="nowrap">{{ ip }}</td>
-                        <td><span class="pill pill-rejected">{{ attempts }}</span></td>
-                        <td class="nowrap">{{ latest.astimezone().strftime('%b %d, %Y %I:%M %p') }}</td>
+                        <td data-label="Type">{{ kind }}</td>
+                        <td data-label="Source"><strong>{{ source }}</strong></td>
+                        <td data-label="Failed attempts"><span class="pill pill-rejected">{{ attempts }}</span></td>
+                        <td class="nowrap" data-label="Latest attempt">{{ latest|log_datetime }}</td>
+                        <td class="col-actions">{{ m.view_button(url_for('superadmin.security', q=source, action='LOGIN_FAILED'), 'failed sign-ins of ' ~ source) }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
@@ -47,12 +49,8 @@
         </div>
 
         <div class="page-actions">
-            <a class="btn-sm {{ 'btn-solid' if filters.alerts else 'btn-view' }}" href="{{ url_for('superadmin.security', alerts=None if filters.alerts else 1) }}">
-                {{ m.icon('alert', 15) }} Alerts only
-            </a>
-
             <details class="menu">
-                <summary>{{ m.icon('download', 16) }} Export report</summary>
+                <summary>{{ m.icon('download', 16) }} Export Report</summary>
                 <div class="menu-list">
                     <a href="{{ url_for('superadmin.security_export', format='csv', **filters_query) }}">CSV (.csv)</a>
                     <a href="{{ url_for('superadmin.security_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
@@ -61,45 +59,34 @@
         </div>
     </div>
 
-    <form method="get" class="filter-toolbar" data-autosubmit role="search" aria-label="Filter security events">
-        <div class="filter-search">
-            {{ m.icon('search', 16) }}
-            <input type="search" name="q" value="{{ filters.q }}" placeholder="Search by name or IP address" maxlength="100" aria-label="Search by name, email or IP address" data-keep-focus>
-            {{ m.filter_clear(url_for('superadmin.security'), has_filters) }}
-        </div>
-        <select data-menu name="action" aria-label="Filter by Event">
-            <option value="">All Events</option>
-            {% for a in known_actions %}<option value="{{ a }}" {{ 'selected' if filters.action == a }}>{{ action_label(a) }}</option>{% endfor %}
-        </select>
+    {% call m.filter_bar(url_for('superadmin.security'), 'Filter security events', has_filters, q=filters.q, search='name, email or IP address') %}
+        {{ m.select_filter('position', [('', 'All Positions')] + position_options, filters.position, 'Filter by Position') }}
+        {{ m.action_filter(action_choices, filters.action, "Event") }}
+        {{ m.toggle_filter('alerts', 'Alerts only', filters.alerts) }}
         {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Any Date", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
-        <select data-menu name="per_page" aria-label="Rows per page">
-        {% for n in (20, 50, 100) %}<option value="{{ n }}" {{ 'selected' if filters.per_page == n }}>{{ n }} rows</option>{% endfor %}
-    </select>
-        {% if filters.alerts %}<input type="hidden" name="alerts" value="1">{% endif %}
-        <noscript><button type="submit" class="btn-solid">Apply</button></noscript>
-    </form>
+    {% endcall %}
 
 
     <div class="table-wrap">
-        <table class="security-log-table">
+        <table class="security-log-table card-table">
             <thead><tr><th>Time</th><th>Event</th><th>Account</th><th>IP address</th><th>Details</th></tr></thead>
             <tbody>
                 {% for entry, actor, target in pagination.items %}
                     <tr>
-                        <td class="nowrap">{{ entry.created_at|log_date }}<br><span class="muted">{{ entry.created_at|log_time }}</span></td>
-                        <td>
+                        <td class="nowrap" data-label="Time"><div>{{ entry.created_at|log_date }}<br><span class="muted">{{ entry.created_at|log_time }}</span></div></td>
+                        <td data-label="Event"><div>
                             <strong class="action-name">{{ action_label(entry.action) }}</strong>
                             {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}
-                        </td>
-                        <td>
+                        </div></td>
+                        <td data-label="Account"><div>
                             {% if actor %}{{ actor.full_name }}<br><span class="muted">{{ actor.email }}</span>
                                 <br>{{ m.user_badge(actor) }}
                             {% elif target %}{{ target.full_name }}<br><span class="muted">{{ target.email }}</span>
                                 <br>{{ m.user_badge(target) }}
                             {% else %}<span class="muted">Not signed in</span>{% endif %}
-                        </td>
-                        <td class="nowrap"><span class="muted">{{ entry.ip_address or '' }}</span></td>
-                        <td class="details-cell">{{ activity_details(entry, target) }}</td>
+                        </div></td>
+                        <td class="nowrap" data-label="IP address">{% if entry.ip_address %}<a class="file-link" href="{{ url_for('superadmin.security', q=entry.ip_address) }}" title="Show every event from this address">{{ entry.ip_address }}</a>{% endif %}</td>
+                        <td class="details-cell" data-label="Details">{{ activity_details(entry, target) }}</td>
                     </tr>
                 {% else %}
                     <tr><td colspan="5" class="empty">{% if has_filters %}No security events match these filters. <a href="{{ url_for('superadmin.security') }}">Clear filters</a>.{% else %}No security events have been recorded yet.{% endif %}</td></tr>
@@ -108,7 +95,7 @@
         </table>
     </div>
 
-    {{ m.pager(pagination, 'superadmin.security', 'Security events pagination') }}
+    {{ m.pager(pagination, 'superadmin.security', 'Security events pagination', sizes=True) }}
 </section>
 
 {% endblock %}

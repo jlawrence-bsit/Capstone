@@ -1,14 +1,7 @@
 {# Shared by Add Event and the Event Details configuration form. #}
-{% macro event_fields(values, preview_deadline=None, max_lead=365, max_offset=365, suggested=[], event_code=None, min_lead=90) %}
-<div class="field-grid" data-event-form data-suggested='{{ suggested|tojson }}' data-min-lead="{{ min_lead }}" data-max-lead="{{ max_lead }}">
-
-    {% if event_code %}
-    {# Display only: no name, so it is never submitted. The database sets the ID when the event is saved. #}
-    <label class="field field-wide">
-        <span class="field-label">Event ID</span>
-        <input type="text" value="{{ event_code }}" readonly data-event-code>
-    </label>
-    {% endif %}
+{% macro event_fields(values, preview_deadline=None, max_lead=365, max_offset=365, suggested=[], min_lead=90, notice=None) %}
+<div class="field-grid" data-event-form data-suggested='{{ suggested|tojson }}' data-min-lead="{{ min_lead }}" data-max-lead="{{ max_lead }}"
+     {%- if notice %} data-notice-days="{{ notice.days }}" data-notice-now="{{ notice.now }}" data-saved-start="{{ notice.saved_start }}"{% endif %}>
 
     <label class="field field-wide">
         <span class="field-label">Event Title <span class="form-required">*</span></span>

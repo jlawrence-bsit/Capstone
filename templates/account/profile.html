@@ -18,12 +18,12 @@
     </header>
 {%- endmacro %}
 
-{# One row of the overview: icon, title, short description, optional status and a chevron. #}
-{% macro menu_item(target, icon_name, title, text, note='') -%}
+{# One row of the overview: icon, title, what is saved now, optional status and a chevron. #}
+{% macro menu_item(target, icon_name, title, text, note='', verified=none) -%}
     <a class="acct-menu-item" href="#{{ target }}" data-section-link="{{ target }}">
         <span class="acct-menu-icon" aria-hidden="true">{{ m.icon(icon_name, 18) }}</span>
         <span class="acct-menu-text"><strong>{{ title }}</strong><small>{{ text }}</small></span>
-        {% if note %}<span class="acct-menu-note">{{ note }}</span>{% endif %}
+        {% if note %}<span class="acct-menu-note">{{ note }}</span>{% elif verified is not none %}{{ status(verified) }}{% endif %}
         <span class="acct-menu-chevron" aria-hidden="true">{{ m.icon('chevron', 16) }}</span>
     </a>
 {%- endmacro %}
@@ -98,24 +98,36 @@
 {% endmacro %}
 
 {% block content %}
-{# Progressive disclosure: the overview lists the four settings; choosing one shows only that section
-   (#personal, #email, #phone, #password; js/account.js). Without JavaScript every section is shown. #}
+{% set password_note = 'Temporary password' if must_choose_password else 'Last changed ' ~ current_user.password_changed_at.astimezone().strftime('%b %d, %Y') if current_user.password_changed_at else 'Never changed' %}
+{# Progressive disclosure: the overview lists the settings; choosing one shows only that section
+   (#personal, #email, #phone, #password, #activity; js/account.js). Without JavaScript every section is shown. #}
 <div class="acct-page" data-profile-sections data-initial="{{ 'personal' if errors }}">
 
-    <!-- Overview: who is signed in, and the four settings -->
+    <!-- Overview: who is signed in, and the settings -->
     <section class="acct-card acct-overview" data-section-overview aria-label="My Profile">
         <div class="acct-summary">
             <span class="acct-avatar" aria-hidden="true">{{ (current_user.first_name or current_user.full_name or '?')[:1]|upper }}</span>
             <div class="acct-summary-text">
                 <h2>{{ current_user.full_name }}</h2>
-                <span class="acct-role">{{ current_user.position }}</span>
+                <span class="acct-role">{{ role_name(current_user) }}</span>
             </div>
+            <dl class="acct-facts">
+                <div><dt>Member since</dt><dd>{{ current_user.created_at.astimezone().strftime('%b %d, %Y') }}</dd></div>
+                <div><dt>Last sign-in</dt><dd>{{ last_sign_in.created_at.astimezone().strftime('%b %d, %Y %I:%M %p') if last_sign_in else 'Not recorded' }}</dd></div>
+            </dl>
         </div>
-        <nav class="acct-menu" aria-label="Profile settings">
-            {{ menu_item('personal', 'user', 'Personal Information', 'Manage your name and personal details') }}
-            {{ menu_item('email', 'mail', 'Email Address', 'View or update your email address', 'Code sent' if pending['email'] else '') }}
-            {{ menu_item('phone', 'phone', 'Mobile Number', 'Manage your contact number', 'Code sent' if pending['phone'] else '') }}
-            {{ menu_item('password', 'lock', 'Password', 'Change your account password') }}
+        <nav aria-label="Profile settings">
+            <h3 class="acct-menu-group">Profile</h3>
+            <div class="acct-menu">
+                {{ menu_item('personal', 'user', 'Personal Information', current_user.full_name) }}
+                {{ menu_item('email', 'mail', 'Email Address', current_user.email, 'Code sent' if pending['email'] else '', current_user.email_verified_at or false) }}
+                {{ menu_item('phone', 'phone', 'Mobile Number', phone_display, 'Code sent' if pending['phone'] else '', (current_user.phone_verified_at or false) if current_user.phone_number else none) }}
+            </div>
+            <h3 class="acct-menu-group">Security</h3>
+            <div class="acct-menu">
+                {{ menu_item('password', 'lock', 'Password', password_note) }}
+                {{ menu_item('activity', 'shield', 'Sign-in Activity', 'Recent sign-ins and other devices') }}
+            </div>
         </nav>
     </section>
 
@@ -151,13 +163,16 @@
 
     <!-- Password -->
     <section class="acct-card acct-section acct-card-compact" id="password" data-section aria-label="Password">
-        {{ section_head('Password', 'Last changed ' ~ (current_user.password_changed_at.astimezone().strftime('%b %d, %Y') if current_user.password_changed_at else 'never')) }}
+        {{ section_head('Password', password_note) }}
+        {% if must_choose_password %}
+        <div class="notice notice-warn acct-notice">{{ m.icon('alert', 18) }}<span>Choose your own password to continue.</span></div>
+        {% endif %}
         <form method="post" action="{{ url_for('account.change_password') }}" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="acct-card-body">
                 <div class="acct-grid acct-grid-stack">
                     <div class="acct-field">
-                        <label for="pw-current">Current password</label>
+                        <label for="pw-current">{{ 'Temporary' if must_choose_password else 'Current' }} password</label>
                         <input id="pw-current" name="current_password" type="password" autocomplete="current-password" required>
                     </div>
                     <div class="acct-field">
@@ -169,12 +184,44 @@
                         <input id="pw-confirm" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required>
                     </div>
                 </div>
+                <ul class="acct-rules" data-password-rules>
+                    <li data-rule="length">At least 8 characters</li>
+                    <li data-rule="letter">Has a letter</li>
+                    <li data-rule="number">Has a number</li>
+                    <li data-rule="match">Both new passwords match</li>
+                </ul>
             </div>
             <footer class="acct-card-foot">
-                <small class="acct-muted">At least 8 characters, with letters and numbers.</small>
+                <small class="acct-muted">Other devices will be signed out.</small>
                 <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Updating...">Update Password</button>
             </footer>
         </form>
+    </section>
+
+    <!-- Sign-in activity -->
+    <section class="acct-card acct-section" id="activity" data-section aria-label="Sign-in Activity">
+        <header class="acct-section-head">
+            <a class="acct-back" href="#" data-section-back aria-label="Back to My Profile" title="Back to My Profile">{{ m.icon('back', 18) }}</a>
+            <h3 tabindex="-1" data-section-title>Sign-in Activity</h3>
+            <form method="post" action="{{ url_for('account.sign_out_others') }}" class="acct-section-aside"
+                  data-confirm="Your account will be signed out everywhere except this browser." data-confirm-title="Sign out other devices?" data-confirm-label="Sign Out">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="acct-btn">{{ m.icon('log-out', 14) }} Sign Out Other Devices</button>
+            </form>
+        </header>
+        {% if sign_ins %}
+        <ul class="acct-events">
+            {% for e in sign_ins %}
+            <li{% if e.action in alert_actions %} class="is-alert"{% endif %}>
+                <span class="acct-event-text"><strong>{{ action_label(e.action) }}</strong><small>{{ activity_details(e) }}</small></span>
+                <span class="acct-event-ip">{{ e.ip_address or '' }}</span>
+                <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at|log_datetime }}</time>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <div class="acct-card-body"><p class="acct-muted acct-empty">No sign-ins have been recorded yet.</p></div>
+        {% endif %}
     </section>
 
 </div>

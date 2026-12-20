@@ -425,8 +425,31 @@
         refresh();
     });
 
+    /* Advance notice: an event that starts in fewer than the required calendar days is saved only after a warning.
+       app.js shows the warning (data-confirm); Proceed submits the form again, Cancel leaves it as it was. */
+    var noticeDays = parseInt(root.getAttribute("data-notice-days"), 10) || 0;
+    var noticeNow = parseInt(root.getAttribute("data-notice-now"), 10);
+    var savedStart = root.getAttribute("data-saved-start") || "";
+    var openedAt = Date.now();
+
+    function daysUntilStart() {
+        var today = Math.floor((noticeNow + Date.now() - openedAt) / DAY);  // right even if the page stays open past midnight
+        return period().start.getTime() / DAY - today;
+    }
+
+    function setNoticeWarning() {
+        if (!noticeDays || startInput.value === savedStart || daysUntilStart() >= noticeDays) return;
+        form.setAttribute("data-confirm", "This event is scheduled less than " + noticeDays + " days before its implementation date. " +
+            "The required advance planning period is " + noticeDays + " days. Are you sure you want to proceed with " +
+            (savedStart ? "this change?" : "creating this event?"));
+        form.setAttribute("data-confirm-title", "Warning");
+        form.setAttribute("data-confirm-label", "Proceed");
+        form.setAttribute("data-confirm-tone", "warning");
+    }
+
     if (form) {
         form.addEventListener("submit", function (event) {
+            form.removeAttribute("data-confirm");
             if (!period()) {
                 event.preventDefault();
                 periodError.textContent = "Select the start and end dates of the event period.";
@@ -445,7 +468,8 @@
                     bad = input;
                 }
             });
-            if (bad) { event.preventDefault(); bad.reportValidity(); }
+            if (bad) { event.preventDefault(); bad.reportValidity(); return; }
+            setNoticeWarning();
         });
     }
 

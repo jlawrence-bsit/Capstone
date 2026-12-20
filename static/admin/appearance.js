@@ -1,324 +1,112 @@
-// Saved image URLs are supplied by the template through data attributes on this script tag.
-const pageConfig = document.currentScript.dataset;
+/* Appearance & Branding: colors and images are shown in the page and in the preview before they are saved. */
+(function () {
+    "use strict";
 
-// Messages appear as the system notification (top centre) instead of a browser alert.
-function notify(message) {
-  if (typeof window.showToast === "function") {
-    window.showToast("error", message);
-  }
-}
+    var HEX = /^#[0-9A-Fa-f]{6}$/;
+    var TYPES = ["image/jpeg", "image/png", "image/webp"];
+    var MAX_SIZE = 5 * 1024 * 1024;
 
-document.addEventListener("DOMContentLoaded", function () {
-
-  // Theme color preview
-
-  const colorFields = [
-    {
-      picker: document.getElementById("primary_color_picker"),
-      input: document.getElementById("primary_color"),
-      variable: "--theme-primary",
-      previewVariable: "--preview-primary",
-      hexSelector: ".primary-preview-hex",
-      swatchSelector: ".primary-swatch"
-    },
-    {
-      picker: document.getElementById("secondary_color_picker"),
-      input: document.getElementById("secondary_color"),
-      variable: "--theme-accent",
-      previewVariable: "--preview-accent",
-      hexSelector: ".accent-preview-hex",
-      swatchSelector: ".accent-swatch"
-    }
-  ];
-
-  const themePreview = document.getElementById("themePreview");
-
-  colorFields.forEach(function (field) {
-    if (!field.picker || !field.input) return;
-
-    function updatePreview(value) {
-      document.documentElement.style.setProperty(
-        field.variable,
-        value
-      );
-
-      if (!themePreview) return;
-
-      themePreview.style.setProperty(
-        field.previewVariable,
-        value
-      );
-
-      const hexLabel = themePreview.querySelector(field.hexSelector);
-      const swatch = themePreview.querySelector(field.swatchSelector);
-
-      if (hexLabel) {
-        hexLabel.textContent = value.toUpperCase();
-      }
-
-      if (swatch) {
-        swatch.style.backgroundColor = value;
-      }
+    function notify(message) {
+        if (typeof window.showToast === "function") window.showToast("error", message);
     }
 
-    updatePreview(field.input.value);
+    // ---------------------------------------------------------------- sign-in page preview
+    var holder = document.querySelector("[data-login-frame]");
+    var frame = holder.querySelector("iframe");
+    var chosenImages = {};
 
-    field.picker.addEventListener("input", function () {
-      field.input.value = field.picker.value.toUpperCase();
-      updatePreview(field.picker.value);
+    function fit() { holder.style.setProperty("--pv-scale", holder.clientWidth / 1366); }
+    function updateLogin() {
+        var page = frame.contentDocument;
+        var hero = page && page.querySelector(".auth-hero");
+        if (!hero) return;
+        ["--theme-primary", "--theme-accent"].forEach(function (variable) {
+            page.documentElement.style.setProperty(variable, document.documentElement.style.getPropertyValue(variable));
+        });
+        if (chosenImages.logo) page.querySelector(".brand img").src = chosenImages.logo;
+        if (chosenImages.background) hero.style.setProperty("--auth-hero-image", 'url("' + chosenImages.background + '")');
+    }
+    frame.addEventListener("load", updateLogin);
+    window.addEventListener("resize", fit);
+    fit();
+
+    // ---------------------------------------------------------------- colors
+    var presets = document.querySelectorAll("[data-theme-preset]");
+    var colors = [["primary_color", "--theme-primary"], ["secondary_color", "--theme-accent"]].map(function (pair) {
+        return { text: document.getElementById(pair[0]), picker: document.getElementById(pair[0] + "_picker"), variable: pair[1] };
     });
 
-    field.input.addEventListener("input", function () {
-      const value = field.input.value.trim();
+    function show() {
+        colors.forEach(function (color) {
+            var valid = HEX.test(color.text.value);
+            color.text.setAttribute("aria-invalid", valid ? "false" : "true");
+            if (!valid) return;
+            color.picker.value = color.text.value.toLowerCase();
+            document.documentElement.style.setProperty(color.variable, color.text.value);
+        });
+        presets.forEach(function (preset) {
+            var same = preset.dataset.primary.toUpperCase() === colors[0].text.value.toUpperCase()
+                && preset.dataset.accent.toUpperCase() === colors[1].text.value.toUpperCase();
+            preset.setAttribute("aria-pressed", same ? "true" : "false");
+        });
+        updateLogin();
+    }
+    function set(color, value) {
+        color.text.value = value.toUpperCase();
+        color.text.dispatchEvent(new Event("input", { bubbles: true }));
+    }
 
-      if (/^#[0-9A-Fa-f]{6}$/.test(value)) {
-        field.picker.value = value;
-        updatePreview(value);
-      }
+    colors.forEach(function (color) {
+        color.text.addEventListener("input", show);
+        color.picker.addEventListener("input", function () { set(color, color.picker.value); });
     });
-  });
-
-
-  // Background image preview and upload
-
-  const fileInput = document.getElementById("background_image");
-  const selectedFile = document.getElementById("selectedFile");
-  const selectedFileName = document.getElementById("selectedFileName");
-  const removeButton = document.getElementById("removeSelectedFile");
-  const uploadButton = document.getElementById("uploadBackgroundButton");
-
-  const previewImage = document.getElementById("currentBackgroundImage");
-  const livePreviewImage = document.getElementById("previewBackgroundImage");
-
-  const savedBackground = pageConfig.savedBackground;
-
-  let temporaryPreviewUrl = null;
-
-  function clearTemporaryPreview() {
-    if (temporaryPreviewUrl) {
-      URL.revokeObjectURL(temporaryPreviewUrl);
-      temporaryPreviewUrl = null;
-    }
-  }
-
-  function updateBackgroundPreview(source) {
-    if (previewImage) {
-      previewImage.src = source;
-    }
-
-    if (livePreviewImage) {
-      livePreviewImage.src = source;
-    }
-  }
-
-  function resetFileSelection() {
-    if (fileInput) {
-      fileInput.value = "";
-    }
-
-    if (selectedFile) {
-      selectedFile.hidden = true;
-    }
-
-    if (uploadButton) {
-      uploadButton.disabled = true;
-    }
-
-    clearTemporaryPreview();
-    updateBackgroundPreview(savedBackground);
-  }
-
-  if (fileInput) {
-    fileInput.addEventListener("change", function () {
-      const file = fileInput.files && fileInput.files[0];
-
-      if (!file) {
-        resetFileSelection();
-        return;
-      }
-
-      const allowedTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/webp"
-      ];
-
-      const maxSize = 5 * 1024 * 1024;
-
-      if (!allowedTypes.includes(file.type)) {
-        notify("Please select a JPG, PNG, or WebP image.");
-        resetFileSelection();
-        return;
-      }
-
-      if (file.size > maxSize) {
-        notify("The image must not exceed 5 MB.");
-        resetFileSelection();
-        return;
-      }
-
-      clearTemporaryPreview();
-
-      temporaryPreviewUrl = URL.createObjectURL(file);
-      updateBackgroundPreview(temporaryPreviewUrl);
-
-      selectedFileName.textContent = file.name;
-      selectedFile.hidden = false;
-      uploadButton.disabled = false;
+    presets.forEach(function (preset) {
+        preset.addEventListener("click", function () {
+            set(colors[0], preset.dataset.primary);
+            set(colors[1], preset.dataset.accent);
+        });
     });
-  }
+    show();
 
-  if (removeButton) {
-    removeButton.addEventListener("click", resetFileSelection);
-  }
+    // ---------------------------------------------------------------- logo and login background
+    document.querySelectorAll("[data-image-panel]").forEach(function (panel) {
+        var input = panel.querySelector("[data-image-input]");
+        var now = panel.querySelector("[data-image-now]");
+        var name = panel.querySelector("[data-image-name]");
+        var save = panel.querySelector("[data-image-save]");
+        var cancel = panel.querySelector("[data-image-cancel]");
+        var reset = panel.querySelector("[data-image-reset]");
+        var previews = document.querySelectorAll('[data-preview="' + panel.dataset.imagePanel + '"]');
+        var temporary = null;
 
-  const uploadForm = document.getElementById("backgroundUploadForm");
+        function display(source, label, chosen) {
+            now.src = source;
+            previews.forEach(function (image) { image.src = source; });
+            chosenImages[panel.dataset.imagePanel] = now.src;
+            updateLogin();
+            name.textContent = label;
+            save.hidden = cancel.hidden = !chosen;
+            if (reset) reset.hidden = chosen;
+        }
+        function forget() {
+            if (temporary) URL.revokeObjectURL(temporary);
+            temporary = null;
+        }
+        function clear() {
+            input.value = "";
+            forget();
+            display(now.dataset.savedSrc, name.dataset.savedName, false);
+        }
 
-  if (uploadForm) {
-    uploadForm.addEventListener("submit", function (event) {
-      if (!fileInput.files || !fileInput.files.length) {
-        event.preventDefault();
-        notify("Please choose an image first.");
-      }
+        input.addEventListener("change", function () {
+            var file = input.files && input.files[0];
+            if (!file) { clear(); return; }
+            if (TYPES.indexOf(file.type) === -1) { notify("Choose a JPG, PNG or WebP image."); clear(); return; }
+            if (file.size > MAX_SIZE) { notify("The image must not exceed 5 MB."); clear(); return; }
+            forget();
+            temporary = URL.createObjectURL(file);
+            display(temporary, file.name, true);
+        });
+        cancel.addEventListener("click", clear);
     });
-  }
-
-
-  // System logo preview and upload
-
-  const logoInput = document.getElementById("logo_image");
-  const selectedLogoFile = document.getElementById("selectedLogoFile");
-  const selectedLogoFileName = document.getElementById("selectedLogoFileName");
-  const removeLogoButton = document.getElementById("removeSelectedLogo");
-  const uploadLogoButton = document.getElementById("uploadLogoButton");
-
-  const currentLogoImage = document.getElementById("currentLogoImage");
-  const previewLogoImage = document.getElementById("previewLogoImage");
-  const livePreviewLogo = document.getElementById("livePreviewLogo");
-
-  const savedLogo = pageConfig.savedLogo;
-
-  let temporaryLogoPreviewUrl = null;
-
-  function clearTemporaryLogoPreview() {
-    if (temporaryLogoPreviewUrl) {
-      URL.revokeObjectURL(temporaryLogoPreviewUrl);
-      temporaryLogoPreviewUrl = null;
-    }
-  }
-
-  function updateLogoPreview(source) {
-    [
-      currentLogoImage,
-      previewLogoImage,
-      livePreviewLogo
-    ].forEach(function (image) {
-      if (image) {
-        image.src = source;
-      }
-    });
-  }
-
-  function resetLogoSelection() {
-    if (logoInput) {
-      logoInput.value = "";
-    }
-
-    if (selectedLogoFile) {
-      selectedLogoFile.hidden = true;
-    }
-
-    if (uploadLogoButton) {
-      uploadLogoButton.disabled = true;
-    }
-
-    clearTemporaryLogoPreview();
-    updateLogoPreview(savedLogo);
-  }
-
-  if (logoInput) {
-    logoInput.addEventListener("change", function () {
-      const file = logoInput.files && logoInput.files[0];
-
-      if (!file) {
-        resetLogoSelection();
-        return;
-      }
-
-      const allowedTypes = [
-        "image/jpeg",
-        "image/png",
-        "image/webp"
-      ];
-
-      const maxSize = 5 * 1024 * 1024;
-
-      if (!allowedTypes.includes(file.type)) {
-        notify("Please select a JPG, PNG, or WebP logo image.");
-        resetLogoSelection();
-        return;
-      }
-
-      if (file.size > maxSize) {
-        notify("The logo image must not exceed 5 MB.");
-        resetLogoSelection();
-        return;
-      }
-
-      clearTemporaryLogoPreview();
-
-      temporaryLogoPreviewUrl = URL.createObjectURL(file);
-      updateLogoPreview(temporaryLogoPreviewUrl);
-
-      selectedLogoFileName.textContent = file.name;
-      selectedLogoFile.hidden = false;
-      uploadLogoButton.disabled = false;
-    });
-  }
-
-  if (removeLogoButton) {
-    removeLogoButton.addEventListener("click", resetLogoSelection);
-  }
-
-  const logoUploadForm = document.getElementById("logoUploadForm");
-
-  if (logoUploadForm) {
-    logoUploadForm.addEventListener("submit", function (event) {
-      if (!logoInput.files || !logoInput.files.length) {
-        event.preventDefault();
-        notify("Please choose a logo image first.");
-      }
-    });
-  }
-
-  window.addEventListener("beforeunload", function () {
-    clearTemporaryPreview();
-    clearTemporaryLogoPreview();
-  });
-
-});
-
-// Theme presets fill the colour fields and reuse the live preview above.
-document.addEventListener("DOMContentLoaded", function () {
-  const presets = document.querySelectorAll("[data-theme-preset]");
-
-  presets.forEach(function (button) {
-    button.addEventListener("click", function () {
-      [
-        ["primary_color_picker", button.dataset.primary],
-        ["secondary_color_picker", button.dataset.accent]
-      ].forEach(function (pair) {
-        const picker = document.getElementById(pair[0]);
-
-        if (!picker) return;
-
-        picker.value = pair[1].toLowerCase();
-        picker.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-
-      presets.forEach(function (other) {
-        other.setAttribute("aria-pressed", other === button ? "true" : "false");
-      });
-    });
-  });
-});
+})();

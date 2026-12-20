@@ -1317,6 +1317,12 @@
     });
   }
 
+  if (dialog) {
+    // Answered with Accept or Decline only: Escape does not close it.
+    dialog.addEventListener("cancel", function (event) { event.preventDefault(); });
+    dialog.addEventListener("keydown", function (event) { if (event.key === "Escape") event.preventDefault(); });
+  }
+
   if (acceptTermsButton && dialog && termsCheckbox) {
     acceptTermsButton.addEventListener("click", function () {
       if (!termsRead || !isCurrentTermsVersion()) return;

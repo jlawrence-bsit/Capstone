@@ -1,39 +1,36 @@
-"""System Configuration: general settings and position colours (appearance and terms have their own pages)."""
+"""System Configuration: general settings and position colors (appearance and terms have their own pages)."""
 import re
 
-from flask import abort, flash, redirect, render_template, request, url_for
+from flask import abort, flash, make_response, redirect, render_template, request, url_for
 from sqlalchemy import func
 
 from auth.authentication import admin_required
-from config import DEFAULT_SYSTEM_NAME
 from database.connection import db
-from database.models import ProcurementOffice, ProcurementProposal, RegistrationPosition, utcnow
+from database.models import ProcurementOffice, RegistrationPosition, utcnow
 from services import positions as position_service
 from services import proposals as proposal_service
 
-from .routes import _log, _system_color, admin_bp
+from .routes import _log, _registrations, _system_color, admin_bp
 
 SYSTEM_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,&'()/-]{1,99}$")
 
 
-# ------------------------------------------------------------------ hub + general settings
+# ------------------------------------------------------------------ sign-in page preview
+@admin_bp.route("/settings/appearance/sign-in-preview")
+@admin_required
+def sign_in_preview():
+    """The real sign-in page, shown small inside Appearance & Branding. Only this system may frame it."""
+    response = make_response(render_template("login.html", preview=True, email=""))
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    return response
+
+
+# ------------------------------------------------------------------ system configuration
 @admin_bp.route("/settings")
 @admin_required
 def settings():
-    settings_row = _system_color()
-    usage = position_service.usage_counts()
-
-    return render_template(
-        "admin/settings.html",
-        nav="settings",
-        system_name=settings_row.system_name or "",
-        default_system_name=DEFAULT_SYSTEM_NAME,
-        position_total=RegistrationPosition.query.count(),
-        office_total=ProcurementOffice.query.count(),
-        office_active=ProcurementOffice.query.filter_by(is_active=True).count(),
-        accounts_with_positions=sum(usage.values()),
-        theme=settings_row,
-    )
+    """System Configuration opens at its first sub-page."""
+    return redirect(url_for("admin.positions"))
 
 
 @admin_bp.route("/settings/general", methods=["POST"])
@@ -43,9 +40,13 @@ def update_general_settings():
 
     if name and not SYSTEM_NAME_PATTERN.match(name):
         flash("The system name must be 2-100 characters and use letters, numbers and basic punctuation only.", "error")
-        return redirect(url_for("admin.settings"))
+        return redirect(url_for("admin.appearance_settings"))
 
     settings_row = _system_color()
+    if (name or None) == (settings_row.system_name or None):
+        flash("No changes to save.", "info")
+        return redirect(url_for("admin.appearance_settings"))
+
     previous = settings_row.system_name or "default"
     settings_row.system_name = name or None
     settings_row.updated_by = _current_admin_id()
@@ -53,7 +54,7 @@ def update_general_settings():
     db.session.commit()
 
     flash("System name saved." if name else "System name reset to the default.", "success")
-    return redirect(url_for("admin.settings"))
+    return redirect(url_for("admin.appearance_settings"))
 
 
 def _current_admin_id():
@@ -62,59 +63,69 @@ def _current_admin_id():
 
 
 # ------------------------------------------------------------------ registration positions
-# Administrators can only choose the colour of each position. Positions are never renamed,
+# Administrators can only choose the color of each position. Positions are never renamed,
 # hidden, reordered or deleted from the interface; new ones are added by the system developers.
-def _get_position(position_id):
-    position = db.session.get(RegistrationPosition, position_id)
-    if position is None:
-        abort(404)
-    return position
-
-
-@admin_bp.route("/settings/positions")
-@admin_required
-def positions():
-    rows = (
+def _all_positions():
+    return (
         RegistrationPosition.query
         .order_by(RegistrationPosition.sort_order, func.lower(RegistrationPosition.name))
         .all()
     )
 
+
+def _render_positions(rows, values=None):
+    """`values` is {position_id: color} as typed, so that a rejected color can be corrected in place."""
     return render_template(
         "admin/positions.html",
         nav="settings",
         positions=rows,
-        usage=position_service.usage_counts(),
+        values=values or {},
+        usage=position_service.usage_by_status(_registrations()),
+        modules=position_service.MODULES,
+        suggested=position_service.SUGGESTED_COLORS,
     )
 
 
-@admin_bp.route("/settings/positions/<int:position_id>", methods=["POST"])
+@admin_bp.route("/settings/positions")
 @admin_required
-def update_position(position_id):
-    position = _get_position(position_id)
-    new_color = request.form.get("color", position.color).strip().upper()
+def positions():
+    return _render_positions(_all_positions())
 
-    if new_color == position.color:
+
+@admin_bp.route("/settings/positions", methods=["POST"])
+@admin_required
+def update_positions():
+    """Save the color of every position at once. Only the ones that changed are checked and logged."""
+    rows = _all_positions()
+    values = {
+        row.position_id: request.form.get(f"color_{row.position_id}", row.color).strip().upper()[:7]
+        for row in rows
+    }
+    changed = [row for row in rows if values[row.position_id] != row.color.upper()]
+    if not changed:
         flash("No changes to save.", "info")
         return redirect(url_for("admin.positions"))
 
-    problem = position_service.color_problem(new_color, exclude_id=position.position_id)
-    if problem:
-        flash(problem, "error")
-        return redirect(url_for("admin.positions"))
+    for row in changed:
+        others = [(other.name, values[other.position_id]) for other in rows
+                  if other is not row and position_service.valid_color(values[other.position_id])]
+        problem = position_service.color_problem(values[row.position_id], others)
+        if problem:
+            flash(f"{row.name}: {problem}", "error")
+            return _render_positions(rows, values)
 
-    previous = position.color
-    position.color = new_color
-    position.updated_at = utcnow()
-    _log("POSITION_UPDATED", None, f"{position.name}: colour {previous} -> {new_color}")
+    for row in changed:
+        _log("POSITION_UPDATED", None, f"{row.name}: color {row.color} -> {values[row.position_id]}")
+        row.color = values[row.position_id]
+        row.updated_at = utcnow()
     db.session.commit()
 
-    flash(f"Colour for \"{position.name}\" updated.", "success")
+    flash("Position color saved." if len(changed) == 1 else "Position colors saved.", "success")
     return redirect(url_for("admin.positions"))
 
 
 # ------------------------------------------------------------------ proposal offices
-# Offices a proposal can be routed to. Added, renamed and switched on or off here; nothing is hard-coded.
+# Offices a proposal can be routed to. Added, renamed, ordered and switched on or off here; nothing is hard-coded.
 # Deactivating an office only stops it being chosen: proposals already there and the history keep it.
 def _get_office(office_id):
     office = db.session.get(ProcurementOffice, office_id)
@@ -123,23 +134,26 @@ def _get_office(office_id):
     return office
 
 
-def _office_usage():
-    rows = (
-        db.session.query(ProcurementProposal.office_id, func.count(ProcurementProposal.proposal_id))
-        .filter(ProcurementProposal.event_id.isnot(None), ProcurementProposal.purged_at.is_(None))
-        .group_by(ProcurementProposal.office_id).all()
-    )
-    return {office_id: total for office_id, total in rows}
-
-
 @admin_bp.route("/settings/offices")
 @admin_required
 def offices():
+    filters = {"q": request.args.get("q", "").strip()[:100], "status": request.args.get("status", "")}
+    if filters["status"] not in ("active", "inactive"):
+        filters["status"] = ""
+    every = proposal_service.all_offices()
+    shown = [
+        office for office in every
+        if filters["q"].lower() in office.office_name.lower()
+        and (not filters["status"] or office.is_active == (filters["status"] == "active"))
+    ]
     return render_template(
         "admin/offices.html",
         nav="settings",
-        offices=proposal_service.all_offices(),
-        usage=_office_usage(),
+        offices=shown,
+        positions={office.office_id: place for place, office in enumerate(every, start=1)},
+        usage=proposal_service.office_usage(),
+        filters=filters,
+        has_filters=bool(filters["q"] or filters["status"]),
         max_length=proposal_service.MAX_OFFICE_LENGTH,
     )
 
@@ -171,32 +185,57 @@ def create_office():
 
 @admin_bp.route("/settings/offices/<int:office_id>", methods=["POST"])
 @admin_required
-def rename_office(office_id):
+def update_office(office_id):
+    """Rename an office, or make it the one where new proposals start."""
     office = _get_office(office_id)
     name = proposal_service.normalize_office_name(request.form.get("office_name"))
-    if name == office.office_name:
+    make_default = request.form.get("is_default") == "1" and not office.is_default
+    if name == office.office_name and not make_default:
         flash("No changes to save.", "info")
         return redirect(url_for("admin.offices"))
-    problem = proposal_service.office_name_error(name)
-    if not problem and proposal_service.find_office_by_name(name, exclude_id=office.office_id):
-        problem = f"An office named \"{name}\" already exists."
+    problem = None
+    if name != office.office_name:
+        problem = proposal_service.office_name_error(name)
+        if not problem and proposal_service.find_office_by_name(name, exclude_id=office.office_id):
+            problem = f"An office named \"{name}\" already exists."
+    if not problem and make_default and not office.is_active:
+        problem = "Activate the office before new proposals can start there."
     if problem:
         flash(problem, "error")
         return redirect(url_for("admin.offices"))
 
     previous = office.office_name
     try:
-        office.office_name = name
+        if name != previous:
+            office.office_name = name
+            _log("OFFICE_RENAMED", None, f"Office renamed: {previous} -> {name}")
+        if make_default:
+            before = proposal_service.set_default_office(office)
+            _log("OFFICE_DEFAULT_CHANGED", None, f"Starting office: {before.office_name if before else 'none'} -> {name}")
         office.updated_at = utcnow()
-        _log("OFFICE_RENAMED", None, f"Office renamed: {previous} -> {name}")
         db.session.commit()
     except Exception:  # noqa: BLE001
         db.session.rollback()
-        flash("Unable to rename the office. Please try again.", "error")
+        flash("Unable to save the office. Please try again.", "error")
         return redirect(url_for("admin.offices"))
 
-    flash(f"Office renamed to \"{name}\". Past history keeps the name it had at the time.", "success")
+    flash(f"New proposals now start in \"{name}\"." if make_default else f"Office renamed to \"{name}\".", "success")
     return redirect(url_for("admin.offices"))
+
+
+@admin_bp.route("/settings/offices/<int:office_id>/move", methods=["POST"])
+@admin_required
+def move_office(office_id):
+    """Change the place of an office in the list people choose from (called by offices.js when a row is dropped)."""
+    office = _get_office(office_id)
+    place = request.form.get("place", type=int)
+    if place is None:
+        abort(400)
+    old = proposal_service.move_office(office, place)
+    if old:
+        _log("OFFICE_MOVED", None, f"Office moved: {office.office_name} from {old} to {office.sort_order}")
+        db.session.commit()
+    return "", 204
 
 
 @admin_bp.route("/settings/offices/<int:office_id>/status", methods=["POST"])
@@ -214,7 +253,7 @@ def toggle_office(office_id):
 
     flash(
         f"\"{office.office_name}\" activated." if office.is_active
-        else f"\"{office.office_name}\" deactivated. It can no longer be selected; existing assignments are kept.",
+        else f"\"{office.office_name}\" deactivated.",
         "success",
     )
     return redirect(url_for("admin.offices"))

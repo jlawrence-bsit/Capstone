@@ -24,7 +24,10 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/headers.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/tables.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/toasts.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/file_viewer.css') }}">
     {% block workspace_css %}{% endblock %}
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/record.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/refine.css') }}">
 </head>
 
 <body class="admin-body" data-theme-endpoint="{{ url_for('system_theme_api') }}">
@@ -62,7 +65,7 @@
 
         <div class="sidebar-footer">
 
-            {% set profile_href = url_for('account.profile') if not current_user.is_super_admin else None %}
+            {% set profile_href = url_for('account.profile') %}
             {% set on_profile = request.endpoint == 'account.profile' %}
             <{{ 'a' if profile_href else 'div' }} class="sidebar-admin-profile{{ ' is-link' if profile_href }}{{ ' is-current' if on_profile }}"
                 {% if profile_href %}href="{{ profile_href }}" title="Open My Profile"{% if on_profile %} aria-current="page"{% endif %}{% endif %}>
@@ -123,7 +126,7 @@
 
                 {% block topbar_divider %}<div class="topbar-divider"></div>{% endblock %}
 
-                {% set profile_href = url_for('account.profile') if not current_user.is_super_admin else None %}
+                {% set profile_href = url_for('account.profile') %}
                 <{{ 'a' if profile_href else 'div' }} class="topbar-account{{ ' is-link' if profile_href }}"
                     {% if profile_href %}href="{{ profile_href }}" title="Open My Profile" aria-label="My Profile: {{ current_user.full_name }}"{% endif %}>
                     <div class="topbar-account-avatar">
@@ -167,7 +170,7 @@
         <h3 id="logout-dialog-title">Log out?</h3>
 
         <p id="logout-dialog-description">
-            Are you sure you want to log out of your account?
+            You will be signed out of your account.
         </p>
 
         <div class="logout-dialog-actions">
@@ -206,12 +209,67 @@
     </div>
 </dialog>
 
+{% if notice %}
+{# New notifications (static/js/notification_popup.js), in the format of the event reminder #}
+<dialog class="reminder-dialog" id="notice-dialog" data-urgency="upcoming" role="alertdialog" tabindex="-1"
+        aria-labelledby="notice-title" aria-describedby="notice-body"
+        data-url="{{ notice.url }}" data-seen-url="{{ notice.seen_url }}" data-key="{{ notice.key }}" data-list-url="{{ notice.list }}" data-csrf="{{ csrf_token() }}">
+    <header class="rpop-head">
+        <span class="rpop-badge" aria-hidden="true">{{ m.icon('bell', 18) }}</span>
+        <div class="rpop-heading">
+            <span class="rpop-eyebrow" data-notice-type>Notification</span>
+            <h3 id="notice-title" data-notice-title>New notification</h3>
+        </div>
+        <span class="rpop-count" data-notice-count hidden></span>
+    </header>
+    <p class="rpop-body" id="notice-body" data-notice-body></p>
+    <dl class="rpop-details" data-notice-rows></dl>
+    <footer class="rpop-actions">
+        <button type="button" class="rpop-dismiss" data-notice-dismiss>Dismiss</button>
+        <a class="rpop-open" href="#" data-notice-open>View details</a>
+    </footer>
+</dialog>
+{% endif %}
+
 {% block role_dialogs %}{% endblock %}
 
+{% if current_user.is_authenticated and current_user.is_approved %}
+{# Terms and Conditions update notice (static/js/terms_notice.js, services/terms_notice.py) #}
+<dialog class="reminder-dialog terms-notice" id="terms-notice" role="alertdialog" tabindex="-1"
+        aria-labelledby="terms-notice-title" aria-describedby="terms-notice-body"
+        data-url="{{ url_for('account.terms_update') }}"
+        data-ack-url="{{ url_for('account.acknowledge_terms', version_id=0) }}" data-csrf="{{ csrf_token() }}">
+    <header class="rpop-head">
+        <span class="rpop-badge" aria-hidden="true">{{ m.icon('file', 18) }}</span>
+        <div class="rpop-heading">
+            <span class="rpop-eyebrow">Terms and Conditions</span>
+            <h3 id="terms-notice-title">The Terms and Conditions have been updated</h3>
+        </div>
+    </header>
+    <p class="rpop-body" id="terms-notice-body">The Terms and Conditions have been changed. Please review the updated version.</p>
+    <dl class="rpop-details">
+        <div class="rpop-row"><dt>Version</dt><dd data-terms-version></dd></div>
+        <div class="rpop-row"><dt>Published</dt><dd data-terms-published></dd></div>
+    </dl>
+    <div class="terms-notice-document" data-terms-document tabindex="0" aria-label="Updated Terms and Conditions" hidden></div>
+    <p class="terms-notice-error" data-terms-error role="alert" hidden>Your acknowledgement could not be saved. Please try again.</p>
+    <footer class="rpop-actions">
+        <button type="button" class="rpop-dismiss" data-terms-view aria-expanded="false">View Updated Terms</button>
+        <button type="button" class="rpop-open" data-terms-ack>Acknowledge</button>
+    </footer>
+</dialog>
+{% endif %}
+
+{% include "_file_viewer.html" %}
+
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+<script src="{{ url_for('static', filename='js/file_viewer.js') }}" defer></script>
 <script src="{{ url_for('static', filename='js/select_menu.js') }}"></script>
 <script src="{{ url_for('static', filename='js/date_range.js') }}"></script>
+<script src="{{ url_for('static', filename='js/action_filter.js') }}"></script>
 <script src="{{ url_for('static', filename='js/notification_urgency.js') }}" defer></script>
+{% if notice %}<script src="{{ url_for('static', filename='js/notification_popup.js') }}" defer></script>{% endif %}
+{% if current_user.is_authenticated and current_user.is_approved %}<script src="{{ url_for('static', filename='js/terms_notice.js') }}" defer></script>{% endif %}
 {% block page_scripts %}{% endblock %}
 {% block role_scripts %}{% endblock %}
 

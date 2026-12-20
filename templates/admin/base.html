@@ -4,12 +4,16 @@
 {% block title %}Administrator{% endblock %}
 {% block nav_label %}Administrator{% endblock %}
 
+{% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='admin/panel.css') }}">{% endblock %}
+
 {% block role_css %}
     <link rel="stylesheet" href="{{ url_for('static', filename='admin/common.css') }}">
 {% endblock %}
 
 {% block sidebar_nav %}
 
+            <p class="sidebar-section">Management</p>
             <a
                 href="{{ url_for('admin.dashboard') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'dashboard' else '' }}"
@@ -37,8 +41,9 @@
                 <span>Activity Logs</span>
             </a>
 
+            <p class="sidebar-section">System</p>
             {% set in_settings = nav|default('') == 'settings' %}
-            {% set sub = sub_nav|default('general') %}
+            {% set sub = sub_nav|default('') %}
             <div class="sidebar-group {{ 'is-open is-current' if in_settings else '' }}" data-nav-group>
                 <button type="button" class="sidebar-link sidebar-group-toggle" aria-expanded="{{ 'true' if in_settings else 'false' }}" aria-controls="nav-settings">
                     {{ m.icon('settings', 18) }}
@@ -47,10 +52,9 @@
                 </button>
                 <div class="sidebar-subnav" id="nav-settings" {{ '' if in_settings else 'hidden' }}>
                     {% for key, endpoint, label, icon in [
-                        ('general', 'admin.settings', 'General', 'sliders'),
-                        ('appearance', 'admin.appearance_settings', 'Appearance & Branding', 'palette'),
                         ('positions', 'admin.positions', 'Registration Positions', 'users'),
                         ('offices', 'admin.offices', 'Proposal Offices', 'building'),
+                        ('appearance', 'admin.appearance_settings', 'Appearance & Branding', 'palette'),
                     ] %}
                     {% set here = in_settings and sub == key %}
                     <a href="{{ url_for(endpoint) }}" class="sidebar-sublink {{ 'active' if here else '' }}" {% if here %}aria-current="page"{% endif %}>
@@ -60,8 +64,7 @@
                 </div>
             </div>
 
-
-
+            <p class="sidebar-section">Account</p>
             <a
                 href="{{ url_for('admin.notifications') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'notifications' else '' }}"
@@ -93,10 +96,15 @@
         'notifications': 'Notifications',
         'profile': 'My Profile'
     } %}
-    {{ page_title.get(nav|default(''), 'Administrator') }}
+    {# A sub tab of System Configuration shows its own name. #}
+    {% set sub_title = {
+        'positions': 'Registration Positions',
+        'offices': 'Proposal Offices',
+        'appearance': 'Appearance & Branding'
+    }.get(sub_nav|default('')) if nav|default('') == 'settings' %}
+    {{ sub_title or page_title.get(nav|default(''), 'Administrator') }}
 {% endblock %}
 
-{% block account_name %}{{ current_user.first_name }}{% endblock %}
 {% block account_role %}Administrator{% endblock %}
 
 {% block notification_link %}

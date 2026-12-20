@@ -8,6 +8,9 @@ item, all with the same date, office, remarks and proof; history() puts them tog
   * The status is never stored or chosen. It follows from the items (DeliveryRecord.status, and _status_filter for
     the list): Pending, Partially Delivered, or Delivered once every item is fully delivered.
   * Transactions are never edited or deleted. One entered by mistake is reversed by a second transaction.
+  * Deleting a record moves it to the Archive (is_deleted): it is hidden everywhere else until it is restored, or
+    permanently deleted from the Archive (purge_record).
+  * A record holds any number of purchase order files (delivery_po_files), at least one once it has any.
 Changes lock the record first, so two people cannot record the same remaining quantity at once.
 """
 
@@ -17,9 +20,10 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import exists, func, or_
 
+from services.search import like_pattern
 from database.connection import db
-from database.models import DeliveryItem, DeliveryRecord, DeliveryTransaction
-from services import audit
+from database.models import DeliveryItem, DeliveryPoFile, DeliveryRecord, DeliveryTransaction, utcnow
+from services import audit, listing
 
 STATUSES = {"PENDING": "Pending", "PARTIAL": "Partially Delivered", "DELIVERED": "Delivered"}
 # Pending neutral, Partially Delivered warning, Delivered success.
@@ -32,10 +36,10 @@ UNIT_SUGGESTIONS = ("Piece", "Unit", "Set", "Box", "Pack", "Ream", "Bottle", "Ca
 HISTORY_LABELS = {"RECEIVED": "Delivery", "CONFIRMED": "Delivery", "CORRECTED": "Correction", "REVERSED": "Reversal"}
 REVERSIBLE = ("RECEIVED", "CONFIRMED")
 
-SORTS = {"recent": "Recently updated", "expected": "Expected delivery", "id": "Delivery ID", "supplier": "Supplier (A–Z)"}
-PER_PAGE_CHOICES = (10, 25, 50)
+SORTS = {"recent": "Recently updated", "expected": "Expected delivery: soonest", "id": "Delivery ID: newest", "supplier": "Supplier A–Z"}
 MAX_QUANTITY = 1_000_000
 MAX_ROWS = 100
+MAX_PO_FILES = 10  # purchase order files of one record
 
 MANILA = ZoneInfo("Asia/Manila")
 
@@ -79,6 +83,11 @@ def _not_delivered():
     return ~_status_filter("DELIVERED")
 
 
+def active():
+    """Records that are not in the Archive."""
+    return DeliveryRecord.is_deleted.is_(False)
+
+
 def is_expected_today(record, on=None):
     """Expected today (Manila time) and not fully delivered yet."""
     return record.expected_date == (on or today()) and record.status != "DELIVERED"
@@ -94,45 +103,34 @@ def attention_counts():
     Drives the red badge on Delivery Monitoring / Delivery Status in the sidebar."""
     due, on = DeliveryRecord.expected_date, today()
     due_today, overdue = (db.session.query(func.count().filter(due == on), func.count().filter(due < on))
-                          .select_from(DeliveryRecord).filter(due <= on, _not_delivered()).one())
+                          .select_from(DeliveryRecord).filter(due <= on, active(), _not_delivered()).one())
     return {"today": due_today, "overdue": overdue, "total": due_today + overdue}
 
 
 # ------------------------------------------------------------------ list
-def _date(value):
-    try:
-        return date.fromisoformat((value or "").strip())
-    except ValueError:
-        return None
-
-
 def list_filters(args):
     """Search, filters, sort and page size from the query string; unknown values fall back to the defaults."""
     status, sort = args.get("status", ""), args.get("sort", "recent")
-    per_page = args.get("per_page", 10, type=int)
-    start, end = _date(args.get("from")), _date(args.get("to"))
-    if start and end and start > end:
-        start, end = end, start
+    start, end = listing.date_span(args)
     return {
         "q": args.get("q", "").strip()[:100],
         "status": status if status in STATUSES or status == "OVERDUE" else "",
         "date_from": start,
         "date_to": end,
         "sort": sort if sort in SORTS else "recent",
-        "per_page": per_page if per_page in PER_PAGE_CHOICES else 10,
+        "per_page": listing.page_size(args),
     }
 
 
 def has_filters(filters):
-    return bool(filters["q"] or filters["status"] or filters["date_from"] or filters["date_to"]
-                or filters["sort"] != "recent")
+    return bool(filters["q"] or filters["status"] or filters["date_from"] or filters["date_to"])
 
 
 def records_query(filters):
     R = DeliveryRecord
-    query = R.query
+    query = R.query.filter(active())
     if filters["q"]:
-        like = f"%{filters['q']}%"
+        like = like_pattern(filters['q'])
         query = query.filter(or_(
             R.delivery_code.ilike(like), R.po_reference_no.ilike(like), R.supplier.ilike(like), R.category.ilike(like),
             exists().where(DeliveryItem.record_id == R.record_id, DeliveryItem.item_name.ilike(like)),
@@ -157,7 +155,10 @@ def date_presets(on):
     """Quick choices for the Expected Delivery filter (fixed dates, looking ahead)."""
     def ahead(days):
         return on.isoformat(), (on + timedelta(days=days)).isoformat()
-    return [("today", "Today", 0, *ahead(0)), ("7d", "Next 7 days", 0, *ahead(6)), ("30d", "Next 30 days", 0, *ahead(29))]
+    first = on.replace(day=1)
+    last = (first + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    return [("today", "Today", None, *ahead(0)), ("7d", "Next 7 days", None, *ahead(6)), ("30d", "Next 30 days", None, *ahead(29)),
+            ("this_month", "This month", None, first.isoformat(), last.isoformat())]
 
 
 def list_context(args):
@@ -169,7 +170,7 @@ def list_context(args):
             page=args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False),
         filters=filters, has_filters=has_filters(filters),
         attention=attention_counts(), date_presets=date_presets(on), statuses=STATUSES, sorts=SORTS,
-        per_page_choices=PER_PAGE_CHOICES, status_label=status_label, status_class=status_class,
+        status_label=status_label, status_class=status_class,
         is_expected_today=lambda record: is_expected_today(record, on), is_overdue=lambda record: is_overdue(record, on),
     )
 
@@ -200,7 +201,7 @@ def history(record):
 # ------------------------------------------------------------------ form values
 FIELDS = {  # name: (label, longest, required)
     "supplier": ("Supplier Name", 200, True), "category": ("Category Name", 150, True),
-    "expected_date": ("Expected Delivery Date", 10, False),
+    "expected_date": ("Expected Delivery Date", 10, True),
     "remarks": ("Remarks", 2000, False),
 }
 
@@ -273,7 +274,7 @@ def parse_form(form, record=None):
             errors.append(f"{label} can be at most {longest:,} characters.")
         cleaned[key] = value or None
     if values["expected_date"]:
-        cleaned["expected_date"] = _date(values["expected_date"])
+        cleaned["expected_date"] = listing.iso_date(values["expected_date"])
         if cleaned["expected_date"] is None:
             errors.append("Enter a valid Expected Delivery Date.")
 
@@ -347,7 +348,7 @@ def parse_delivery(form, record):
     values = {"date": (form.get("tx_date") or "").strip(), "office": _squash(form.get("tx_office")),
               "remarks": (form.get("tx_remarks") or "").strip(), "quantities": {}}
     errors, items, by_key = [], [], {f"i{i.item_id}": i for i in record.items}
-    on = _date(values["date"])
+    on = listing.iso_date(values["date"])
     if on is None:
         errors.append("Enter the Delivery Date.")
     elif on > today():
@@ -379,9 +380,12 @@ def parse_delivery(form, record):
 
 
 # ------------------------------------------------------------------ saving (the caller commits)
-def lock_record(record_id):
-    """The record with its latest items, locked until commit, or None."""
+def lock_record(record_id, archived=False):
+    """The record with its latest items, locked until commit, or None. archived: one in the Archive instead of one
+    in Delivery Monitoring."""
     record = db.session.get(DeliveryRecord, record_id, with_for_update=True, populate_existing=True)
+    if record is not None and bool(record.is_deleted) != archived:
+        return None
     if record is not None:
         DeliveryItem.query.filter_by(record_id=record_id).populate_existing().all()
         db.session.expire(record, ["items"])
@@ -405,35 +409,49 @@ def _add_item(record, row, user):
     return item
 
 
-def _set_po_file(record, po_file):
-    record.po_file_name = po_file["name"] if po_file else None
-    record.po_stored_name = po_file["stored"] if po_file else None
-    record.po_file_size = po_file["size"] if po_file else None
+def _add_po_files(record, po_files, user):
+    for po_file in po_files:
+        record.po_files.append(DeliveryPoFile(file_name=po_file["name"], stored_name=po_file["stored"],
+                                              file_size=po_file["size"], uploaded_by=user.id))
 
 
-def create_record(cleaned, user, po_file=None):
-    """po_file: the stored purchase order document, {name, stored, size}, or None."""
+def create_record(cleaned, user, po_files=()):
+    """po_files: the stored purchase order documents, [{name, stored, size}]."""
     record = DeliveryRecord(created_by=user.id, updated_by=user.id, **cleaned["fields"])
-    _set_po_file(record, po_file)
+    _add_po_files(record, po_files, user)
     db.session.add(record)
     for row in cleaned["items"]:
         _add_item(record, row, user)
         db.session.flush()  # one at a time, so the items keep the order they were typed in
-    listing = ", ".join(f"{i.item_name} ({_amount(i.quantity, i.unit)})" for i in record.items)
+    items_text = ", ".join(f"{i.item_name} ({_amount(i.quantity, i.unit)})" for i in record.items)
     audit.log_event("PROCUREMENT_DELIVERY_RECORD_CREATED", category="USER",
-                    remarks=f"Added the delivery record {_name(record)}, {record.category}: {listing}")
+                    remarks=f"Added the delivery record {_name(record)}, {record.category}: {items_text}")
     return record
 
 
-def update_record(record, cleaned, user, po_file=None, remove_po_file=False):
-    """Save Edit. A new po_file replaces the current one. Returns True when anything changed."""
-    changes = []
-    if po_file:
-        changes.append(f"{'replaced' if record.po_stored_name else 'uploaded'} the purchase order file ({po_file['name']})")
-        _set_po_file(record, po_file)
-    elif remove_po_file and record.po_stored_name:
-        changes.append(f"removed the purchase order file ({record.po_file_name})")
-        _set_po_file(record, None)
+def check_po_files(record, adding, removing):
+    """The rule for the purchase order files of Add or Edit: at least one, and at most MAX_PO_FILES. A record saved
+    before files were required may stay without one. Returns the problem, or None."""
+    kept = [f for f in (record.po_files if record is not None else []) if f.file_id not in removing]
+    total = len(kept) + adding
+    if total > MAX_PO_FILES:
+        return f"A delivery record can hold at most {MAX_PO_FILES} purchase order files."
+    if not total and (record is None or record.po_files):
+        return "Upload at least one purchase order file."
+    return None
+
+
+def update_record(record, cleaned, user, po_files=(), remove_ids=()):
+    """Save Edit: po_files are added, the saved files in remove_ids are taken off. Returns (changed, the stored names
+    of the files taken off, to delete once the change is committed)."""
+    changes, removed = [], []
+    for po_file in [f for f in record.po_files if f.file_id in set(remove_ids)]:
+        changes.append(f"removed the purchase order file ({po_file.file_name})")
+        removed.append(po_file.stored_name)
+        record.po_files.remove(po_file)
+    for po_file in po_files:
+        changes.append(f"uploaded the purchase order file ({po_file['name']})")
+    _add_po_files(record, po_files, user)
     for key, value in cleaned["fields"].items():
         if getattr(record, key) != value:
             changes.append(FIELDS[key][0])
@@ -460,7 +478,7 @@ def update_record(record, cleaned, user, po_file=None, remove_po_file=False):
         _touch(record, user)
         audit.log_event("PROCUREMENT_DELIVERY_RECORD_UPDATED", category="USER",
                         remarks=f"Updated the delivery record {_name(record)}: {'; '.join(changes)}")
-    return bool(changes)
+    return bool(changes), removed
 
 
 def record_delivery(record, delivery, user, proof=None):
@@ -477,10 +495,10 @@ def record_delivery(record, delivery, user, proof=None):
             proof_file_name=proof.get("name"), proof_stored_name=proof.get("stored"),
             proof_file_size=proof.get("size"), created_by=user.id, created_by_name=getattr(user, "full_name", None)))
         db.session.flush()  # one at a time, so the history keeps the order of the items
-    listing = ", ".join(f"{_amount(quantity, item.unit)} of {item.item_name} ({item.delivered_quantity:,} of "
+    items_text = ", ".join(f"{_amount(quantity, item.unit)} of {item.item_name} ({item.delivered_quantity:,} of "
                         f"{item.quantity:,} delivered)" for item, quantity in delivery["items"])
     audit.log_event("PROCUREMENT_DELIVERY_RECEIVED", category="USER",
-                    remarks=f"{_name(record)}: {listing} on {delivery['date'].strftime('%b %d, %Y')}; received by "
+                    remarks=f"{_name(record)}: {items_text} on {delivery['date'].strftime('%b %d, %Y')}; received by "
                             f"{delivery['office']}; status {status_label(record.status)}"
                             + (f"; proof of delivery: {proof['name']}" if proof else ""))
     _touch(record, user)
@@ -512,13 +530,31 @@ def reverse(record, transaction_id, user):
     return item
 
 
-def delete_record(record, user):
-    """Delete a record that is not fully delivered. Returns the stored names of its proof files."""
+def archive_label(record):
+    """How the Archive and the Activity Logs name a record: DEL-2026-001 (supplier)."""
+    return _name(record)
+
+
+def archive_record(record, user):
+    """Move a record that is not fully delivered to the Archive. Nothing else changes, so restoring brings it back
+    exactly as it was."""
     if record.status == "DELIVERED":
         raise DeliveryError("A completed delivery cannot be deleted. It is kept as a record of what was received.")
-    files = {tx.proof_stored_name for item in record.items for tx in item.transactions if tx.proof_stored_name}
-    audit.log_event("PROCUREMENT_DELIVERY_RECORD_DELETED", category="USER",
-                    remarks=f"Deleted the delivery record {_name(record)}, {record.category} "
-                            f"({len(record.items)} item{'s' if len(record.items) != 1 else ''}, {status_label(record.status)})")
+    record.is_deleted = True
+    record.deleted_at = utcnow()
+    record.deleted_by = user.id
+    record.deleted_by_name = ((getattr(user, "full_name", None) or "").strip() or "Unknown user")[:255]
+
+
+def restore_record(record):
+    record.is_deleted = False
+    record.deleted_at = record.deleted_by = record.deleted_by_name = None
+
+
+def purge_record(record):
+    """Permanently delete an archived record with its items and history. Returns (proof files, purchase order
+    files): the stored names to delete once this is committed."""
+    proofs = {tx.proof_stored_name for item in record.items for tx in item.transactions if tx.proof_stored_name}
+    po_files = [f.stored_name for f in record.po_files] + ([record.po_stored_name] if record.po_stored_name else [])
     db.session.delete(record)
-    return files
+    return sorted(proofs), po_files

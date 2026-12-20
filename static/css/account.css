@@ -1,4 +1,4 @@
-/* My Profile (every position). An overview card (who is signed in + four settings); choosing a setting
+/* My Profile (every position). An overview card (who is signed in + the settings); choosing a setting
    shows only that section, with Back to the overview (js/account.js). The theme colour of the signed-in
    position drives buttons, icons and the avatar. */
 
@@ -39,6 +39,7 @@
   scroll-margin-top: 90px;
 }
 
+.acct-notice { margin: 16px var(--hdr-bar-pad-x) 0; }
 .acct-card-body { padding: 20px var(--hdr-bar-pad-x); }
 
 /* Opened section: Back button, title, optional note on the right. */
@@ -74,8 +75,8 @@
 
 .acct-card-foot .acct-muted { margin-right: auto; }
 
-/* Overview: summary, then the four settings */
-.acct-summary { display: flex; align-items: center; gap: 14px; padding: 20px; border-bottom: 1px solid var(--acct-line); }
+/* Overview: summary, then the settings */
+.acct-summary { display: flex; align-items: center; gap: 14px; padding: 20px; }
 
 .acct-avatar {
   display: grid;
@@ -147,6 +148,30 @@
 
 .acct-menu-chevron { display: inline-flex; flex: 0 0 auto; color: #9aa6b8; transform: rotate(-90deg); transition: transform .15s ease, color .15s ease; }
 .acct-menu-item:hover .acct-menu-chevron { color: var(--acct-accent); transform: rotate(-90deg) translateY(2px); }
+
+.acct-facts { display: flex; flex-wrap: wrap; gap: 10px 34px; margin: 0 0 0 auto; }
+.acct-facts dt { color: var(--acct-muted); font-size: .74rem; font-weight: 600; }
+.acct-facts dd { margin: 2px 0 0; color: var(--acct-ink); font-size: .84rem; font-weight: 650; white-space: nowrap; }
+.acct-menu-group { margin: 0; padding: 9px 20px; border-top: 1px solid var(--acct-line); border-bottom: 1px solid var(--acct-line); background: #fafbfc; color: var(--acct-muted); font-size: .74rem; font-weight: 700; }
+.acct-menu-text small { overflow: hidden; text-overflow: ellipsis; }
+
+/* Password rules, ticked while typing (js/account.js) */
+.acct-rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 14px; margin: 14px 0 0; padding: 0; color: var(--acct-muted); font-size: .76rem; list-style: none; }
+.acct-rules li { display: flex; align-items: center; gap: 7px; }
+.acct-rules li::before { content: ""; flex: none; width: 8px; height: 8px; border: 1.5px solid #b5c0cf; border-radius: 50%; }
+.acct-rules li.is-met { color: #16754a; font-weight: 600; }
+.acct-rules li.is-met::before { border-color: #16754a; background: #16754a; }
+
+/* Sign-in activity */
+form.acct-section-aside { margin-bottom: 0; }
+.acct-events { margin: 0; padding: 0; list-style: none; }
+.acct-events li { display: grid; grid-template-columns: minmax(0, 1fr) 130px 185px; align-items: center; gap: 14px; padding: 12px var(--hdr-bar-pad-x); border-top: 1px solid var(--acct-line); }
+.acct-events li:first-child { border-top: 0; }
+.acct-event-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.acct-event-text strong { color: var(--acct-ink); font-size: .85rem; font-weight: 650; }
+.acct-events .is-alert strong { color: #b42340; }
+.acct-event-text small, .acct-event-ip, .acct-events time { color: var(--acct-muted); font-size: .78rem; overflow-wrap: anywhere; }
+.acct-events time { text-align: right; }
 
 /* Fields */
 .acct-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
@@ -302,11 +327,22 @@
   .acct-change-form .acct-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 }
 
+@media (max-width: 900px) {
+  .acct-summary { flex-wrap: wrap; }
+  .acct-facts { flex-basis: 100%; margin: 0; }
+  .acct-events li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; }
+  .acct-event-text { grid-column: 1 / -1; }
+}
+
 /* Phones */
 @media (max-width: 560px) {
+  .acct-rules { grid-template-columns: minmax(0, 1fr); }
+  form.acct-section-aside { margin-left: 0; }
+  form.acct-section-aside .acct-btn { width: 100%; }
   .acct-page { gap: 12px; }
   .acct-summary { padding: 16px; }
   .acct-menu-item { gap: 12px; min-height: 66px; padding: 12px 16px; }
+  .acct-menu-group { padding-right: 16px; padding-left: 16px; }
   .acct-menu-note { display: none; }
   .acct-section-aside { flex-basis: 100%; margin-left: 46px; }
   .acct-card-body { padding: 16px; }

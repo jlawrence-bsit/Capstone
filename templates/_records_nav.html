@@ -1,0 +1,40 @@
+{# Records and Account links of the Laboratory Custodian and the Supply and Property Officer (records/routes.py). #}
+{% import "macros.html" as m %}
+            <p class="sidebar-section">Records</p>
+            <a
+                href="{{ url_for('records.activity') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'activity' else '' }}"
+                {% if nav|default('') == 'activity' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('clipboard-list', 18) }}
+                <span>Activity Logs</span>
+            </a>
+
+            <a
+                href="{{ url_for('records.archive') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'archive' else '' }}"
+                {% if nav|default('') == 'archive' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('archive', 18) }}
+                <span>Archive</span>
+            </a>
+
+            <p class="sidebar-section">Account</p>
+            <a
+                href="{{ url_for('records.notifications') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'notifications' else '' }}"
+                {% if nav|default('') == 'notifications' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('bell', 18) }}
+                <span>Notifications</span>
+                {% if admin_unread_notifications %}<span class="nav-badge">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>{% endif %}
+            </a>
+
+            <a
+                href="{{ url_for('account.profile') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
+                {% if nav|default('') == 'profile' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('user', 18) }}
+                <span>My Profile</span>
+            </a>

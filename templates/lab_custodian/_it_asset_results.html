@@ -1,0 +1,61 @@
+{# Results of the IT Asset Management inventory; reloaded on its own when the search or filters change. #}
+{% import "macros.html" as m %}
+{% set back = request.query_string.decode('latin-1') %}
+{% if pagination.items %}
+<p class="asset-total">{{ '{:,}'.format(pagination.total) }} asset{{ 's' if pagination.total != 1 }}</p>
+<div class="table-wrap" data-hscroll-source>
+    <table class="event-table schedule-table asset-table card-table" data-csrf="{{ csrf_token() }}" data-conditions="{{ condition_choices|tojson|forceescape }}">
+        <thead>
+            <tr>
+                <th class="col-number">Property Number</th>
+                <th class="col-year">Acquisition Date</th>
+                <th class="col-desc">Description</th>
+                <th class="col-old">Old Property Code</th>
+                <th class="col-new">New Property Code</th>
+                <th class="col-cost">Acquisition Cost</th>
+                <th class="col-person">Accountable Person</th>
+                <th class="col-person">Assigned To</th>
+                <th class="col-office">Office</th>
+                <th class="col-location">Location</th>
+                <th class="col-condition">Condition</th>
+                <th class="col-desc col-remarks">Remarks</th>
+                <th class="col-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for asset in pagination.items %}
+            <tr>
+                <td data-label="Property Number" class="col-code col-number"><span class="asset-number">{{ asset.property_number }}</span></td>
+                <td data-label="Acquisition Date" class="col-year">{{ asset.acquisition_year or asset.acquisition_date_text or '' }}</td>
+                <td data-label="Description" class="col-desc"><span class="asset-desc">{{ asset.description or '' }}</span></td>
+                <td data-label="Old Property Code" class="col-code col-old">{{ asset.old_property_code or '' }}</td>
+                <td data-label="New Property Code" class="col-code col-new">{{ asset.new_property_code or '' }}</td>
+                <td data-label="Acquisition Cost" class="col-cost">{{ '{:,.2f}'.format(asset.acquisition_cost) if asset.acquisition_cost is not none else '' }}</td>
+                <td data-label="Accountable Person" class="col-person">{{ asset.accountable_person or '' }}</td>
+                <td data-label="Assigned To" class="col-person">{{ asset.assigned_to or '' }}</td>
+                <td data-label="Office" class="col-office">{{ asset.office or '' }}</td>
+                <td data-label="Location" class="col-location">{{ asset.location or '' }}</td>
+                <td data-label="Condition" class="col-condition">
+                    <button type="button" class="cond-cell" data-cond-edit data-url="{{ url_for('records.update_it_asset_condition', asset_id=asset.asset_id) }}" data-version="{{ asset.updated_at.isoformat() if asset.updated_at else '' }}" data-number="property {{ asset.property_number }}" title="Change condition" aria-label="Change condition of property {{ asset.property_number }}">
+                        <span data-cond-value>{{ asset.condition or '' }}</span>{{ m.icon('edit', 13) }}
+                    </button>
+                </td>
+                <td data-label="Remarks" class="col-desc col-remarks"><span class="asset-desc">{{ asset.remarks or '' }}</span></td>
+                <td class="col-actions">
+                    <div class="row-actions">
+                        {{ m.view_button(url_for('records.it_asset_details', asset_id=asset.asset_id, back=back or None), 'property ' ~ asset.property_number) }}
+                        <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back or None) }}" title="Edit" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }}</a>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+{{ m.pager(pagination, 'records.it_assets', 'Pages of assets', sizes=True) }}
+{% elif has_filters %}
+{% call m.empty_state('search', 'No matching assets') %}Try another search or filter, or <a href="{{ url_for('records.it_assets') }}">clear the filters</a>.{% endcall %}
+{% else %}
+{% call m.empty_state('monitor', 'No assets yet') %}{% endcall %}
+{% endif %}

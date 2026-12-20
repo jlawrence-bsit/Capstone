@@ -1,16 +1,15 @@
-"""Super Administrator: dashboard and first-login password change."""
+"""Super Administrator: dashboard, users and activity logs."""
 from datetime import timedelta
 
-from flask import abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import abort, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
-from sqlalchemy import func, or_
+from sqlalchemy import func
 from sqlalchemy.orm import aliased
 
-from admin.routes import _account_counts
-from auth.authentication import super_admin_required, validate_password
+from auth.authentication import super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, Notification, User, utcnow
-from services import audit, backup_service
+from services import audit, system_health
 from services import activity_text
 from services import notification_urgency, notification_view
 
@@ -20,7 +19,7 @@ from . import superadmin_bp
 @superadmin_bp.route("/")
 @super_admin_required
 def dashboard():
-    counts = _account_counts()  # scoped to Administrator accounts for the Super Administrator
+    counts = _counts()
     since = utcnow() - timedelta(hours=24)
 
     security = dict(
@@ -36,29 +35,35 @@ def dashboard():
         db.session.query(AdminActivityLog, actor, target)
         .outerjoin(actor, actor.id == AdminActivityLog.administrator_id)
         .outerjoin(target, target.id == AdminActivityLog.target_user_id)
-        .filter(or_(actor.account_role == "ADMINISTRATOR", target.account_role == "ADMINISTRATOR"),
-                AdminActivityLog.category.notin_(SECURITY_CATEGORIES))  # sign-ins are on Security Monitoring
+        .filter(AdminActivityLog.category.notin_(SECURITY_CATEGORIES))  # sign-ins are on Security Monitoring
         .order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
-        .limit(8)
+        .limit(6)
         .all()
     )
 
+    checks = system_health.checks()
     alerts = []
     if counts["requests"]:
-        alerts.append({"level": "action", "text": f"{counts['requests']} Administrator registration(s) awaiting review",
-                       "url": url_for("superadmin.users", position="Administrator", status="Pending"), "cta": "Review"})
-    if counts["incomplete"]:
-        alerts.append({"level": "info", "text": f"{counts['incomplete']} Administrator application(s) have not finished email or mobile verification",
-                       "url": url_for("superadmin.users", position="Administrator", status="Pending"), "cta": "View"})
+        alerts.append({"level": "action", "text": f"{counts['requests']} {'registration is' if counts['requests'] == 1 else 'registrations are'} ready for review",
+                       "url": url_for("superadmin.users", status="Pending", verification="ready"), "cta": "Review"})
     if failed >= 5 or blocked or denied:
-        alerts.append({"level": "alert", "text": f"{failed} failed sign-in(s), {blocked} blocked sign-in(s) and {denied} denied access attempt(s) in the last 24 hours",
+        parts = [f"{n} {one if n == 1 else many}" for n, one, many in (
+            (failed, "failed sign-in", "failed sign-ins"),
+            (blocked, "blocked sign-in", "blocked sign-ins"),
+            (denied, "denied access attempt", "denied access attempts"),
+        ) if n]
+        alerts.append({"level": "alert", "text": f"{', '.join(parts)} in the last 24 hours",
                        "url": url_for("superadmin.security", alerts=1), "cta": "Investigate"})
-    try:
-        if not backup_service.list_backups():
-            alerts.append({"level": "warn", "text": "No database backup has been created yet",
-                           "url": url_for("superadmin.maintenance"), "cta": "Back up"})
-    except Exception:  # noqa: BLE001 - the dashboard must still load if the backup folder is unavailable
-        pass
+    issues = [check for check in checks if check["level"] != "ok"]
+    for check in issues:
+        if check["key"] in ("backups", "storage"):
+            alerts.append({"level": "alert" if check["level"] == "bad" else "warn", "text": f"{check['name']}: {check['detail']}",
+                           "url": url_for("superadmin.maintenance"), "cta": "Open"})
+    services = [check["name"] for check in issues if check["key"] not in ("backups", "storage")]
+    if services:
+        alerts.append({"level": "alert" if any(check["level"] == "bad" for check in issues if check["name"] in services) else "warn",
+                       "text": f"{len(services)} {'service needs' if len(services) == 1 else 'services need'} attention: {', '.join(services)}",
+                       "url": url_for("superadmin.health"), "cta": "Open"})
 
     # Unread notifications, and read ones that are still urgent or whose action is still open: reading a
     # notification never takes it off the dashboard while it needs attention. Urgent ones first.
@@ -85,6 +90,9 @@ def dashboard():
         notifications=notifications,
         statuses=statuses,
         security={"failed": failed, "blocked": blocked, "denied": denied},
+        checks=checks,
+        health=system_health.overall(checks),
+        roles=_position_totals(),
         action_label=audit.action_label,
     )
 
@@ -144,37 +152,11 @@ def mark_alerts_read():
     return redirect(url_for("superadmin.dashboard") + "#alerts")
 
 
-@superadmin_bp.route("/change-password", methods=["GET", "POST"])
+@superadmin_bp.route("/change-password")
 @super_admin_required
 def change_password():
-    forced = current_user.password_changed_at is None
-    error = None
-
-    if request.method == "POST":
-        current_pw = request.form.get("current_password", "")
-        new_pw = request.form.get("new_password", "")
-        confirm = request.form.get("confirm_password", "")
-
-        if not current_user.check_password(current_pw):
-            error = "Current password is incorrect."
-        elif new_pw == current_pw:
-            error = "The new password must differ from the current password."
-        elif new_pw != confirm:
-            error = "New passwords do not match."
-        else:
-            error = validate_password(new_pw)
-
-        if not error:
-            current_user.set_password(new_pw)
-            audit.log_event(
-                "PASSWORD_CHANGED", category="SECURITY", actor_id=current_user.id, target_id=current_user.id,
-                remarks="Super Administrator changed own password" + (" (required at first sign-in)" if forced else ""),
-            )
-            db.session.commit()
-            flash("Your password has been changed.", "success")
-            return redirect(url_for("superadmin.dashboard"))
-
-    return render_template("super_admin/change_password.html", nav="account", error=error, forced=forced)
+    """The password is changed in My Profile now; old links still arrive."""
+    return redirect(url_for("account.profile") + "#password")
 
 
 # Users: everyone who has registered or signed up, in one list.
@@ -230,6 +212,25 @@ def _counts():
     }
 
 
+def _position_totals():
+    """Accounts of every position, for the Dashboard: Administrators first, then the registration positions."""
+    rows = (
+        _people().with_entities(func.lower(User.position), UserAccountStatus.account_status, func.count())
+        .group_by(func.lower(User.position), UserAccountStatus.account_status).all()
+    )
+    counts = {(position, status): total for position, status, total in rows}
+    names = [ADMIN_POSITION] + [
+        p.name for p in RegistrationPosition.query.order_by(RegistrationPosition.sort_order, RegistrationPosition.name)
+        if p.name != ADMIN_POSITION
+    ]
+    return [{
+        "name": name,
+        "active": counts.get((name.lower(), STATUS_APPROVED), 0),
+        "pending": counts.get((name.lower(), STATUS_PENDING), 0),
+        "total": sum(total for (position, _), total in counts.items() if position == name.lower()),
+    } for name in names]
+
+
 @superadmin_bp.route("/users")
 @super_admin_required
 def users():
@@ -250,25 +251,16 @@ def users():
         nav="users",
         ns="superadmin",
         base_template="super_admin/base.html",
-        show_certificate=True,
         counts=_counts(),
         pagination=pagination,
+        last_sign_ins=_admin.last_sign_ins([u.id for u in pagination.items]),
         filters=filters,
         status_choices=_admin.USER_STATUS_CHOICES,
         position_options=[SimpleNamespace(name=n) for n in names],
         sorts=_admin.USER_SORTS,
-        per_page_choices=_admin.PER_PAGE_CHOICES,
         range_presets=_admin.RANGE_PRESETS,
         has_filters=any(filters[k] for k in ("q", "status", "verification", "position", "range")),
         filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
-        chips=_admin._filter_chips("superadmin.users", filters, [
-            ("q", "Search", None),
-            ("status", "Status", None),
-            ("verification", "Verification", lambda v: "Ready for review" if v == "ready" else "Incomplete"),
-            ("position", "Position", None),
-            ("range", "Registered", _admin._range_label(filters)),
-        ]),
-        more_count=sum([filters["sort"] != "newest", filters["per_page"] != 10, filters["range"] == "custom"]),
     )
 
 
@@ -278,12 +270,13 @@ def users_export():
     filters = _user_filters()
     people = _filtered(filters).limit(reports.MAX_ROWS).all()
     yes_no = lambda v: "Yes" if v else "No"  # noqa: E731
+    sign_ins = _admin.last_sign_ins([u.id for u in people])
 
     rows = [[
         u.id, u.full_name, u.email, u.phone_number or "", u.position,
         yes_no(u.email_verified_at),
         yes_no(u.phone_verified_at) if u.phone_number else "No mobile on file",
-        u.account_status, u.created_at, u.approved_at, u.rejection_reason or u.status_reason or "",
+        u.account_status, u.created_at, u.approved_at, sign_ins.get(u.id), u.rejection_reason or u.status_reason or "",
     ] for u in people]
 
     summary = []
@@ -299,7 +292,7 @@ def users_export():
         title="Users Report",
         stem="users",
         columns=["User ID", "Full name", "Email", "Mobile number", "Position", "Email verified", "Mobile verified",
-                 "Account status", "Registered at", "Approved at", "Reason"],
+                 "Account status", "Registered at", "Approved at", "Last sign-in", "Reason"],
         rows=rows,
         filters=summary,
     )
@@ -318,12 +311,6 @@ def activity():
     pagination = _admin._activity_query(filters, exclude=SECURITY_CATEGORIES).paginate(
         page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
     )
-    known_actions = [
-        row[0] for row in db.session.query(AdminActivityLog.action)
-        .filter(AdminActivityLog.category.notin_(SECURITY_CATEGORIES))
-        .distinct().order_by(AdminActivityLog.action)
-    ]
-
     return render_template(
         "super_admin/activity.html",
         nav="activity",
@@ -331,18 +318,11 @@ def activity():
         filters=filters,
         categories={k: v for k, v in _admin.ACTIVITY_CATEGORIES.items() if k not in SECURITY_CATEGORIES},
         position_options=_admin._activity_position_options(True),
-        known_actions=known_actions,
+        action_choices=_admin._action_choices(filters, exclude=SECURITY_CATEGORIES),
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         has_filters=any(filters[k] for k in ("q", "position", "action", "range")),
         filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
-        chips=_admin._filter_chips("superadmin.activity", filters, [
-            ("q", "Search", None),
-            ("position", "Position", None),
-            ("action", "Action", audit.action_label),
-            ("range", "When", _admin._range_label(filters)),
-        ]),
-        more_count=sum([filters["action"] != "", filters["range"] == "custom", filters["per_page"] != 20]),
         range_presets=_admin.RANGE_PRESETS,
     )
 
@@ -370,7 +350,9 @@ def activity_export():
             entry.ip_address or "",
         ])
 
-    summary = [(label, filters[key]) for key, label in (("q", "Search"), ("position", "Position"), ("action", "Action")) if filters[key]]
+    summary = [(label, filters[key]) for key, label in (("q", "Search"), ("position", "Position")) if filters[key]]
+    if filters["action"]:
+        summary.append(("Action", audit.action_names(filters["action"])))
     if filters["range"]:
         summary.append(("When", _admin._range_label(filters)))
 

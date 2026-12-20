@@ -1,0 +1,154 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{# One laboratory: its stations, the equipment at each one (by Property Number; pointing at one shows its description)
+   and each station's condition, worked out from its items' conditions. #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}{{ lab.name }} · Laboratories{% endblock %}
+{% block page_heading %}Laboratories{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact record-view asset-page">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
+        <div class="page-head-text">
+            <h2>{{ lab.name }}</h2>
+            {% if lab.room %}<p>{{ lab.room }}</p>{% endif %}
+        </div>
+        <div class="page-head-actions">
+            <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_laboratory', lab_id=lab.lab_id) }}" title="Edit" aria-label="Edit {{ lab.name }}">{{ m.icon('edit', 15) }}</a>
+            {% set items = lab.stations|map(attribute='assets')|map('length')|sum %}
+            <form method="post" action="{{ url_for('records.delete_laboratory', lab_id=lab.lab_id) }}"
+                  data-confirm="{{ lab.name }} and its {{ lab.stations|length }} station{{ 's' if lab.stations|length != 1 }} will be deleted.{% if items %} Its {{ items }} item{{ 's' if items != 1 }} will be taken off the stations and stay in IT Asset Management.{% endif %}" data-confirm-title="Delete laboratory?" data-confirm-label="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {{ m.delete_button('Delete ' ~ lab.name) }}
+            </form>
+        </div>
+    </header>
+
+    {% if wrong %}
+    <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>{% if wrong|length == 1 %}Station {{ wrong[0] }} has{% else %}{{ wrong|length }} stations have{% endif %} an item of the wrong kind, marked in red. Edit the station to choose the right item.</span></div>
+    {% endif %}
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-stations">
+        <div class="panel-header">
+            <div class="panel-heading"><h3 id="sec-stations">Stations{% if lab.stations %} <span class="reference-count">{{ lab.stations|length }}</span>{% endif %}</h3></div>
+            <div class="panel-actions station-head-actions">
+                {% if marks|reject('equalto', 0)|list or wrong %}
+                <p class="station-key" aria-label="Key">
+                    {% if 1 in marks %}<span><span class="cond-dot is-ok" aria-hidden="true"></span>Serviceable</span>{% endif %}
+                    {% if 2 in marks %}<span><span class="cond-dot is-repair" aria-hidden="true"></span>For repair</span>{% endif %}
+                    {% if 3 in marks %}<span><span class="cond-dot is-bad" aria-hidden="true"></span>Unserviceable</span>{% endif %}
+                    {% if wrong %}<span class="is-wrong">{{ m.icon('alert', 13) }}Wrong kind of item</span>{% endif %}
+                </p>
+                {% endif %}
+                <a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.new_lab_station', lab_id=lab.lab_id) }}">{{ m.icon('plus', 15) }} Add Station</a>
+            </div>
+        </div>
+        <div class="panel-body">
+            {% if lab.stations %}
+            <div class="table-wrap" data-hscroll-source>
+                <table class="event-table schedule-table asset-table station-table card-table">
+                    <thead>
+                        <tr>
+                            <th class="col-station">Station</th>
+                            {% for key, label in slots %}<th>{{ label }}</th>{% endfor %}
+                            <th class="col-actions station-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for station in lab.stations %}
+                        {% set here = slots_of(station) %}
+                        <tr>
+                            <td data-label="Station" class="col-code col-station"><span class="asset-number">{{ station.name }}</span></td>
+                            {% for key, label in slots %}
+                            {% set asset = here.get(key) %}
+                            {% if asset %}
+                            {% set bad = not fits(asset, key) %}
+                            {#- The item's own condition (IT Asset Management) as a dot: green Serviceable (GC, ...), amber For
+                                Repair, red Unserviceable. Pointing at the cell shows the description and condition. -#}
+                            {% set state = item_state(asset.condition) %}
+                            <td data-label="{{ label }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}" data-desc-tip
+                                data-tip="{{ ('Not a ' ~ label ~ ' · ') if bad }}{{ asset.description or 'No description' }}{{ (' · Condition: ' ~ asset.condition) if asset.condition }}">
+                                <a class="station-asset" href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id) }}">
+                                    {%- if bad %}{{ m.icon('alert', 13) }}<span class="visually-hidden">Not a {{ label }}: </span>{% endif -%}
+                                    {%- if state %}<span class="cond-dot is-{{ ('ok', 'repair', 'bad')[state - 1] }}" aria-hidden="true"></span><span class="visually-hidden">{{ asset.condition }}: </span>{% endif -%}
+                                    {{ asset.property_number }}</a>
+                            </td>
+                            {% elif key == 'mouse' and here.get('keyboard') and is_set(here.get('keyboard')) %}
+                            <td data-label="{{ label }}" class="muted" title="Part of the keyboard and mouse set {{ here.get('keyboard').property_number }}">(in set)</td>
+                            {% else %}
+                            <td data-label="{{ label }}"></td>
+                            {% endif %}
+                            {% endfor %}
+                            <td class="col-actions">
+                                <div class="row-actions">
+                                    <a class="schedule-btn btn-icon" href="{{ url_for('records.lab_station', station_id=station.station_id) }}" title="Edit" aria-label="Edit station {{ station.name }}">{{ m.icon('edit', 15) }}</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+            {% else %}
+            {% call m.empty_state('monitor', 'No stations yet') %}{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+
+    {% if waiting %}
+    <!-- Station equipment whose Location is this laboratory, not at a station yet -->
+    <section class="schedule-panel asset-panel lab-extra" aria-labelledby="sec-waiting" id="sec-waiting">
+        <div class="panel-header"><div class="panel-heading"><h3>Waiting for a Station <span class="reference-count">{{ waiting|length }}</span></h3></div></div>
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table schedule-table asset-table lab-equipment-table card-table">
+                    <thead><tr><th>Property Number</th><th class="col-desc">Description</th><th>Goes In</th><th>Condition</th><th class="col-actions">Actions</th></tr></thead>
+                    <tbody>
+                        {% for asset, slot in waiting %}
+                        <tr>
+                            <td data-label="Property Number" class="col-code"><span class="asset-number">{{ asset.property_number }}</span></td>
+                            <td data-label="Description" class="col-desc" data-desc-tip><span class="asset-desc">{{ asset.description or '' }}</span></td>
+                            <td data-label="Goes In">{{ 'Keyboard & Mouse' if is_set(asset) else slot_label[slot] }}</td>
+                            <td data-label="Condition">{% if asset.condition %}<span class="pill asset-condition" data-condition="{{ asset.condition|condition_tone }}">{{ asset.condition }}</span>{% endif %}</td>
+                            <td class="col-actions">
+                                <div class="row-actions">
+                                    <button type="button" class="schedule-btn schedule-btn-primary btn-assign" data-assign data-url="{{ url_for('records.assign_lab_asset', lab_id=lab.lab_id, asset_id=asset.asset_id) }}" data-slot="{{ slot }}" data-number="{{ asset.property_number }}"{% if not lab.stations %} disabled title="Add stations first"{% endif %}>Assign</button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    {% if waiting and lab.stations %}
+    {# The Assign editor (static/lab_custodian/it_assets.js): a station of this laboratory and a slot, then Assign. #}
+    <template id="assign-template" data-free="{{ free|tojson|forceescape }}">
+        <form method="post" class="cond-editor assign-editor" role="dialog">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="cond-editor-label">Station
+                <select name="station" data-menu>{% for s in lab.stations %}<option value="{{ s.station_id }}">{{ s.name }}</option>{% endfor %}</select>
+            </label>
+            <label class="cond-editor-label">Slot
+                <select name="slot" data-menu>{% for key, label in slots %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select>
+            </label>
+            <div class="cond-editor-actions">
+                <button type="button" class="schedule-btn" data-assign-cancel>Cancel</button>
+                <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">Assign</button>
+            </div>
+        </form>
+    </template>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

@@ -16,7 +16,7 @@ from flask_login import current_user
 from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import Notification, utcnow
-from services import event_reminders, proposal_reminders
+from services import delivery_reminders, event_reminders, proposal_reminders
 from services import event_schedule as rules
 
 from . import procurement_bp
@@ -38,22 +38,22 @@ def _popup_content(event, deadline, today):
         urgency = "upcoming"
         heading = "Proposal due tomorrow"
         status = "Due tomorrow"
-        body = "Obtain the proposal for this event from the event head and submit it by tomorrow."
+        body = rules.COORDINATE
     elif remaining > 0:
         urgency = "upcoming"
         heading = f"Proposal due in {_plural(remaining, 'day')}"
         status = f"{_plural(remaining, 'day')} left"
-        body = "Obtain the proposal for this event from the event head and submit it before the deadline."
+        body = rules.COORDINATE
     elif remaining == 0:
         urgency = "today"
         heading = "Proposal due today"
         status = "Due today"
-        body = "The submission deadline is today. Obtain the proposal for this event and submit it before the day ends."
+        body = f"The submission deadline is today. {rules.COORDINATE}"
     else:
         urgency = "overdue"
         heading = f"Proposal {_plural(-remaining, 'day')} overdue"
         status = f"{_plural(-remaining, 'day')} overdue"
-        body = "The submission deadline has passed. Obtain the proposal for this event and submit it as soon as possible."
+        body = f"The submission deadline has passed. {rules.COORDINATE_OVERDUE}"
 
     return {
         "urgency": urgency,
@@ -87,6 +87,12 @@ def due_reminders():
         current_app.logger.exception("Could not check for proposals that are not moving")
 
     try:
+        delivery_reminders.create_notifications()
+    except Exception:  # noqa: BLE001 - a failed check must not break the page
+        db.session.rollback()
+        current_app.logger.exception("Could not check for deliveries that need attention")
+
+    try:
         active = event_reminders.active_reminders()
         event_reminders.create_in_app_reminders(users=[user])
     except Exception:  # noqa: BLE001 - a failed check must not break the page
@@ -100,7 +106,7 @@ def due_reminders():
         return _no_store(jsonify({"reminders": []}))
 
     keys = {
-        event_reminders.in_app_dedup_key(event.event_id, offset, deadline, user.id): (event, deadline)
+        event_reminders.in_app_dedup_key(event.event_id, event_reminders.in_app_key_offset(event, offset), deadline, user.id): (event, deadline)
         for event, offset, deadline, _message in active
     }
     items = (

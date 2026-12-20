@@ -1,0 +1,26 @@
+/* Import of an edited Excel file: choose the file, review the changes, confirm. The dropzone is in event_schedule.css. */
+.import-panel + .import-panel, .import-notice + .import-panel { margin-top: 18px; }
+.import-errors { margin: 14px 0 0; padding-left: 20px; color: #172033; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.import-errors li + li { margin-top: 4px; }
+
+.import-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.import-counts .pill, .import-table .pill { white-space: nowrap; }
+.pill.import-add { background: #e6f6ec; color: #157a3d; }
+.pill.import-update { background: #e8ebff; color: #3443a8; }
+.pill.import-same { background: #eef1f5; color: #526077; }
+
+.import-table { table-layout: fixed; width: 100%; }
+.import-table th:nth-child(1) { width: 18%; }
+.import-table th:nth-child(2) { width: 30%; }
+.import-table th:nth-child(3) { width: 52%; }
+.import-table td { vertical-align: middle; overflow-wrap: anywhere; }
+.import-line { color: #172033; font-size: 13px; line-height: 1.5; }
+.import-line + .import-line, .import-more .import-line { margin-top: 4px; }
+.import-label { color: #64748b; }
+.import-label::after { content: ":"; }
+.import-line del { color: #8993a4; }
+.import-arrow { color: #8993a4; }
+.import-new { font-weight: 600; }
+.import-note { margin-top: 6px; color: #b45309; font-size: 12px; font-weight: 600; }
+.import-more { margin-top: 6px; }
+.import-more summary { color: var(--theme-primary, #000034); font-size: 12.5px; font-weight: 600; cursor: pointer; }

@@ -6,20 +6,23 @@ services/event_reminders.py for SMS delivery.
 """
 import uuid
 import zipfile
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from flask import abort, current_app, flash, redirect, render_template, request, send_from_directory, url_for
+from flask import (abort, current_app, flash, make_response, redirect, render_template, request, send_from_directory,
+                   url_for)
 from flask_login import current_user
-from sqlalchemy import func, or_, select
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import func, or_
 from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
 from auth.authentication import procurement_officer_required
+from services.formatting import filesize
+from services.search import like_pattern
 from database.connection import db
 from database.models import (
+    AdminActivityLog,
     ProgramEvent,
     Notification,
     ProcurementEventDocument,
@@ -28,7 +31,7 @@ from database.models import (
     User,
     utcnow,
 )
-from services import audit, event_reminders, sms_service
+from services import audit, event_reminders, listing, record_print, sms_service
 from services import event_schedule as rules
 from services import proposals as proposal_rules
 
@@ -39,8 +42,10 @@ MANILA = ZoneInfo("Asia/Manila")
 
 STATUS_PENDING = "PENDING"
 STATUS_SUBMITTED = "SUBMITTED"
-# What people see. "Due" is not stored: it is a pending event whose submission deadline is today or past.
-EVENT_STATUSES = {"pending": "Pending", "submitted": "Submitted", "due": "Due"}
+# What people see. Only Submitted is stored. For an event not submitted yet: "Due" when its submission deadline is today
+# or past, "Due Soon" once one of its reminders before the deadline has been triggered or sent
+# (event_reminders.is_due_soon), otherwise "Pending".
+EVENT_STATUSES = {"pending": "Pending", "due_soon": "Due Soon", "due": "Due", "submitted": "Submitted"}
 
 SORTS = {
     "deadline_asc": "Deadline: soonest",
@@ -49,7 +54,6 @@ SORTS = {
     "period_desc": "Event date: latest",
     "title": "Title A–Z",
 }
-PER_PAGE_CHOICES = (10, 25, 50)
 
 # ------------------------------------------------------------------ event documents
 DOCUMENT_FOLDER = "uploads/event_proposals/"
@@ -198,13 +202,8 @@ def _stored_file(document):
 
 
 def _format_size(size):
-    if size is None:
-        return "—"
-    if size < 1024:
-        return f"{size} B"
-    if size < 1024 * 1024:
-        return f"{size / 1024:.0f} KB"
-    return f"{size / (1024 * 1024):.1f} MB"
+    """The same size text as the file viewer and every other page (the `filesize` filter)."""
+    return "—" if size is None else filesize(size)
 
 
 # ------------------------------------------------------------------ shared helpers
@@ -218,9 +217,10 @@ def _get_event(event_id):
 def _row(event):
     deadline = rules.submission_deadline(event.start_date, event.proposal_lead_days)
     submitted = event.submission_status == STATUS_SUBMITTED
-    css, text = rules.deadline_state(deadline, _today(), submitted)
     due = deadline is not None and not submitted and deadline <= _today()
-    status = "submitted" if submitted else "due" if due else "pending"
+    soon = not due and event_reminders.is_due_soon(event, deadline)
+    css, text = rules.deadline_state(deadline, _today(), submitted, soon)
+    status = "submitted" if submitted else "due" if due else "due_soon" if soon else "pending"
     return {
         "event": event,
         "period": rules.period_label(event.start_date, event.end_date),
@@ -294,8 +294,16 @@ def _preview(values):
     return deadline
 
 
-def _form_context(values):
+def _form_context(values, saved_start=None):
+    """`notice`: what the page needs to warn about an event that starts too soon (event_schedule.js). The time is the
+    server's Manila time, so a wrong clock on the user's computer does not matter. `saved_start` is the date an
+    existing event already has: keeping it asks nothing."""
     return {
+        "notice": {
+            "days": rules.ADVANCE_NOTICE_DAYS,
+            "now": int(datetime.now(MANILA).replace(tzinfo=timezone.utc).timestamp() * 1000),
+            "saved_start": saved_start.isoformat() if saved_start else "",
+        },
         "values": values,
         "preview_deadline": _preview(values),
         "min_lead": rules.MIN_LEAD_DAYS,
@@ -306,22 +314,16 @@ def _form_context(values):
 
 
 # ------------------------------------------------------------------ schedule list
-def _iso_date(value):
-    try:
-        return date.fromisoformat((value or "").strip())
-    except ValueError:
-        return None
-
-
 def _date_presets():
-    """Quick choices for the event date filter: (key, label, days, from, to)."""
+    """Quick choices for the event date filter: (key, label, None, from, to)."""
     today = datetime.now(MANILA).date()
     first, last = rules.month_bounds(today)
     nxt_first, nxt_last = rules.month_bounds(last + timedelta(days=1))
     return [
-        ("this_month", "This month", 0, first.isoformat(), last.isoformat()),
-        ("next_month", "Next month", 0, nxt_first.isoformat(), nxt_last.isoformat()),
-        ("next_30", "Next 30 days", 0, today.isoformat(), (today + timedelta(days=29)).isoformat()),
+        ("today", "Today", None, today.isoformat(), today.isoformat()),
+        ("next_30", "Next 30 days", None, today.isoformat(), (today + timedelta(days=29)).isoformat()),
+        ("this_month", "This month", None, first.isoformat(), last.isoformat()),
+        ("next_month", "Next month", None, nxt_first.isoformat(), nxt_last.isoformat()),
     ]
 
 
@@ -329,8 +331,7 @@ def _list_filters():
     args = request.args
     status = args.get("status", "").strip().lower()
     sort = args.get("sort", "deadline_asc")
-    per_page = args.get("per_page", 10, type=int)
-    date_from, date_to = _iso_date(args.get("from")), _iso_date(args.get("to"))
+    date_from, date_to = listing.date_span(args)
 
     # Older links used ?period=YYYY-MM (one month); treat it as that month's date range.
     period = args.get("period", "").strip()
@@ -340,16 +341,13 @@ def _list_filters():
         except rules.ScheduleError:
             pass
 
-    if date_from and date_to and date_to < date_from:
-        date_from, date_to = date_to, date_from
-
     return {
         "q": args.get("q", "").strip()[:100],
         "date_from": date_from.isoformat() if date_from else "",
         "date_to": date_to.isoformat() if date_to else "",
         "status": status if status in EVENT_STATUSES else "",
         "sort": sort if sort in SORTS else "deadline_asc",
-        "per_page": per_page if per_page in PER_PAGE_CHOICES else 10,
+        "per_page": listing.page_size(args),
     }
 
 
@@ -358,7 +356,7 @@ def _list_query(filters):
     query = E.query.filter(E.is_deleted.is_(False))
 
     if filters["q"]:
-        like = f"%{filters['q']}%"
+        like = like_pattern(filters['q'])
         # Event IDs look like EVT-2026-0007; "0007" or "2026" also match.
         query = query.filter(or_(E.event_title.ilike(like), E.event_code.ilike(like)))
 
@@ -375,8 +373,11 @@ def _list_query(filters):
         query = query.filter(E.submission_status == STATUS_SUBMITTED)
     elif filters["status"] == "due":
         query = query.filter(E.submission_status != STATUS_SUBMITTED, deadline <= _today())
+    elif filters["status"] == "due_soon":
+        query = query.filter(event_reminders.due_soon_clause())
     elif filters["status"] == "pending":
-        query = query.filter(E.submission_status != STATUS_SUBMITTED, or_(deadline.is_(None), deadline > _today()))
+        query = query.filter(E.submission_status != STATUS_SUBMITTED, or_(deadline.is_(None), deadline > _today()),
+                             ~event_reminders.due_soon_clause())
 
     order = {
         "deadline_asc": (deadline.asc().nullslast(), E.start_date.asc()),
@@ -405,30 +406,16 @@ def schedule_list():
         has_filters=any(filters[k] for k in ("q", "date_from", "date_to", "status")),
         date_presets=_date_presets(),
         sorts=SORTS,
-        per_page_choices=PER_PAGE_CHOICES,
     )
 
 
 # ------------------------------------------------------------------ add event
-def _next_event_code():
-    """The Event ID a new event would get now, from the database function that numbers events on save.
-
-    For display only: if someone else saves an event first, the saved ID is the next one after it."""
-    try:
-        with db.session.begin_nested():
-            return db.session.execute(
-                select(func.event_next_code(func.now()))
-            ).scalar()
-    except SQLAlchemyError:
-        current_app.logger.exception("Unable to read the next Event ID.")
-        return None
-
-
-def _render_event_form(values):
+def _render_event_form(values, unsaved=False):
+    """unsaved: the form came back with what was entered (not saved), so leaving it asks first."""
     return render_template(
         "procurement_officer/event_form.html",
         nav="program_activity_schedule",
-        next_event_code=_next_event_code(),
+        unsaved=unsaved,
         **_form_context(values),
     )
 
@@ -466,12 +453,12 @@ def create_event():
     except rules.ScheduleError as error:
         db.session.rollback()
         flash(str(error), "error")
-        return _render_event_form(_posted_values())
+        return _render_event_form(_posted_values(), unsaved=True)
     except Exception:  # noqa: BLE001
         db.session.rollback()
         current_app.logger.exception("Unable to create event.")
         flash("Unable to save the event. Please try again.", "error")
-        return _render_event_form(_posted_values())
+        return _render_event_form(_posted_values(), unsaved=True)
 
     flash(f"Event {event.event_code} was created with a Pending status.", "success")
     return redirect(url_for("procurement.event_details", event_id=event.event_id))
@@ -492,13 +479,14 @@ def _document_rows(event):
             "document": document,
             "extension": extension.upper() or "FILE",
             "size": _format_size(size),
-            "previewable": extension in INLINE_EXTENSIONS,
         })
     return rows
 
 
-def _render_details(event, values=None):
-    row = _row(event)
+def _render_details(event, values=None, archived=None, open_edit=False):
+    """archived: what the Archive adds (procurement/archive.py archived_record); the event is then shown read-only.
+    values: a form that came back unsaved. open_edit: opened with the edit form showing (Edit in the list)."""
+    row = _row(event)  # an archived event keeps its status (Due, Due Soon) as it would be today
     deadline = row["deadline"]
     submitter = db.session.get(User, event.submitted_by) if event.submitted_by else None
     history = (
@@ -515,12 +503,13 @@ def _render_details(event, values=None):
         "date": rules.reminder_date(deadline, s.days_offset) if deadline else None,
     } for s in event.notification_schedules]
 
-    can_edit = event.submission_status == STATUS_PENDING
+    can_edit = event.submission_status == STATUS_PENDING and not archived
     sms_ready, sms_reason = sms_service.availability()
 
     return render_template(
         "procurement_officer/event_details.html",
-        nav="program_activity_schedule",
+        nav="archive" if archived else "program_activity_schedule",
+        archived=archived,
         row=row,
         event=event,
         submitter=submitter,
@@ -528,7 +517,11 @@ def _render_details(event, values=None):
         documents=_document_rows(event),
         history=history,
         can_edit=can_edit,
-        editing=can_edit and values is not None,
+        editing=can_edit and (values is not None or open_edit),
+        unsaved=can_edit and values is not None,
+        # Cancel goes back where the edit was started: the list, or the event's own page.
+        cancel_url=url_for("procurement.program_activity_schedule") if open_edit else
+        url_for("procurement.event_details", event_id=event.event_id),
         sms_ready=sms_ready,
         sms_reason=sms_reason,
         recipient_count=len(event_reminders.recipients()),
@@ -538,14 +531,59 @@ def _render_details(event, values=None):
         max_total=MAX_DOCUMENTS_PER_EVENT,
         proposals=proposal_rules.event_proposals(event.event_id),
         stamp=proposal_rules.format_stamp,
-        **_form_context(values or _event_values(event)),
+        **_form_context(values or _event_values(event), event.start_date),
     )
 
 
 @procurement_bp.route("/events/<int:event_id>/details")
 @procurement_officer_required
 def event_details(event_id):
-    return _render_details(_get_event(event_id))
+    return _render_details(_get_event(event_id), open_edit=request.args.get("edit") == "1")
+
+
+# ------------------------------------------------------------------ export of one event (documentation and proof)
+def _creator(event):
+    """Who added the event, from its Activity Log entry (events do not store it themselves)."""
+    entry = (AdminActivityLog.query
+             .filter(AdminActivityLog.action.in_(("PROCUREMENT_EVENT_CREATED", "PROCUREMENT_CREATE_EVENT")),
+                     AdminActivityLog.remarks.like(like_pattern(f"Event {event.event_code}:")[1:]))
+             .order_by(AdminActivityLog.created_at).first())
+    return db.session.get(User, entry.administrator_id) if entry and entry.administrator_id else None
+
+
+def event_record_html(event, archived=False):
+    """The printable Event Record: overview, reminders, documents, proposals and reminder history."""
+    row = _row(event)
+    deadline = row["deadline"]
+    schedules = [{
+        "label": rules.offset_label(s.days_offset),
+        "kind": rules.offset_kind(s.days_offset),
+        "date": rules.reminder_date(deadline, s.days_offset) if deadline else None,
+    } for s in event.notification_schedules]
+    history = (Notification.query
+               .filter_by(reference_type=event_reminders.REFERENCE_TYPE, reference_id=event.event_id, channel="SMS")
+               .order_by(Notification.created_at).all())
+    return render_template(
+        "event_record_print.html", event=event, row=row, schedules=schedules, documents=_document_rows(event),
+        proposals=proposal_rules.event_proposals(event.event_id), history=history,
+        submitter=db.session.get(User, event.submitted_by) if event.submitted_by else None, creator=_creator(event),
+        stamp=proposal_rules.format_stamp, archived=archived, **record_print.page_context(),
+    )
+
+
+def send_event_record(event, archived=False):
+    """The printable record, opened in its own tab (the event's page and the Archive)."""
+    audit.record_event("PROCUREMENT_EVENT_EXPORTED", category="USER",
+                       remarks=f"Event {event.event_code}: {event.event_title}; printable record")
+    response = make_response(event_record_html(event, archived=archived))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@procurement_bp.route("/events/<int:event_id>/record")
+@procurement_officer_required
+def event_record(event_id):
+    return send_event_record(_get_event(event_id))
 
 
 @procurement_bp.route("/events/<int:event_id>/details/update", methods=["POST"])
@@ -721,6 +759,7 @@ def view_event_document(event_id, event_document_id):
         max_age=0,
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"  # shown inside the file viewer
     response.headers["Cache-Control"] = "no-store"
     return response
 

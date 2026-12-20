@@ -1,0 +1,81 @@
+/* Viewing a record: just enough space around everything to read it, so more of the record fits on the screen.
+   The same for every role and panel: `record-view` on the page's outer element turns it on (event, proposal, delivery,
+   notification and registration details). Loaded after every other stylesheet by templates/layouts/app_shell.html. */
+
+.record-view {
+  --hdr-bar-min-height: 44px;
+  --hdr-bar-pad-y: 5px;
+  --hdr-bar-pad-x: 16px;
+  --ws-gap: 12px;
+  --rec-x: 16px;       /* left and right edge inside a panel: the same as its title */
+  --rec-label: 190px;  /* the longest label on one line */
+}
+.record-view:is(.reg-page, .notif-page, .schedule-page) { gap: 12px; }
+
+/* Page title */
+.record-view > .page-head { gap: 12px; margin: 0; }
+.record-view .page-head-text > h2 { font-size: 1.25rem; }
+.record-view .page-head-text > p { margin-top: 1px; font-size: .8125rem; }
+.record-view .page-head .appearance-back-button { width: 40px; height: 40px; min-width: 40px; }
+.record-view .pill { padding-block: 2px; }
+
+/* Panels */
+.record-view :is(.panel-body, .notif-panel-body) { padding: 10px var(--rec-x); }
+.record-view .notif-panel-body { gap: 8px; }
+.record-view .notif-message { font-size: .9rem; line-height: 1.5; }
+.record-view .notif-panel-foot { padding: 8px var(--rec-x); }
+.record-view .panel-header .schedule-btn { min-height: 32px; padding: 0 12px; }
+.record-view .form-actions { padding: 8px var(--rec-x); }
+
+/* Label and value */
+.record-view .notif-facts { padding-top: 10px; }
+.record-view :is(.overview, .notif-facts) { gap: 8px; }
+.record-view :is(.overview, .notif-facts) dd { font-size: 13.5px; line-height: 1.4; }
+.record-view .overview dd .deadline-note { display: inline; margin: 0 0 0 6px; }
+.record-view .reg-row { gap: 2px 12px; min-height: 0; padding: 6px var(--rec-x); }
+.record-view .reg-row dd { line-height: 1.4; }
+.record-view .reminder-list { gap: 2px; }
+.record-view .reminder-list li { flex-flow: row wrap; align-items: baseline; gap: 0 8px; padding: 0; border: 0; background: none; font-size: 13px; }
+.record-view .schedule-note { margin-top: 8px; padding: 6px 10px; }
+
+/* Files, offices and history */
+.record-view .file-entry { padding: 8px 12px; }
+.record-view .office-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 8px 12px; }
+.record-view .office-current span { margin: 0; }
+.record-view .office-current strong { font-size: 14px; }
+.record-view .office-current + .tracking-timeline { margin-top: 12px; }
+.record-view .tracking-timeline li { padding-bottom: 10px; }
+.record-view .tracking-timeline li:last-child { padding-bottom: 0; }
+.record-view .file-chip { margin-top: 0; padding: 3px 9px; }
+.record-view .uploader { margin-bottom: 10px; }
+.record-view .dropzone { padding: 12px 14px; }
+.record-view .dropzone-icon { width: 26px; height: 26px; margin-bottom: 2px; }
+.record-view .dropzone-hint { margin-top: 2px !important; }
+.record-view .empty-line { margin: 4px 0; }
+
+/* Activity of a registration */
+.record-view .reg-activity li { padding: 6px var(--rec-x); }
+.record-view .reg-empty { padding: 10px var(--rec-x); }
+
+@media (min-width: 761px) {
+  .record-view.record-view :is(.overview, .notif-facts) { gap: 0; }
+  .record-view.record-view :is(.overview, .notif-facts) > div { grid-template-columns: var(--rec-label) minmax(0, 1fr); gap: 12px; padding: 5px 0; }
+  .record-view.record-view :is(.overview, .notif-facts) > div:first-child { padding-top: 0; }
+  .record-view.record-view :is(.overview, .notif-facts) > div:last-child { padding-bottom: 0; }
+  .record-view .reg-row { grid-template-columns: var(--rec-label) minmax(0, 1fr); }
+}
+
+/* Tables: wide screens have rows, phones have cards (workspace.css). */
+@media (min-width: 641px) {
+  .record-view .table-wrap table:is(.doc-table, .event-table) :is(th, td) { padding-block: 6px; }
+  .record-view .table-wrap table:is(.doc-table, .event-table) :is(.schedule-btn, .view-btn) { min-height: 30px; }
+  .record-view .sheet :is(th, td) { height: 32px; }
+  .record-view .sheet-view td { padding-block: 4px; }
+}
+@media (max-width: 640px) {
+  .record-view { --rec-x: 12px; --hdr-bar-pad-x: 12px; }
+  .record-view .card-table tbody { gap: 8px; }
+  .record-view .card-table tbody tr { padding: 3px 12px 7px; }
+  .record-view .schedule-panel .card-table tbody tr td { padding: 5px 0; }
+  .record-view .schedule-panel .card-table tbody tr td.col-actions { padding: 7px 0 2px; }
+}

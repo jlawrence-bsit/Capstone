@@ -1,31 +1,30 @@
-"""My Profile for every position: name, email and mobile number (each confirmed with a code sent to the
-new address or number) and password. Every change is written to the shared activity log and announced
+"""My Profile for every role, the Super Administrator included: name, email and mobile number (each confirmed with a code sent to the
+new address or number), password and sign-in activity. Every change is written to the shared activity log and announced
 by notification, email and SMS."""
 from datetime import timedelta
+from zoneinfo import ZoneInfo
 from functools import wraps
 
-from flask import abort, current_app, flash, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from auth.authentication import (
-    clear_otp, generate_otp, mask_email, normalize_email, normalize_phone, set_otp, validate_password, verify_otp,
+    clear_otp, end_other_sessions, generate_otp, home_for, keep_this_session, mask_email, normalize_email, normalize_phone, set_otp, validate_password, verify_otp,
 )
 from database.connection import db
-from database.models import AdminActivityLog, User, utcnow
+from database.models import AdminActivityLog, Notification, TermsAndConditionsVersion, User, utcnow
 from extensions import limiter
-from services import audit, email_service, sms_service
+from services import audit, email_service, notification_popups, notification_view, sms_service, terms_notice
 
 from . import account_bp
+
+MANILA = ZoneInfo("Asia/Manila")
 
 NAME_LIMITS = {"first_name": 100, "middle_name": 100, "last_name": 100, "suffix": 20}
 PURPOSE = {"email": "email_change", "phone": "phone_change"}
 LABEL = {"email": "email address", "phone": "mobile number"}
-HISTORY_ACTIONS = (
-    "PROFILE_UPDATED", "PROFILE_EMAIL_CHANGED", "PROFILE_PHONE_CHANGED", "PASSWORD_CHANGED",
-    "PROFILE_EMAIL_CODE_SENT", "PROFILE_PHONE_CODE_SENT", "PROFILE_CHANGE_FAILED",
-)
 BASES = {
     "Procurement Officer": "procurement_officer/base.html",
     "Laboratory Custodian": "lab_custodian/base.html",
@@ -45,8 +44,6 @@ def member_required(view):
     @wraps(view)
     @login_required
     def wrapped(*args, **kwargs):
-        if current_user.is_super_admin:
-            return redirect(url_for("superadmin.dashboard"))
         if not current_user.is_approved:
             abort(403)
         return view(*args, **kwargs)
@@ -55,6 +52,8 @@ def member_required(view):
 
 
 def _base_template():
+    if current_user.is_super_admin:
+        return "super_admin/base.html"
     if current_user.is_admin:
         return "admin/base.html"
     return BASES.get((current_user.position or "").strip(), "general_user/base.html")
@@ -125,13 +124,7 @@ def _name_form():
 
 
 def _render(errors=None, form=None):
-    history = (
-        AdminActivityLog.query
-        .filter(AdminActivityLog.administrator_id == current_user.id, AdminActivityLog.action.in_(HISTORY_ACTIONS))
-        .order_by(AdminActivityLog.created_at.desc())
-        .limit(8)
-        .all()
-    )
+    history = audit.sign_in_history(current_user.id)
     return render_template(
         "account/profile.html",
         profile_base=_base_template(),
@@ -140,11 +133,31 @@ def _render(errors=None, form=None):
         form=form or _name_form(),
         pending={"email": _timers("email"), "phone": _timers("phone")},
         phone_display=_display_phone(current_user.phone_number),
-        history=history,
+        sign_ins=history.limit(10).all(),
+        last_sign_in=history.filter(AdminActivityLog.action == "LOGIN_SUCCESS").first(),
+        alert_actions=audit.SECURITY_ALERT_ACTIONS,
         action_label=audit.action_label,
         sms_ready=sms_service.is_available(),
         code_length=current_app.config["OTP_LENGTH"],
+        must_choose_password=must_choose_password(current_user),
     )
+
+
+def must_choose_password(user):
+    """True while the account still has the temporary password given by the Super Administrator (superadmin/users.py)."""
+    return bool(user.is_authenticated and not user.is_super_admin and user.password_hash and user.password_changed_at is None)
+
+
+@account_bp.before_app_request
+def _temporary_password_gate():
+    """Nothing else opens until a temporary password is replaced."""
+    allowed = ("static", "system_theme_api", "account.profile", "account.change_password")
+    endpoint = request.endpoint or ""
+    if endpoint in allowed or (endpoint.startswith("auth.") and endpoint != "auth.user_dashboard"):
+        return None
+    if must_choose_password(current_user):
+        return _here("password")
+    return None
 
 
 @account_bp.route("/profile")
@@ -394,10 +407,91 @@ def change_password():
     if error:
         return _fail(error, "password")
 
+    first_time = must_choose_password(current_user)
     current_user.set_password(new_pw)
-    audit.log_event("PASSWORD_CHANGED", category="SECURITY", remarks="Changed own password")
+    keep_this_session(current_user)
+    audit.log_event("PASSWORD_CHANGED", category="SECURITY",
+                    remarks="Changed own password" + (", required at first sign-in" if first_time else ""))
     db.session.commit()
     _try(email_service.send_password_changed_email, current_user)
     _text(current_user.phone_number, "CCSFP: Your account password was changed.")
-    flash("Your password has been changed.", "success")
+    if first_time:
+        flash("Your new password is saved. Welcome!", "success")
+        return redirect(home_for(current_user))
+    flash("Your password has been changed. Other devices were signed out.", "success")
     return _here("password")
+
+
+# ------------------------------------------------------------------ other devices
+@account_bp.route("/profile/sign-out-others", methods=["POST"])
+@member_required
+def sign_out_others():
+    end_other_sessions(current_user)
+    audit.log_event("SESSIONS_ENDED", category="SECURITY")
+    db.session.commit()
+    flash("Your account was signed out on every other device.", "success")
+    return _here("activity")
+
+
+def _notified_member():
+    """Only the roles that have notifications."""
+    position = (current_user.position or "").strip()
+    if not (current_user.is_admin or current_user.is_super_admin
+            or position in ("Procurement Officer", "Supply and Property Officer", "Laboratory Custodian")):
+        abort(404)
+
+
+def _no_store(data):
+    response = jsonify(data)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@account_bp.route("/notifications/new")
+@member_required
+def new_notifications():
+    """New notifications for the pop-ups on every page (static/js/notification_popup.js)."""
+    _notified_member()
+    return _no_store(notification_popups.popups(current_user, request.args.get("after", type=int)))
+
+
+@account_bp.route("/notifications/<int:notification_id>/seen", methods=["POST"])
+@member_required
+def notification_seen(notification_id):
+    """Dismiss or View in a pop-up: the notification is read."""
+    _notified_member()
+    g.audit_logged = True  # housekeeping, not an activity worth a log entry
+    item = Notification.query.filter_by(
+        notification_id=notification_id, recipient_user_id=current_user.id, channel="IN_SYSTEM").first()
+    if item is not None and notification_view.mark_read(item, utcnow()):
+        db.session.commit()
+    return _no_store({"ok": True})
+
+
+# ------------------------------------------------------------------ Terms and Conditions update notice
+@account_bp.route("/terms/update")
+@member_required
+def terms_update():
+    """The Terms and Conditions version this user still has to review (static/js/terms_notice.js), or none."""
+    version = terms_notice.pending(current_user)
+    if version is None:
+        return _no_store({"version": None})
+    published = version.published_at.astimezone(MANILA) if version.published_at else None
+    return _no_store({"version": {
+        "id": version.id,
+        "number": version.version_number,
+        "title": version.title or "Terms and Conditions",
+        "published": f"{published:%B} {published.day}, {published.year}" if published else "",
+        "content": version.content or "",
+    }})
+
+
+@account_bp.route("/terms/<int:version_id>/acknowledge", methods=["POST"])
+@member_required
+def acknowledge_terms(version_id):
+    version = db.session.get(TermsAndConditionsVersion, version_id) or abort(404)
+    if terms_notice.acknowledge(current_user, version):
+        audit.log_event("TERMS_ACKNOWLEDGED", category="USER",
+                        remarks=f"Acknowledged Terms and Conditions version {version.version_number}.")
+        db.session.commit()
+    return _no_store({"ok": True})

@@ -6,10 +6,17 @@ from sqlalchemy import func
 
 from config import DEFAULT_POSITION_COLORS, POSITIONS
 from database.connection import db
-from database.models import RegistrationPosition, User
+from database.models import RegistrationPosition, User, UserAccountStatus
 
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 FALLBACK_COLOR = "#475569"
+
+# The modules each position works in, as named in its sidebar (shown in Registration Positions).
+MODULES = {
+    "Laboratory Custodian": ("IT Asset Management", "Laboratories", "Notifications", "Activity Logs", "Archive"),
+    "Supply and Property Officer": ("Delivery Status",),
+    "Procurement Officer": ("Program & Activity Schedule", "Proposal Management", "Delivery Monitoring"),
+}
 
 # The two administrative roles are not registration positions, but the Activity Logs and Security Monitoring
 # colour-code them alongside the positions. A registration position of the same name would take precedence.
@@ -71,14 +78,18 @@ def page_primary(user):
     return color if valid_color(color) else None
 
 
-def usage_counts():
-    """{lowercase name: number of accounts holding the position}."""
+def usage_by_status(accounts):
+    """{lowercase position: {account status: number of accounts}} of `accounts`, a User query."""
     rows = (
-        db.session.query(func.lower(User.position), func.count(User.id))
-        .group_by(func.lower(User.position))
+        accounts.join(UserAccountStatus, UserAccountStatus.user_id == User.id)
+        .with_entities(func.lower(User.position), UserAccountStatus.account_status, func.count(User.id))
+        .group_by(func.lower(User.position), UserAccountStatus.account_status)
         .all()
     )
-    return {name: count for name, count in rows}
+    usage = {}
+    for position, status, total in rows:
+        usage.setdefault(position or "", {})[status] = total
+    return usage
 
 
 def valid_color(value):
@@ -108,18 +119,16 @@ def colors_similar(first, second, threshold=60):
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5 < threshold
 
 
-def color_problem(value, exclude_id=None):
-    """Return a user-presentable problem with a proposed colour, or None when it is acceptable."""
+def color_problem(value, others):
+    """Return a user-presentable problem with a proposed color, or None when it is acceptable.
+    `others` is the (name, color) of every other position, as they will be once saved."""
     if not valid_color(value):
-        return "Choose a valid colour."
+        return "Choose a valid color."
     if contrast_with_white(value) < 3.0:
-        return "That colour is too light to read on a white background. Choose a darker colour."
-    query = RegistrationPosition.query
-    if exclude_id is not None:
-        query = query.filter(RegistrationPosition.position_id != exclude_id)
-    for other in query.all():
-        if colors_similar(value, other.color):
-            return f"Too similar to the colour of \"{other.name}\". Each position needs its own distinct colour."
+        return "This color is too light to read on white. Choose a darker one."
+    for name, color in others:
+        if colors_similar(value, color):
+            return f"This color is too close to \"{name}\". Each position needs its own color."
     return None
 
 

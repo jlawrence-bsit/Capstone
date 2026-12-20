@@ -59,30 +59,30 @@ table :is(th, td) .row-form {
 .own-activity-table th:nth-child(3) { width: 59.7%; }  /* Details */
 
 /* Event schedule. Automatic layout: a column still grows when its content needs more. */
-.event-list-table th:nth-child(1) { width: 14.3%; }  /* Event ID */
-.event-list-table th:nth-child(2) { width: 18.3%; }  /* Event title */
-.event-list-table th:nth-child(3) { width: 21.8%; }  /* Event date */
-.event-list-table th:nth-child(4) { width: 18.7%; }  /* Deadline */
-.event-list-table th:nth-child(5) { width: 11.4%; }  /* Status */
-.event-list-table th:nth-child(6) { width: 15.5%; }  /* Actions */
+.event-list-table th:nth-child(1) { width: 14.8%; }  /* Event ID */
+.event-list-table th:nth-child(2) { width: 20.1%; }  /* Event title */
+.event-list-table th:nth-child(3) { width: 22.3%; }  /* Event date */
+.event-list-table th:nth-child(4) { width: 19.1%; }  /* Deadline */
+.event-list-table th:nth-child(5) { width: 11.8%; }  /* Status */
+.event-list-table th:nth-child(6) { width: 11.9%; }  /* Actions */
 
 /* Proposal Management. */
-.proposal-list-table th:nth-child(1) { width: 11.6%; }  /* PROP ID */
-.proposal-list-table th:nth-child(2) { width: 15.2%; }  /* Event ID */
-.proposal-list-table th:nth-child(3) { width: 28.4%; }  /* Proposal name */
-.proposal-list-table th:nth-child(4) { width: 13%; }  /* Last update */
-.proposal-list-table th:nth-child(5) { width: 15.4%; }  /* Office */
-.proposal-list-table th:nth-child(6) { width: 16.4%; }  /* Actions */
+.proposal-list-table th:nth-child(1) { width: 11.5%; }  /* PROP ID */
+.proposal-list-table th:nth-child(2) { width: 15%; }  /* Event ID */
+.proposal-list-table th:nth-child(3) { width: 25%; }  /* Proposal name */
+.proposal-list-table th:nth-child(4) { width: 16.2%; }  /* Last update */
+.proposal-list-table th:nth-child(5) { width: 15.2%; }  /* Office */
+.proposal-list-table th:nth-child(6) { width: 17.1%; }  /* Actions */
 .proposal-list-table td { overflow-wrap: anywhere; }
 
 /* Archive: the select box, then the record. */
-.archive-table th:nth-child(1) { width: 6.2%; }  /* Select */
-.archive-table th:nth-child(2) { width: 21%; }  /* Record */
-.archive-table th:nth-child(3) { width: 11.8%; }  /* Type */
-.archive-table th:nth-child(4) { width: 12.7%; }  /* Created */
-.archive-table th:nth-child(5) { width: 12.7%; }  /* Deleted */
-.archive-table th:nth-child(6) { width: 17.3%; }  /* Deleted by */
-.archive-table th:nth-child(7) { width: 18.3%; }  /* Actions */
+.archive-table th:nth-child(1) { width: 5.5%; }  /* Select */
+.archive-table th:nth-child(2) { width: 29%; }  /* Record */
+.archive-table th:nth-child(3) { width: 11%; }  /* Type */
+.archive-table th:nth-child(4) { width: 11.5%; }  /* Created */
+.archive-table th:nth-child(5) { width: 11.5%; }  /* Deleted */
+.archive-table th:nth-child(6) { width: 15%; }  /* Deleted by */
+.archive-table th:nth-child(7) { width: 16.5%; }  /* Actions */
 
 /* Event details: documents, proposals and SMS reminder history. */
 .doc-files-table th:nth-child(1) { width: 29.5%; }  /* File name */
@@ -91,24 +91,17 @@ table :is(th, td) .row-form {
 .doc-files-table th:nth-child(4) { width: 21.2%; }  /* Uploaded */
 .doc-files-table th:nth-child(5) { width: 28.5%; }  /* Actions */
 .doc-files-table .doc-name { max-width: none; }
-.doc-proposals-table th:nth-child(1) { width: 22%; }  /* PROP ID */
-.doc-proposals-table th:nth-child(2) { width: 26.5%; }  /* Current office */
-.doc-proposals-table th:nth-child(3) { width: 29%; }  /* Last update */
-.doc-proposals-table th:nth-child(4) { width: 22.5%; }  /* Actions */
+.doc-proposals-table th:nth-child(1) { width: 22.5%; }  /* PROP ID */
+.doc-proposals-table th:nth-child(2) { width: 27%; }  /* Current office */
+.doc-proposals-table th:nth-child(3) { width: 29.5%; }  /* Last update */
+.doc-proposals-table th:nth-child(4) { width: 21%; }  /* Actions */
 .doc-reminders-table th:nth-child(1) { width: 20%; }  /* Reminder */
 .doc-reminders-table th:nth-child(2) { width: 22%; }  /* Scheduled for */
 .doc-reminders-table th:nth-child(3) { width: 14%; }  /* Status */
 .doc-reminders-table th:nth-child(4) { width: 22%; }  /* Last attempt */
 .doc-reminders-table th:nth-child(5) { width: 22%; }  /* Note */
 
-/* Administrator: offices (the name field and Rename stay together), positions, accounts to review. */
-.offices-table th:nth-child(1) { width: 41.7%; }  /* Office */
-.offices-table th:nth-child(2) { width: 14.4%; }  /* Status */
-.offices-table th:nth-child(3) { width: 16%; }  /* Proposals */
-.offices-table th:nth-child(4) { width: 27.9%; }  /* Actions */
-.positions-table th:nth-child(1) { width: 35.4%; }  /* Position */
-.positions-table th:nth-child(2) { width: 22.6%; }  /* Accounts */
-.positions-table th:nth-child(3) { width: 42%; }  /* Colour */
+/* Administrator: accounts to review. */
 .review-table th:nth-child(1) { width: 32%; }  /* Applicant */
 .review-table th:nth-child(2) { width: 27%; }  /* Position */
 .review-table th:nth-child(3) { width: 22%; }  /* Registered */
@@ -120,11 +113,11 @@ table :is(th, td) .row-form {
 .security-log-table th:nth-child(3) { width: 23.9%; }  /* Account */
 .security-log-table th:nth-child(4) { width: 11.5%; }  /* IP address */
 .security-log-table th:nth-child(5) { width: 38.9%; }  /* Details */
-.failed-signins-table th { width: 33.33%; }
-.backups-table th:nth-child(1) { width: 34.2%; }  /* Backup */
+.failed-signins-table th { width: 20%; }
+.backups-table th:nth-child(1) { width: 30.6%; }  /* Backup */
 .backups-table th:nth-child(2) { width: 17.8%; }  /* Created */
 .backups-table th:nth-child(3) { width: 8.8%; }  /* Size */
-.backups-table th:nth-child(4) { width: 18.4%; }  /* Contents */
+.backups-table th:nth-child(4) { width: 22%; }  /* Contents */
 .backups-table th:nth-child(5) { width: 20.8%; }  /* Actions */
 .terms-history-panel th:nth-child(1) { width: 15.1%; }  /* Version */
 .terms-history-panel th:nth-child(2) { width: 21.6%; }  /* Published */
@@ -133,17 +126,17 @@ table :is(th, td) .row-form {
 .terms-history-panel th:nth-child(5) { width: 26.4%; }  /* Action */
 
 /* Delivery Monitoring, for both roles, and the history of one record. The items sheet is in delivery.css. */
-.delivery-table th:nth-child(1) { width: 18.1%; }  /* Delivery ID */
-.delivery-table th:nth-child(2) { width: 21.8%; }  /* Supplier */
-.delivery-table th:nth-child(3) { width: 21.8%; }  /* Expected delivery */
-.delivery-table th:nth-child(4) { width: 22.4%; }  /* Status */
-.delivery-table th:nth-child(5) { width: 15.9%; }  /* Actions */
+.delivery-table th:nth-child(1) { width: 18.5%; }  /* Delivery ID */
+.delivery-table th:nth-child(2) { width: 22.2%; }  /* Supplier */
+.delivery-table th:nth-child(3) { width: 22.2%; }  /* Expected delivery */
+.delivery-table th:nth-child(4) { width: 22.8%; }  /* Status */
+.delivery-table th:nth-child(5) { width: 14.3%; }  /* Actions */
 /* The Procurement Officer has View, Update and Delete. */
-.delivery-table.has-actions th:nth-child(1) { width: 15.2%; }  /* Delivery ID */
-.delivery-table.has-actions th:nth-child(2) { width: 18.9%; }  /* Supplier */
-.delivery-table.has-actions th:nth-child(3) { width: 18.9%; }  /* Expected delivery */
-.delivery-table.has-actions th:nth-child(4) { width: 19.5%; }  /* Status */
-.delivery-table.has-actions th:nth-child(5) { width: 27.5%; }  /* Actions */
+.delivery-table.has-actions th:nth-child(1) { width: 17.1%; }  /* Delivery ID */
+.delivery-table.has-actions th:nth-child(2) { width: 20.8%; }  /* Supplier */
+.delivery-table.has-actions th:nth-child(3) { width: 20.8%; }  /* Expected delivery */
+.delivery-table.has-actions th:nth-child(4) { width: 21.4%; }  /* Status */
+.delivery-table.has-actions th:nth-child(5) { width: 19.9%; }  /* Actions */
 .delivery-history-table th:nth-child(1) { width: 12.7%; }  /* Delivery date */
 .delivery-history-table th:nth-child(2) { width: 15.8%; }  /* Item */
 .delivery-history-table th:nth-child(3) { width: 12.2%; }  /* Quantity */
@@ -160,8 +153,8 @@ table :is(th, td) .row-form {
 .table-wrap .own-activity-table { min-width: 890px; }
 .table-wrap .doc-files-table { min-width: 800px; }
 .table-wrap .doc-reminders-table { min-width: 650px; }
-.table-wrap .offices-table { min-width: 680px; }
+.table-wrap .offices-table { min-width: 860px; }
 .table-wrap .delivery-table { min-width: 740px; }
-.table-wrap .delivery-table.has-actions { min-width: 940px; }
+.table-wrap .delivery-table.has-actions { min-width: 860px; }
 .table-wrap .delivery-history-table { min-width: 940px; }
 .table-wrap .archive-table { min-width: 800px; }

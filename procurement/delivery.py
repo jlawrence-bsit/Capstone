@@ -13,7 +13,8 @@ from werkzeug.utils import secure_filename
 
 from auth.authentication import procurement_officer_required
 from database.connection import db
-from database.models import DeliveryRecord, DeliveryTransaction
+from database.models import DeliveryPoFile, DeliveryRecord, DeliveryTransaction, User
+from services import audit, record_print
 from services import delivery as rules
 
 from . import procurement_bp
@@ -22,6 +23,8 @@ from .schedule import MIME_TYPES, _extension, _signature_ok, _stream_size
 FILE_EXTENSIONS = ("pdf", "png", "jpg", "jpeg")
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_REQUEST_BYTES = 3 * MAX_FILE_BYTES  # one file and the form, with room to say that a file is too large
+# Add and Edit: every purchase order file a record can hold, and the form.
+MAX_FORM_BYTES = rules.MAX_PO_FILES * MAX_FILE_BYTES + 1024 * 1024
 
 
 @procurement_bp.app_context_processor
@@ -54,8 +57,12 @@ def render_delivery_details(record, page_template, **extra):
     return response
 
 
-def get_record(record_id):
-    return db.session.get(DeliveryRecord, record_id) or abort(404)
+def get_record(record_id, archived=False):
+    """The record, or 404. One in the Archive is found only with archived=True (and then only one in the Archive)."""
+    record = db.session.get(DeliveryRecord, record_id)
+    if record is None or bool(record.is_deleted) != archived:
+        abort(404)
+    return record
 
 
 def _proof_directory():
@@ -76,22 +83,69 @@ def _send_file(directory, stored_name, shown_name):
         as_attachment=request.args.get("download") == "1", download_name=secure_filename(shown_name or "") or stored,
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"  # shown inside the file viewer
     response.headers["Cache-Control"] = "no-store"
     return response
 
 
-def send_po_file(record_id):
-    """Open the purchase order document of a record. Shared by both roles' routes."""
-    record = get_record(record_id)
-    return _send_file(_po_directory(), record.po_stored_name, record.po_file_name)
+def send_po_file(record_id, file_id, archived=False):
+    """Open one purchase order file of a record. Shared by both roles' routes and the Archive."""
+    get_record(record_id, archived)
+    po_file = db.session.get(DeliveryPoFile, file_id)
+    if po_file is None or po_file.record_id != record_id:
+        abort(404)
+    return _send_file(_po_directory(), po_file.stored_name, po_file.file_name)
 
 
-def send_proof(record_id, transaction_id):
-    """Open the proof attached to a delivery. Shared by both roles' routes."""
+def send_proof(record_id, transaction_id, archived=False):
+    """Open the proof attached to a delivery. Shared by both roles' routes and the Archive."""
+    get_record(record_id, archived)
     tx = db.session.get(DeliveryTransaction, transaction_id)
     if tx is None or tx.item.record_id != record_id or not tx.proof_stored_name:
         abort(404)
     return _send_file(_proof_directory(), tx.proof_stored_name, tx.proof_file_name)
+
+
+# ------------------------------------------------------------------ export of one record (documentation and proof)
+def _record_people(record):
+    ids = {i for i in (record.created_by, record.updated_by) if i}
+    return {u.id: u for u in User.query.filter(User.id.in_(ids))} if ids else {}
+
+
+def _proofs(transactions):
+    """The proof files of the record, once each: one delivery of several items shares one file."""
+    seen, proofs = set(), []
+    for tx in transactions:
+        if tx.proof_stored_name and tx.proof_stored_name not in seen:
+            seen.add(tx.proof_stored_name)
+            proofs.append(tx)
+    return proofs
+
+
+def delivery_record_html(record, archived=False):
+    """The printable Delivery Record."""
+    deliveries, reversed_ids = rules.history(record)
+    transactions = sorted((tx for delivery in deliveries for tx in delivery), key=lambda tx: tx.transaction_id)
+    accepted = [tx for tx in transactions if tx.action in rules.REVERSIBLE and tx.transaction_id not in reversed_ids]
+    offices = list(dict.fromkeys(tx.receiving_office for tx in accepted if tx.receiving_office)) or (
+        [record.receiving_office] if record.receiving_office else [])
+    return render_template(
+        "delivery_record_print.html", record=record, transactions=transactions, reversed_ids=reversed_ids,
+        reversible=rules.REVERSIBLE, history_labels=rules.HISTORY_LABELS, status_label=rules.status_label,
+        offices=offices, dates=sorted({tx.delivery_date for tx in accepted if tx.delivery_date}),
+        proofs=_proofs(transactions), people=_record_people(record), manila_tz=rules.MANILA,
+        archived=archived, **record_print.page_context(),
+    )
+
+
+def send_delivery_record(record_id, archived=False):
+    """The printable record, opened in its own tab. Shared by both roles' routes and the Archive."""
+    record = get_record(record_id, archived)
+    audit.record_event("PROCUREMENT_DELIVERY_EXPORTED", category="USER",
+                       remarks=f"Delivery {rules.archive_label(record)}: printable record")
+    response = make_response(delivery_record_html(record, archived=archived))
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 # ------------------------------------------------------------------ list and details
@@ -114,7 +168,14 @@ def delivery_details(record_id):
         get_record(record_id), "procurement_officer/delivery_details.html", nav="delivery_monitoring", can_edit=True,
         back_url=url_for("procurement.delivery_monitoring"), back_label="Delivery Monitoring",
         proof_endpoint="procurement.delivery_proof", po_file_endpoint="procurement.delivery_po_file",
+        record_endpoint="procurement.delivery_record",
     )
+
+
+@procurement_bp.route("/delivery-monitoring/records/<int:record_id>/record")
+@procurement_officer_required
+def delivery_record(record_id):
+    return send_delivery_record(record_id)
 
 
 @procurement_bp.route("/delivery-monitoring/records/<int:record_id>/proof/<int:transaction_id>")
@@ -123,10 +184,10 @@ def delivery_proof(record_id, transaction_id):
     return send_proof(record_id, transaction_id)
 
 
-@procurement_bp.route("/delivery-monitoring/records/<int:record_id>/purchase-order")
+@procurement_bp.route("/delivery-monitoring/records/<int:record_id>/purchase-order/<int:file_id>")
 @procurement_officer_required
-def delivery_po_file(record_id):
-    return send_po_file(record_id)
+def delivery_po_file(record_id, file_id):
+    return send_po_file(record_id, file_id)
 
 
 # ------------------------------------------------------------------ purchase order and proof of delivery files
@@ -150,6 +211,21 @@ def _check_file(storage, label, errors):
 def _check_upload(field, label, errors):
     storage = request.files.get(field)
     return _check_file(storage, label, errors) if storage is not None and storage.filename else None
+
+
+def _posted_po_files():
+    return [storage for storage in request.files.getlist("po_files") if storage and storage.filename]
+
+
+def _check_po_files(errors, record=None):
+    """(uploads, ids of saved files to take off) for Add or Edit. At least one file, at most rules.MAX_PO_FILES."""
+    uploads = [upload for upload in (_check_file(s, "purchase order", errors) for s in _posted_po_files()) if upload]
+    saved = {f.file_id for f in record.po_files} if record is not None else set()
+    removing = {int(v) for v in request.form.getlist("po_remove") if v.isdecimal() and int(v) in saved}
+    problem = rules.check_po_files(record, len(_posted_po_files()), removing)
+    if problem:
+        errors.append(problem)
+    return uploads, removing
 
 
 def _store_file(directory, upload):
@@ -176,8 +252,10 @@ def _render_form(values, record=None, version=None, status_code=200):
     return render_template(
         "procurement_officer/delivery_form.html", nav="delivery_monitoring", values=values, record=record,
         units=rules.UNIT_SUGGESTIONS, file_extensions=FILE_EXTENSIONS, file_max_mb=MAX_FILE_BYTES // (1024 * 1024),
-        # A browser cannot refill a file field, so a form shown again after an error asks for the file again.
-        file_again=status_code != 200 and bool(request.files.get("po_file")),
+        # A browser cannot refill a file field, so a form shown again after an error asks for the files again.
+        file_again=status_code != 200 and bool(_posted_po_files()), unsaved=status_code != 200,
+        removing=[int(v) for v in request.form.getlist("po_remove") if v.isdecimal()] if status_code != 200 else [],
+        po_max_files=rules.MAX_PO_FILES,
         version=version, max_rows=rules.MAX_ROWS, max_quantity=rules.MAX_QUANTITY,
     ), status_code
 
@@ -206,17 +284,18 @@ def create_delivery():
     if request.method == "GET":
         return _render_form(rules.blank_values())
     values, cleaned, errors = rules.parse_form(request.form)
-    upload = _check_upload("po_file", "purchase order", errors)
+    uploads, _ = _check_po_files(errors)
     if errors:
         _flash_all(errors)
         return _render_form(values, status_code=400)
-    po_file = None
+    po_files = []
     try:
-        po_file = _store_file(_po_directory(), upload)
-        record = rules.create_record(cleaned, current_user, po_file)
+        for upload in uploads:
+            po_files.append(_store_file(_po_directory(), upload))
+        record = rules.create_record(cleaned, current_user, po_files)
         db.session.commit()
     except Exception as error:  # noqa: BLE001
-        _remove_files(_po_directory(), [po_file and po_file["stored"]])
+        _remove_files(_po_directory(), [f["stored"] for f in po_files])
         code = _failed(error, "Unable to add the delivery record. Nothing was saved. Please try again.",
                        "Unable to add a delivery record.")
         return _render_form(values, status_code=code)
@@ -238,23 +317,23 @@ def edit_delivery(record_id):
         flash(rules.STALE, "error")
         return redirect(url_for("procurement.edit_delivery", record_id=record_id))
     values, cleaned, errors = rules.parse_form(request.form, record)
-    upload = _check_upload("po_file", "purchase order", errors)
+    uploads, removing = _check_po_files(errors, record)
     if errors:
         db.session.rollback()
         _flash_all(errors)
         return _render_form(values, get_record(record_id), version, 400)
-    po_file, old_file = None, record.po_stored_name
+    po_files = []
     try:
-        po_file = _store_file(_po_directory(), upload)
-        changed = rules.update_record(record, cleaned, current_user, po_file, request.form.get("po_file_remove") == "1")
+        for upload in uploads:
+            po_files.append(_store_file(_po_directory(), upload))
+        changed, removed = rules.update_record(record, cleaned, current_user, po_files, removing)
         db.session.commit()
     except Exception as error:  # noqa: BLE001
-        _remove_files(_po_directory(), [po_file and po_file["stored"]])
+        _remove_files(_po_directory(), [f["stored"] for f in po_files])
         code = _failed(error, "Unable to save the changes. Nothing was changed. Please try again.",
                        "Unable to update delivery record %s.", record_id)
         return _render_form(values, get_record(record_id), version, code)
-    if old_file != record.po_stored_name:
-        _remove_files(_po_directory(), [old_file])
+    _remove_files(_po_directory(), removed)
     if changed:
         flash(f"Delivery record {record.delivery_code} was updated. Status: {rules.status_label(record.status)}.", "success")
     else:
@@ -268,6 +347,7 @@ def _render_update(record, values, status_code=200):
         "procurement_officer/delivery_update.html", nav="delivery_monitoring", record=record,
         items=rules.open_items(record), values=values, version=rules.version_of(record),
         status_label=rules.status_label, status_class=rules.status_class, today_iso=rules.today().isoformat(),
+        unsaved=status_code != 200,
         file_extensions=FILE_EXTENSIONS, file_max_mb=MAX_FILE_BYTES // (1024 * 1024),
     ), status_code
 
@@ -325,16 +405,15 @@ def reverse_delivery(record_id, transaction_id):
 @procurement_bp.route("/delivery-monitoring/records/<int:record_id>/delete", methods=["POST"])
 @procurement_officer_required
 def delete_delivery(record_id):
+    """Move the record to the Archive, where it can be restored or permanently deleted."""
     record = rules.lock_record(record_id) or abort(404)
-    delivery_code, po_file = record.delivery_code, record.po_stored_name
     try:
-        files = rules.delete_record(record, current_user)
+        rules.archive_record(record, current_user)
+        audit.log_event("PROCUREMENT_DELIVERY_ARCHIVED", category="USER", remarks=f"Delivery {rules.archive_label(record)}")
         db.session.commit()
     except Exception as error:  # noqa: BLE001
         _failed(error, "Unable to delete the record. Nothing was changed. Please try again.",
-                "Unable to delete delivery record %s.", record_id)
+                "Unable to archive delivery record %s.", record_id)
         return redirect(_details_url(record_id))
-    _remove_files(_proof_directory(), files)
-    _remove_files(_po_directory(), [po_file])
-    flash(f"Delivery record {delivery_code} was deleted.", "success")
+    flash(f"Delivery record {record.delivery_code} was moved to the Archive.", "success")
     return redirect(url_for("procurement.delivery_monitoring"))
