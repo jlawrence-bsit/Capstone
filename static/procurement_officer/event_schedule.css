@@ -109,10 +109,10 @@
 
 /* Event status "Due": the pill with the red mark. */
 .pill.pill-due { display: inline-flex; align-items: center; gap: 6px; background: #fef2f2; color: #b91c1c; }
-/* "Due Soon": yellow-orange, like the "Due Soon" mark of a notification; "Pending" stays neutral grey. */
+/* "Due Soon": yellow-orange, like the "Due Soon" mark of a notification; "Pending" is the amber of every Pending. */
 .pill.pill-due-soon { display: inline-flex; align-items: center; gap: 6px; background: #fef3c7; color: #b45309; }
 .pill.pill-due-soon .due-today-dot { background: #f59e0b; box-shadow: none; animation: none; }
-.pill.pill-event-pending { background: #eef2f6; color: #475569; }
+.pill.pill-event-pending { background: #fff4dc; color: #925d0b; }  /* the amber of every "Pending" (layout.css .pill-pending) */
 
 /* An event due soon: the same row treatment in yellow-orange. */
 .schedule-table tr.is-due-soon > td:first-child { box-shadow: inset 4px 0 0 #f59e0b; }
@@ -225,6 +225,11 @@
   width: 100%;
   padding-right: 44px;
 }
+
+/* Lead time under the standard 90 days: allowed, but marked. */
+.field .input-suffix.is-short input:not([type="checkbox"]) { border-color: #d92d20; }
+.field .input-suffix.is-short input:not([type="checkbox"]):focus { outline-color: rgba(217, 45, 32, .35); border-color: #d92d20; }
+
 
 .input-suffix span {
   position: absolute;
@@ -930,3 +935,35 @@
   .event-compact .field-inline .input-suffix { flex: 1 1 100%; }
   .event-compact .form-actions .schedule-btn { flex: 1 1 0; justify-content: center; }
 }
+
+/* Proposal No. of each document: read on upload, checked or typed before uploading; the PROP ID on Submit. */
+.upload-queue li.doc-queue-item { display: grid; gap: 8px; align-items: stretch; }
+.doc-queue-file { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.doc-number { display: grid; grid-template-columns: auto minmax(0, 260px) 1fr; align-items: center; gap: 4px 10px; padding-left: 54px; }
+.doc-number label { font-size: 12.5px; font-weight: 600; color: #44546a; }
+.doc-number input, .doc-number-form input {
+  box-sizing: border-box; width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid #cfd8e3; border-radius: 8px;
+  background: #fff; color: #172033; font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; letter-spacing: .01em;
+}
+.doc-number input:focus, .doc-number-form input:focus { outline: 2px solid color-mix(in srgb, var(--theme-primary, #0f766e) 55%, #fff); outline-offset: 0; border-color: transparent; }
+.doc-number input.is-invalid, .doc-number-form input.is-missing { border-color: #e7a8b3; background: #fff8f9; }
+.doc-number input:disabled { background: #f3f6f9; color: #7b8798; }
+.doc-number-note { margin: 0; font-size: 12.5px; color: #64748b; }
+.doc-number-note.is-ok { color: #067647; }
+.doc-number-note.is-ok::before { content: "✓ "; }
+.doc-number-note.is-check { color: #b54708; }
+.doc-number-note.is-check::before { content: "! "; font-weight: 700; }
+.doc-number-note.is-bad { color: #b4283c; }
+.doc-number-note.is-reading { color: #64748b; font-style: italic; }
+.doc-number-form { display: flex; align-items: center; gap: 6px; margin: 0; }
+.doc-number-form { justify-content: center; }
+.doc-number-form input { min-width: 0; min-height: 32px; font-size: 13px; text-align: center; }
+.doc-number-form .schedule-btn { min-height: 32px; padding: 0 10px; }
+@media (max-width: 700px) {
+  .doc-number { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
+}
+
+/* SMS Reminders are required: at least one. */
+.reminder-error { margin: 0 0 10px; }
+.reminder-error[hidden] { display: none; }
+.reminders.is-invalid .reminder-empty { border-color: #d92d20; color: #b42318; }

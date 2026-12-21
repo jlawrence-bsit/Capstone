@@ -70,11 +70,40 @@ DATABASE_URL=postgresql+psycopg2://postgres:YOUR_DATABASE_PASSWORD@localhost:543
 
 `schema.sql` is the source of truth. At start-up the application checks that the required tables and columns exist and stops with a clear message if not.
 
-**Existing databases.** If your database was created from an older copy of this project, back it up and run the scripts in `migrations/manual` in numbered order (`01_` to `17_`). Every script is safe to run more than once, so you can run all of them. A database created from the current `schema.sql` does not need them. The same changes are available as Alembic revisions in `migrations/versions` (`flask db upgrade`).
+**Existing databases.** If your database was created from an older copy of this project, back it up and run the scripts in `migrations/manual` in numbered order (`01_` to `25_`). Every script is safe to run more than once, so you can run all of them. A database created from the current `schema.sql` does not need them. The same changes are available as Alembic revisions in `migrations/versions` (`flask db upgrade`).
 
 After `11_remove_calendar_reference.sql` you may delete the old `uploads/institutional_calendars` folder.
 
 `12_rename_events_table.sql` renames the events table to `program_events` (data, IDs and links are unchanged). Backups made before the rename can still be restored.
+
+## Import from Proposal (Delivery Monitoring)
+
+On **Add Delivery Record**, **Import from Proposal** (beside **Add Row**) reads the PROCUREMENT items of the proposal's
+DETAILED BUDGETARY REQUIREMENTS table and adds them to the Items List: empty rows first, then new rows. Nothing is saved
+until **Save Record**. The code is in `services/proposal_import.py`; the upload route is `import_proposal_items` in
+`procurement/delivery.py`.
+
+| Files | Needs |
+| --- | --- |
+| DOCX, XLSX, CSV | nothing extra |
+| PDF with text | `pdfplumber` (in `requirements.txt`) |
+| Scanned PDF, JPG, PNG, TIFF, BMP, WEBP | `opencv-python-headless`, `pytesseract` and the **Tesseract OCR** program |
+| DOC, ODT, RTF | the **LibreOffice** program (converts them to DOCX) |
+
+A program that is missing only affects its own file types: those files are reported as "not installed" and the others
+are still imported. Install the programs on Windows:
+
+1. **Tesseract OCR**: download the Windows installer from <https://github.com/UB-Mannheim/tesseract/wiki>, run it and keep
+   the default folder (`C:\Program Files\Tesseract-OCR`). Or, where winget is available:
+   `winget install UB-Mannheim.TesseractOCR`
+2. **LibreOffice**: download from <https://www.libreoffice.org/download/>, install with the defaults
+   (`C:\Program Files\LibreOffice`). Or: `winget install TheDocumentFoundation.LibreOffice`
+3. Restart the application. Both are found in their default folders; elsewhere, set `TESSERACT_PATH` (to
+   `tesseract.exe`) or `LIBREOFFICE_PATH` (to `soffice.exe`) in `.env`.
+
+Tests: `.venv\Scripts\python -m pytest tests -v`. `tests/proposal_fixtures.py` makes the test proposals (Word, PDF,
+scans, photos, Excel, CSV) in `tests/fixtures/generated/`; tests that need a missing program are skipped and say so.
+Put a real proposal at `tests/fixtures/sample_proposal.docx` to test it too.
 
 ## Run
 

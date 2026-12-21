@@ -15,6 +15,7 @@ Changes lock the record first, so two people cannot record the same remaining qu
 """
 
 from datetime import date, datetime, timedelta
+from decimal import Decimal, InvalidOperation
 from itertools import zip_longest
 from zoneinfo import ZoneInfo
 
@@ -38,6 +39,7 @@ REVERSIBLE = ("RECEIVED", "CONFIRMED")
 
 SORTS = {"recent": "Recently updated", "expected": "Expected delivery: soonest", "id": "Delivery ID: newest", "supplier": "Supplier A–Z"}
 MAX_QUANTITY = 1_000_000
+MAX_UNIT_COST = Decimal("999999999.99")  # delivery_items.unit_cost is NUMERIC(14, 2)
 MAX_ROWS = 100
 MAX_PO_FILES = 10  # purchase order files of one record
 
@@ -206,13 +208,15 @@ FIELDS = {  # name: (label, longest, required)
 }
 
 
-def _item_row(key="", name="", quantity="", unit="", delivered=0, has_history=False, saved=False):
-    return {"key": key, "name": name, "quantity": quantity, "unit": unit, "delivered": delivered,
+def _item_row(key="", name="", quantity="", unit="", delivered=0, has_history=False, saved=False, unit_cost="",
+              aip_reference_number="", expense_class=""):
+    return {"key": key, "name": name, "quantity": quantity, "unit": unit, "unit_cost": unit_cost,
+            "aip_reference_number": aip_reference_number, "expense_class": expense_class, "delivered": delivered,
             "has_history": has_history, "saved": saved}
 
 
 def blank_values():
-    return {**{key: "" for key in FIELDS}, "items": [_item_row("n1")]}
+    return {**{key: "" for key in FIELDS}, "items": []}  # items come only from Import from Proposal
 
 
 def _items_with_history(record):
@@ -227,7 +231,9 @@ def values_from_record(record):
         **{key: getattr(record, key) or "" for key in FIELDS},
         "expected_date": record.expected_date.isoformat() if record.expected_date else "",
         "items": [_item_row(f"i{i.item_id}", i.item_name, str(i.quantity), i.unit or "", i.delivered_quantity,
-                            i.item_id in used, saved=True) for i in record.items],
+                            i.item_id in used, saved=True, unit_cost=cost_text(i.unit_cost),
+                            aip_reference_number=i.aip_reference_number or "",
+                            expense_class=i.expense_class or "") for i in record.items],
     }
 
 
@@ -236,6 +242,29 @@ def _int(value):
         return int(str(value).replace(",", "").strip())
     except (TypeError, ValueError):
         return None
+
+
+def _cost(value):
+    """A typed peso amount (commas and a ₱ sign allowed) as a Decimal of two places, or None when it is not one."""
+    text = str(value or "").replace(",", "").replace("₱", "").strip()
+    try:
+        amount = Decimal(text)
+    except InvalidOperation:
+        return None
+    if not amount.is_finite():
+        return None
+    cents = amount.quantize(Decimal("0.01"))
+    # More than two decimals is refused, except the float noise of an Excel cell (12.350000000000001).
+    return cents if abs(amount - cents) < Decimal("0.000001") else None
+
+
+def cost_text(amount):
+    """A saved unit cost as the form shows it: 1250.50, or "" when there is none."""
+    return "" if amount is None else f"{amount:.2f}"
+
+
+def peso(amount):
+    return "" if amount is None else f"₱{amount:,.2f}"
 
 
 def _squash(value):
@@ -278,11 +307,25 @@ def parse_form(form, record=None):
         if cleaned["expected_date"] is None:
             errors.append("Enter a valid Expected Delivery Date.")
 
+    if record is not None:
+        form = _with_saved_items(form, record)
     items, shown = _parse_items(form, record, errors)
-    values["items"] = shown or [_item_row("n1")]
+    values["items"] = shown
     if errors:
         return values, None, errors
     return values, {"fields": cleaned, "items": items}, []
+
+
+def _with_saved_items(form, record):
+    """Items cannot be changed once imported: Edit keeps the saved items, whatever the form sends for them."""
+    from werkzeug.datastructures import MultiDict
+    kept = MultiDict(form)
+    rows = values_from_record(record)["items"]
+    for field, key in (("item_key", "key"), ("item_name", "name"), ("item_quantity", "quantity"), ("item_unit", "unit"),
+                       ("item_unit_cost", "unit_cost"), ("item_aip_reference_number", "aip_reference_number"),
+                       ("item_expense_class", "expense_class")):
+        kept.setlist(field, [row[key] for row in rows])
+    return kept
 
 
 def _parse_items(form, record, errors):
@@ -291,14 +334,21 @@ def _parse_items(form, record, errors):
     saved = {f"i{item.item_id}": item for item in record.items} if record is not None else {}
     used = _items_with_history(record) if record is not None else set()
     items, shown, names = [], [], set()
-    for row in _rows(form, "item_key", "item_name", "item_quantity", "item_unit"):
+    # The expense class comes with items imported from a proposal (a hidden field of the row). A form without the field
+    # (the Excel import) keeps what each saved item has.
+    keep_class = "item_expense_class" not in form
+    for row in _rows(form, "item_key", "item_name", "item_quantity", "item_unit", "item_unit_cost",
+                     "item_aip_reference_number", "item_expense_class"):
         key, name, unit = row["item_key"][:30], _squash(row["item_name"]), _squash(row["item_unit"])
+        aip = _squash(row["item_aip_reference_number"])
         item = saved.get(key)
-        if item is None and not (name or unit or row["item_quantity"]):
+        if item is None and not (name or unit or row["item_quantity"] or row["item_unit_cost"] or aip):
             continue  # a row that was added but left empty
         delivered = item.delivered_quantity if item is not None else 0
         shown.append(_item_row(key, row["item_name"], row["item_quantity"], row["item_unit"], delivered,
-                               item is not None and item.item_id in used))
+                               item is not None and item.item_id in used, unit_cost=row["item_unit_cost"],
+                               aip_reference_number=row["item_aip_reference_number"],
+                               expense_class=row["item_expense_class"]))
         title = f"“{name}”" if name else f"Item {len(shown)}"
         if not name:
             errors.append(f"{title}: enter the Item Name.")
@@ -314,14 +364,28 @@ def _parse_items(form, record, errors):
             quantity = None
         elif quantity < delivered:
             errors.append(f"{title}: {_amount(delivered, unit)} already delivered, so the Quantity cannot be lower.")
+        unit_cost = None
+        if row["item_unit_cost"]:
+            unit_cost = _cost(row["item_unit_cost"])
+            if unit_cost is None or not 0 <= unit_cost <= MAX_UNIT_COST:
+                errors.append(f"{title}: enter a Unit Cost from 0.00 to {MAX_UNIT_COST:,}, with at most two decimals.")
+                unit_cost = None
+        if len(aip) > 50:
+            errors.append(f"{title}: the AIP Ref. No. can be at most 50 characters.")
+        expense_class = (item.expense_class if item is not None else None) if keep_class else \
+            _squash(row["item_expense_class"]) or None
+        if expense_class and len(expense_class) > 50:
+            errors.append(f"{title}: the Category can be at most 50 characters.")
         same = (name.casefold(), unit.casefold())
         if name and same in names:
             errors.append(f"{title} is listed more than once. Use one row per item.")
         names.add(same)
-        items.append({"key": key, "item": item, "name": name, "quantity": quantity, "unit": unit, "delivered": delivered})
+        items.append({"key": key, "item": item, "name": name, "quantity": quantity, "unit": unit,
+                      "unit_cost": unit_cost, "aip_reference_number": aip or None, "expense_class": expense_class,
+                      "delivered": delivered})
 
     if not shown:
-        errors.append("Add at least one item.")
+        errors.append("Import a proposal to add its items." if record is None else "A record needs at least one item.")
     if len(shown) > MAX_ROWS:
         errors.append(f"A record can have at most {MAX_ROWS} items.")
     kept = {i["key"] for i in items}
@@ -343,33 +407,43 @@ def blank_delivery():
 
 
 def parse_delivery(form, record):
-    """Validate Update: one delivery of the chosen items (tx_item), each with its quantity (tx_quantity_<key>).
-    Returns (values, delivery, errors): `values` refills the form."""
+    """Validate Update: one delivery. For each item still to be delivered the form sends the new total delivered
+    (tx_delivered_<key>, typed in the Delivered column); what is above the saved total is this delivery. An item left
+    as it is (or empty) is not part of it. Returns (values, delivery, errors): `values` refills the form."""
     values = {"date": (form.get("tx_date") or "").strip(), "office": _squash(form.get("tx_office")),
               "remarks": (form.get("tx_remarks") or "").strip(), "quantities": {}}
-    errors, items, by_key = [], [], {f"i{i.item_id}": i for i in record.items}
+    errors, items = [], []
     on = listing.iso_date(values["date"])
     if on is None:
         errors.append("Enter the Delivery Date.")
     elif on > today():
         errors.append("The Delivery Date cannot be in the future.")
-    chosen = form.getlist("tx_item")
-    if not chosen:
-        errors.append("Choose at least one item that was delivered.")
-    elif len(set(chosen)) != len(chosen) or not by_key.keys() >= set(chosen):
-        errors.append("The item list could not be read. Reload the page and try again.")
-        chosen = []
-    for key in chosen:
-        item, typed = by_key[key], (form.get(f"tx_quantity_{key}") or "").strip()
-        quantity = _int(typed)
+    typed_any_problem = False
+    for item in record.items:
+        key = f"i{item.item_id}"
+        typed = form.get(f"tx_delivered_{key}")
+        if typed is None or item.is_delivered:
+            continue  # fully delivered: no field
+        typed = typed.strip()
         values["quantities"][key] = typed
-        if quantity is None or quantity < 1:
-            errors.append(f"“{item.item_name}”: enter a Delivered Quantity of at least 1.")
-        elif quantity > item.remaining_quantity:
-            errors.append(f"“{item.item_name}”: {quantity:,} is more than the remaining "
-                          f"{_amount(item.remaining_quantity, item.unit)}.")
-        else:
-            items.append((item, quantity))
+        if not typed:
+            continue
+        before, total = item.delivered_quantity, _int(typed)
+        problem = None
+        if total is None:
+            problem = f"“{item.item_name}”: enter the Delivered quantity as a whole number."
+        elif total < before:
+            problem = (f"“{item.item_name}”: {_amount(before, item.unit)} already delivered, so Delivered cannot be lower. "
+                       "To correct a delivery, reverse it in the Transaction History.")
+        elif total > item.quantity:
+            problem = f"“{item.item_name}”: Delivered cannot be more than the {_amount(item.quantity, item.unit)} ordered."
+        if problem:
+            errors.append(problem)
+            typed_any_problem = True
+        elif total > before:
+            items.append((item, total - before))
+    if not items and not typed_any_problem:
+        errors.append("Enter the new Delivered quantity of at least one item.")
     if not values["office"]:
         errors.append("Enter the Receiving Office / Department.")
     elif len(values["office"]) > 150:
@@ -403,7 +477,8 @@ def _touch(record, user):
 
 
 def _add_item(record, row, user):
-    item = DeliveryItem(item_name=row["name"], quantity=row["quantity"], unit=row["unit"], delivered_quantity=0,
+    item = DeliveryItem(item_name=row["name"], quantity=row["quantity"], unit=row["unit"], unit_cost=row["unit_cost"],
+                        aip_reference_number=row["aip_reference_number"], expense_class=row["expense_class"], delivered_quantity=0,
                         created_by=user.id, updated_by=user.id)
     record.items.append(item)
     return item
@@ -423,7 +498,8 @@ def create_record(cleaned, user, po_files=()):
     for row in cleaned["items"]:
         _add_item(record, row, user)
         db.session.flush()  # one at a time, so the items keep the order they were typed in
-    items_text = ", ".join(f"{i.item_name} ({_amount(i.quantity, i.unit)})" for i in record.items)
+    items_text = ", ".join(f"{i.item_name} ({_amount(i.quantity, i.unit)}{', ' + i.expense_class if i.expense_class else ''})"
+                           for i in record.items)
     audit.log_event("PROCUREMENT_DELIVERY_RECORD_CREATED", category="USER",
                     remarks=f"Added the delivery record {_name(record)}, {record.category}: {items_text}")
     return record
@@ -435,9 +511,10 @@ def check_po_files(record, adding, removing):
     kept = [f for f in (record.po_files if record is not None else []) if f.file_id not in removing]
     total = len(kept) + adding
     if total > MAX_PO_FILES:
-        return f"A delivery record can hold at most {MAX_PO_FILES} purchase order files."
+        return f"A delivery record can hold at most {MAX_PO_FILES} files."
     if not total and (record is None or record.po_files):
-        return "Upload at least one purchase order file."
+        return ("Import at least one project proposal: its file is saved with the record." if record is None
+                else "Keep at least one file of this record.")
     return None
 
 
@@ -463,10 +540,24 @@ def update_record(record, cleaned, user, po_files=(), remove_ids=()):
         if item is None:
             item = _add_item(record, row, user)
             changes.append(f"added {row['name']} ({_amount(row['quantity'], row['unit'])})")
-        elif (item.item_name, item.quantity, item.unit) != (row["name"], row["quantity"], row["unit"]):
+        before = len(changes)
+        if row["item"] is not None and (item.item_name, item.quantity, item.unit) != (row["name"], row["quantity"], row["unit"]):
             changes.append(f"changed {item.item_name} ({_amount(item.quantity, item.unit)}) to {row['name']} "
                            f"({_amount(row['quantity'], row['unit'])})")
             item.item_name, item.quantity, item.unit = row["name"], row["quantity"], row["unit"]
+        if item.unit_cost != row["unit_cost"]:
+            changes.append(f"changed the Unit Cost of {row['name']} from {peso(item.unit_cost) or 'none'} to "
+                           f"{peso(row['unit_cost']) or 'none'}")
+            item.unit_cost = row["unit_cost"]
+        if item.aip_reference_number != row["aip_reference_number"]:
+            changes.append(f"changed the AIP Ref. No. of {row['name']} from {item.aip_reference_number or 'none'} to "
+                           f"{row['aip_reference_number'] or 'none'}")
+            item.aip_reference_number = row["aip_reference_number"]
+        if item.expense_class != row["expense_class"]:
+            changes.append(f"changed the Category of {row['name']} from {item.expense_class or 'none'} to "
+                           f"{row['expense_class'] or 'none'}")
+            item.expense_class = row["expense_class"]
+        if row["item"] is not None and len(changes) > before:
             item.updated_by, item.updated_at = user.id, func.now()
         db.session.flush()
         kept.add(item.item_id)

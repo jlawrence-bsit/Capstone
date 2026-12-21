@@ -155,6 +155,8 @@ def create_proposals_for_event(event, user):
         if document.event_document_id in existing:
             continue
         proposal = ProcurementProposal(
+            # The verified Proposal No. of the document is the PROP NO.; without one the trigger numbers it.
+            proposal_code=document.proposal_number or None,
             event_id=event.event_id,
             event_document_id=document.event_document_id,
             office_id=office.office_id,
@@ -186,7 +188,7 @@ def event_proposals(event_id):
         db.session.query(ProcurementProposal, ProcurementOffice)
         .join(ProcurementOffice, ProcurementOffice.office_id == ProcurementProposal.office_id)
         .filter(ProcurementProposal.event_id == event_id)
-        .order_by(ProcurementProposal.po_code).all()
+        .order_by(ProcurementProposal.proposal_code).all()
     )
 
 

@@ -31,9 +31,8 @@ def _filters():
 
 
 def _scope():
-    """The limits of this log: the signed-in officer's own work, without sign-in events."""
-    return {"exclude": admin_routes.ACTIVITY_HIDDEN_CATEGORIES, "actor_id": current_user.id,
-            "exclude_actions": audit.SIGN_IN_ACTIONS}
+    """The limits of this log: the signed-in officer's own activity, their sign-ins and sign-outs included."""
+    return {"exclude": admin_routes.ACTIVITY_HIDDEN_CATEGORIES, "actor_id": current_user.id}
 
 
 def _query(filters):

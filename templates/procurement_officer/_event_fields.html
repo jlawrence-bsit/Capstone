@@ -1,6 +1,6 @@
 {# Shared by Add Event and the Event Details configuration form. #}
-{% macro event_fields(values, preview_deadline=None, max_lead=365, max_offset=365, suggested=[], min_lead=90, notice=None) %}
-<div class="field-grid" data-event-form data-suggested='{{ suggested|tojson }}' data-min-lead="{{ min_lead }}" data-max-lead="{{ max_lead }}"
+{% macro event_fields(values, preview_deadline=None, max_lead=365, max_offset=365, suggested=[], min_lead=1, standard_lead=90, notice=None) %}
+<div class="field-grid" data-event-form data-suggested='{{ suggested|tojson }}' data-min-lead="{{ min_lead }}" data-max-lead="{{ max_lead }}" data-standard-lead="{{ standard_lead }}"
      {%- if notice %} data-notice-days="{{ notice.days }}" data-notice-now="{{ notice.now }}" data-saved-start="{{ notice.saved_start }}"{% endif %}>
 
     <label class="field field-wide">
@@ -40,8 +40,10 @@
     <div class="field">
         <label class="field-label" for="lead-days">Lead Time <span class="form-required">*</span></label>
         <div class="field-inline">
-            <div class="input-suffix">
-                <input type="number" id="lead-days" name="lead_days" value="{{ values.lead }}" min="{{ min_lead }}" max="{{ max_lead }}" step="1" required inputmode="numeric" aria-label="Lead time in calendar days">
+            {#- Under the standard lead time is allowed: the box is marked red, but it is still saved. #}
+            {%- set short = values.lead|string|trim and values.lead|int(standard_lead) < standard_lead %}
+            <div class="input-suffix{{ ' is-short' if short }}" data-lead-box>
+                <input type="number" id="lead-days" name="lead_days" value="{{ values.lead }}" min="{{ min_lead }}" max="{{ max_lead }}" step="1" required inputmode="numeric" aria-label="Lead time in calendar days" title="The standard lead time is {{ standard_lead }} days or more">
                 <span>days</span>
             </div>
             <input type="date" id="deadline-date" aria-label="Calendar equivalent: submission deadline date" disabled>
@@ -66,9 +68,10 @@
 
 <section class="reminders" data-reminders data-max-offset="{{ max_offset }}" data-max-reminders="20" aria-labelledby="reminders-title">
     <header class="reminders-head">
-        <h4 id="reminders-title">SMS Reminders</h4>
+        <h4 id="reminders-title">SMS Reminders <span class="form-required">*</span></h4>
         <span class="reminders-count" id="reminder-count" aria-live="polite">No reminders</span>
     </header>
+    <p class="field-error reminder-error" id="reminder-error" role="alert" hidden>Add at least one SMS reminder.</p>
 
     <div class="reminder-presets" role="group" aria-label="Quick reminders">
         {% for timing, days in suggested %}

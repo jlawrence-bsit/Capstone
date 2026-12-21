@@ -35,26 +35,34 @@
   <div class="table-scroll">
   <table>
     <thead>
-      <tr><th class="c">#</th><th>Item Name</th><th>Unit</th><th class="num">Quantity</th><th class="num">Delivered</th><th class="num">Remaining</th><th>Status</th></tr>
+      <tr><th class="c">#</th><th>Particulars</th><th class="num">Qty</th><th>Unit</th><th class="num">Unit Cost</th><th class="num">Total</th><th>AIP Ref. No.</th><th class="num">Delivered</th><th class="num">Remaining</th><th>Status</th></tr>
     </thead>
     <tbody>
       {% for item in record['items'] %}
       <tr>
         <td class="c">{{ loop.index }}</td>
-        <td>{{ item.item_name }}</td>
-        <td>{{ item.unit or '—' }}</td>
+        <td>{{ item.item_name }}{% if item.expense_class %} <span class="small">({{ item.expense_class }})</span>{% endif %}</td>
         <td class="num">{{ qty(item.quantity) }}</td>
+        <td>{{ item.unit or '—' }}</td>
+        <td class="num">{{ peso(item.unit_cost) or '—' }}</td>
+        <td class="num">{{ peso(item.total_cost) or '—' }}</td>
+        <td>{{ item.aip_reference_number or '—' }}</td>
         <td class="num">{{ qty(item.delivered_quantity) }}</td>
         <td class="num">{{ qty(item.remaining_quantity) }}</td>
         <td>{{ status_label('DELIVERED' if item.is_delivered else 'PARTIAL' if item.delivered_quantity else 'PENDING') }}</td>
       </tr>
       {% endfor %}
     </tbody>
-    {% if record['items']|length > 1 %}
+    {% set priced = record['items']|selectattr('unit_cost', 'ne', none)|list %}
+    {% if record['items']|length > 1 or priced %}
     <tfoot>
       <tr>
-        <td colspan="3">Total ({{ record['items']|length }} items)</td>
+        <td colspan="2">Total ({{ record['items']|length }} {{ 'item' if record['items']|length == 1 else 'items' }})</td>
         <td class="num">{{ qty(record['items']|sum(attribute='quantity')) }}</td>
+        <td></td>
+        <td></td>
+        <td class="num">{{ peso(priced|sum(attribute='total_cost')) if priced else '—' }}</td>
+        <td></td>
         <td class="num">{{ qty(record['items']|sum(attribute='delivered_quantity')) }}</td>
         <td class="num">{{ qty(record['items']|sum(attribute='remaining_quantity')) }}</td>
         <td>{{ record.progress_percent }}% delivered</td>
@@ -80,10 +88,10 @@
           {% if undone %}<span class="small tag">Reversed</span>{% elif tx.action not in reversible %}<span class="small tag">{{ history_labels[tx.action] }}</span>{% endif %}</td>
         <td class="num">{{ '+' if tx.quantity > 0 }}{{ qty(tx.quantity) }} {{ tx.item.unit or '' }}</td>
         <td>{{ tx.received_by or '—' }}{% if tx.receiving_office %}<span class="small">{{ tx.receiving_office }}</span>{% endif %}</td>
-        <td>{% if tx.reference_no %}Ref. {{ tx.reference_no }}{% endif %}
+        <td>{% if tx.reference_number %}Ref. {{ tx.reference_number }}{% endif %}
           {% if tx.proof_file_name %}<span class="small">{{ tx.proof_file_name }}</span>{% endif %}
           {% if tx.remarks %}<span class="small">{{ tx.remarks }}</span>{% endif %}
-          {% if not (tx.reference_no or tx.proof_file_name or tx.remarks) %}—{% endif %}</td>
+          {% if not (tx.reference_number or tx.proof_file_name or tx.remarks) %}—{% endif %}</td>
         <td>{{ tx.created_by_name or '—' }}<span class="small">{{ stamp(tx.created_at) }}</span></td>
       </tr>
       {% endfor %}

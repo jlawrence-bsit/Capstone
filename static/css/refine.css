@@ -287,3 +287,127 @@ dialog.logout-dialog {
 .empty-icon {
   border-radius: var(--radius) !important;
 }
+
+/* ---- Text and numbers ---- */
+body.admin-body {
+  text-rendering: optimizeLegibility;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Record IDs (EVT-2026-0001, DEL-2026-001...): ordinary spacing, so the hyphens do not open up gaps. */
+.id-cell,
+td[data-label$="ID"] {
+  font-variant-numeric: normal !important;
+  letter-spacing: 0;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--theme-primary, #000034) 18%, #fff);
+  color: inherit;
+}
+
+/* ---- Fields: a clear focus edge in the theme colour ---- */
+:is(input[type="text"], input[type="search"], input[type="email"], input[type="tel"], input[type="password"],
+    input[type="number"], input[type="date"], select, textarea):not(.sidebar *) {
+  transition: border-color var(--dur-fast, .15s) ease, box-shadow var(--dur-fast, .15s) ease;
+}
+
+:is(input[type="text"], input[type="email"], input[type="tel"], input[type="password"], input[type="number"],
+    input[type="date"], select, textarea):not(.sidebar *):focus {
+  border-color: color-mix(in srgb, var(--theme-primary, #000034) 55%, #cbd5e1);
+}
+
+:is(button, .btn, .btn-sm, .schedule-btn, input, select, textarea):disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* ---- Moving between pages ---- */
+/* A page opened from the sidebar settles in quickly; nothing disappears first, so there is no flash. */
+.content.page-enter > * {
+  animation: page-enter .2s ease-out both;
+}
+
+@keyframes page-enter {
+  from { opacity: .55; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* A slim bar under the top bar (already sticky, so it holds the bar) while a slow page or list is loading. */
+body:has(.content.is-updating) .topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  width: 40%;
+  background: var(--theme-primary, #000034);
+  animation: load-bar 1s ease-in-out infinite;
+}
+
+@keyframes load-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+/* ---- Scrollbars: thin and quiet ---- */
+.table-wrap,
+.content,
+.menu-list,
+.smenu-list,
+dialog {
+  scrollbar-width: thin;
+  scrollbar-color: #c5ced9 transparent;
+}
+
+.table-wrap::-webkit-scrollbar,
+.smenu-list::-webkit-scrollbar,
+.menu-list::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.table-wrap::-webkit-scrollbar-thumb,
+.smenu-list::-webkit-scrollbar-thumb,
+.menu-list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: #c5ced9 padding-box;
+}
+
+/* ---- Dialogs open with a short fade ---- */
+dialog[open]:not(.reminder-dialog):not(.file-viewer) {
+  animation: dialog-in .16s ease-out;
+}
+
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(6px) scale(.985); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---- Phones ---- */
+@media (max-width: 760px) {
+  /* Actions in a record card are easy to tap. */
+  .card-table .row-actions :is(.btn-icon, .btn-view, .schedule-btn, .btn-icon-delete) {
+    min-width: 42px;
+    min-height: 40px;
+  }
+
+  .panel-header h2,
+  .schedule-panel h2 {
+    font-size: 1.02rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .content.page-enter > *,
+  dialog[open] {
+    animation: none !important;
+  }
+
+  body:has(.content.is-updating) .topbar::after {
+    animation: none;
+    width: 100%;
+    opacity: .5;
+  }
+}

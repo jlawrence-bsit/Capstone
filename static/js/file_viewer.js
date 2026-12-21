@@ -1,7 +1,8 @@
 /* The one file viewer of the system (templates/_file_viewer.html).
    Any link with data-file-view opens it: the link's href is the file, data-file-name its name, data-file-size and
    data-file-meta extra details, data-file-download its download link. PDF and images are shown in the viewer, with
-   zoom; other types show their details and Download. Ctrl/Cmd-click or a middle click still opens a new tab.
+   zoom; a link with data-file-preview (a read-only HTML page of a Word, Excel or CSV file) shows that page; other
+   types show their details and Download. Ctrl/Cmd-click or a middle click still opens a new tab.
    Only the Close button closes it (pop-ups are answered with their buttons); focus returns to the link. */
 (function () {
     "use strict";
@@ -40,8 +41,12 @@
         return KINDS[ext] || [(ext ? ext.toUpperCase() + " file" : "File"), "file"];
     }
 
-    function setLinks(selector, url) {
-        viewer.querySelectorAll(selector).forEach(function (a) { a.setAttribute("href", url); });
+    function setLinks(selector, url, downloadName) {
+        viewer.querySelectorAll(selector).forEach(function (a) {
+            a.setAttribute("href", url);
+            // A file in the browser (not saved yet) has no name in its link: data-file-download-name gives it one.
+            if (downloadName) { a.setAttribute("download", downloadName); } else { a.removeAttribute("download"); }
+        });
     }
 
     function el(tag, className, text) {
@@ -114,6 +119,7 @@
         box.appendChild(el("p", "", text));
         var download = el("a", "fv-btn fv-btn-primary");
         download.setAttribute("href", current ? current.download : "#");
+        if (current && current.downloadName) download.setAttribute("download", current.downloadName);
         download.appendChild(document.createTextNode("Download"));
         box.appendChild(download);
         body.replaceChildren(box);
@@ -125,10 +131,12 @@
         var ext = extensionOf(name) || extensionOf(url.split(/[?#]/)[0]);
         var kind = kindOf(ext);
         var download = link.getAttribute("data-file-download") || url;
-        var preview = ext === "pdf" ? "pdf" : (IMAGES.indexOf(ext) !== -1 ? "image" : null);
+        var page = link.getAttribute("data-file-preview");  // a read-only HTML preview of a Word or Excel file
+        var preview = ext === "pdf" ? "pdf" : (IMAGES.indexOf(ext) !== -1 ? "image" : (page ? "page" : null));
 
         opener = link;
-        current = {url: url, kind: preview, download: download};
+        var downloadName = link.getAttribute("data-file-download-name");
+        current = {url: url, kind: preview, download: download, downloadName: downloadName};
         zoom = null;
 
         nameEl.textContent = name;
@@ -137,10 +145,10 @@
         badge.setAttribute("data-kind", kind[1]);
         metaEl.textContent = [kind[0], link.getAttribute("data-file-size"), link.getAttribute("data-file-meta")]
             .filter(Boolean).join(" \u00b7 ");
-        setLinks("[data-fv-download]", download);
-        setLinks("[data-fv-open]", url);
+        setLinks("[data-fv-download]", download, downloadName);
+        setLinks("[data-fv-open]", preview === "page" ? page : url);
         viewer.querySelectorAll("[data-fv-open]").forEach(function (a) { a.hidden = !preview; });
-        zoomBar.hidden = !preview;
+        zoomBar.hidden = !preview || preview === "page";
         note.hidden = preview !== "pdf";
         viewer.setAttribute("data-kind", preview || "other");
         body.classList.remove("is-zoomed");
@@ -158,6 +166,12 @@
             body.appendChild(img);
         } else if (preview === "pdf") {
             applyZoom();
+        } else if (preview === "page") {
+            var frame = el("iframe");
+            frame.title = name;
+            frame.setAttribute("sandbox", "");  // the preview has no script; nothing in it may run
+            frame.src = page;
+            body.appendChild(frame);
         } else {
             unavailable("No preview for this file type", kind[0] + " files cannot be shown in the browser. Download the file to open it.", ext);
         }
@@ -186,7 +200,7 @@
     level.addEventListener("click", function () { zoom = null; applyZoom(); });
 
     viewer.addEventListener("keydown", function (event) {
-        if (!current || !current.kind || event.ctrlKey || event.metaKey || event.altKey) return;
+        if (!current || !current.kind || current.kind === "page" || event.ctrlKey || event.metaKey || event.altKey) return;
         if (event.target.closest && event.target.closest("input, textarea")) return;
         if (event.key === "+" || event.key === "=") { step(1); event.preventDefault(); }
         else if (event.key === "-") { step(-1); event.preventDefault(); }

@@ -48,7 +48,7 @@
                with a quiet line below that says which record it is. #}
             {% set name = r.title %}
             {% if kind in ('events', 'deliveries') %}{% set ref = r.code %}
-            {% elif kind == 'proposals' %}{% set ref = 'PROP ID ' ~ r.code %}
+            {% elif kind == 'proposals' %}{% set ref = 'PROP NO. ' ~ r.code %}
             {% else %}{% set ref = notice_labels.get(r.trigger) or ((r.trigger or 'Notification')|replace('_', ' ')|capitalize) %}{% endif %}
             {# The whole row opens the record (archive.js); the name is the link for the keyboard. #}
             <tr data-open="{{ open_url }}">

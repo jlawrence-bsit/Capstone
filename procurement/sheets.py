@@ -38,9 +38,12 @@ DELIVERY_COLUMNS = (
     Column("expected_date", "Expected Delivery Date", "date", 17),
     Column("remarks", "Remarks", "long", 34),
     Column("item_id", "Item ID", width=10),
-    Column("item_name", "Item Name", width=32, required=True),
-    Column("item_quantity", "Quantity", "number", 12, required=True, high=delivery_rules.MAX_QUANTITY),
+    Column("item_name", "Particulars", width=32, required=True),
+    Column("item_quantity", "Qty", "number", 12, required=True, high=delivery_rules.MAX_QUANTITY),
     Column("item_unit", "Unit", width=13, required=True),
+    Column("item_unit_cost", "Unit Cost", "money", 14),
+    Column("item_total", "Total", "money", 16, info=True),
+    Column("item_aip_reference_number", "AIP Ref. No.", width=16),
     Column("delivered", "Delivered", "number", 12, info=True),
     Column("remaining", "Remaining", "number", 12, info=True),
     Column("status", "Status", width=19, info=True),
@@ -50,7 +53,7 @@ DELIVERY_HELP = (
         "Change the rows on the Deliveries sheet, save the file, then use Import on the Delivery Monitoring page. "
         "You will see every change before anything is saved.",
         "Each row is one item. The rows of one record have the same Delivery ID.",
-        "Grey columns (Delivered, Remaining, Status) are for information only. Changes there are ignored.",
+        "Grey columns (Total, Delivered, Remaining, Status) are for information only. Changes there are ignored.",
     )),
     ("To update a record", (
         "Keep its Delivery ID and Item ID as they are and change the other columns.",
@@ -70,21 +73,25 @@ DELIVERY_HELP = (
 )
 
 ITEM_COLUMNS = (
-    Column("item_name", "Item Name", width=44, required=True),
-    Column("item_quantity", "Quantity", "number", 14, required=True, high=delivery_rules.MAX_QUANTITY),
+    Column("item_name", "Particulars", width=44, required=True),
+    Column("item_quantity", "Qty", "number", 14, required=True, high=delivery_rules.MAX_QUANTITY),
     Column("item_unit", "Unit", width=18, required=True),
+    Column("item_unit_cost", "Unit Cost", "money", 16),
+    Column("item_aip_reference_number", "AIP Ref. No.", width=18),
 )
 ITEM_HELP = (
     ("How to use this file", (
-        "List one item per row on the Items sheet: its name, quantity and unit (for example Piece, Box or Ream).",
+        "List one item per row on the Items sheet: its particulars, quantity and unit (for example Piece, Box or Ream), "
+        "and if known its unit cost and AIP Ref. No. The Total is worked out in the system.",
         "Save the file, then use Import in the Items List of the delivery record.",
-        "An item that is already in the list (same name and unit) gets the quantity from the file. Others are added.",
+        "An item that is already in the list (same particulars and unit) gets the quantity, unit cost and AIP Ref. No. "
+        "from the file. Others are added.",
         f"A record can have at most {delivery_rules.MAX_ROWS} items.",
     )),
 )
 
 PROPOSAL_COLUMNS = (
-    Column("code", "PROP ID", width=14),
+    Column("code", "PROP NO.", width=18),
     Column("name", "Proposal Name", width=44),
     Column("event_code", "Event ID", width=16),
     Column("event", "Event Title", width=38),
@@ -107,6 +114,17 @@ EVENT_COLUMNS = (
 @procurement_bp.app_context_processor
 def _import_switch():
     return {"delivery_import_enabled": IMPORT_ENABLED}
+
+
+# Off for now: no Export buttons on Program & Activity Schedule, Proposal Management and Delivery Monitoring (their
+# lists and details pages, the Archive's included). The export routes still work. Set to True to bring the buttons back.
+# Only the Procurement Officer's pages: the Supply and Property Officer's delivery pages keep theirs.
+EXPORTS_SHOWN = False
+
+
+@procurement_bp.context_processor
+def _export_switch():
+    return {"procurement_exports": EXPORTS_SHOWN}
 
 
 def import_required(view):
@@ -190,6 +208,7 @@ def _delivery_rows(records):
         "code": record.delivery_code, "supplier": record.supplier, "category": record.category,
         "expected_date": record.expected_date, "remarks": record.remarks, "item_id": str(item.item_id),
         "item_name": item.item_name, "item_quantity": item.quantity, "item_unit": item.unit,
+        "item_unit_cost": item.unit_cost, "item_total": item.total_cost, "item_aip_reference_number": item.aip_reference_number,
         "delivered": item.delivered_quantity, "remaining": item.remaining_quantity,
         "status": delivery_rules.status_label(record.status),
     } for record in records for item in record.items]
@@ -240,9 +259,10 @@ def _record_fields(members, saved, problems):
 
 
 def _record_items(members, record, problems):
-    """[(key, name, quantity, unit)]: every saved item, as it is or as the file has it, then the new ones."""
+    """[(key, name, quantity, unit, unit cost, AIP Ref. No.)]: every saved item, as it is or as the file has it, then the
+    new ones."""
     saved = {str(item.item_id): item for item in record.items} if record else {}
-    members = [row for row in members if any(row.get(k) for k in ("item_id", "item_name", "item_quantity", "item_unit"))]
+    members = [row for row in members if any(row.get(k) for k in ITEM_FIELDS[1:] + ("item_id",))]
     from_file, new = {}, []
     for row in members:
         item_id = row.get("item_id", "")
@@ -265,17 +285,28 @@ def _record_items(members, record, problems):
             new.append(row)
 
     def values(row):
-        return row["item_name"], row["item_quantity"], row["item_unit"]
-    items = [(f"i{i}", *(values(from_file[i]) if i in from_file else (item.item_name, str(item.quantity), item.unit or "")))
-             for i, item in saved.items()]
+        return tuple(row.get(key, "") for key in ITEM_FIELDS[1:])
+    items = [(f"i{i}", *(values(from_file[i]) if i in from_file else _saved_item(item))) for i, item in saved.items()]
     return items + [(f"n{row['row']}", *values(row)) for row in new]
+
+
+ITEM_FIELDS = ("item_key", "item_name", "item_quantity", "item_unit", "item_unit_cost", "item_aip_reference_number")
+
+
+def _saved_item(item):
+    return (item.item_name, str(item.quantity), item.unit or "", delivery_rules.cost_text(item.unit_cost),
+            item.aip_reference_number or "")
 
 
 def _is_unchanged(record, old, fields, items):
     """Checked before the rules, so that an older record that breaks a newer rule can stay in the file."""
+    def cost(value):
+        amount = delivery_rules._cost(value) if value else None
+        return value if value and amount is None else amount
     return len(items) == len(record.items) and all(fields[k] == _clean_field(k, old[k]) for k in RECORD_FIELDS) and all(
-        (name, quantity, unit) == (_same_text(item.item_name), str(item.quantity), _same_text(item.unit))
-        for (_, name, quantity, unit), item in zip(items, record.items))
+        (name, quantity, unit, cost(unit_cost), _same_text(aip)) == (
+            _same_text(item.item_name), str(item.quantity), _same_text(item.unit), item.unit_cost, _same_text(item.aip_reference_number))
+        for (_, name, quantity, unit, unit_cost, aip), item in zip(items, record.items))
 
 
 def _delivery_changes(record, old, cleaned):
@@ -293,12 +324,18 @@ def _delivery_changes(record, old, cleaned):
         item, amount = row["item"], delivery_rules._amount(row["quantity"], row["unit"])
         if item is None:
             lines.append(_line("New item", f"{row['name']}, {amount}"))
-        elif (item.item_name, item.quantity, item.unit) != (row["name"], row["quantity"], row["unit"]):
-            before = delivery_rules._amount(item.quantity, item.unit)
-            if item.item_name != row["name"]:
-                lines.append(_line("Item", f"{row['name']}, {amount}", f"{item.item_name}, {before}"))
-            else:
-                lines.append(_line(item.item_name, amount, before))
+        else:
+            if (item.item_name, item.quantity, item.unit) != (row["name"], row["quantity"], row["unit"]):
+                before = delivery_rules._amount(item.quantity, item.unit)
+                if item.item_name != row["name"]:
+                    lines.append(_line("Item", f"{row['name']}, {amount}", f"{item.item_name}, {before}"))
+                else:
+                    lines.append(_line(item.item_name, amount, before))
+            if item.unit_cost != row["unit_cost"]:
+                lines.append(_line(f"{row['name']}: Unit Cost", delivery_rules.peso(row["unit_cost"]) or "—",
+                                   delivery_rules.peso(item.unit_cost) or "—"))
+            if item.aip_reference_number != row["aip_reference_number"]:
+                lines.append(_line(f"{row['name']}: AIP Ref. No.", row["aip_reference_number"] or "—", item.aip_reference_number or "—"))
     return lines
 
 
@@ -340,7 +377,7 @@ def plan_deliveries(rows, lock=False):
         if not problems:
             form = MultiDict(fields)
             for item in items:
-                for field, value in zip(("item_key", "item_name", "item_quantity", "item_unit"), item):
+                for field, value in zip(ITEM_FIELDS, item):
                     form.add(field, value)
             _, cleaned, problems = delivery_rules.parse_form(form, record)
         if problems:
@@ -507,7 +544,7 @@ def confirm_deliveries():
 @procurement_officer_required
 def export_proposals():
     found = proposals._query(proposals._filters()).limit(sheets.MAX_ROWS + 1).all()
-    rows = [{"code": proposal.po_code, "name": name, "event_code": event.event_code, "event": event.event_title,
+    rows = [{"code": proposal.proposal_code, "name": name, "event_code": event.event_code, "event": event.event_title,
              "office": office.office_name, "updated": proposal_rules.format_short(proposal.tracked_at)}
             for proposal, event, office, name in found]
     info = {"sheet": "Proposals", "columns": PROPOSAL_COLUMNS, "noun": "proposal", "stem": "proposals",
@@ -532,7 +569,8 @@ def items_template():
     """An empty items file, or the saved items of ?record=<id>."""
     record_id = request.args.get("record", type=int)
     items = get_record(record_id).items if record_id else []
-    rows = [{"item_name": i.item_name, "item_quantity": i.quantity, "item_unit": i.unit} for i in items]
+    rows = [{"item_name": i.item_name, "item_quantity": i.quantity, "item_unit": i.unit, "item_unit_cost": i.unit_cost,
+             "item_aip_reference_number": i.aip_reference_number} for i in items]
     return sheets.download(sheets.workbook("Items", ITEM_COLUMNS, rows, ITEM_HELP), "delivery-items")
 
 
@@ -554,6 +592,11 @@ def read_items():
         quantity = delivery_rules._int(row["item_quantity"])
         if quantity is None and row["item_quantity"]:
             problems.append(f"Row {row['row']}: “{row['item_quantity'][:30]}” is not a whole number.")
+        unit_cost = delivery_rules._cost(row.get("item_unit_cost")) if row.get("item_unit_cost") else None
+        if unit_cost is None and row.get("item_unit_cost"):
+            problems.append(f"Row {row['row']}: “{row['item_unit_cost'][:30]}” is not a Unit Cost.")
         items.append({"name": delivery_rules._squash(row["item_name"])[:200], "unit": delivery_rules._squash(row["item_unit"])[:30],
-                      "quantity": "" if quantity is None else quantity})
+                      "quantity": "" if quantity is None else quantity,
+                      "unit_cost": delivery_rules.cost_text(unit_cost),
+                      "aip_reference_number": delivery_rules._squash(row.get("item_aip_reference_number"))[:50]})
     return jsonify(items=items, problems=problems[:5])

@@ -437,8 +437,9 @@ ON CONFLICT DO NOTHING;
 -- Its PROP ID is proposal_id. office_id is the current office; tracked_at is the time of the latest tracking entry.
 CREATE TABLE IF NOT EXISTS procurement_proposals (
     proposal_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    -- The PROP ID people see: year created and a running number, e.g. 2026-0001 (set by trigger).
-    po_code VARCHAR(9) NOT NULL,
+    -- The PROP ID people see: the official Proposal No. written on the proposal (e.g. 2027-CCSFP-03), verified on the
+    -- Event page; without one, year created and a running number, e.g. 2026-0001 (set by trigger).
+    proposal_code VARCHAR(50) NOT NULL,
     activity_department_id BIGINT
         REFERENCES procurement_activity_departments(activity_department_id)
         ON DELETE RESTRICT,
@@ -467,8 +468,10 @@ CREATE TABLE IF NOT EXISTS procurement_proposals (
         UNIQUE (activity_department_id),
     CONSTRAINT ck_proposal_deleted CHECK (is_deleted = (deleted_at IS NOT NULL)),
     CONSTRAINT ck_proposal_deleted_with_event CHECK (NOT deleted_with_event OR is_deleted),
-    CONSTRAINT uq_proposal_po_code UNIQUE (po_code),
-    CONSTRAINT ck_proposal_po_code CHECK (po_code ~ '^[0-9]{4}-[0-9]{4}$'),
+    CONSTRAINT uq_proposal_code UNIQUE (proposal_code),
+    CONSTRAINT ck_proposal_code CHECK (
+        proposal_code ~ '^[A-Za-z0-9]+([./-][A-Za-z0-9]+)*$' AND proposal_code ~ '[0-9]'
+        AND char_length(proposal_code) BETWEEN 3 AND 50),
     CONSTRAINT ck_proposal_source
         CHECK (activity_department_id IS NOT NULL OR event_id IS NOT NULL),
     CONSTRAINT ck_proposal_status
@@ -727,8 +730,16 @@ CREATE TABLE IF NOT EXISTS procurement_event_documents (
     document_id BIGINT NOT NULL UNIQUE
         REFERENCES shared_documents(document_id) ON DELETE RESTRICT,
     uploaded_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
-    CONSTRAINT uq_event_document_event UNIQUE (event_document_id, event_id)
+    -- Official Proposal No. of the document, verified on upload; becomes the PROP ID when the event is submitted.
+    proposal_number VARCHAR(50),
+    CONSTRAINT uq_event_document_event UNIQUE (event_document_id, event_id),
+    CONSTRAINT ck_event_document_proposal_number CHECK (
+        proposal_number IS NULL OR (proposal_number ~ '^[A-Za-z0-9]+([./-][A-Za-z0-9]+)*$' AND proposal_number ~ '[0-9]'
+        AND char_length(proposal_number) BETWEEN 3 AND 50))
 );
+-- One Proposal No. is never used twice, whatever its letter case.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_event_document_proposal_number
+    ON procurement_event_documents (UPPER(proposal_number)) WHERE proposal_number IS NOT NULL;
 
 -- Each uploaded document of a submitted event becomes its own proposal.
 ALTER TABLE procurement_proposals DROP CONSTRAINT IF EXISTS fk_proposal_event_document;
@@ -756,6 +767,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_proposal_event_document
 
 CREATE INDEX IF NOT EXISTS idx_proposals_event
     ON procurement_proposals (event_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_proposal_code_upper
+    ON procurement_proposals (UPPER(proposal_code));
 
 CREATE INDEX IF NOT EXISTS idx_proposals_office
     ON procurement_proposals (office_id);
@@ -875,8 +888,9 @@ DECLARE
 BEGIN
     -- One writer at a time per kind and year, so numbers follow each other with no repeats.
     PERFORM pg_advisory_xact_lock(hashtext(target_table || ':' || yr));
-    EXECUTE format('SELECT COALESCE(MAX(RIGHT(%I, 4)::INTEGER), 0) + 1 FROM %I WHERE %I LIKE %L',
-                   target_column, target_table, target_column, yr || '-%')
+    -- Only automatic codes (YYYY-NNNN) count: a Proposal No. such as 2027-CCSFP-03 is not a number in this series.
+    EXECUTE format('SELECT COALESCE(MAX(RIGHT(%I, 4)::INTEGER), 0) + 1 FROM %I WHERE %I ~ %L',
+                   target_column, target_table, target_column, '^' || yr || '-[0-9]{4}$')
         INTO nxt;
     IF nxt > 9999 THEN
         RAISE EXCEPTION 'All 9999 IDs for % are used.', yr;
@@ -909,8 +923,8 @@ END;
 $fn$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION procurement_proposal_set_code() RETURNS trigger AS $fn$
 BEGIN
-    IF NEW.po_code IS NULL THEN
-        NEW.po_code := procurement_next_code('procurement_proposals', 'po_code', NEW.created_at);
+    IF NEW.proposal_code IS NULL THEN
+        NEW.proposal_code := procurement_next_code('procurement_proposals', 'proposal_code', NEW.created_at);
     END IF;
     RETURN NEW;
 END;
@@ -1200,6 +1214,9 @@ CREATE TABLE IF NOT EXISTS delivery_items (
     item_name VARCHAR(200) NOT NULL,
     quantity INTEGER NOT NULL DEFAULT 1,            -- ordered
     unit VARCHAR(30),
+    unit_cost NUMERIC(14, 2),                       -- Total is quantity x unit_cost, not stored
+    aip_reference_number VARCHAR(50),               -- Annual Investment Plan reference number
+    expense_class VARCHAR(50),                      -- MOOE, PS, CO...: from the proposal it was imported from
     delivered_quantity INTEGER NOT NULL DEFAULT 0,  -- running total of its delivery_transactions
     created_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     updated_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
@@ -1207,7 +1224,8 @@ CREATE TABLE IF NOT EXISTS delivery_items (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_delivery_item_name CHECK (BTRIM(item_name) <> ''),
     CONSTRAINT ck_delivery_item_quantity CHECK (quantity > 0),
-    CONSTRAINT ck_delivery_item_delivered CHECK (delivered_quantity >= 0 AND delivered_quantity <= quantity)
+    CONSTRAINT ck_delivery_item_delivered CHECK (delivered_quantity >= 0 AND delivered_quantity <= quantity),
+    CONSTRAINT ck_delivery_item_unit_cost CHECK (unit_cost IS NULL OR unit_cost >= 0)
 );
 
 CREATE TABLE IF NOT EXISTS delivery_transactions (
@@ -1219,7 +1237,7 @@ CREATE TABLE IF NOT EXISTS delivery_transactions (
     delivery_date DATE,
     received_by VARCHAR(150),
     receiving_office VARCHAR(150),
-    reference_no VARCHAR(100),
+    reference_number VARCHAR(100),
     remarks TEXT,
     proof_file_name VARCHAR(255),
     proof_stored_name VARCHAR(255),

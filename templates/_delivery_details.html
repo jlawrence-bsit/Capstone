@@ -16,7 +16,7 @@
 {% set offices = accepted|map(attribute='receiving_office')|select|unique|list or [record.receiving_office or '—'] %}
 
 {#- Export: the printable Delivery Record, in a new tab, to print or save as PDF. -#}
-{% set head_extra %}{% if record_endpoint %}
+{% set head_extra %}{% if record_endpoint and (procurement_exports is not defined or procurement_exports) %}
 <a class="schedule-btn" href="{{ url_for(record_endpoint, record_id=record.record_id) }}" target="_blank" rel="noopener" title="Print or save this delivery record as PDF">{{ m.icon('download', 15) }} Export</a>
 {% endif %}{% endset %}
 
@@ -62,7 +62,7 @@
             <div><dt>Delivery ID</dt><dd>{{ record.delivery_code }}</dd></div>
             {% if record.po_reference_no %}<div><dt>PO Reference Number</dt><dd>{{ record.po_reference_no }}</dd></div>{% endif %}
             <div><dt>Purchase Order File{{ 's' if record.po_files|length > 1 }}</dt><dd>
-                {%- if record.po_files %}<span class="file-chips">{% for f in record.po_files %}<a class="file-chip" {{ m.file_attrs(url_for(po_file_endpoint, record_id=record.record_id, file_id=f.file_id), f.file_name, f.file_size, 'Purchase order') }} title="View {{ f.file_name }}">{{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ f.file_name }}</span></a>{% endfor %}</span>{% else %}—{% endif -%}
+                {%- if record.po_files %}<span class="file-chips">{% for f in record.po_files %}{% set file_url = url_for(po_file_endpoint, record_id=record.record_id, file_id=f.file_id) %}<a class="file-chip" {{ m.file_attrs(file_url, f.file_name, f.file_size, 'Purchase order', preview=file_url ~ '?preview=1' if f.stored_name.rsplit('.', 1)[-1]|lower in preview_extensions) }} title="View {{ f.file_name }}">{{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ f.file_name }}</span></a>{% endfor %}</span>{% else %}—{% endif -%}
             </dd></div>
             {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
             <div><dt>Supplier Name</dt><dd>{{ record.supplier }}</dd></div>
@@ -139,14 +139,14 @@
                         <td class="delivery-tx-details" data-label="Remarks" {{ shared }}><div>
                             {% if tx.remarks %}<span class="delivery-tx-remarks">{{ tx.remarks }}</span>{% endif %}
                             {% if tx.received_by %}<span>Received by {{ tx.received_by }}</span>{% endif %}
-                            {% if tx.reference_no %}<span>Ref. {{ tx.reference_no }}</span>{% endif %}
+                            {% if tx.reference_number %}<span>Ref. {{ tx.reference_number }}</span>{% endif %}
                             {% if tx.proof_stored_name %}
                             {% set proof_name = tx.proof_file_name or ('Proof of delivery.' ~ tx.proof_stored_name.rsplit('.', 1)[-1]) %}
                             <a class="file-chip" {{ m.file_attrs(url_for(proof_endpoint, record_id=record.record_id, transaction_id=tx.transaction_id), proof_name, tx.proof_file_size, 'Proof of delivery' ~ (', received by ' ~ tx.received_by if tx.received_by else '')) }} title="View {{ proof_name }}">
                                 {{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ tx.proof_file_name or 'Proof of delivery' }}</span>
                             </a>
                             {% endif %}
-                            {% if not (tx.received_by or tx.reference_no or tx.remarks or tx.proof_stored_name) %}—{% endif %}</div>
+                            {% if not (tx.received_by or tx.reference_number or tx.remarks or tx.proof_stored_name) %}—{% endif %}</div>
                         </td>
                         <td data-label="Recorded" {{ shared }}><div>{{ tx.created_by_name or '—' }}<small class="delivery-time">{{ stamp.strftime('%b %d, %Y') }}<br>{{ stamp.strftime('%I:%M %p') }}</small></div></td>
                         {% if can_edit %}

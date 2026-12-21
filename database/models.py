@@ -683,9 +683,14 @@ class ProcurementEventDocument(db.Model):
         db.BigInteger,
         db.ForeignKey("users.user_id", ondelete="SET NULL")
     )
+    # The official Proposal No. of the document, verified on upload; becomes the PROP NO. when the event is submitted.
+    proposal_number = db.Column(db.String(50))
 
     __table_args__ = (
         UniqueConstraint("event_document_id", "event_id", name="uq_event_document_event"),
+        CheckConstraint("proposal_number IS NULL OR (proposal_number ~ '^[A-Za-z0-9]+([./-][A-Za-z0-9]+)*$' "
+                        "AND proposal_number ~ '[0-9]' AND char_length(proposal_number) BETWEEN 3 AND 50)",
+                        name="ck_event_document_proposal_number"),
     )
 
     document = db.relationship("SharedDocument")
@@ -822,8 +827,9 @@ class ProcurementProposal(db.Model):
     __tablename__ = "procurement_proposals"
 
     proposal_id = db.Column(db.BigInteger, primary_key=True)
-    # PROP ID shown to people (e.g. 2026-0001); filled in by a database trigger.
-    po_code = db.Column(db.String(9), nullable=False, server_default=FetchedValue())
+    # PROP NO. shown to people: the official Proposal No. of the document (e.g. 2027-CCSFP-03), verified on the Event
+    # page; without one, a code such as 2026-0001 filled in by a database trigger.
+    proposal_code = db.Column(db.String(50), nullable=False, server_default=FetchedValue())
     activity_department_id = db.Column(
         db.BigInteger,
         db.ForeignKey(
@@ -881,8 +887,9 @@ class ProcurementProposal(db.Model):
         CheckConstraint("is_deleted = (deleted_at IS NOT NULL)", name="ck_proposal_deleted"),
         CheckConstraint("purged_at IS NULL OR is_deleted", name="ck_proposal_purged"),
         CheckConstraint("NOT deleted_with_event OR is_deleted", name="ck_proposal_deleted_with_event"),
-        UniqueConstraint("po_code", name="uq_proposal_po_code"),
-        CheckConstraint("po_code ~ '^[0-9]{4}-[0-9]{4}$'", name="ck_proposal_po_code"),
+        UniqueConstraint("proposal_code", name="uq_proposal_code"),
+        CheckConstraint("proposal_code ~ '^[A-Za-z0-9]+([./-][A-Za-z0-9]+)*$' AND proposal_code ~ '[0-9]' "
+                        "AND char_length(proposal_code) BETWEEN 3 AND 50", name="ck_proposal_code"),
         UniqueConstraint(
             "activity_department_id",
             name="uq_proposal_activity_department"
@@ -1664,6 +1671,9 @@ class DeliveryItem(db.Model):
     item_name = db.Column(db.String(200), nullable=False)
     quantity = db.Column(db.Integer, nullable=False, server_default=text("1"))
     unit = db.Column(db.String(30))
+    unit_cost = db.Column(db.Numeric(14, 2))  # optional; Total is quantity x unit_cost
+    aip_reference_number = db.Column(db.String(50))  # Annual Investment Plan reference number
+    expense_class = db.Column(db.String(50))  # MOOE, PS, CO...: from the proposal it was imported from
     delivered_quantity = db.Column(db.Integer, nullable=False, server_default=text("0"), default=0)
     created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
@@ -1688,8 +1698,14 @@ class DeliveryItem(db.Model):
     def progress_percent(self):
         return _delivery_percent(self.delivered_quantity, self.quantity)
 
+    @property
+    def total_cost(self):
+        """Qty x Unit Cost, or None when the unit cost is not known."""
+        return None if self.unit_cost is None else self.unit_cost * (self.quantity or 0)
+
     __table_args__ = (
         CheckConstraint("BTRIM(item_name) <> ''", name="ck_delivery_item_name"),
+        CheckConstraint("unit_cost IS NULL OR unit_cost >= 0", name="ck_delivery_item_unit_cost"),
         CheckConstraint("quantity > 0", name="ck_delivery_item_quantity"),
         CheckConstraint("delivered_quantity >= 0 AND delivered_quantity <= quantity", name="ck_delivery_item_delivered"),
         Index("idx_delivery_items_record", "record_id"),
@@ -1711,7 +1727,7 @@ class DeliveryTransaction(db.Model):
     delivery_date = db.Column(db.Date)
     received_by = db.Column(db.String(150))
     receiving_office = db.Column(db.String(150))
-    reference_no = db.Column(db.String(100))
+    reference_number = db.Column(db.String(100))
     remarks = db.Column(db.Text)
     proof_file_name = db.Column(db.String(255))
     proof_stored_name = db.Column(db.String(255))

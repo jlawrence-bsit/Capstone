@@ -6,30 +6,30 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/proposals.css') }}">
 {% endblock %}
-{% block title %}PROP ID {{ proposal.po_code }}{% endblock %}
+{% block title %}PROP NO. {{ proposal.proposal_code }}{% endblock %}
 {% block page_heading %}{{ 'Archive' if archived else 'Proposal Management' }}{% endblock %}
 
 {% block content %}
 <div class="schedule-page event-compact proposal-page record-view">
     {#- Export: the printable Proposal Record, in a new tab, to print or save as PDF. -#}
-    {% set head_extra %}<a class="schedule-btn" href="{{ url_for('procurement.archived_proposal_record' if archived else 'procurement.proposal_record', proposal_id=proposal.proposal_id) }}" target="_blank" rel="noopener" title="Print or save this proposal record as PDF">{{ m.icon('download', 15) }} Export</a>{% endset %}
+    {% set head_extra %}{% if procurement_exports %}<a class="schedule-btn" href="{{ url_for('procurement.archived_proposal_record' if archived else 'procurement.proposal_record', proposal_id=proposal.proposal_id) }}" target="_blank" rel="noopener" title="Print or save this proposal record as PDF">{{ m.icon('download', 15) }} Export</a>{% endif %}{% endset %}
     <header class="page-head">
         {{ m.back_button(archived.back_url, 'Archive') if archived else m.back_button(url_for('procurement.proposal_management'), 'Proposal Management') }}
         <div class="page-head-text">
             <h2>{{ document.name if document else event.event_title }}</h2>
-            <p>PROP ID {{ proposal.po_code }} &middot; Event ID {{ event.event_code }} <span class="office-pill">{{ current_office.office_name }}</span>{% if completed %} <span class="pill pill-approved">Completed</span>{% endif %}</p>
+            <p>PROP NO. {{ proposal.proposal_code }} &middot; Event ID {{ event.event_code }} <span class="office-pill">{{ current_office.office_name }}</span>{% if completed %} <span class="pill pill-approved">Completed</span>{% endif %}</p>
         </div>
         {% if archived %}{% include "procurement_officer/_archived_actions.html" %}{% else %}
         <div class="page-head-actions">
             {{ head_extra }}
             {% if not event.is_deleted %}{{ m.view_button(url_for('procurement.event_details', event_id=event.event_id), event.event_title, title='View event') }}{% endif %}
             {% if not completed %}
-            <a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=proposal.proposal_id) }}" title="Update" aria-label="Update PROP ID {{ proposal.po_code }}">{{ m.icon('edit', 15) }}</a>
+            <a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=proposal.proposal_id) }}" title="Update" aria-label="Update PROP NO. {{ proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>
             {% endif %}
             {#- Once it has been at every office, its process is confirmed as complete; it then stays where it is. #}
             {% if can_complete %}
             <form method="post" action="{{ url_for('procurement.complete_proposal', proposal_id=proposal.proposal_id) }}"
-                  data-confirm="PROP ID {{ proposal.po_code }} has gone through every office. It will be marked as completed and its office can no longer be changed."
+                  data-confirm="PROP NO. {{ proposal.proposal_code }} has gone through every office. It will be marked as completed and its office can no longer be changed."
                   data-confirm-title="Confirm completion?" data-confirm-label="Confirm Completion">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="current_office_id" value="{{ proposal.office_id }}">
@@ -38,7 +38,7 @@
             {% elif completed %}
             {#- For a completion confirmed by mistake: back to In Progress, and it can be moved again. #}
             <form method="post" action="{{ url_for('procurement.reopen_proposal', proposal_id=proposal.proposal_id) }}"
-                  data-confirm="PROP ID {{ proposal.po_code }} will be back in progress and its office can be changed again."
+                  data-confirm="PROP NO. {{ proposal.proposal_code }} will be back in progress and its office can be changed again."
                   data-confirm-title="Undo completion?" data-confirm-label="Undo Completion" data-confirm-tone="warning">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="schedule-btn">{{ m.icon('restore', 15) }} Undo Completion</button>

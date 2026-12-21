@@ -10,7 +10,7 @@
 /* ------------------------------------------------------------------ status: neutral, warning, success */
 .pill.dstatus { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .pill.dstatus::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.pill.dstatus-pending { background: #eef1f5; color: #526077; }
+.pill.dstatus-pending { background: #fff4dc; color: #925d0b; }  /* the amber of every "Pending" (layout.css .pill-pending) */
 .pill.dstatus-partial { background: #fff1e0; color: #b45309; }
 .pill.dstatus-delivered { background: #e6f6ec; color: #157a3d; }
 
@@ -81,66 +81,62 @@
 .sheet tbody tr { counter-increment: sheet; }
 .sheet tbody td.sheet-no { padding: 0; background: #eef2f7; color: #64748b; font-size: 12px; }
 .sheet tbody td.sheet-no::before { content: counter(sheet); }
+/* Particulars, Qty, Unit, Unit Cost, Total, AIP Ref. No.: the purchase order columns (Particulars takes the rest). */
+.sheet th.sheet-col-qty { width: 8%; }
+.sheet th.sheet-col-unit { width: 10%; }
+.sheet th.sheet-col-cost, .sheet th.sheet-col-total { width: 13%; }
+.sheet th.sheet-col-aip { width: 12%; }
+.sheet tfoot th, .sheet tfoot td { height: 38px; border-bottom: 0; background: #f8fafc; font-weight: 700; }
+.sheet tfoot .sheet-foot-label { color: #475569; font-size: 12px; text-align: right; }
 
+.sheet-view { min-width: 1200px; }  /* the cost columns and the delivery figures: it scrolls on narrow screens */
+.sheet-view th:nth-child(n + 8) { width: 8%; }                               /* Delivered, Remaining */
+.sheet-view th:nth-child(10) { width: 12%; }                                 /* Progress */
 .sheet-view td { padding-block: 8px; }
 .sheet-view .sheet-progress { display: flex; align-items: center; gap: 10px; }
 .sheet-view .delivery-progress { flex: 1 1 auto; min-width: 0; margin: 0; }
 .sheet-view .delivery-progress-text { flex: none; margin: 0; }
 
-.sheet-edit th:nth-child(7) { width: 46px; }                                /* remove */
-.sheet-edit td:has([data-cell]), .sheet-edit td.sheet-act { padding: 0; }
+.sheet-edit { min-width: 900px; }
 .sheet td.sheet-fixed { background: #f8fafc; color: #526077; font-weight: 600; }
-.sheet-edit [data-cell] {
+
+/* Add and Edit: the items are read-only (they come from Import from Proposal); each value is shown as text. */
+.sheet-items td { height: 38px; padding: 8px 11px; text-align: center; }
+.sheet-items td.sheet-no { padding: 8px 6px; }
+.sheet-items .sheet-value { overflow-wrap: anywhere; }
+.sheet-items .sheet-empty { padding: 22px 16px; color: #7b8798; font-style: italic; }
+.sheet-items tbody[hidden] { display: none; }
+
+/* Update: the Delivered figure of an item still to be delivered is a field, the new total delivered. */
+.sheet-view td.sheet-delivered-edit { padding: 4px 6px; background: #fff; }
+.sheet-view [data-tx-delivered] {
   display: block;
   box-sizing: border-box;
   width: 100%;
-  height: 38px;
+  height: 32px;
   margin: 0;
-  padding: 0 11px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
+  padding: 0 8px;
+  border: 1px solid #c9d3e0;
+  border-radius: 6px;
+  background: #fff;
+  color: #172033;
   font: inherit;
+  font-weight: 650;
   text-align: center;
-  box-shadow: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05);
   -moz-appearance: textfield;
   appearance: textfield;
 }
-.sheet-edit [data-cell]::-webkit-inner-spin-button, .sheet-edit [data-cell]::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
-/* Its reserved space would push Unit off centre; the suggestions still open while typing. */
-.sheet-edit [data-cell]::-webkit-calendar-picker-indicator { display: none !important; }
-.sheet-edit tbody tr:focus-within td.sheet-no { background: color-mix(in srgb, var(--theme-primary, #000034) 16%, #eef2f7); color: #172033; font-weight: 700; }
-.sheet-edit [data-cell]:user-invalid { background: #fef3f2; box-shadow: inset 0 0 0 1px #d92d20; }
-.sheet-edit [data-cell]:focus { outline: 2px solid var(--theme-primary, #000034); outline-offset: -2px; background: #fff; }
-.sheet-remove { display: grid; place-items: center; width: 100%; height: 38px; padding: 0; border: 0; background: transparent; color: #a21e34; cursor: pointer; }
-.sheet-remove:hover:not(:disabled), .sheet-remove:focus-visible { background: #fdecef; }
-.sheet-remove:focus-visible { outline: 2px solid #a21e34; outline-offset: -2px; }
-.sheet-remove:disabled { color: #b6bfcc; cursor: not-allowed; }
+.sheet-view [data-tx-delivered]::-webkit-inner-spin-button, .sheet-view [data-tx-delivered]::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.sheet-view [data-tx-delivered]:hover { border-color: #9fb0c6; }
+.sheet-view [data-tx-delivered]:focus { outline: 2px solid var(--theme-primary, #000034); outline-offset: 0; border-color: transparent; }
+.sheet-view td.is-changed [data-tx-delivered] { border-color: #12b76a; background: #ecfdf3; }
+.sheet-view [data-tx-delivered].is-invalid { border-color: #d92d20; background: #fef3f2; }
+.sheet-view tbody tr:focus-within td.sheet-no { background: color-mix(in srgb, var(--theme-primary, #000034) 16%, #eef2f7); color: #172033; font-weight: 700; }
 
 /* ------------------------------------------------------------------ Update: one delivery, its fields one below the other */
 .delivery-fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .delivery-fields .range-trigger { width: 100%; }
-.sheet.sheet-delivery { min-width: 0; }
-.sheet-delivery th:nth-child(n) { width: 33.33%; }
-.sheet-delivery [hidden] { display: none; }
-.sheet-delivery :is(thead th, tbody tr td) { border-bottom: 0; }  /* with no item chosen only the headings show */
-/* Item Name: the heading is the button of a checklist. */
-.sheet-delivery .sheet-choose { position: relative; padding: 0; }
-.sheet-choose-button { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 0 11px; border: 0; border-radius: 7px 0 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.sheet-choose-button:hover, .sheet-choose-button[aria-expanded="true"] { background: color-mix(in srgb, var(--theme-primary, #000034) 10%, #eef2f7); color: #172033; }
-.sheet-choose-button:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: -2px; }
-.sheet-choose-button svg { flex: none; transition: transform .15s; }
-.sheet-choose-button[aria-expanded="true"] svg { transform: rotate(180deg); }
-.sheet-wrap:has(.sheet-menu:not([hidden])) { overflow: visible; }
-.sheet-delivery .sheet-menu { position: absolute; z-index: 40; top: calc(100% + 4px); left: 6px; right: 6px; box-sizing: border-box; min-width: 190px; max-height: 264px; padding: 6px; border: 1px solid #dbe3ee; border-radius: 10px; background: #fff; box-shadow: 0 16px 36px rgba(15, 23, 42, .14); overflow-y: auto; }
-.sheet-menu label { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 9px; border-radius: 7px; color: #172033; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; }
-.sheet-menu label:hover, .sheet-menu label:focus-within { background: #f3f6fa; }
-.sheet-menu label:has(:checked) { font-weight: 650; }
-.sheet-menu input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--theme-primary, #000034); cursor: pointer; }
-.sheet-menu span { min-width: 0; overflow-wrap: anywhere; }
-.delivery-items-field { display: grid; gap: 6px; min-width: 0; }
-.sheet-edit [data-cell].is-invalid { background: #fef3f2; box-shadow: inset 0 0 0 1px #d92d20; }
 
 /* ------------------------------------------------------------------ details page */
 .delivery-details-page .page-head-text p { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -169,13 +165,12 @@
    (event_schedule.css has the list and the dropzone). */
 .po-files .po-saved { margin: 0 0 12px; }
 .po-files .upload-queue li .view-btn { flex: none; }
-.po-files .upload-queue li.is-removing { background: #fafbfc; border-style: dashed; }
-.po-files .upload-queue li.is-removing .file-name { color: #7b8798; text-decoration: line-through; }
-.po-files .upload-queue li.is-removing .file-size { color: #b4283c; }
-.po-files .upload-queue li.is-removing .view-btn { display: none; }
-.po-undo { flex: none; min-height: 30px; padding: 0 12px; border: 1px solid #d6d9e0; border-radius: 8px; background: #fff; color: #374151; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
-.po-undo:hover { background: #f3f4f6; }
-.po-undo[hidden], .po-files [hidden] { display: none !important; }
+/* A proposal not saved yet: its name opens it in the file viewer too. */
+.po-files a.file-name { display: block; text-decoration: none; cursor: pointer; }
+.po-files a.file-name:hover { color: var(--theme-primary, #1010CA); text-decoration: underline; }
+.po-files a.file-name:focus-visible { outline: 2px solid var(--theme-primary, #1010CA); outline-offset: 2px; border-radius: 3px; }
+.po-files a[aria-busy="true"] { cursor: progress; opacity: .7; }
+.po-files [hidden] { display: none !important; }
 .upload-status:empty { display: none; }
 /* Several files on the details page */
 .file-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -184,15 +179,59 @@
 /* Proof of delivery */
 .delivery-history-table th { white-space: normal; }
 /* The system's dropzone (event_schedule.css) in one line: as wide and tall as the field above it. */
-.proof-pick { position: relative; display: flex; gap: 8px; }
-.proof-pick .schedule-btn { min-height: 43px; }
-.proof-pick .proof-button { flex: 1 1 auto; flex-direction: row; gap: 8px; box-sizing: border-box; min-width: 0; height: 43px; padding: 0 11px; border-radius: 10px; font-size: 13px; }
-.proof-button .dropzone-icon { flex: none; margin: 0; }
-.proof-button.is-over .dropzone-icon { transform: translateY(-2px); }
-.proof-button > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.proof-button strong { color: #172033; }
-.proof-button.has-file { justify-content: flex-start; border: 1px solid #e3e8f0; background: #fafbfc; color: #172033; font-weight: 700; }
-.proof-pick [hidden] { display: none !important; }
+/* Proof of delivery: the dropzone of the event's proposal documents; the chosen file replaces it. */
+.delivery-proof { position: relative; }
 .delivery-proof .proof-input.proof-input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
-.proof-input:focus-visible + .proof-button { outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 45%, transparent); outline-offset: 2px; }
+.delivery-proof .proof-zone { cursor: pointer; font-weight: 400; }  /* a <label>: not the bold of field labels */
+.delivery-proof .proof-zone strong { font-weight: 700; }
+.delivery-proof .proof-zone[hidden], .delivery-proof .proof-file[hidden] { display: none; }
+.delivery-proof .proof-file { margin-top: 0; }
+.delivery-proof .proof-zone.is-missing { border-color: #d92d20; background: #fef3f2; }
+.proof-input:focus-visible + .proof-zone { border-color: var(--theme-primary, #0f766e); box-shadow: 0 0 0 3px rgba(15, 118, 110, .2); }
 .delivery-table .row-actions { flex-wrap: nowrap; }
+
+/* ------------------------------------------------------------------ Import from Proposal (Add Delivery Record) */
+/* In the right corner of the Items List header: the checkbox, then the button. */
+.proposal-import { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 14px; }
+.sheet-option { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 0 13px; border: 1px solid #dbe3ee; border-radius: 9px; background: #fff; color: #44546a; font-size: 13px; font-weight: 500; cursor: pointer; user-select: none; transition: border-color .15s ease, background-color .15s ease, color .15s ease; }
+.sheet-option:hover { border-color: #c3cfde; background: #f8fafc; }
+.sheet-option:has(input:checked) { border-color: color-mix(in srgb, var(--theme-primary, #000034) 35%, #fff); background: color-mix(in srgb, var(--theme-primary, #000034) 6%, #fff); color: var(--theme-primary, #000034); }
+.sheet-option:has(input:focus-visible) { outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 70%, #fff); outline-offset: 2px; }
+.sheet-option input { width: 15px; height: 15px; margin: 0; accent-color: var(--theme-primary, #000034); }
+
+[data-import-proposal][aria-busy="true"] { cursor: progress; }
+[data-import-proposal][aria-busy="true"] svg { animation: sheet-busy 1.2s linear infinite; }
+@keyframes sheet-busy { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { [data-import-proposal][aria-busy="true"] svg { animation: none; } }
+
+/* One line per proposal file: what was added, skipped or could not be read. */
+.sheet-results { margin: 0 2px 12px; padding: 10px 12px; border: 1px solid #dbe3ee; border-radius: 8px; background: #f8fafc; color: #334155; font-size: 13px; }
+.sheet-results[hidden] { display: none; }
+.sheet-results ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+.sheet-results li { overflow-wrap: anywhere; }
+.sheet-results li::before { content: "•"; margin-right: 7px; color: #64748b; }
+.sheet-results .is-ok::before { content: "✓"; color: #067647; }
+.sheet-results .is-check::before { content: "!"; color: #b54708; font-weight: 700; }
+.sheet-results .is-error { color: #b42318; }
+.sheet-results .is-error::before { content: "✕"; color: #b42318; }
+.sheet-results .is-skipped { color: #64748b; }
+
+/* The proposal's category (MOOE, PS, CO…) of an imported item, inside its Particulars cell. */
+.sheet-edit td.sheet-particulars { position: relative; }
+.sheet-tag { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); max-width: 40%; overflow: hidden; padding: 1px 7px; border-radius: 999px; background: #eef2f7; color: #475569; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.sheet-tag[hidden] { display: none; }
+.sheet-items td.sheet-particulars:has(.sheet-tag:not([hidden])) { padding-right: 76px; }  /* room for the tag */
+.sheet-view .sheet-tag { position: static; display: inline-block; margin-left: 8px; transform: none; vertical-align: 1px; }
+
+/* An imported row to check (its warning is the row's tooltip): a light amber tint. */
+.sheet-edit tbody tr.is-flagged td:not(.sheet-no):not(.sheet-fixed) { background: #fffaeb; }
+.sheet-edit tbody tr.is-flagged td.sheet-no { background: #fef0c7; color: #93370d; }
+.sheet-edit tbody tr.is-flagged td.sheet-no::after { content: " !"; font-weight: 700; }
+
+/* Purchase Order Information before any proposal is imported: where the files will be listed. */
+.po-empty { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 16px; border: 1px dashed #cbd5e1; border-radius: 10px; background: #f8fafc; color: #64748b; font-size: 13px; line-height: 1.45; }
+.po-empty[hidden] { display: none; }
+.po-empty svg { flex: none; color: #94a3b8; }
+.po-empty strong { color: #334155; font-weight: 600; }
+.po-files > .upload-queue[data-po-queue] { margin-top: 0; }
+.po-saved + .po-empty, .po-saved + .po-empty + input + .upload-queue { margin-top: 8px; }

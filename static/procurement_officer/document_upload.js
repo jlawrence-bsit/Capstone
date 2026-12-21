@@ -1,4 +1,7 @@
-/* Event document uploader: drag and drop, multiple files, queue with per-file remove, upload progress. */
+/* Event document uploader: drag and drop, multiple files, queue with per-file remove, upload progress.
+   Each chosen file's official Proposal No. is read by the server (data-read-numbers) and shown in the queue for the
+   Procurement Officer to check or type before uploading; it becomes the PROP NO. when the event is submitted.
+   Every file needs a valid Proposal No. that is not used yet (checked with data-check-numbers, and again on upload). */
 (function () {
   "use strict";
   var form = document.querySelector("[data-uploader]");
@@ -12,13 +15,16 @@
   var progress = form.querySelector("[data-progress]");
   var bar = form.querySelector("[data-progress-bar]");
   var submit = form.querySelector("[data-submit]");
+  var readUrl = form.getAttribute("data-read-numbers"), checkUrl = form.getAttribute("data-check-numbers");
+  var csrf = form.querySelector("[name=csrf_token]").value;
 
   var maxFiles = parseInt(form.dataset.maxFiles, 10) || 10;
   var maxBytes = (parseInt(form.dataset.maxMb, 10) || 20) * 1024 * 1024;
   var extensions = (form.dataset.extensions || "").toLowerCase().split(",");
   var existing = parseInt(form.dataset.existing, 10) || 0;
   var maxTotal = parseInt(form.dataset.maxTotal, 10) || 50;
-  var queue = [];
+  var FORMAT = /^[A-Za-z0-9]+(?:[./-][A-Za-z0-9]+)*$/;
+  var queue = [];   // {file, number, status (reading | found | check | missing | duplicate | typed | ok | bad), message}
   var busy = false;
 
   function ext(name) { var i = name.lastIndexOf("."); return i < 0 ? "" : name.slice(i + 1).toLowerCase(); }
@@ -36,14 +42,59 @@
     statusEl.className = "upload-status";
   }
 
+  function formatProblem(number) {
+    if (!number) { return "Type the Proposal No. written on the document."; }
+    if (number.length > 50) { return "The Proposal No. can have at most 50 characters."; }
+    if (number.length < 3 || !FORMAT.test(number) || !/[0-9]/.test(number)) {
+      return "Use letters and digits, with - / or . between them (e.g. 2027-CCSFP-03).";
+    }
+    return "";
+  }
+  function twin(entry) {
+    var mine = entry.number.toUpperCase();
+    return mine && queue.some(function (other) { return other !== entry && other.number.toUpperCase() === mine; });
+  }
+  function ready(entry) {
+    return ["found", "check", "ok"].indexOf(entry.status) >= 0 && !formatProblem(entry.number) && !twin(entry);
+  }
+
+  /* The Proposal No. line of one queued file: what was read and whether it can be used. */
+  function paint(entry) {
+    var row = entry.row;
+    if (!row) { return; }
+    var note = row.querySelector("[data-number-note]"), field = row.querySelector("[data-number]");
+    var text = entry.message || "", tone = "";
+    if (entry.status === "reading") { text = "Reading the Proposal No.…"; tone = "is-reading"; }
+    else if (twin(entry)) { text = "The same Proposal No. is given to another file."; tone = "is-bad"; }
+    else if (entry.status === "found" || entry.status === "ok") { tone = "is-ok"; }
+    else if (entry.status === "check") { tone = "is-check"; }
+    else if (entry.status === "typed") { text = "Checking…"; tone = "is-reading"; }
+    else { tone = "is-bad"; }
+    note.textContent = text;
+    note.className = "doc-number-note " + tone;
+    field.classList.toggle("is-invalid", tone === "is-bad");
+    field.setAttribute("aria-invalid", tone === "is-bad" ? "true" : "false");
+    field.disabled = entry.status === "reading" || busy;
+    if (document.activeElement !== field) { field.value = entry.number; }
+  }
+
+  function refresh() {
+    queue.forEach(paint);
+    var reading = queue.some(function (e) { return e.status === "reading" || e.status === "typed"; });
+    submit.disabled = busy || reading;
+    submit.textContent = reading ? "Reading Proposal Nos.…" : (queue.length > 1 ? "Upload " + queue.length + " Documents" : "Upload Document");
+  }
+
   function sync() {
     var dt = new DataTransfer();
-    queue.forEach(function (f) { dt.items.add(f); });
+    queue.forEach(function (entry) { dt.items.add(entry.file); });
     input.files = dt.files;
     list.hidden = actions.hidden = !queue.length;
     list.innerHTML = "";
-    queue.forEach(function (f, i) {
-      var li = document.createElement("li");
+    queue.forEach(function (entry, i) {
+      var f = entry.file;
+      var li = document.createElement("li"); li.className = "doc-queue-item";
+      var top = document.createElement("div"); top.className = "doc-queue-file";
       var badge = document.createElement("span"); badge.className = "file-badge"; badge.textContent = ext(f.name).toUpperCase().slice(0, 4);
       var info = document.createElement("span"); info.className = "file-info";
       var name = document.createElement("span"); name.className = "file-name"; name.textContent = f.name;
@@ -51,24 +102,98 @@
       info.appendChild(name); info.appendChild(meta);
       var rm = document.createElement("button"); rm.type = "button"; rm.className = "file-remove"; rm.setAttribute("aria-label", "Remove " + f.name); rm.innerHTML = "&times;";
       rm.addEventListener("click", function () { if (!busy) { queue.splice(i, 1); sync(); } });
-      li.appendChild(badge); li.appendChild(info); li.appendChild(rm);
+      top.appendChild(badge); top.appendChild(info); top.appendChild(rm);
+
+      var line = document.createElement("div"); line.className = "doc-number";
+      var id = "proposal-number-" + i;
+      var label = document.createElement("label"); label.setAttribute("for", id); label.textContent = "Proposal No.";
+      var field = document.createElement("input");
+      field.type = "text"; field.id = id; field.name = "proposal_number"; field.maxLength = 50; field.required = true;
+      field.autocomplete = "off"; field.spellcheck = false; field.setAttribute("data-number", "");
+      field.placeholder = "e.g. 2027-CCSFP-03";
+      var note = document.createElement("p"); note.setAttribute("data-number-note", ""); note.id = id + "-note";
+      field.setAttribute("aria-describedby", note.id);
+      field.addEventListener("input", function () { typed(entry, field.value.trim()); });
+      line.appendChild(label); line.appendChild(field); line.appendChild(note);
+
+      li.appendChild(top); li.appendChild(line);
       list.appendChild(li);
+      entry.row = li;
     });
-    submit.textContent = queue.length > 1 ? "Upload " + queue.length + " Documents" : "Upload Document";
+    refresh();
+  }
+
+  /* A typed or corrected number: checked for its form here, then against the saved ones on the server. */
+  function typed(entry, number) {
+    entry.number = number;
+    clearTimeout(entry.timer);
+    var problem = formatProblem(number);
+    if (problem) { entry.status = "bad"; entry.message = problem; refresh(); return; }
+    entry.status = "typed"; refresh();
+    entry.timer = setTimeout(function () {
+      var body = new FormData();
+      body.append("number", number); body.append("csrf_token", csrf);
+      fetch(checkUrl, { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          if (entry.number !== number) { return; }  // typed again since
+          var found = data.problems && data.problems[number];
+          entry.status = found ? "bad" : "ok";
+          entry.message = found || "Typed by you: not used by another proposal.";
+          refresh();
+        })
+        .catch(function () {
+          if (entry.number !== number) { return; }
+          entry.status = "ok"; entry.message = "Could not check now; it is checked again when you upload."; refresh();
+        });
+    }, 350);
+  }
+
+  /* Ask the server for the Proposal No. of newly chosen files. */
+  function read(entries) {
+    var body = new FormData();
+    entries.forEach(function (entry) { body.append("documents", entry.file, entry.file.name); });
+    body.append("csrf_token", csrf);
+    fetch(readUrl, { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
+      .then(function (r) {
+        if (r.status === 429) { throw new Error("Too many files read in a short time. Type the Proposal Nos."); }
+        return r.json().catch(function () { throw new Error("The Proposal Nos. could not be read. Type them."); });
+      })
+      .then(function (data) {
+        if (data.error) { throw new Error(data.error); }
+        entries.forEach(function (entry, i) {
+          var result = data.results[i] || {};
+          if (entry.status !== "reading") { return; }  // typed while it was being read
+          entry.number = result.number || "";
+          entry.status = result.status || "missing";
+          entry.message = result.message || "";
+        });
+        refresh();
+        var first = queue.filter(function (e) { return !ready(e); })[0];
+        if (first && first.row) { first.row.querySelector("[data-number]").focus(); }
+      })
+      .catch(function (error) {
+        entries.forEach(function (entry) {
+          if (entry.status === "reading") { entry.status = "missing"; entry.message = error.message || "Type the Proposal No."; }
+        });
+        refresh();
+      });
   }
 
   function add(files) {
-    var problems = [];
+    var problems = [], added = [];
     Array.prototype.forEach.call(files, function (f) {
       if (extensions.indexOf(ext(f.name)) < 0) { problems.push("“" + f.name + "” is not an allowed file type."); return; }
       if (f.size > maxBytes) { problems.push("“" + f.name + "” is larger than " + form.dataset.maxMb + " MB."); return; }
       if (f.size === 0) { problems.push("“" + f.name + "” is empty."); return; }
-      if (queue.some(function (q) { return key(q) === key(f); })) { return; }
+      if (queue.some(function (q) { return key(q.file) === key(f); })) { return; }
       if (queue.length >= maxFiles) { problems.push("Only " + maxFiles + " files can be uploaded at a time."); return; }
       if (existing + queue.length >= maxTotal) { problems.push("An event can hold at most " + maxTotal + " documents."); return; }
-      queue.push(f);
+      var entry = { file: f, number: "", status: "reading", message: "" };
+      queue.push(entry); added.push(entry);
     });
     sync();
+    if (added.length) { read(added); }
     var unique = problems.filter(function (p, i) { return problems.indexOf(p) === i; });
     say(unique.join(" "), unique.length > 0);
   }
@@ -103,19 +228,36 @@
   form.addEventListener("submit", function (e) {
     if (busy) { e.preventDefault(); return; }
     if (!queue.length) { e.preventDefault(); say("Choose or drop at least one document.", true); return; }
+    var unready = queue.filter(function (entry) { return !ready(entry); });
+    if (unready.length) {
+      e.preventDefault();
+      say("Check the Proposal No. of every document: " + unready.length + (unready.length === 1 ? " needs" : " need") + " a valid number that is not used yet.", true);
+      unready[0].row.querySelector("[data-number]").focus();
+      return;
+    }
     if (!window.XMLHttpRequest || !window.FormData) { return; }
     e.preventDefault();
-    busy = true; zone.classList.add("is-busy"); submit.disabled = true; progress.hidden = false; bar.style.width = "0%";
+    var data = new FormData(form);  // files and Proposal Nos. in the same order
+    busy = true; zone.classList.add("is-busy"); refresh(); progress.hidden = false; bar.style.width = "0%";
     say("Uploading " + queue.length + (queue.length === 1 ? " document…" : " documents…"));
-    var data = new FormData(form);
     var xhr = new XMLHttpRequest();
     xhr.open("POST", form.action);
     xhr.upload.addEventListener("progress", function (ev) { if (ev.lengthComputable) { bar.style.width = Math.round(ev.loaded / ev.total * 100) + "%"; } });
     xhr.addEventListener("load", function () { window.location.assign((xhr.responseURL || window.location.href).split("#")[0]); });
     xhr.addEventListener("error", function () {
-      busy = false; zone.classList.remove("is-busy"); submit.disabled = false; progress.hidden = true;
+      busy = false; zone.classList.remove("is-busy"); progress.hidden = true; refresh();
       say("The upload could not be completed. Check your connection and try again.", true);
     });
     xhr.send(data);
+  });
+})();
+
+/* Proposal No. of an uploaded document (Proposal Documents table, before Submit): Save shows once it is changed. */
+(function () {
+  "use strict";
+  document.querySelectorAll(".doc-number-form").forEach(function (form) {
+    var field = form.querySelector("[name=proposal_number]"), save = form.querySelector("[data-number-save]");
+    var saved = field.value;
+    field.addEventListener("input", function () { save.hidden = field.value.trim() === saved; });
   });
 })();

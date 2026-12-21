@@ -10,14 +10,16 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from flask import (abort, current_app, flash, make_response, redirect, render_template, request, send_from_directory,
-                   url_for)
+from flask import (abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request,
+                   send_from_directory, url_for)
 from flask_login import current_user
 from sqlalchemy import func, or_
+from sqlalchemy.exc import IntegrityError
 from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
 from auth.authentication import procurement_officer_required
+from extensions import limiter
 from services.formatting import filesize
 from services.search import like_pattern
 from database.connection import db
@@ -27,12 +29,14 @@ from database.models import (
     Notification,
     ProcurementEventDocument,
     ProcurementEventNotificationSchedule,
+    ProcurementProposal,
     SharedDocument,
     User,
     utcnow,
 )
 from services import audit, event_reminders, listing, record_print, sms_service
 from services import event_schedule as rules
+from services import proposal_number as number_rules
 from services import proposals as proposal_rules
 
 from . import procurement_bp
@@ -280,6 +284,8 @@ def _read_event_form():
     start, end = rules.parse_period(form.get("period_start"), form.get("period_end"))
     lead = rules.parse_lead_days(form.get("lead_days"))
     offsets = rules.parse_reminders(form.getlist("reminder_timing"), form.getlist("reminder_days"))
+    if not offsets:
+        raise rules.ScheduleError("Add at least one SMS reminder.")
 
     return {"title": title, "description": description, "start": start, "end": end, "lead": lead, "offsets": offsets}
 
@@ -307,6 +313,7 @@ def _form_context(values, saved_start=None):
         "values": values,
         "preview_deadline": _preview(values),
         "min_lead": rules.MIN_LEAD_DAYS,
+        "standard_lead": rules.STANDARD_LEAD_DAYS,
         "max_lead": rules.MAX_LEAD_DAYS,
         "max_offset": rules.MAX_OFFSET_DAYS,
         "suggested": [rules.offset_form_row(o) for o in rules.SUGGESTED_OFFSETS],
@@ -689,15 +696,29 @@ def upload_event_documents(event_id):
         flash(f"An event can hold at most {MAX_DOCUMENTS_PER_EVENT} documents.", "error")
         return back
 
-    saved_paths, names, problems = [], [], []
+    # One verified Proposal No. per file, in the same order (document_upload.js). It becomes the PROP NO. on Submit.
+    numbers = [n.strip() for n in request.form.getlist("proposal_number")]
+    if len(numbers) != len(files):
+        db.session.rollback()
+        flash("Enter the Proposal No. of every document before uploading.", "error")
+        return back
+
+    saved_paths, names, problems, given = [], [], [], set()
 
     try:
-        for storage in files:
+        for storage, number in zip(files, numbers):
             try:
                 name, extension = _validate_upload(storage)
             except rules.ScheduleError as error:
                 problems.append(str(error))
                 continue
+            problem = number_rules.valid(number) or (
+                f"Proposal No. {number} is given to more than one file." if number.upper() in given else None
+            ) or _number_in_use(number)
+            if problem:
+                problems.append(f"\"{storage.filename}\" was not uploaded: {problem}")
+                continue
+            given.add(number.upper())
 
             stored = f"{uuid.uuid4().hex}.{extension}"
             destination = _document_directory() / stored
@@ -708,9 +729,10 @@ def upload_event_documents(event_id):
             db.session.add(document)
             db.session.flush()
             db.session.add(ProcurementEventDocument(
-                event_id=event.event_id, document_id=document.document_id, uploaded_by=current_user.id
+                event_id=event.event_id, document_id=document.document_id, uploaded_by=current_user.id,
+                proposal_number=number,
             ))
-            names.append(name)
+            names.append(f"{name} (Proposal No. {number})")
 
         if names:
             audit.log_event(
@@ -719,10 +741,14 @@ def upload_event_documents(event_id):
                 remarks=f"Event {event.event_code}: " + ", ".join(names),
             )
         db.session.commit()
-    except Exception:  # noqa: BLE001
+    except Exception as error:  # noqa: BLE001
         db.session.rollback()
         for path in saved_paths:
             path.unlink(missing_ok=True)
+        if isinstance(error, IntegrityError) and "proposal_number" in str(error.orig):
+            flash("One of the Proposal Nos. was just used for another document. Nothing was uploaded; check the "
+                  "numbers and try again.", "error")
+            return back
         current_app.logger.exception("Unable to upload event documents.")
         flash("Unable to upload the documents. Please try again.", "error")
         return back
@@ -762,6 +788,109 @@ def view_event_document(event_id, event_document_id):
     response.headers["X-Frame-Options"] = "SAMEORIGIN"  # shown inside the file viewer
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+def _number_in_use(number, skip_document_id=None):
+    """Why a Proposal No. cannot be used again (it is a PROP NO., or another document has it), or None. Letter case
+    does not matter: 2027-CCSFP-03 and 2027-ccsfp-03 are the same number."""
+    key = number.upper()
+    proposal = ProcurementProposal.query.filter(func.upper(ProcurementProposal.proposal_code) == key).first()
+    if proposal is not None:
+        return f"Proposal No. {number} already exists as PROP NO. {proposal.proposal_code}."
+    query = (db.session.query(ProgramEvent.event_code)
+             .join(ProcurementEventDocument, ProcurementEventDocument.event_id == ProgramEvent.event_id)
+             .filter(func.upper(ProcurementEventDocument.proposal_number) == key))
+    if skip_document_id is not None:
+        query = query.filter(ProcurementEventDocument.event_document_id != skip_document_id)
+    used = query.first()
+    if used is not None:
+        return f"Proposal No. {number} is already given to a document of Event {used[0]}."
+    return None
+
+
+@procurement_bp.route("/events/<int:event_id>/documents/proposal-numbers", methods=["POST"])
+@procurement_officer_required
+@limiter.limit("60 per hour")  # reading scans is heavy work
+def read_proposal_numbers(event_id):
+    """Read the Proposal No. of the chosen files before they are uploaded, for the Procurement Officer to verify
+    (document_upload.js). Nothing is saved; the upload itself is logged."""
+    _get_event(event_id)
+    g.audit_logged = True
+    files = [f for f in request.files.getlist("documents") if f and f.filename]
+    if not files or len(files) > MAX_FILES_PER_UPLOAD:
+        return jsonify(error=f"Choose 1 to {MAX_FILES_PER_UPLOAD} files."), 400
+    results = []
+    for storage in files:
+        shown = storage.filename.replace("\\", "/").rsplit("/", 1)[-1]
+        try:
+            name, _ = _validate_upload(storage)
+        except rules.ScheduleError as error:
+            results.append({"file_name": shown, "number": "", "status": "missing", "message": str(error)})
+            continue
+        result = number_rules.read_number(name, storage.read(MAX_DOCUMENT_BYTES + 1))
+        if result["number"]:
+            in_use = _number_in_use(result["number"])
+            if in_use:
+                result.update(status="duplicate", message=in_use)
+        results.append(dict(result, file_name=shown))
+    response = jsonify(results=results)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@procurement_bp.route("/events/<int:event_id>/documents/proposal-numbers/check", methods=["POST"])
+@procurement_officer_required
+@limiter.limit("600 per hour")
+def check_proposal_numbers(event_id):
+    """Whether typed Proposal Nos. can be used: {number: problem or ""}. Nothing is saved."""
+    _get_event(event_id)
+    g.audit_logged = True
+    numbers = [n.strip() for n in request.form.getlist("number")][:MAX_FILES_PER_UPLOAD]
+    skip = request.form.get("document", type=int)
+    response = jsonify(problems={n: number_rules.valid(n) or _number_in_use(n, skip) or "" for n in numbers})
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@procurement_bp.route("/events/<int:event_id>/documents/<int:event_document_id>/number", methods=["POST"])
+@procurement_officer_required
+def set_document_number(event_id, event_document_id):
+    """Enter or correct the Proposal No. of an uploaded document while the event is not submitted."""
+    event = _lock_event(event_id)
+    link = db.session.get(ProcurementEventDocument, event_document_id)
+    back = redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
+    if link is None or link.event_id != event_id:
+        abort(404)
+    if event.submission_status != STATUS_PENDING:
+        db.session.rollback()
+        flash("The Proposal No. of a submitted document is its PROP NO. and cannot be changed here.", "error")
+        return back
+    number = request.form.get("proposal_number", "").strip()
+    problem = number_rules.valid(number) or _number_in_use(number, link.event_document_id)
+    if problem:
+        db.session.rollback()
+        flash(problem, "error")
+        return back
+    before = link.proposal_number
+    if before == number:
+        db.session.rollback()
+        flash("No changes to save.", "info")
+        return back
+    try:
+        link.proposal_number = number
+        audit.log_event("PROCUREMENT_EVENT_DOCUMENT_NUMBER_SET", category="USER",
+                        remarks=f"Event {event.event_code}: {link.document.file_name}; Proposal No. {before or 'none'} -> {number}")
+        db.session.commit()
+    except Exception as error:  # noqa: BLE001
+        db.session.rollback()
+        if isinstance(error, IntegrityError):
+            flash(f"Proposal No. {number} was just given to another document.", "error")
+        else:
+            current_app.logger.exception("Unable to set a Proposal No.")
+            flash("Unable to save the Proposal No. Please try again.", "error")
+        return back
+    flash(f"Proposal No. {number} saved for \"{link.document.file_name}\".", "success")
+    return back
 
 
 @procurement_bp.route("/events/<int:event_id>/documents/<int:event_document_id>/delete", methods=["POST"])
@@ -822,6 +951,11 @@ def submit_event(event_id):
             db.session.rollback()
             flash("Upload at least one valid proposal document before submitting.", "error")
             return redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
+        unnumbered = [d.document.file_name for d in proposal_rules.valid_event_documents(event) if not d.proposal_number]
+        if unnumbered:
+            db.session.rollback()
+            flash("Enter the Proposal No. of every document before submitting: " + ", ".join(unnumbered) + ".", "error")
+            return redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
 
         event.submission_status = STATUS_SUBMITTED
         event.submitted_at = utcnow()
@@ -833,7 +967,7 @@ def submit_event(event_id):
             audit.log_event(
                 "PROCUREMENT_PROPOSAL_CREATED",
                 category="USER",
-                remarks=f"PROP ID {proposal.po_code} created from Event {event.event_code}: {event.event_title} (document {proposal.event_document_id}); office {office}",
+                remarks=f"PROP NO. {proposal.proposal_code} created from Event {event.event_code}: {event.event_title} (document {proposal.event_document_id}); office {office}",
             )
         audit.log_event(
             "PROCUREMENT_EVENT_SUBMITTED",
@@ -843,8 +977,12 @@ def submit_event(event_id):
         db.session.commit()
     except HTTPException:
         raise
-    except Exception:  # noqa: BLE001
+    except Exception as error:  # noqa: BLE001
         db.session.rollback()
+        if isinstance(error, IntegrityError) and "proposal_code" in str(error.orig):
+            flash("A Proposal No. of this event is already used as a PROP NO. Correct it in Proposal Documents and submit "
+                  "again.", "error")
+            return redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
         current_app.logger.exception("Unable to submit event %s.", event_id)
         flash("Unable to submit the proposal. Please try again.", "error")
         return back

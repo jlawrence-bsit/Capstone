@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/proposals.css') }}">
 {% endblock %}
-{% block title %}Update PROP ID {{ proposal.po_code }}{% endblock %}
+{% block title %}Update PROP NO. {{ proposal.proposal_code }}{% endblock %}
 {% block page_heading %}Proposal Management{% endblock %}
 
 {% block content %}
@@ -15,7 +15,7 @@
     <header class="page-head">
         {{ m.back_button(url_for('procurement.proposal_management'), 'Proposal Management') }}
         <div class="page-head-text">
-            <h2>Update PROP ID {{ proposal.po_code }}</h2>
+            <h2>Update PROP NO. {{ proposal.proposal_code }}</h2>
             <p>{{ document.name if document else event.event_title }}</p>
         </div>
     </header>
@@ -23,7 +23,7 @@
     {% include "procurement_officer/_proposal_information.html" %}
 
     <form method="post" action="{{ url_for('procurement.update_proposal_office', proposal_id=proposal.proposal_id) }}" class="schedule-panel proposal-edit" data-require-choice data-guard-changes
-          data-confirm="PROP ID {{ proposal.po_code }} will be moved from {{ current_office.office_name }} to {choice}."
+          data-confirm="PROP NO. {{ proposal.proposal_code }} will be moved from {{ current_office.office_name }} to {choice}."
           data-confirm-title="Update office?" data-confirm-label="Update Office">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="current_office_id" value="{{ proposal.office_id }}">

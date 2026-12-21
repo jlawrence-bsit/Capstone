@@ -13,13 +13,13 @@
 
     {#- Red edge while any event not submitted yet is due today or overdue, whatever the filters show. #}
     {% set attention = event_attention_counts() %}
-    <section class="schedule-panel{{ ' is-due-today' if attention.total }}">
+    <section class="schedule-panel">
         <div class="panel-header">
             <div class="panel-heading">
                 <h3>Event Schedule {{ m.attention_tags(attention) }}</h3>
             </div>
             <div class="panel-actions">
-                <a class="schedule-btn" href="{{ url_for('procurement.export_events') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the events as an Excel file">{{ m.icon('download', 15) }} Export</a>
+                {% if procurement_exports %}<a class="schedule-btn" href="{{ url_for('procurement.export_events') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the events as an Excel file">{{ m.icon('download', 15) }} Export</a>{% endif %}
                 <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.create_event') }}">{{ m.icon('plus', 15) }} Add Event</a>
             </div>
         </div>
@@ -60,8 +60,6 @@
                             <td class="col-actions">
                                 <div class="row-actions">
                                     {{ m.view_button(url_for('procurement.event_details', event_id=r.event.event_id), 'event ' ~ r.event.event_title) }}
-                                    {#- Only a Pending event can be edited; a submitted one is final. #}
-                                    {% if not r.submitted %}<a class="schedule-btn btn-icon" href="{{ url_for('procurement.event_details', event_id=r.event.event_id, edit=1) }}" title="Edit" aria-label="Edit event {{ r.event.event_title }}">{{ m.icon('edit', 15) }}</a>{% endif %}
                                     <form method="post" action="{{ url_for('procurement.archive_event', event_id=r.event.event_id) }}"
                                           data-confirm="&ldquo;{{ r.event.event_title }}&rdquo; will be moved to the Archive."
                                           data-confirm-title="Delete event?" data-confirm-label="Delete">

@@ -1071,6 +1071,10 @@
                 var fragment = document.createDocumentFragment();
                 while (page.next.firstChild) fragment.appendChild(document.adoptNode(page.next.firstChild));
                 content.replaceChildren(fragment);
+                // The new page settles in (refine.css); the class goes once that short animation is over.
+                content.classList.add("page-enter");
+                window.clearTimeout(content.enterTimer);
+                content.enterTimer = window.setTimeout(function () { content.classList.remove("page-enter"); }, 260);
                 syncShell(page.doc);
                 if (page.doc.title) document.title = page.doc.title;
 

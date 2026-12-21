@@ -62,10 +62,10 @@
   <h2>Proposals</h2>
   <div class="table-scroll">
   <table>
-    <thead><tr><th>PROP ID</th><th>Current Office</th><th>Last Update</th></tr></thead>
+    <thead><tr><th>PROP NO.</th><th>Current Office</th><th>Last Update</th></tr></thead>
     <tbody>
       {% for proposal, office in proposals %}
-      <tr><td>{{ proposal.po_code }}{% if proposal.is_deleted %}<span class="small tag">Deleted</span>{% endif %}</td><td>{{ office.office_name }}</td><td>{{ stamp(proposal.tracked_at) }}</td></tr>
+      <tr><td>{{ proposal.proposal_code }}{% if proposal.is_deleted %}<span class="small tag">Deleted</span>{% endif %}</td><td>{{ office.office_name }}</td><td>{{ stamp(proposal.tracked_at) }}</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -31,9 +31,9 @@
                         {{ m.view_button(url_for(details_endpoint, record_id=record.record_id), 'delivery record ' ~ record.delivery_code) }}
                         {% if can_edit %}
                         {% if record.status == 'DELIVERED' %}
-                        <button type="button" class="schedule-btn btn-icon" disabled title="All items are already delivered" aria-label="Update delivery record {{ record.delivery_code }}">{{ m.icon('edit', 15) }}</button>
+                        <button type="button" class="schedule-btn btn-icon" disabled title="All items are already delivered" aria-label="Update delivery of {{ record.delivery_code }}">{{ m.icon('package-check', 15) }}</button>
                         {% else %}
-                        <a class="schedule-btn btn-icon" href="{{ url_for('procurement.update_delivery', record_id=record.record_id) }}" title="Update" aria-label="Update delivery record {{ record.delivery_code }}">{{ m.icon('edit', 15) }}</a>
+                        <a class="schedule-btn btn-icon" href="{{ url_for('procurement.update_delivery', record_id=record.record_id) }}" title="Update Delivery" aria-label="Update delivery of {{ record.delivery_code }}">{{ m.icon('package-check', 15) }}</a>
                         {% endif %}
                         {% if record.status == 'DELIVERED' %}
                         {{ m.delete_button('Delete delivery record ' ~ record.delivery_code, disabled='A completed delivery is kept as a record and cannot be deleted') }}

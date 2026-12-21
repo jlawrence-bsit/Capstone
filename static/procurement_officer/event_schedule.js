@@ -18,6 +18,8 @@
     var template = document.getElementById("reminder-template");
     var emptyNote = document.getElementById("reminder-empty");
     var countNote = document.getElementById("reminder-count");
+    var reminderError = document.getElementById("reminder-error");
+    var remindersBox = document.querySelector("[data-reminders]");
     var addButton = document.getElementById("add-reminder");
     var maxReminders = parseInt((document.querySelector("[data-reminders]") || root).getAttribute("data-max-reminders"), 10) || 20;
     var DAY = 86400000;
@@ -267,7 +269,18 @@
         leadInput.value = days;
     }
 
+    // Under the standard lead time (90 days): allowed, but the box is marked red.
+    var leadBox = root.querySelector("[data-lead-box]");
+    var standardLead = parseInt(root.getAttribute("data-standard-lead"), 10) || 90;
+    function markShortLead() {
+        if (!leadBox) return;
+        var lead = parseInt(leadInput.value, 10);
+        var short = !isNaN(lead) && lead < standardLead;
+        leadBox.classList.toggle("is-short", short);
+    }
+
     function refresh() {
+        markShortLead();
         var p = period();
         var d = deadline();
 
@@ -324,6 +337,7 @@
 
         emptyNote.hidden = rows.length > 0;
         countNote.textContent = valid ? valid + (valid === 1 ? " reminder" : " reminders") : "No reminders";
+        if (valid) { reminderError.hidden = true; remindersBox.classList.remove("is-invalid"); }
         countNote.classList.toggle("has-items", valid > 0);
         addButton.disabled = rows.length >= maxReminders;
     }
@@ -469,6 +483,16 @@
                 }
             });
             if (bad) { event.preventDefault(); bad.reportValidity(); return; }
+            // At least one SMS reminder is required.
+            if (!rowsBox.querySelector("[data-reminder-row]:not(.is-leaving)")) {
+                event.preventDefault();
+                reminderError.hidden = false;
+                remindersBox.classList.add("is-invalid");
+                remindersBox.scrollIntoView({ block: "center" });
+                var first = remindersBox.querySelector("[data-preset]");
+                if (first) first.focus({ preventScroll: true });
+                return;
+            }
             setNoticeWarning();
         });
     }

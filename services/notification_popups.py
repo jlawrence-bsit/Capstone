@@ -33,7 +33,7 @@ def _not_moving(item):
     return {
         "urgency": "today", "heading": "Proposal needs follow-up", "view": "View proposal",
         "body": proposal_reminders.FOLLOW_UP,
-        "rows": [["PROP ID", proposal.po_code], ["Proposal", document], ["Event", event.event_title if event else ""],
+        "rows": [["PROP NO.", proposal.proposal_code], ["Proposal", document], ["Event", event.event_title if event else ""],
                  ["Current office", proposal.office.office_name if proposal.office else ""],
                  ["No update since", _long_date(since), f"{waiting} working day{'' if waiting == 1 else 's'}"]],
     }
@@ -97,6 +97,9 @@ def _entry(item, panel):
         "rows": [["Received", activity_text.friendly_datetime(item.created_at)]],
     }
     related = notification_view.related(item, panel) or {}
+    # The pop-up takes the colour of the notification's own urgency mark ("none": no mark, the theme colour).
+    mark = notification_urgency.status(item)["urgency"]
+    content = {**content, "urgency": mark["level"] if mark else "none"}
     return {**content, "id": item.notification_id, "read": bool(item.is_read), "type": notification_view.type_label(item),
             "rows": [row for row in content["rows"] if row[1]],
             "url": related.get("url") or url_for(f"{panel}.notification_details", notification_id=item.notification_id)}

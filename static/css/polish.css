@@ -268,16 +268,25 @@ dialog.logout-dialog { width: min(380px, calc(100% - 32px)); }
 .topbar-notification .topbar-bell { display: inline-flex; line-height: 0; }
 .topbar-notification .topbar-bell svg { width: 20px; height: 20px; }
 
-/* Proposal reminder pop-up (Procurement Officer). The accent follows how urgent the deadline is. */
+/* Reminder and notification pop-ups. The accent takes the colour of the notification's urgency mark
+   (static/css/notifications.css): amber "upcoming" (Due Soon), orange "soon" (Due, Needs follow-up, Review pending),
+   red "urgent" (Due today, Expected today, Overdue delivery). The sign-in event reminder says "today" (red) and
+   "overdue" (orange, like its "Due" mark). A notification with no mark uses the theme colour. */
 dialog.reminder-dialog {
-  --rm-accent: #1d4ed8; --rm-soft: #eff6ff; --rm-ink: #1e40af;
+  --rm-accent: #f59e0b; --rm-soft: #fef3c7; --rm-ink: #b45309; --rm-button: #d97706;
   width: min(440px, calc(100% - 32px)); max-width: 440px; padding: 0;
   border: 1px solid #e3e6ec; border-top: 3px solid var(--rm-accent); border-radius: 12px;
   background: #fff; color: #1f2937; font-family: "Inter", sans-serif;
   box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 18px 48px rgba(15, 23, 42, .18);
 }
-dialog.reminder-dialog[data-urgency="today"] { --rm-accent: #d97706; --rm-soft: #fffbeb; --rm-ink: #92400e; }
-dialog.reminder-dialog[data-urgency="overdue"] { --rm-accent: #dc2626; --rm-soft: #fef2f2; --rm-ink: #991b1b; }
+dialog.reminder-dialog:is([data-urgency="urgent"], [data-urgency="today"]) { --rm-accent: #dc2626; --rm-button: #dc2626; --rm-soft: #fef2f2; --rm-ink: #b91c1c; }
+dialog.reminder-dialog:is([data-urgency="soon"], [data-urgency="overdue"]) { --rm-accent: #ea580c; --rm-button: #ea580c; --rm-soft: #fff7ed; --rm-ink: #c2410c; }
+dialog.reminder-dialog[data-urgency="none"] {
+  --rm-accent: var(--theme-primary, #000034);
+  --rm-soft: color-mix(in srgb, var(--theme-primary, #000034) 8%, #fff);
+  --rm-ink: var(--theme-primary, #000034);
+  --rm-button: var(--theme-primary, #000034);
+}
 dialog.reminder-dialog:focus { outline: none; }
 dialog.reminder-dialog::backdrop { background: rgba(15, 23, 42, .32); backdrop-filter: none; }
 dialog.reminder-dialog[open] { animation: rpop-in .18s ease-out; }
@@ -305,7 +314,7 @@ dialog.reminder-dialog[open] { animation: rpop-in .18s ease-out; }
 .rpop-dismiss, .rpop-open { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 16px; border-radius: 8px; font: inherit; font-size: .82rem; font-weight: 600; text-decoration: none; cursor: pointer; transition: background-color .15s, border-color .15s, filter .15s; }
 .rpop-dismiss { border: 1px solid #d6d9e0; background: #fff; color: #374151; }
 .rpop-dismiss:hover { background: #f3f4f6; border-color: #c7cbd3; }
-.rpop-open { border: 1px solid var(--theme-primary, #000034); background: var(--theme-primary, #000034); color: #fff; }
+.rpop-open { border: 1px solid var(--rm-button, var(--rm-accent)); background: var(--rm-button, var(--rm-accent)); color: #fff; }
 .rpop-open:hover { filter: brightness(1.2); }
 .rpop-dismiss:focus-visible, .rpop-open:focus-visible { outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 40%, transparent); outline-offset: 2px; }
 
