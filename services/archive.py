@@ -203,7 +203,7 @@ def unified_query(user, filters):
     proposals = (
         db.session.query(
             literal(PROPOSAL).label("record_type"), P.proposal_id.label("record_id"),
-            func.coalesce(D.file_name, literal("Proposal ") + P.po_code).label("title"), P.po_code.label("code"),
+            func.coalesce(D.file_name, literal("Proposal ") + P.proposal_code).label("title"), P.proposal_code.label("code"),
             (literal("Event ") + E.event_code + literal(" · ") + E.event_title + literal(" · Office: ") + O.office_name
              ).label("details"),
             P.created_at.label("created_at"), P.deleted_at.label("deleted_at"), P.deleted_by_name.label("deleted_by"),

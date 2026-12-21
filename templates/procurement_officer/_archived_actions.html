@@ -8,7 +8,7 @@
           data-confirm-title="Restore {{ archived.label|lower }}?" data-confirm-label="Restore">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="next" value="{{ archived.back_url }}">
-        <button type="submit" class="schedule-btn">{{ m.icon('restore', 15) }}<span>Restore</span></button>
+        <button type="submit" class="schedule-btn btn-icon btn-icon-restore" title="Restore" aria-label="Restore {{ archived.label|lower }} {{ archived.title }}">{{ m.icon('restore', 15) }}</button>
     </form>
     <form method="post" action="{{ url_for(ns ~ '.purge_archived', kind=archived.kind, record_id=archived.id) }}"
           data-confirm="&ldquo;{{ archived.title }}&rdquo; will be permanently deleted. This cannot be undone."

@@ -63,9 +63,8 @@ def _activity_filters():
 
 
 def _scope():
-    """The signed-in user's own work, without sign-in events (those are on the Administrator's Activity Logs)."""
-    return {"exclude": admin_routes.ACTIVITY_HIDDEN_CATEGORIES, "actor_id": current_user.id,
-            "exclude_actions": audit.SIGN_IN_ACTIONS}
+    """The signed-in user's own activity, their sign-ins and sign-outs included."""
+    return {"exclude": admin_routes.ACTIVITY_HIDDEN_CATEGORIES, "actor_id": current_user.id}
 
 
 def _activity_query(filters):

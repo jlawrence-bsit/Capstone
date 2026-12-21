@@ -422,7 +422,10 @@
 {%- endmacro %}
 
 {# The one back control used on every sub-page: icon-only, themed (see .appearance-back-button in layout.css / polish.css). #}
+{#- A record opened from a notification (?notice=) goes back to that message instead. -#}
 {% macro back_button(url, label) -%}
+{%- set came = notice_back() -%}
+{%- if came %}{% set url, label = came, 'Notification' %}{% endif -%}
 <a class="appearance-back-button" href="{{ url }}" aria-label="Back to {{ label }}" title="Back to {{ label }}">
     <span class="appearance-back-chevron" aria-hidden="true"></span>
 </a>
@@ -439,8 +442,9 @@
 {# A link that opens a file in the system's one file viewer (templates/_file_viewer.html). The link still works
    without scripts: it opens the file in a new tab. `size`: bytes or text; `meta`: extra details such as who uploaded
    it; `download`: the download link, by default the file's link with ?download=1. #}
-{% macro file_attrs(url, name, size=None, meta=None, download=None) -%}
+{% macro file_attrs(url, name, size=None, meta=None, download=None, preview=None) -%}
 href="{{ url }}" target="_blank" rel="noopener" aria-haspopup="dialog" data-file-view data-file-name="{{ name }}"
+{%- if preview %} data-file-preview="{{ preview }}"{% endif %}
 {%- if size %} data-file-size="{{ size|filesize if size is number else size }}"{% endif %}
 {%- if meta %} data-file-meta="{{ meta }}"{% endif %} data-file-download="{{ download or (url ~ ('&' if '?' in url else '?') ~ 'download=1') }}"
 {%- endmacro %}
@@ -472,8 +476,8 @@ href="{{ url }}" target="_blank" rel="noopener" aria-haspopup="dialog" data-file
 {%- endmacro %}
 
 {# The View button of a file: the eye icon, opening the file viewer. #}
-{% macro view_file_button(url, name, size=None, meta=None, download=None) -%}
-<a class="view-btn btn-icon" {{ file_attrs(url, name, size, meta, download) }} title="View" aria-label="View {{ name }}">{{ icon('eye', 15) }}</a>
+{% macro view_file_button(url, name, size=None, meta=None, download=None, preview=None) -%}
+<a class="view-btn btn-icon" {{ file_attrs(url, name, size, meta, download, preview) }} title="View" aria-label="View {{ name }}">{{ icon('eye', 15) }}</a>
 {%- endmacro %}
 
 {# The Download button of a file: a download icon. #}

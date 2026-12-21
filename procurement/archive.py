@@ -128,14 +128,14 @@ def archive_proposal(proposal_id):
         abort(404)
     try:
         archive_service.archive_proposal(proposal, current_user)
-        audit.log_event("PROCUREMENT_PROPOSAL_ARCHIVED", category="USER", remarks=f"PROP ID {proposal.po_code}")
+        audit.log_event("PROCUREMENT_PROPOSAL_ARCHIVED", category="USER", remarks=f"PROP NO. {proposal.proposal_code}")
         db.session.commit()
     except Exception:  # noqa: BLE001
         db.session.rollback()
         current_app.logger.exception("Unable to archive proposal %s.", proposal_id)
         flash("Unable to delete the proposal. Nothing was changed.", "error")
         return back
-    flash(f"Proposal {proposal.po_code} was moved to the Archive.", "success")
+    flash(f"Proposal {proposal.proposal_code} was moved to the Archive.", "success")
     return back
 
 
@@ -174,7 +174,7 @@ def archived_record(kind, record_id):
         "label": archive_service.TYPE_LABELS[KINDS[kind]],
         "home": HOMES[kind],
         "title": (getattr(row, titles[kind]) if kind in titles
-                  else row.delivery_code if kind == "deliveries" else f"PROP ID {row.po_code}"),
+                  else row.delivery_code if kind == "deliveries" else f"PROP NO. {row.proposal_code}"),
         "back_url": back if back.startswith(home + "?") else home,
         "deleted": proposal_rules.format_stamp(row.deleted_at),
         "deleted_by": row.deleted_by_name,
@@ -241,7 +241,7 @@ def _label(kind, row):
     if kind == "events":
         return f"Event {row.event_code}: {row.event_title}"
     if kind == "proposals":
-        return f"PROP ID {row.po_code}"
+        return f"PROP NO. {row.proposal_code}"
     if kind == "deliveries":
         return f"Delivery {delivery_rules.archive_label(row)}"
     return f"Notification \"{row.title}\""

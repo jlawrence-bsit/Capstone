@@ -1,15 +1,19 @@
-{# The items of a saved record as a read-only sheet, with the columns of the Items List on Add / Edit Record. Shared by
-   the details page and Update, where delivery.js moves the figures as deliveries are typed. Import with context
-   (status_class). #}
-{% macro items_sheet(items, title_id) %}
+{# The items of a saved record as a sheet, with the columns of the Items List on Add / Edit Record. Shared by the details
+   page (read-only) and Update: given `entered` (the typed totals by item key, {} at first), each item still to be
+   delivered has its Delivered figure as a number field, the new total delivered (tx_delivered_<key>), and delivery.js
+   moves Remaining and Progress as it is typed. Import with context (status_class, peso). #}
+{% macro items_sheet(items, title_id, entered=none) %}
 <div class="sheet-wrap">
     <table class="sheet sheet-view" aria-labelledby="{{ title_id }}">
         <thead>
             <tr>
                 <th class="sheet-no">#</th>
-                <th>Item Name</th>
-                <th>Quantity</th>
-                <th>Unit</th>
+                <th>Particulars</th>
+                <th class="sheet-col-qty">Qty</th>
+                <th class="sheet-col-unit">Unit</th>
+                <th class="sheet-col-cost">Unit Cost</th>
+                <th class="sheet-col-total">Total</th>
+                <th class="sheet-col-aip">AIP Ref. No.</th>
                 <th>Delivered</th>
                 <th>Remaining</th>
                 <th>Progress</th>
@@ -19,10 +23,22 @@
             {% for item in items %}
             <tr data-sheet-item="i{{ item.item_id }}">
                 <td class="sheet-no"></td>
-                <td>{{ item.item_name }}</td>
+                <td>{{ item.item_name }}{% if item.expense_class %}<span class="sheet-tag" title="Category from the proposal">{{ item.expense_class }}</span>{% endif %}</td>
                 <td class="sheet-num">{{ '{:,}'.format(item.quantity) }}</td>
                 <td>{{ item.unit or '—' }}</td>
+                <td class="sheet-num">{{ peso(item.unit_cost) or '—' }}</td>
+                <td class="sheet-num">{{ peso(item.total_cost) or '—' }}</td>
+                <td>{{ item.aip_reference_number or '—' }}</td>
+                {% if entered is not none and not item.is_delivered %}
+                {% set key = 'i' ~ item.item_id %}
+                <td class="sheet-delivered-edit"><input type="number" name="tx_delivered_{{ key }}" value="{{ entered.get(key, item.delivered_quantity) }}"
+                    min="{{ item.delivered_quantity }}" max="{{ item.quantity }}" step="1" inputmode="numeric"
+                    data-tx-delivered data-before="{{ item.delivered_quantity }}" data-ordered="{{ item.quantity }}" data-name="{{ item.item_name }}" data-unit="{{ item.unit or '' }}"
+                    aria-label="Delivered {{ item.item_name }}, {{ '{:,}'.format(item.delivered_quantity) }} of {{ '{:,}'.format(item.quantity) }} so far"
+                    title="The total delivered so far, with this delivery"></td>
+                {% else %}
                 <td class="sheet-num sheet-fixed" data-item-delivered>{{ '{:,}'.format(item.delivered_quantity) }}</td>
+                {% endif %}
                 <td class="sheet-num sheet-fixed" data-item-remaining>{{ '{:,}'.format(item.remaining_quantity) }}</td>
                 <td><div class="sheet-progress">
                     <progress class="delivery-progress {{ status_class('DELIVERED' if item.is_delivered else 'PARTIAL' if item.delivered_quantity else 'PENDING') }}" max="100" value="{{ item.progress_percent }}" aria-label="{{ item.item_name }} delivered"></progress>
@@ -31,6 +47,16 @@
             </tr>
             {% endfor %}
         </tbody>
+        {% set priced = items|selectattr('unit_cost', 'ne', none)|list %}
+        {% if priced %}
+        <tfoot>
+            <tr>
+                <th colspan="5" scope="row" class="sheet-foot-label">Grand Total</th>
+                <td class="sheet-num sheet-fixed">{{ peso(priced|sum(attribute='total_cost')) }}</td>
+                <td colspan="4"></td>
+            </tr>
+        </tfoot>
+        {% endif %}
     </table>
 </div>
 {% endmacro %}

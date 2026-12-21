@@ -13,6 +13,7 @@ as reference_id; the next message starts after that one. The row is committed be
 is unique, so nothing is sent twice. Failed messages are tried again like the event reminders and end up in the delivery
 problems on System Health.
 """
+import re
 from collections import defaultdict
 from datetime import datetime, time, timedelta, timezone
 
@@ -33,11 +34,11 @@ CODES_SHOWN = 5
 
 
 def _not_moving(items):
-    codes = [item.title.rpartition("PROP ID ")[2] for item in items]
+    codes = [re.split(r"PROP (?:ID|NO\.) ", item.title)[-1] for item in items]  # older titles say PROP NO.
     if len(codes) == 1:
-        return f"Proposal PROP ID {codes[0]} needs follow-up. Please contact its current office."
+        return f"Proposal PROP NO. {codes[0]} needs follow-up. Please contact its current office."
     listed = ", ".join(codes[:CODES_SHOWN]) + (f" and {len(codes) - CODES_SHOWN} more" if len(codes) > CODES_SHOWN else "")
-    return f"{len(codes)} proposals need follow-up: PROP ID {listed}. Please contact their current offices."
+    return f"{len(codes)} proposals need follow-up: PROP NO. {listed}. Please contact their current offices."
 
 
 def _delivery(items):

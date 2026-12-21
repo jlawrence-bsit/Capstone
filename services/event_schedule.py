@@ -12,11 +12,12 @@ processor and the tests.
 import calendar
 from datetime import date, datetime, timedelta
 
-MIN_LEAD_DAYS = 90  # the standard lead time; an event can have more, not less
+STANDARD_LEAD_DAYS = 90  # the standard lead time: less is allowed, but marked on the form
+MIN_LEAD_DAYS = 1
 MAX_LEAD_DAYS = 365
 ADVANCE_NOTICE_DAYS = 90  # an event that starts sooner than this can still be saved, after a warning
 MAX_OFFSET_DAYS = 365
-DEFAULT_LEAD_DAYS = MIN_LEAD_DAYS
+DEFAULT_LEAD_DAYS = STANDARD_LEAD_DAYS
 MAX_REMINDERS = 20
 MAX_DESCRIPTION_LENGTH = 1000
 SUGGESTED_OFFSETS = (-7, -3, -1, 0, 1, 3)

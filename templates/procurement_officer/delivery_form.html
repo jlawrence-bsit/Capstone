@@ -6,17 +6,24 @@
 {% set po_required = not editing or saved_files|length > 0 %}
 {% set back = url_for('procurement.delivery_details', record_id=record.record_id) if editing else url_for('procurement.delivery_monitoring') %}
 
-{# One row of the items sheet. Items with recorded deliveries cannot be removed. #}
+{# One row of the items sheet. Items come only from Import from Proposal and cannot be typed, changed or removed: each
+   value is shown as text and sent with the form in a hidden field (data-cell, in column order). On Edit the server keeps
+   the saved items whatever is sent (services/delivery.parse_form). The expense class (MOOE, PS, CO…) is shown as a tag
+   in the Particulars cell. #}
 {% macro item_row(item) %}
 <tr data-item-row data-delivered="{{ item.delivered }}">
     <td class="sheet-no"><input type="hidden" name="item_key" value="{{ item.key }}" data-item-key></td>
-    <td><input type="text" name="item_name" value="{{ item.name }}" maxlength="200" autocomplete="off" aria-label="Item Name" data-cell data-item-name></td>
-    <td><input type="number" class="sheet-num" name="item_quantity" value="{{ item.quantity }}" min="{{ [item.delivered, 1]|max }}" max="{{ max_quantity }}" step="1" inputmode="numeric" aria-label="Quantity" data-cell data-item-quantity></td>
-    <td><input type="text" name="item_unit" value="{{ item.unit }}" maxlength="30" list="delivery-units" autocomplete="off" aria-label="Unit of Measurement" data-cell data-item-unit></td>
-    <td class="sheet-num sheet-fixed"><output data-item-delivered></output></td>
-    <td class="sheet-num sheet-fixed"><output data-item-remaining></output></td>
-    <td class="sheet-act"><button type="button" class="sheet-remove" aria-label="Remove this row"
-            {% if item.has_history %}disabled title="This item has recorded deliveries, so it cannot be removed"{% else %}data-remove-item title="Remove row"{% endif %}>{{ m.icon('trash', 15) }}</button></td>
+    <td class="sheet-particulars"><input type="hidden" name="item_name" value="{{ item.name }}" data-cell data-item-name>
+        <span class="sheet-value" data-show>{{ item.name }}</span>
+        <input type="hidden" name="item_expense_class" value="{{ item.expense_class }}" data-item-class>
+        <span class="sheet-tag" title="Category from the proposal" data-item-class-tag{{ ' hidden' if not item.expense_class }}>{{ item.expense_class }}</span></td>
+    <td class="sheet-num"{% if item.delivered %} title="{{ '{:,}'.format(item.delivered) }} already delivered"{% endif %}><input type="hidden" name="item_quantity" value="{{ item.quantity }}" data-cell data-item-quantity data-format="count">
+        <span class="sheet-value" data-show></span></td>
+    <td><input type="hidden" name="item_unit" value="{{ item.unit }}" data-cell data-item-unit><span class="sheet-value" data-show>{{ item.unit }}</span></td>
+    <td class="sheet-num"><input type="hidden" name="item_unit_cost" value="{{ item.unit_cost }}" data-cell data-optional data-item-cost data-format="money">
+        <span class="sheet-value" data-show></span></td>
+    <td class="sheet-num sheet-fixed"><output data-item-total></output></td>
+    <td><input type="hidden" name="item_aip_reference_number" value="{{ item.aip_reference_number }}" data-cell data-optional><span class="sheet-value" data-show>{{ item.aip_reference_number }}</span></td>
 </tr>
 {% endmacro %}
 
@@ -69,6 +76,22 @@
         <section class="delivery-section" aria-labelledby="sec-items">
             <div class="panel-header">
                 <div class="panel-heading"><h3 id="sec-items">Items List <span class="reference-count" data-item-count>{{ values['items']|length }}</span></h3></div>
+                {% if not editing %}
+                {# Import from Proposal: the PROCUREMENT items of proposal files fill the list, one row per item (rows are
+                   added as needed); nothing is saved until Save Record. The proposals already imported (SHA-256) are kept
+                   with the form, so they are skipped even after the form comes back with an error. #}
+                <div class="panel-actions proposal-import">
+                    <label class="sheet-option" title="Several photos or scans of the same proposal, in page order">
+                        <input type="checkbox" data-proposal-pages> Photos are pages of one proposal
+                    </label>
+                    <button type="button" class="schedule-btn" data-import-proposal="{{ url_for('procurement.import_proposal_items') }}"
+                            title="Add the PROCUREMENT items of proposal files to the list">{{ m.icon('upload', 15) }} <span data-import-proposal-label>Import from Proposal</span></button>
+                    <input type="file" multiple hidden data-proposal-files aria-label="Proposal files"
+                           accept="{{ proposal_extensions|map('replace', '', '.', 1)|join(',') }}"
+                           data-max-files="{{ proposal_max_files }}" data-max-mb="{{ proposal_max_mb }}">
+                    <input type="hidden" name="proposal_imported" value="{{ request.form.get('proposal_imported', '') }}" data-proposal-imported>
+                </div>
+                {% endif %}
                 {% if delivery_import_enabled %}
                 <div class="panel-actions">
                     <a class="schedule-btn" href="{{ url_for('procurement.items_template', record=record.record_id if editing else none) }}" title="Download an Excel file to fill in">{{ m.icon('download', 15) }} {{ 'Export' if editing else 'Template' }}</a>
@@ -79,27 +102,36 @@
             </div>
             <div class="panel-body">
             <p class="upload-status sheet-status" role="status" aria-live="polite" data-import-items-status hidden></p>
+            <div class="sheet-results" role="status" aria-live="polite" data-proposal-status hidden></div>
             <div class="sheet-wrap">
-                <table class="sheet sheet-edit" aria-labelledby="sec-items">
+                <table class="sheet sheet-edit sheet-items" aria-labelledby="sec-items">
                     <thead>
                         <tr>
                             <th class="sheet-no">#</th>
-                            <th>Item Name <span class="form-required">*</span></th>
-                            <th>Quantity <span class="form-required">*</span></th>
-                            <th>Unit <span class="form-required">*</span></th>
-                            <th>Delivered</th>
-                            <th>Remaining</th>
-                            <th class="sheet-act"><span class="visually-hidden">Remove</span></th>
+                            <th>Particulars <span class="form-required">*</span></th>
+                            <th class="sheet-col-qty">Qty <span class="form-required">*</span></th>
+                            <th class="sheet-col-unit">Unit <span class="form-required">*</span></th>
+                            <th class="sheet-col-cost">Unit Cost</th>
+                            <th class="sheet-col-total">Total</th>
+                            <th class="sheet-col-aip">AIP Ref. No.</th>
                         </tr>
                     </thead>
-                    <tbody data-item-rows data-min-rows="{{ 1 if editing else 5 }}">
+                    <tbody data-item-rows>
                         {% for item in values['items'] %}{{ item_row(item) }}{% endfor %}
                     </tbody>
+                    <tbody data-items-empty{{ ' hidden' if values['items'] }}>
+                        <tr><td colspan="7" class="sheet-empty">{{ 'This record has no items.' if editing else 'No items yet. Use Import from Proposal to list the items of the proposal.' }}</td></tr>
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th colspan="5" scope="row" class="sheet-foot-label">Grand Total</th>
+                            <td class="sheet-num sheet-fixed"><output data-items-total></output></td>
+                            <td></td>
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
-            <button type="button" class="reminder-add" data-add-item>{{ m.icon('plus', 15) }} Add Row</button>
-            <template data-item-template>{{ item_row({'key': 'n__uid__', 'name': '', 'quantity': '', 'unit': '', 'delivered': 0, 'has_history': False, 'saved': False}) }}</template>
-            <datalist id="delivery-units">{% for unit in units %}<option value="{{ unit }}"></option>{% endfor %}</datalist>
+            <template data-item-template>{{ item_row({'key': 'n__uid__', 'name': '', 'quantity': '', 'unit': '', 'unit_cost': '', 'aip_reference_number': '', 'expense_class': '', 'delivered': 0, 'has_history': False, 'saved': False}) }}</template>
             </div>
         </section>
 
@@ -108,36 +140,36 @@
                 <div class="panel-heading"><h3 id="sec-po">Purchase Order Information{% if po_required %} <span class="form-required">*</span>{% endif %}</h3></div>
             </div>
             <div class="panel-body">
-            {# Several files, like the event documents: the saved ones (Edit) can be taken off, new ones are added below.
-               At least one in all (po_required), at most po_max_files. Checked here and again on the server. #}
-            <div class="po-files" data-po-files{{ ' data-required' if po_required }} data-max-files="{{ po_max_files }}" data-max-mb="{{ file_max_mb }}" data-extensions="{{ file_extensions|join(',') }}">
+            {# No upload box: the files are the project proposals read by Import from Proposal (Items List). delivery.js puts
+               each proposal it read into the hidden po_files field, listed below, and Save Record saves them with the record.
+               Edit lists the saved files. The files cannot be removed. Each file opens in the file viewer, also before it is
+               saved (a Word, Excel or CSV file is shown through procurement.preview_unsaved_file). At least one in all (po_required), at most po_max_files.
+               Checked here and again on the server. #}
+            <div class="po-files" data-po-files{{ ' data-required' if po_required }} data-max-files="{{ po_max_files }}" data-max-mb="{{ proposal_max_mb }}" data-extensions="{{ po_extensions|join(',') }}"
+                 data-preview-url="{{ url_for('procurement.preview_unsaved_file') }}" data-preview-extensions="{{ preview_extensions|join(',') }}">
                 {% if saved_files %}
                 <ul class="upload-queue po-saved" aria-label="Saved purchase order files">
                     {% for f in saved_files %}
-                    {% set gone = f.file_id in removing %}
-                    <li data-po-saved data-file-id="{{ f.file_id }}"{{ ' class="is-removing"' if gone }}>
+                    <li data-po-saved data-file-id="{{ f.file_id }}">
                         <span class="file-badge">{{ f.file_name.rsplit('.', 1)[-1]|upper|truncate(4, true, '') }}</span>
                         <span class="file-info">
                             <span class="file-name">{{ f.file_name }}</span>
-                            <span class="file-size" data-po-note data-shown="{{ f.file_size|filesize if f.file_size else 'Saved' }}">{{ 'Will be removed when you save' if gone else (f.file_size|filesize if f.file_size else 'Saved') }}</span>
+                            <span class="file-size">{{ f.file_size|filesize if f.file_size else 'Saved' }}</span>
                         </span>
-                        {{ m.view_file_button(url_for('procurement.delivery_po_file', record_id=record.record_id, file_id=f.file_id), f.file_name, f.file_size, 'Purchase order') }}
-                        <button type="button" class="file-remove" data-po-remove title="Remove" aria-label="Remove {{ f.file_name }}" {{ 'hidden' if gone }}>&times;</button>
-                        <button type="button" class="po-undo" data-po-undo {{ 'hidden' if not gone }}>Undo</button>
-                        {% if gone %}<input type="hidden" name="po_remove" value="{{ f.file_id }}">{% endif %}
+                        {% set file_url = url_for('procurement.delivery_po_file', record_id=record.record_id, file_id=f.file_id) %}
+                        {{ m.view_file_button(file_url, f.file_name, f.file_size, 'Purchase order', preview=file_url ~ '?preview=1' if f.stored_name.rsplit('.', 1)[-1]|lower in preview_extensions) }}
                     </li>
                     {% endfor %}
                 </ul>
                 {% endif %}
-                <div class="dropzone" data-po-zone tabindex="0" role="button" aria-label="Add purchase order files" aria-describedby="po-hint po-status">
-                    <svg class="dropzone-icon" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-                    <p class="dropzone-title"><strong>Drag and drop</strong> purchase order files here</p>
-                    <p class="dropzone-sub">or <span class="dropzone-link">browse your device</span></p>
-                    <p class="dropzone-hint" id="po-hint">PDF, PNG or JPG &middot; up to {{ file_max_mb }} MB each &middot; up to {{ po_max_files }} files</p>
-                    <input type="file" name="po_files" multiple class="dropzone-input" tabindex="-1" aria-label="Purchase order files" data-po-input accept=".{{ file_extensions|join(',.') }}">
-                </div>
-                <ul class="upload-queue" data-po-queue aria-label="Purchase order files to upload" hidden></ul>
-                <p class="upload-status{{ ' is-error' if file_again }}" id="po-status" role="status" aria-live="polite" data-po-status>{{ 'Please attach the new purchase order files again.' if file_again }}</p>
+                <p class="po-empty" data-po-empty{{ ' hidden' if saved_files }}>
+                    {{ m.icon('file-text', 18) }}
+                    <span>{% if editing %}No files are saved with this record.{% else %}No project proposal yet. Use <strong>Import from Proposal</strong> in the Items List: each proposal read is listed here and saved with the record.{% endif %}</span>
+                </p>
+                <input type="file" name="po_files" multiple hidden tabindex="-1" aria-label="Project proposal files" data-po-input>
+                <ul class="upload-queue" data-po-queue aria-label="Project proposal files to save" hidden></ul>
+                <template data-po-view-icon>{{ m.icon('eye', 15) }}</template>
+                <p class="upload-status{{ ' is-error' if file_again }}" id="po-status" role="status" aria-live="polite" data-po-status>{{ 'Import the project proposals again to attach their files (the items are kept; they are not added twice).' if file_again }}</p>
             </div>
             </div>
         </section>

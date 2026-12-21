@@ -4,33 +4,47 @@ The Procurement Officer adds and edits records and records deliveries here; the 
 same list and details read-only (property_office/routes.py). The rules live in services/delivery.py.
 """
 
+import re
 import uuid
+from html import escape
 from pathlib import Path
 
-from flask import abort, current_app, flash, make_response, redirect, render_template, request, send_from_directory, url_for
+from flask import (abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request,
+                   send_from_directory, url_for)
 from flask_login import current_user
 from werkzeug.utils import secure_filename
 
 from auth.authentication import procurement_officer_required
+from extensions import limiter
 from database.connection import db
 from database.models import DeliveryPoFile, DeliveryRecord, DeliveryTransaction, User
 from services import audit, record_print
 from services import delivery as rules
+from services import document_preview, proposal_import
 
 from . import procurement_bp
 from .schedule import MIME_TYPES, _extension, _signature_ok, _stream_size
 
-FILE_EXTENSIONS = ("pdf", "png", "jpg", "jpeg")
+FILE_EXTENSIONS = ("pdf", "png", "jpg", "jpeg")  # proof of delivery
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_REQUEST_BYTES = 3 * MAX_FILE_BYTES  # one file and the form, with room to say that a file is too large
-# Add and Edit: every purchase order file a record can hold, and the form.
-MAX_FORM_BYTES = rules.MAX_PO_FILES * MAX_FILE_BYTES + 1024 * 1024
+# The files of a record (Purchase Order Information) are the project proposals read by Import from Proposal: the same
+# types and size. Files saved before that are PDF, PNG or JPG, which are among them.
+PO_FILE_EXTENSIONS = proposal_import.EXTENSIONS
+PO_MIME_TYPES = {**MIME_TYPES, "odt": "application/vnd.oasis.opendocument.text", "rtf": "application/rtf",
+                 "csv": "text/csv", "tif": "image/tiff", "tiff": "image/tiff", "bmp": "image/bmp", "webp": "image/webp"}
+# Add and Edit: every file a record can hold, and the form.
+MAX_FORM_BYTES = rules.MAX_PO_FILES * proposal_import.MAX_FILE_BYTES + 1024 * 1024
+# Import from Proposal: every proposal file of one import, and the form.
+MAX_PROPOSAL_REQUEST_BYTES = proposal_import.MAX_FILES * proposal_import.MAX_FILE_BYTES + 1024 * 1024
 
 
 @procurement_bp.app_context_processor
 def _delivery_sidebar_counts():
     # A function, not a number: the query runs only where a sidebar asks for it (Procurement and Property Officer).
-    return {"delivery_attention_counts": rules.attention_counts}
+    # The record files the file viewer can preview (?preview=1), for every page that lists them.
+    return {"delivery_attention_counts": rules.attention_counts,
+            "preview_extensions": document_preview.PREVIEW_EXTENSIONS}
 
 
 # ------------------------------------------------------------------ shared by both roles
@@ -49,7 +63,7 @@ def render_delivery_details(record, page_template, **extra):
     deliveries, reversed_ids = rules.history(record)
     response = make_response(render_template(
         page_template, record=record, history=deliveries, reversed_ids=reversed_ids, reversible=rules.REVERSIBLE,
-        history_labels=rules.HISTORY_LABELS, status_label=rules.status_label, status_class=rules.status_class,
+        history_labels=rules.HISTORY_LABELS, status_label=rules.status_label, status_class=rules.status_class, peso=rules.peso,
         overdue=rules.is_overdue(record, on), expected_today=rules.is_expected_today(record, on),
         manila_tz=rules.MANILA, **extra,
     ))
@@ -73,13 +87,13 @@ def _po_directory():
     return Path(current_app.root_path) / "uploads" / "purchase_orders"
 
 
-def _send_file(directory, stored_name, shown_name):
+def _send_file(directory, stored_name, shown_name, extensions=FILE_EXTENSIONS):
     stored = Path(stored_name or "").name  # never trust a stored path
     extension = _extension(stored)
-    if extension not in FILE_EXTENSIONS or not (directory / stored).is_file():
+    if extension not in extensions or not (directory / stored).is_file():
         abort(404)
     response = send_from_directory(
-        str(directory), stored, mimetype=MIME_TYPES.get(extension), conditional=True, max_age=0,
+        str(directory), stored, mimetype=PO_MIME_TYPES.get(extension) or "application/octet-stream", conditional=True, max_age=0,
         as_attachment=request.args.get("download") == "1", download_name=secure_filename(shown_name or "") or stored,
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -94,7 +108,36 @@ def send_po_file(record_id, file_id, archived=False):
     po_file = db.session.get(DeliveryPoFile, file_id)
     if po_file is None or po_file.record_id != record_id:
         abort(404)
-    return _send_file(_po_directory(), po_file.stored_name, po_file.file_name)
+    if request.args.get("preview") == "1":
+        return _preview_file(_po_directory(), po_file.stored_name, po_file.file_name)
+    return _send_file(_po_directory(), po_file.stored_name, po_file.file_name, PO_FILE_EXTENSIONS)
+
+
+def _preview_file(directory, stored_name, shown_name):
+    """?preview=1: a DOCX, XLSX or CSV file as a read-only HTML page for the file viewer (services/document_preview)."""
+    stored = Path(stored_name or "").name
+    extension = _extension(stored)
+    path = directory / stored
+    if extension not in document_preview.PREVIEW_EXTENSIONS or not path.is_file():
+        abort(404)
+    return _preview_response(path.read_bytes(), extension, shown_name)
+
+
+def _preview_response(data, extension, shown_name):
+    """The read-only HTML page of a DOCX, XLSX or CSV file, with headers that let nothing in it run."""
+    try:
+        page, status = document_preview.render(data, extension, shown_name), 200
+    except document_preview.PreviewError as error:
+        page, status = document_preview.PAGE.format(title="Preview", content=f"<p>{escape(str(error))}</p>"), 422
+    response = make_response(page, status)
+    response.headers["Content-Type"] = "text/html; charset=utf-8"
+    # Nothing from the file can run: no script, no outside requests; shown only inside this site's file viewer.
+    response.headers["Content-Security-Policy"] = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+                                                   "frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def send_proof(record_id, transaction_id, archived=False):
@@ -131,7 +174,7 @@ def delivery_record_html(record, archived=False):
         [record.receiving_office] if record.receiving_office else [])
     return render_template(
         "delivery_record_print.html", record=record, transactions=transactions, reversed_ids=reversed_ids,
-        reversible=rules.REVERSIBLE, history_labels=rules.HISTORY_LABELS, status_label=rules.status_label,
+        reversible=rules.REVERSIBLE, history_labels=rules.HISTORY_LABELS, status_label=rules.status_label, peso=rules.peso,
         offices=offices, dates=sorted({tx.delivery_date for tx in accepted if tx.delivery_date}),
         proofs=_proofs(transactions), people=_record_people(record), manila_tz=rules.MANILA,
         archived=archived, **record_print.page_context(),
@@ -217,11 +260,24 @@ def _posted_po_files():
     return [storage for storage in request.files.getlist("po_files") if storage and storage.filename]
 
 
+def _check_po_file(storage, errors):
+    """A project proposal file sent with Add (put there by Import from Proposal), checked like the import checks it:
+    {storage, name, extension, size}, or None with the reason in `errors`."""
+    shown, name = storage.filename, secure_filename(storage.filename) or "document"
+    data = storage.stream.read(proposal_import.MAX_FILE_BYTES + 1)
+    storage.stream.seek(0)
+    problem = proposal_import.check_file(shown, data)
+    if problem:
+        errors.append(f"“{shown}”: {problem}")
+        return None
+    return {"storage": storage, "name": name[-255:], "extension": _extension(shown), "size": len(data)}
+
+
 def _check_po_files(errors, record=None):
-    """(uploads, ids of saved files to take off) for Add or Edit. At least one file, at most rules.MAX_PO_FILES."""
-    uploads = [upload for upload in (_check_file(s, "purchase order", errors) for s in _posted_po_files()) if upload]
-    saved = {f.file_id for f in record.po_files} if record is not None else set()
-    removing = {int(v) for v in request.form.getlist("po_remove") if v.isdecimal() and int(v) in saved}
+    """(uploads, ids of saved files to take off) for Add or Edit. At least one file, at most rules.MAX_PO_FILES.
+    The imported proposal files cannot be removed: nothing is ever taken off, whatever the form sends."""
+    uploads = [upload for upload in (_check_po_file(s, errors) for s in _posted_po_files()) if upload]
+    removing = set()
     problem = rules.check_po_files(record, len(_posted_po_files()), removing)
     if problem:
         errors.append(problem)
@@ -254,9 +310,10 @@ def _render_form(values, record=None, version=None, status_code=200):
         units=rules.UNIT_SUGGESTIONS, file_extensions=FILE_EXTENSIONS, file_max_mb=MAX_FILE_BYTES // (1024 * 1024),
         # A browser cannot refill a file field, so a form shown again after an error asks for the files again.
         file_again=status_code != 200 and bool(_posted_po_files()), unsaved=status_code != 200,
-        removing=[int(v) for v in request.form.getlist("po_remove") if v.isdecimal()] if status_code != 200 else [],
-        po_max_files=rules.MAX_PO_FILES,
-        version=version, max_rows=rules.MAX_ROWS, max_quantity=rules.MAX_QUANTITY,
+        po_max_files=rules.MAX_PO_FILES, po_extensions=PO_FILE_EXTENSIONS,
+        proposal_extensions=proposal_import.EXTENSIONS, proposal_max_files=proposal_import.MAX_FILES,
+        proposal_max_mb=proposal_import.MAX_FILE_BYTES // (1024 * 1024),
+        version=version, max_rows=rules.MAX_ROWS, max_quantity=rules.MAX_QUANTITY, max_unit_cost=rules.MAX_UNIT_COST,
     ), status_code
 
 
@@ -276,6 +333,62 @@ def _flash_all(errors):
         flash(error, "error")
     if request.files.get("tx_proof"):
         flash("Please attach the proof of delivery again.", "warning")
+
+
+@procurement_bp.route("/delivery-monitoring/files/preview", methods=["POST"])
+@procurement_officer_required
+@limiter.limit("120 per hour")
+def preview_unsaved_file():
+    """The file viewer's page of a project proposal listed in Purchase Order Information before Save Record (a DOCX,
+    XLSX or CSV file not saved yet). The file is read and shown, never kept. Form: file."""
+    upload = request.files.get("file")
+    if not upload or not upload.filename:
+        abort(400)
+    shown = upload.filename.replace("\\", "/").rsplit("/", 1)[-1][:120]
+    extension = _extension(shown)
+    data = upload.read(proposal_import.MAX_FILE_BYTES + 1)
+    if extension not in document_preview.PREVIEW_EXTENSIONS or proposal_import.check_file(shown, data):
+        abort(400)
+    g.audit_logged = True  # only viewed, nothing saved: no audit entry
+    return _preview_response(data, extension, shown)
+
+
+@procurement_bp.route("/delivery-monitoring/items/proposal", methods=["POST"])
+@procurement_officer_required
+@limiter.limit("40 per hour")  # reading scans is heavy work
+def import_proposal_items():
+    """Import from Proposal on Add Delivery Record: the PROCUREMENT items of the uploaded proposals, for delivery.js to
+    put in the Items List. Nothing is saved here (only the audit entry); Save Record saves the record as before.
+    Form: files (one or more), photos_one_proposal=1 (photos are the pages of one proposal), imported (SHA-256 of the
+    proposals already imported into this form: skipped without being read)."""
+    uploads = [u for u in request.files.getlist("files") if u and u.filename]
+    if not uploads:
+        return jsonify(error="Choose at least one proposal file."), 400
+    if len(uploads) > proposal_import.MAX_FILES:
+        return jsonify(error=f"Choose at most {proposal_import.MAX_FILES} files at a time."), 400
+
+    files, results = [], []
+    for upload in uploads:
+        name = secure_filename(upload.filename) or "proposal"
+        shown = (upload.filename or name).replace("\\", "/").rsplit("/", 1)[-1][:120]
+        data = upload.read(proposal_import.MAX_FILE_BYTES + 1)
+        problem = proposal_import.check_file(name, data)
+        if problem:
+            results.append({"file_name": shown, "file_hash": "", "status": "error", "message": problem,
+                            "method": "", "rows": []})
+        else:
+            files.append((shown if "." in shown else name, data))
+    known = {h for h in request.form.getlist("imported") if re.fullmatch(r"[0-9a-f]{64}", h)}
+    results += proposal_import.extract_procurement(
+        files, {"photos_one_proposal": request.form.get("photos_one_proposal") == "1", "skip_hashes": known})
+
+    g.audit_logged = True  # this entry is the request's record: no generic one as well
+    summary = "; ".join(f"{r['file_name']}: {r['message']}" for r in results)
+    audit.record_event("PROCUREMENT_PROPOSAL_ITEMS_READ", category="USER",
+                       remarks=f"Import from Proposal (Add Delivery Record, nothing saved): {summary}"[:2000])
+    response = jsonify(results=results)
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @procurement_bp.route("/delivery-monitoring/records/new", methods=["GET", "POST"])
@@ -346,7 +459,7 @@ def _render_update(record, values, status_code=200):
     return render_template(
         "procurement_officer/delivery_update.html", nav="delivery_monitoring", record=record,
         items=rules.open_items(record), values=values, version=rules.version_of(record),
-        status_label=rules.status_label, status_class=rules.status_class, today_iso=rules.today().isoformat(),
+        status_label=rules.status_label, status_class=rules.status_class, peso=rules.peso, today_iso=rules.today().isoformat(),
         unsaved=status_code != 200,
         file_extensions=FILE_EXTENSIONS, file_max_mb=MAX_FILE_BYTES // (1024 * 1024),
     ), status_code
@@ -370,6 +483,9 @@ def update_delivery(record_id):
         return redirect(url_for("procurement.update_delivery", record_id=record_id))
     values, delivery, errors = rules.parse_delivery(request.form, record)
     upload = _check_upload("tx_proof", "proof of delivery", errors)
+    sent = request.files.get("tx_proof")
+    if sent is None or not sent.filename:
+        errors.append("Attach the proof of delivery.")  # required with every delivery (a bad file has its own message)
     if errors:
         db.session.rollback()
         _flash_all(errors)

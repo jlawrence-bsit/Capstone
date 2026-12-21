@@ -52,7 +52,7 @@
     {% if pagination.items %}
         <ul class="notification-list" data-urgency-scope data-urgency-url="{{ url_for(ns ~ '.notification_urgency_state') }}">
             {% for n in pagination.items %}
-                {#- The title link covers the whole row: clicking the row and Open both show the details page. #}
+                {#- The title link covers the whole row: clicking it shows the details page. #}
                 {% set details_url = url_for(ns ~ '.notification_details', notification_id=n.notification_id, state=state or None, q=q or None, page=pagination.page if pagination.page > 1 else None) %}
                 {% set st = statuses.get(n.notification_id) %}{% set u = st.urgency if st else None %}
                 <li class="notification {{ '' if n.is_read else 'is-unread' }}{{ m.urgency_class(u) }}" data-notification-id="{{ n.notification_id }}">
@@ -68,8 +68,6 @@
                     </div>
 
                     <div class="row-actions">
-                        {{ m.view_button(details_url, 'notification: ' ~ n.title) }}
-
                         <form method="post" action="{{ url_for(ns ~ '.mark_notification', notification_id=n.notification_id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="read" value="{{ '0' if n.is_read else '1' }}">

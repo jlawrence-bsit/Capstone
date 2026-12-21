@@ -6,8 +6,8 @@ its exports and the dashboard activity lists use it, so the same entry reads the
 
 Conventions:
   * Details are formal, complete statements about the record: what it is, then what was done to it ("The proposal with
-    PROP ID 2026-0001 was forwarded from CCSFP to Budget Office."). Who did it is in its own column.
-  * Records are named with the IDs shown in the rest of the system: "Event ID EVT-2026-0001", "PROP ID 2026-0001".
+    PROP NO. 2026-0001 was forwarded from CCSFP to Budget Office."). Who did it is in its own column.
+  * Records are named with the IDs shown in the rest of the system: "Event ID EVT-2026-0001", "PROP NO. 2026-0001".
   * Dates read "Dec 14, 2026"; timestamps are shown in Philippine time (Asia/Manila).
   * When a stored remark does not match a known pattern, it is shown tidied rather than hidden, so no audit
     information is ever lost from view.
@@ -124,7 +124,7 @@ def _event(code, title=None):
 
 
 def _po(code):
-    return f"the proposal with PROP ID {code}"
+    return f"the proposal with PROP NO. {code}"
 
 
 def _curly(text):
@@ -233,9 +233,9 @@ def _po_ids_updated(r, _t):  # entries from when PO IDs were typed in
         return None
     parts = []
     if m[2]:
-        parts.append(f"PROP ID {m[2]} was added")
+        parts.append(f"PROP NO. {m[2]} was added")
     if m[3]:
-        parts.append(f"PROP ID {m[3]} was removed")
+        parts.append(f"PROP NO. {m[3]} was removed")
     return f"{_event(m[1])} was updated: {_join(parts)}."
 
 
@@ -244,10 +244,15 @@ def _documents_added(r, _t):
     if not m:
         return None
     code, names = m.groups()
+
+    def shown(entry):  # "file.docx (Proposal No. 2027-CCSFP-03)" since Proposal Nos. are read on upload
+        part = re.match(r"(.+) \((Proposal No\. [^)]+)\)$", entry)
+        return f"{_quote(part[1])} ({part[2]})" if part else _quote(entry)
+
     files = [n.strip() for n in names.split(", ") if n.strip()]
     if len(files) == 1:
-        return f"The document {_quote(files[0])} was uploaded to {_event(code)}."
-    return f"{_count(len(files), 'document')} were uploaded to {_event(code)}: {_join([_quote(f) for f in files])}."
+        return f"The document {shown(files[0])} was uploaded to {_event(code)}."
+    return f"{_count(len(files), 'document')} were uploaded to {_event(code)}: {_join([shown(f) for f in files])}."
 
 
 def _document_removed(r, _t):
@@ -255,21 +260,30 @@ def _document_removed(r, _t):
     return m and f"The document {_quote(m[2])} was deleted from {_event(m[1])}."
 
 
+def _document_number_set(r, _t):
+    m = re.match(r"Event (\S+): (.+); Proposal No\. (.+) -> (.+)$", r)
+    if not m:
+        return None
+    if m[3] == "none":
+        return f"The Proposal No. of {_quote(m[2])} in {_event(m[1])} was set to {m[4]}."
+    return f"The Proposal No. of {_quote(m[2])} in {_event(m[1])} was changed from {m[3]} to {m[4]}."
+
+
 def _event_submitted(r, _t):
     m = re.match(r"Event (\S+): (.*); (\d+) PO ID", r)  # entries from when PO IDs were typed in
     if m:
-        return f"The proposal for {_event(m[1], m[2])} was submitted with {_count(m[3], 'PROP ID')}."
+        return f"The proposal for {_event(m[1], m[2])} was submitted with {_count(m[3], 'proposal')}."
     m = re.match(r"Event (\S+): (.*); (\d+) document", r)
     return m and f"The proposal for {_event(m[1], m[2])} was submitted with {_count(m[3], 'document')}."
 
 
 def _proposal_created(r, _t):
-    m = re.match(r"(?:PROP ID|PO) (\S+) created from Event (\S+): (.*?)(?: \(document \d+\))?; office (.+)", r)
+    m = re.match(r"(?:PROP (?:ID|NO\.)|PO) (\S+) created from Event (\S+): (.*?)(?: \(document \d+\))?; office (.+)", r)
     return m and f"{_po(m[1])} was created from {_event(m[2], m[3])} and assigned to {m[4]}."
 
 
 def _proposal_office(r, _t):
-    m = re.match(r"(?:PROP ID|PO) (\S+) office: (.+) -> (.+)", r)
+    m = re.match(r"(?:PROP (?:ID|NO\.)|PO) (\S+) office: (.+) -> (.+)", r)
     return m and f"{_po(m[1])} was forwarded from {m[2]} to {m[3]}."
 
 
@@ -293,7 +307,7 @@ def _event_archive(done):
 
 def _proposal_archive(done):
     def render(r, _t):
-        m = re.match(r"(?:PROP ID|PO) (\S+)(?: \(with Event (\S+)\))?$", r)
+        m = re.match(r"(?:PROP (?:ID|NO\.)|PO) (\S+)(?: \(with Event (\S+)\))?$", r)
         if not m:
             return None
         return f"{_po(m[1])} was {done}" + (f", together with {_event(m[2])}." if m[2] else ".")
@@ -366,17 +380,17 @@ def _delivery_archive(done):
 
 
 def _proposal_completed(r, _t):
-    m = re.match(r"PROP ID (\S+): completed at (.+)$", r or "", re.S)
+    m = re.match(r"PROP (?:ID|NO\.) (\S+): completed at (.+)$", r or "", re.S)
     return m and f"{_po(m[1])[0].upper()}{_po(m[1])[1:]} was confirmed as completed at the {m[2]}."
 
 
 def _proposal_reopened(r, _t):
-    m = re.match(r"PROP ID (\S+): completion undone$", r or "")
+    m = re.match(r"PROP (?:ID|NO\.) (\S+): completion undone$", r or "")
     return m and f"The completion of {_po(m[1])} was undone; the proposal is in progress again."
 
 
 def _proposal_exported(r, _t):
-    m = re.match(r"PROP ID (\S+): printable record$", r or "")
+    m = re.match(r"PROP (?:ID|NO\.) (\S+): printable record$", r or "")
     return m and f"The printable record of {_po(m[1])} was opened."
 
 
@@ -828,6 +842,7 @@ RENDERERS = {
     "PROCUREMENT_EVENT_PO_IDS_UPDATED": _po_ids_updated,
     "PROCUREMENT_EVENT_DOCUMENTS_ADDED": _documents_added,
     "PROCUREMENT_EVENT_DOCUMENT_REMOVED": _document_removed,
+    "PROCUREMENT_EVENT_DOCUMENT_NUMBER_SET": _document_number_set,
     "PROCUREMENT_EVENT_SUBMITTED": _event_submitted,
     "PROCUREMENT_PROPOSAL_CREATED": _proposal_created,
     "PROCUREMENT_PROPOSAL_OFFICE_UPDATED": _proposal_office,

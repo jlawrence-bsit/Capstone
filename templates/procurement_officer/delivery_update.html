@@ -1,4 +1,5 @@
-{# Update: one delivery of any of the record's items, below its Items List. Supplier, items and purchase order are on Edit Record. #}
+{# Update: one delivery of any of the record's items. The Delivered figure of each item still to be delivered is typed in the
+   Items List (the new total delivered); the difference is this delivery. Supplier, items and purchase order are on Edit Record. #}
 {% extends "procurement_officer/base.html" %}
 {% import "macros.html" as m %}
 {% import "_delivery_items.html" as sheet with context %}
@@ -31,7 +32,8 @@
                 <div class="panel-heading"><h3 id="sec-items">Items List <span class="reference-count">{{ record['items']|length }}</span></h3></div>
             </div>
             <div class="panel-body">
-            {{ sheet.items_sheet(record['items'], 'sec-items') }}
+            {{ sheet.items_sheet(record['items'], 'sec-items', values.quantities) }}
+            <small class="field-help is-invalid" role="alert" data-tx-help hidden></small>
             </div>
         </section>
 
@@ -44,37 +46,6 @@
                     <span class="field-label" id="tx-date-label">Delivery Date <span class="form-required">*</span></span>
                     {{ m.date_field('tx_date', values.date, label_id='tx-date-label', max=today_iso, required=True) }}
                 </div>
-                <div class="delivery-items-field">
-                    <span class="field-label" id="tx-items-label">Items Delivered <span class="form-required">*</span></span>
-                    <div class="sheet-wrap">
-                        <table class="sheet sheet-edit sheet-delivery" aria-labelledby="tx-items-label">
-                            <thead><tr>
-                                <th class="sheet-choose" aria-label="Item Name" data-tx-choose>
-                                    <button type="button" class="sheet-choose-button" aria-expanded="false" aria-controls="tx-menu" title="Choose the items that were delivered" data-tx-open>Item Name {{ m.icon('chevron', 15) }}</button>
-                                    <div class="sheet-menu" id="tx-menu" role="group" aria-label="Items that were delivered" data-tx-menu hidden>
-                                        {% for item in items %}
-                                        {% set key = 'i' ~ item.item_id %}
-                                        <label><input type="checkbox" name="tx_item" value="{{ key }}" {{ 'checked' if key in values.quantities }} data-tx-pick><span>{{ item.item_name }}</span></label>
-                                        {% endfor %}
-                                    </div>
-                                </th>
-                                <th>Remaining</th>
-                                <th>Delivered Quantity</th>
-                            </tr></thead>
-                            <tbody data-tx-items>
-                                {% for item in items %}
-                                {% set key = 'i' ~ item.item_id %}
-                                <tr data-tx-item="{{ key }}" data-name="{{ item.item_name }}" data-unit="{{ item.unit or '' }}" data-ordered="{{ item.quantity }}" data-delivered="{{ item.delivered_quantity }}" {{ 'hidden' if key not in values.quantities }}>
-                                    <td>{{ item.item_name }}</td>
-                                    <td class="sheet-num sheet-fixed">{{ '{:,}'.format(item.remaining_quantity) }} {{ item.unit or '' }}</td>
-                                    <td><input type="number" class="sheet-num" name="tx_quantity_{{ key }}" value="{{ values.quantities.get(key, '') }}" min="1" max="{{ item.remaining_quantity }}" step="1" inputmode="numeric" aria-label="Delivered Quantity of {{ item.item_name }}" data-cell data-tx-quantity></td>
-                                </tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    <small class="field-help is-invalid" role="alert" data-tx-help hidden></small>
-                </div>
                 <label class="field">
                     <span class="field-label">Receiving Office / Department <span class="form-required">*</span></span>
                     <input type="text" name="tx_office" value="{{ values.office }}" maxlength="150" required placeholder="e.g. Supply and Property Office">
@@ -83,16 +54,24 @@
                     <span class="field-label">Remarks</span>
                     <input type="text" name="tx_remarks" value="{{ values.remarks }}" maxlength="2000" placeholder="Optional">
                 </label>
+                {# One file, required. The dropzone (as on the event's proposal documents) gives way to the chosen file, which can be
+                   removed to choose another. Checked by delivery.js and again on the server. #}
                 <div class="field delivery-proof" data-proof data-max-mb="{{ file_max_mb }}" data-extensions="{{ file_extensions|join(',') }}">
-                    <span class="field-label" id="proof-label">Proof of Delivery</span>
-                    <div class="proof-pick">
-                        <input type="file" class="proof-input" id="proof" name="tx_proof" accept=".{{ file_extensions|join(',.') }}" aria-labelledby="proof-label proof-button" aria-describedby="proof-error" data-proof-input>
-                        <label class="dropzone proof-button" for="proof" title="PDF, PNG or JPG, up to {{ file_max_mb }} MB" data-proof-zone>
-                            <svg class="dropzone-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-                            <span id="proof-button"><span data-proof-empty><strong>Drag and drop</strong> or <span class="dropzone-link">browse</span></span><span data-proof-name></span></span>
-                        </label>
-                        <button type="button" class="schedule-btn schedule-btn-danger btn-icon-delete" data-proof-clear title="Remove file" aria-label="Remove the attached proof of delivery" hidden>{{ m.icon('trash', 15) }}</button>
-                    </div>
+                    <span class="field-label" id="proof-label">Proof of Delivery <span class="form-required">*</span></span>
+                    <input type="file" class="proof-input" id="proof" name="tx_proof" accept=".{{ file_extensions|join(',.') }}" aria-labelledby="proof-label" aria-describedby="proof-hint proof-error" required data-proof-input>
+                    <label class="dropzone proof-zone" for="proof" data-proof-zone>
+                        <svg class="dropzone-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+                        <p class="dropzone-title"><strong>Drag and drop</strong> the proof of delivery here</p>
+                        <p class="dropzone-sub">or <span class="dropzone-link">browse your device</span></p>
+                        <p class="dropzone-hint" id="proof-hint">{{ file_extensions|map('upper')|join(', ') }} &middot; up to {{ file_max_mb }} MB &middot; one file</p>
+                    </label>
+                    <ul class="upload-queue proof-file" aria-label="Proof of delivery to save" data-proof-file hidden>
+                        <li>
+                            <span class="file-badge" data-proof-badge></span>
+                            <span class="file-info"><span class="file-name" data-proof-name></span><span class="file-size" data-proof-size></span></span>
+                            <button type="button" class="file-remove" data-proof-clear title="Remove" aria-label="Remove the attached proof of delivery">&times;</button>
+                        </li>
+                    </ul>
                     <small class="field-help is-invalid" id="proof-error" role="alert" data-proof-error hidden></small>
                 </div>
             </div>

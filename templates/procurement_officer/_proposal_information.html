@@ -7,7 +7,7 @@
     </div>
     <div class="panel-body">
         <dl class="overview">
-            <div><dt>PROP ID</dt><dd>{{ proposal.po_code }}</dd></div>
+            <div><dt>PROP NO.</dt><dd>{{ proposal.proposal_code }}</dd></div>
             <div><dt>Event ID</dt><dd>{{ event.event_code }}</dd></div>
             <div><dt>Event Title</dt><dd>{{ event.event_title }}{% if event.is_deleted %} <span class="muted">(event deleted)</span>{% endif %}</dd></div>
             <div><dt>Last Update</dt><dd>{{ latest_stamp }}{{ m.follow_up_tag(waiting) }}</dd></div>

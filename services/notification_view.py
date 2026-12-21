@@ -6,7 +6,11 @@ offered only when the record still exists and the viewer's panel may open it; ot
 
 panel is the panel showing the notification: "procurement", "admin" or "superadmin".
 """
-from flask import url_for
+import re
+
+from urllib.parse import urlencode, urlsplit
+
+from flask import current_app, request, url_for
 from flask_login import current_user
 from sqlalchemy import and_, or_
 
@@ -32,7 +36,7 @@ def type_label(item):
 
 
 def _concern(id_label, id_value, title_label, title):
-    """The record, shown in two rows of the notification: its ID (e.g. "PROP ID" 2026-0002) and its title
+    """The record, shown in two rows of the notification: its ID (e.g. "PROP NO." 2026-0002) and its title
     (e.g. "Title" Foundation Day). concern is both in one line."""
     return {"concern": " · ".join(p for p in (f"{id_label} {id_value}" if id_value else None, title) if p),
             "id_label": id_label, "id_value": id_value, "title_label": title_label, "title": title, "deleted": False}
@@ -64,7 +68,7 @@ def _proposal(record_id):
     if proposal is None:
         return None
     event = db.session.get(ProgramEvent, proposal.event_id) if getattr(proposal, "event_id", None) else None
-    concern = _concern("PROP ID", proposal.po_code, "Title", event.event_title if event is not None else None)
+    concern = _concern("PROP NO.", proposal.proposal_code, "Title", event.event_title if event is not None else None)
     if proposal.is_deleted:
         return _deleted(concern)
     return {
@@ -130,11 +134,68 @@ def related(item, panel):
         return None
     resolve = RESOLVERS.get(panel, {}).get(item.reference_type)
     found = resolve(item.reference_id) if resolve else None
-    return found or {**_concern(None, None, None, None), "concern": MISSING, "url": None, "action": None, "icon": None}
+    return found or _purged(item) or {**_concern(None, None, None, None), "concern": MISSING, "url": None,
+                                      "action": None, "icon": None}
+
+
+def _named(item, id_label, id_pattern, title_label, title_pattern, source="message"):
+    text = getattr(item, source) or ""
+    found_id = re.search(id_pattern, item.message or "") if id_pattern else None
+    found_title = re.search(title_pattern, text) if title_pattern else None
+    id_value = found_id.group(1).strip() if found_id else None
+    title = found_title.group(1).strip() if found_title else None
+    return _concern(id_label, id_value, title_label, title) if id_value or title else None
+
+
+# reference_type -> (model, how its ID and title read in the notification's own text), for a record
+# deleted permanently: it is still named from what the notification says about it.
+PURGED = {
+    "EVENT": ("ProgramEvent", lambda item: _named(
+        item, "Event ID", r"\(Event ID ([^)]+)\)", "Title", r"^[^:]+:\s*(.+)$", source="title")),
+    "PROPOSAL": ("ProcurementProposal", lambda item: _named(
+        item, "PROP NO.", r"PROP (?:ID|NO\.) (\S+)", "Title", r" for (.+?) has remained at ")),
+    "DELIVERY": ("DeliveryRecord", lambda item: _named(
+        item, "Delivery ID", r"The delivery (\S+) from ", "Supplier", r"The delivery \S+ from (.+?) \(")),
+}
+
+
+def _purged(item):
+    """The record named, marked deleted, when it is no longer in the database at all. None when it still
+    exists (it is only out of this panel's scope) or the notification does not name it."""
+    known = PURGED.get(item.reference_type)
+    if not known:
+        return None
+    import database.models as models
+
+    if db.session.get(getattr(models, known[0]), item.reference_id) is not None:
+        return None
+    concern = known[1](item)
+    return _deleted(concern) if concern else None
 
 
 def details(item, panel):
-    return {"type": type_label(item), "related": related(item, panel)}
+    found = related(item, panel)
+    if found and found.get("url"):
+        # The record page's Back returns to this message, with the Inbox tab, search and page it was opened from.
+        here = request.full_path.rstrip("?")
+        found = {**found, "url": found["url"] + ("&" if "?" in found["url"] else "?") + urlencode({"notice": here})}
+    return {"type": type_label(item), "related": found}
+
+
+def notice_back():
+    """The notification details page a record was opened from (kept in ?notice=), or None. Only a page of this
+    system that shows one notification is accepted, so the parameter cannot send Back anywhere else."""
+    notice = request.args.get("notice", "") if request else ""
+    parts = urlsplit(notice)
+    if not notice.startswith("/") or notice.startswith("//") or parts.scheme or parts.netloc:
+        return None
+    try:
+        endpoint, args = current_app.url_map.bind("").match(parts.path, method="GET")
+    except Exception:
+        return None
+    shows_one = endpoint.endswith(".notification_details") or (
+        endpoint.endswith(".archived_record") and args.get("kind") == "notifications")  # a deleted one, in Archive
+    return notice if shows_one and parts.path != request.path else None
 
 
 # ------------------------------------------------------------------ the Inbox (Administrator and Procurement Officer)
@@ -157,7 +218,7 @@ def _matching(query, text):
             return column.icontains(word, autoescape=True)
         kinds = [trigger for trigger, label in TYPE_LABELS.items() if word.lower() in label.lower()]
         events = db.session.query(E.event_id).filter(or_(has(E.event_code), has(E.event_title)))
-        proposals = db.session.query(P.proposal_id).filter(or_(has(P.po_code), P.event_id.in_(events)))
+        proposals = db.session.query(P.proposal_id).filter(or_(has(P.proposal_code), P.event_id.in_(events)))
         query = query.filter(or_(
             has(N.title), has(N.message), N.event_trigger.in_(kinds),
             and_(N.reference_type == "EVENT", N.reference_id.in_(events)),

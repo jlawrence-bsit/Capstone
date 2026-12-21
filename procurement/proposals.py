@@ -33,7 +33,7 @@ STATUS_FILTERS = {"in_progress": "In Progress", "follow_up": "Needs follow-up", 
 SORTS = {
     "latest": "Recently updated",
     "oldest": "Least recently updated",
-    "po": "PROP ID: newest",
+    "po": "PROP NO.: newest",
     "name": "Proposal name A–Z",
 }
 
@@ -83,11 +83,11 @@ def _query(filters):
         .filter(P.is_deleted.is_(False))  # kept even when the event was deleted
     )
     if filters["q"]:
-        # PROP ID looks like 2026-0007 and Event ID like EVT-2026-0007; "0007" or "2026" also match. The proposal name and the event title
+        # PROP NO. looks like 2026-0007 and Event ID like EVT-2026-0007; "0007" or "2026" also match. The proposal name and the event title
         # are searched too.
         like = like_pattern(filters['q'])
         query = query.filter(or_(
-            P.po_code.ilike(like), E.event_code.ilike(like), D.file_name.ilike(like), E.event_title.ilike(like)
+            P.proposal_code.ilike(like), E.event_code.ilike(like), D.file_name.ilike(like), E.event_title.ilike(like)
         ))
     if filters["office"]:
         query = query.filter(P.office_id == filters["office"])
@@ -104,8 +104,8 @@ def _query(filters):
     order = {
         "latest": (P.tracked_at.desc(), P.proposal_id.desc()),
         "oldest": (P.tracked_at.asc(), P.proposal_id.asc()),
-        "po": (P.po_code.desc(),),
-        "name": (name.asc(), P.po_code.asc()),
+        "po": (P.proposal_code.desc(),),
+        "name": (name.asc(), P.proposal_code.asc()),
     }[filters["sort"]]
     return query.order_by(*order)
 
@@ -164,7 +164,8 @@ def _completion(proposal):
         return None
     entry = (AdminActivityLog.query
              .filter(AdminActivityLog.action == "PROCUREMENT_PROPOSAL_COMPLETED",
-                     AdminActivityLog.remarks.like(like_pattern(f"PROP ID {proposal.po_code}:")[1:]))
+                     or_(*(AdminActivityLog.remarks.like(like_pattern(f"{label} {proposal.proposal_code}:")[1:])
+                           for label in ("PROP NO.", "PROP NO."))))  # entries before the rename say PROP NO.
              .order_by(AdminActivityLog.created_at.desc()).first())
     user = db.session.get(User, entry.administrator_id) if entry and entry.administrator_id else None
     return {"at": proposal_rules.format_stamp(entry.created_at if entry else proposal.updated_at),
@@ -204,7 +205,7 @@ def proposal_details(proposal_id):
 def send_proposal_record(proposal, event, archived=False):
     """The printable Proposal Record, opened in its own tab (the proposal's page and the Archive)."""
     audit.record_event("PROCUREMENT_PROPOSAL_EXPORTED", category="USER",
-                       remarks=f"PROP ID {proposal.po_code}: printable record")
+                       remarks=f"PROP NO. {proposal.proposal_code}: printable record")
     response = make_response(render_template(
         "proposal_record_print.html", **_contents(proposal, event), archived=archived, **record_print.page_context()))
     response.headers["Cache-Control"] = "no-store"
@@ -223,7 +224,7 @@ def edit_proposal(proposal_id):
     """The same contents, with the form that moves the proposal to another office."""
     proposal, event = _get_proposal(proposal_id)
     if proposal_rules.is_completed(proposal):
-        flash(f"PROP ID {proposal.po_code} is completed, so its office can no longer be changed.", "info")
+        flash(f"PROP NO. {proposal.proposal_code} is completed, so its office can no longer be changed.", "info")
         return redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))
     return render_template(
         "procurement_officer/proposal_edit.html",
@@ -242,7 +243,7 @@ def complete_proposal(proposal_id):
         proposal = proposal_rules.complete_proposal(proposal_id, request.form.get("current_office_id", type=int))
         office = db.session.get(ProcurementOffice, proposal.office_id)
         audit.log_event("PROCUREMENT_PROPOSAL_COMPLETED", category="USER",
-                        remarks=f"PROP ID {proposal.po_code}: completed at {office.office_name}")
+                        remarks=f"PROP NO. {proposal.proposal_code}: completed at {office.office_name}")
         db.session.commit()
     except proposal_rules.OfficeUpdateError as error:
         db.session.rollback()
@@ -253,7 +254,7 @@ def complete_proposal(proposal_id):
         current_app.logger.exception("Unable to complete proposal %s.", proposal_id)
         flash("Unable to confirm the completion. Nothing was changed. Please try again.", "error")
         return back
-    flash(f"PROP ID {proposal.po_code} is marked as completed.", "success")
+    flash(f"PROP NO. {proposal.proposal_code} is marked as completed.", "success")
     return back
 
 
@@ -266,7 +267,7 @@ def reopen_proposal(proposal_id):
     try:
         proposal = proposal_rules.reopen_proposal(proposal_id)
         audit.log_event("PROCUREMENT_PROPOSAL_REOPENED", category="USER",
-                        remarks=f"PROP ID {proposal.po_code}: completion undone")
+                        remarks=f"PROP NO. {proposal.proposal_code}: completion undone")
         db.session.commit()
     except proposal_rules.OfficeUpdateError as error:
         db.session.rollback()
@@ -277,7 +278,7 @@ def reopen_proposal(proposal_id):
         current_app.logger.exception("Unable to reopen proposal %s.", proposal_id)
         flash("Unable to undo the completion. Nothing was changed. Please try again.", "error")
         return back
-    flash(f"PROP ID {proposal.po_code} is back in progress.", "success")
+    flash(f"PROP NO. {proposal.proposal_code} is back in progress.", "success")
     return back
 
 
@@ -296,7 +297,7 @@ def update_proposal_office(proposal_id):
             return back
         audit.log_event(
             "PROCUREMENT_PROPOSAL_OFFICE_UPDATED", category="USER",
-            remarks=f"PROP ID {proposal.po_code} office: {entry.previous_office_name} -> {entry.new_office_name}",
+            remarks=f"PROP NO. {proposal.proposal_code} office: {entry.previous_office_name} -> {entry.new_office_name}",
         )
         db.session.commit()
     except proposal_rules.OfficeUpdateError as error:

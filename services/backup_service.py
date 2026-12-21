@@ -44,6 +44,17 @@ REMOVED_COLUMNS = {
     },
     "delivery_transactions": {"previous_status", "new_status"},
 }
+# Columns renamed since older backups were made (migrations/manual/23_descriptive_column_names.sql):
+# table -> {name inside the backup: current name}.
+RENAMED_COLUMNS = {
+    "procurement_proposals": {"po_code": "proposal_code"},
+    "delivery_items": {"aip_ref_no": "aip_reference_number"},
+    "delivery_transactions": {"reference_no": "reference_number"},
+}
+
+
+def _current_name(table, column):
+    return RENAMED_COLUMNS.get(table, {}).get(column, column)
 
 
 def _backup_tables(manifest):
@@ -248,7 +259,7 @@ def verify_backup(path):
         for name, (meta, stored) in _backup_tables(manifest).items():
             if name not in known:
                 raise BackupError(f"The backup contains an unknown table: {name}.")
-            if set(meta["columns"]) - known[name] - REMOVED_COLUMNS.get(name, set()):
+            if {_current_name(name, c) for c in meta["columns"]} - known[name] - REMOVED_COLUMNS.get(name, set()):
                 raise BackupError(f"The backup does not match the current database structure (table {name}).")
             try:
                 data = archive.read(f"data/{stored}.jsonl")
@@ -334,7 +345,8 @@ def _supplier_records(archive, stored_tables):
 
     items = sorted(read("delivery_items"), key=lambda i: (i["created_at"], i["item_id"]))
     transactions = read("delivery_transactions")
-    po_codes = {p["proposal_id"]: p.get("po_code") for p in read("procurement_proposals")}
+    # Backups this old still call the PROP NO. po_code.
+    po_codes = {p["proposal_id"]: p.get("proposal_code") or p.get("po_code") for p in read("procurement_proposals")}
     next_id = max((t["transaction_id"] for t in transactions), default=0) + 1
     records, numbers = [], {}
 
@@ -354,7 +366,7 @@ def _supplier_records(archive, stored_tables):
         po_code = po_codes.get(item.get("proposal_id"))
         records.append({
             "record_id": number, "delivery_code": f"DEL-{year}-{numbers[year]:03d}",
-            "po_reference_no": f"PROP ID {po_code}" if po_code else None,
+            "po_reference_no": f"PROP NO. {po_code}" if po_code else None,
             "supplier": text_of(item, "supplier") or "Not recorded",
             "category": "Property" if item.get("item_type") == "PROPERTY" else "Supply",
             "expected_date": item.get("revised_expected_date") or item.get("expected_date"),
@@ -370,7 +382,7 @@ def _supplier_records(archive, stored_tables):
                 transaction_id=next_id, item_id=item["item_id"], action="CORRECTED",
                 quantity=item["delivered_quantity"] - recorded, delivered_total=item["delivered_quantity"],
                 delivery_date=item.get("actual_delivery_date"), received_by=item.get("received_by"),
-                reference_no=item.get("reference_no"), remarks="Recorded before delivery transactions were kept.",
+                reference_number=item.get("reference_no"), remarks="Recorded before delivery transactions were kept.",
                 created_at=item["updated_at"])
             transactions.append(entry)
             next_id += 1
@@ -402,7 +414,7 @@ def _load_tables(conn, archive, manifest):
         meta, stored = stored_tables.get(table.name, (None, None))
         removed = REMOVED_COLUMNS.get(table.name, set())
         rows = converted[table.name] if table.name in converted else _read_rows(archive, stored) if meta else []
-        rows = [{k: v for k, v in row.items() if k not in removed} for row in rows]
+        rows = [{_current_name(table.name, k): v for k, v in row.items() if k not in removed} for row in rows]
         if table.name == "delivery_records" and "delivery_po_files" not in stored_tables:
             legacy_po_files = _legacy_po_files(rows)
         if table.name == "delivery_po_files" and not meta:

@@ -44,7 +44,7 @@ from services import positions as positions_service
 from services.positions import ensure_default_positions, position_color
 from extensions import limiter
 from procurement import procurement_bp
-from procurement.delivery import MAX_FORM_BYTES, MAX_REQUEST_BYTES
+from procurement.delivery import MAX_FORM_BYTES, MAX_PROPOSAL_REQUEST_BYTES, MAX_REQUEST_BYTES
 from procurement.schedule import MAX_DOCUMENT_BYTES, MAX_FILES_PER_UPLOAD
 from property_office import property_bp
 from records import records_bp
@@ -56,9 +56,11 @@ csrf = CSRFProtect()
 # Largest request accepted by the pages that take bigger files, with 1 MB for the rest of the form.
 LARGE_UPLOADS = {
     "procurement.upload_event_documents": MAX_FILES_PER_UPLOAD * MAX_DOCUMENT_BYTES + 1024 * 1024,
+    "procurement.read_proposal_numbers": MAX_FILES_PER_UPLOAD * MAX_DOCUMENT_BYTES + 1024 * 1024,
     "procurement.create_delivery": MAX_FORM_BYTES,
     "procurement.edit_delivery": MAX_FORM_BYTES,
     "procurement.update_delivery": MAX_REQUEST_BYTES,
+    "procurement.import_proposal_items": MAX_PROPOSAL_REQUEST_BYTES,
 }
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -164,13 +166,14 @@ def verify_database(app: Flask) -> None:
         "users": {"phone_number", "account_role", "username"},
         "user_authentication": {"phone_verified_at"},
         "admin_activity_logs": {"category", "ip_address"},
-        "procurement_proposals": {"event_id", "office_id", "tracked_at", "event_document_id", "po_code", "is_deleted", "deleted_with_event", "purged_at"},
+        "procurement_proposals": {"event_id", "office_id", "tracked_at", "event_document_id", "proposal_code", "is_deleted", "deleted_with_event", "purged_at"},
+        "procurement_event_documents": {"proposal_number"},
         "program_events": {"event_code", "is_deleted", "purged_at"},
         "notifications": {"is_deleted"},
         "user_otp_records": {"otp_target"},
         "delivery_records": {"delivery_code", "po_file_name", "po_stored_name", "po_file_size", "is_deleted", "deleted_at", "deleted_by_name"},
-        "delivery_items": {"record_id", "delivered_quantity"},
-        "delivery_transactions": {"reverses_id"},
+        "delivery_items": {"record_id", "delivered_quantity", "unit_cost", "aip_reference_number", "expense_class"},
+        "delivery_transactions": {"reverses_id", "reference_number"},
     }
     inspector = inspect(db.engine)
 
@@ -813,6 +816,9 @@ def create_app(config_class=Config) -> Flask:
     app.jinja_env.globals["page_sizes"] = listing.PAGE_SIZES
     app.jinja_env.globals["past_presets"] = date_filters.past_presets
     app.jinja_env.globals["today_iso"] = lambda: date_filters.today().isoformat()
+    # A record opened from a notification's details page: its Back returns to that message.
+    from services.notification_view import notice_back
+    app.jinja_env.globals["notice_back"] = notice_back
     app.jinja_env.filters["filesize"] = filesize
     # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
     app.jinja_env.globals["activity_details"] = activity_text.describe_entry

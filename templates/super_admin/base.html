@@ -78,16 +78,7 @@
                 {{ m.icon('file-text', 18) }}
                 <span>Terms &amp; Conditions</span>
             </a>
-
-            <p class="sidebar-section">Account</p>
-            <a
-                href="{{ url_for('account.profile') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
-                {% if nav|default('') == 'profile' %}aria-current="page"{% endif %}
-            >
-                {{ m.icon('user', 18) }}
-                <span>My Profile</span>
-            </a>
+            {#- My Profile is left out of the Super Administrator's menu for now. #}
 {% endblock %}
 
 {% block profile_role %}Super Administrator{% endblock %}
