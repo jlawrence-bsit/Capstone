@@ -1,0 +1,16 @@
+[project]
+name = "capstone-system"
+version = "1.0.0"
+requires-python = ">=3.13"
+dependencies = [
+    "flask>=3.0",
+    "flask-sqlalchemy>=3.1",
+    "sqlalchemy>=2.0",
+    "flask-login>=0.6.3"
+]
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk"
+]

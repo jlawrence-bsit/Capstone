@@ -22,6 +22,7 @@ from admin import admin_bp
 from superadmin import superadmin_bp
 from auth import auth_bp
 from auth.authentication import ensure_super_admin
+from auth.temp_accounts import ensure_temp_accounts  # TEMPORARY: remove before deployment
 from config import DEFAULT_SYSTEM_NAME, Config
 from database.connection import db, migrate
 from database.models import (
@@ -951,6 +952,7 @@ def create_app(config_class=Config) -> Flask:
         if "first_name" in user_columns:
             ensure_super_admin(app)
             ensure_default_positions()
+            ensure_temp_accounts(app)  # TEMPORARY: remove before deployment
         else:
             app.logger.warning(
                 "Legacy authentication schema detected. "
