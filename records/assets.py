@@ -20,6 +20,7 @@ from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
 from services import activity_text, audit, sheets
 from services import it_assets as rules
+from services import laboratories as lab_rules
 from services.sheets import Column
 
 from . import records_bp
@@ -119,7 +120,9 @@ def it_assets():
         nav="it_assets", pagination=pagination, filters=filters, has_filters=rules.has_filters(filters),
         sorts=rules.SORTS, shelf_choices=rules.SHELF_LIFE,
         offices=rules.distinct_values(ItAsset.office), locations=rules.distinct_values(ItAsset.location),
-        conditions=rules.distinct_values(ItAsset.condition), condition_choices=rules.condition_choices(),
+        conditions=rules.distinct_values(ItAsset.condition),
+        years=[str(year) for (year,) in db.session.query(ItAsset.acquisition_year).filter(
+            ItAsset.acquisition_year.isnot(None)).distinct().order_by(ItAsset.acquisition_year.desc())],
         shelf_life=lambda asset: rules.shelf_life(asset, on),
     ))
     response.headers["Vary"] = "X-Requested-With"
@@ -186,8 +189,7 @@ def _render_asset(asset, editing=False, values=None, problems=(), status=200):
         back_label=origin[2] if origin else "IT Asset Management",
         values=values or {f.key: getattr(asset, f.key) or "" for f in rules.EDITABLE}, problems=problems,
         fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.shelf_life(asset), timeline=_timeline(asset),
-        conditions=rules.condition_choices(asset.condition),
-        suggestions={key: rules.distinct_values(getattr(ItAsset, key)) for key in ("location", "accountable_person", "assigned_to")},
+        lab_record=lab_rules.station_record(asset),
         version=rules.version(asset),
         back_url=origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
         unsaved=values is not None,
@@ -246,39 +248,6 @@ def edit_it_asset(asset_id):
     return redirect(url_for("records.it_asset_details", asset_id=asset_id, back=request.form.get("back") or None,
                             lab=request.form.get("lab", type=int) or None,
                             station=request.form.get("station", type=int) or None))
-
-
-@records_bp.route("/it-assets/<int:asset_id>/condition", methods=["POST"])
-@lab_custodian_required
-def update_it_asset_condition(asset_id):
-    """The Condition of one asset, changed from its cell in the inventory. Answers JSON for the page to show."""
-    _get_asset(asset_id)
-    wanted = rules.clean_text(request.form.get("condition", ""))
-    choices = {c.lower(): c for c in rules.condition_choices()}
-    if wanted and wanted.lower() not in choices:
-        return jsonify(ok=False, message="Choose a condition from the list."), 400
-    wanted = choices.get(wanted.lower(), "")
-
-    asset = db.session.query(ItAsset).filter_by(asset_id=asset_id).with_for_update().one()
-    if request.form.get("version") != rules.version(asset):
-        db.session.rollback()
-        asset = _get_asset(asset_id)
-        return jsonify(ok=False, condition=asset.condition or "", version=rules.version(asset),
-                       message="This asset was changed by someone else. Its current condition is shown; choose again."), 409
-    values = {f.key: getattr(asset, f.key) or "" for f in rules.EDITABLE}
-    values["condition"] = wanted
-    try:
-        changed = rules.apply_edit(asset, values, current_user)
-        for f, old, new in changed:
-            audit.log_event(rules.EDIT_ACTIONS[f.key], category="USER", remarks=rules.edit_remark(asset, f, old, new))
-        db.session.commit()
-    except Exception:  # noqa: BLE001
-        db.session.rollback()
-        current_app.logger.exception("Unable to update the condition of IT asset %s.", asset_id)
-        return jsonify(ok=False, message="Unable to save the condition. Nothing was changed. Please try again."), 500
-    message = (f"Condition of {asset.property_number} set to {asset.condition}." if asset.condition
-               else f"Condition of {asset.property_number} cleared.") if changed else "No changes to save."
-    return jsonify(ok=True, changed=bool(changed), condition=asset.condition or "", version=rules.version(asset), message=message)
 
 
 # ------------------------------------------------------------------ importing

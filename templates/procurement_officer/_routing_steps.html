@@ -1,0 +1,24 @@
+{% import "macros.html" as m %}
+{# The routing sequence as a stepper (services/proposals.route_plan). Needs: plan. Used by the proposal's details and
+   update pages. Offices passed are filled, the current one is ringed, the next one is outlined; the last office of the configured order is marked Final office. #}
+{#- movable (the Update page): Return sits in the gap before the current office, Forward in the gap after it; they
+    submit the forms of _routing_panel.html. #}
+{% set ci = namespace(at=none) %}
+{% for step in plan.steps %}{% if step.state == 'current' %}{% set ci.at = loop.index0 %}{% endif %}{% endfor %}
+<ol class="routing-steps" aria-label="Routing sequence">
+    {% for step in plan.steps %}
+    {% set note = ('Completed here' if plan.completed else 'Current') if step.state == 'current' else 'Next' if step.state == 'next' else 'Final office' if step.final else '' %}
+    <li class="routing-step is-{{ step.state }}"{% if step.state == 'current' %} aria-current="step"{% endif %}>
+        {%- if movable and ci.at is not none %}
+        {%- if loop.index0 == ci.at and loop.index0 > 0 and plan.previous %}
+        <button type="submit" form="routing-return" class="routing-gap-btn" title="Return to {{ plan.previous.office_name }}" aria-label="Return to {{ plan.previous.office_name }}">{{ m.icon('chevron-left', 14) }}</button>
+        {%- elif loop.index0 == ci.at + 1 and plan.next %}
+        <button type="submit" form="routing-forward" class="routing-gap-btn is-primary" title="Forward to {{ plan.next.office_name }}" aria-label="Forward to {{ plan.next.office_name }}">{{ m.icon('chevron-right', 14) }}</button>
+        {%- endif %}
+        {%- endif %}
+        <span class="routing-marker" aria-hidden="true">{% if step.state == 'done' %}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% else %}{{ loop.index }}{% endif %}</span>
+        <span class="routing-name">{{ step.office.office_name }}</span>
+        <span class="routing-note-small">{{ note }}<span class="sr-only">{{ ', ' if note }}{{ step.label }}</span></span>
+    </li>
+    {% endfor %}
+</ol>

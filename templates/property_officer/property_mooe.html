@@ -1,0 +1,26 @@
+{% extends "property_officer/base.html" %}
+{% import "macros.html" as m %}
+
+{#- Property and MOOE: equipment and property (capital outlay) and MOOE items received through deliveries. No records are kept for it yet: the page shows the panel only. -#}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+{% endblock %}
+{% block title %}Property and MOOE{% endblock %}
+{% block page_heading %}Property and MOOE{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+    <section class="schedule-panel">
+        <div class="panel-header">
+            <div class="panel-heading">
+                <h3>Property and MOOE Records</h3>
+            </div>
+        </div>
+
+        <div class="panel-body">
+            {% call m.empty_state('boxes', 'No property or MOOE records yet') %}Property and MOOE items received through deliveries appear here.{% endcall %}
+        </div>
+    </section>
+</div>
+{% endblock %}

@@ -12,20 +12,18 @@
 {% block content %}
 <div class="schedule-page event-compact proposal-page record-view">
     {#- Export: the printable Proposal Record, in a new tab, to print or save as PDF. -#}
-    {% set head_extra %}{% if procurement_exports %}<a class="schedule-btn" href="{{ url_for('procurement.archived_proposal_record' if archived else 'procurement.proposal_record', proposal_id=proposal.proposal_id) }}" target="_blank" rel="noopener" title="Print or save this proposal record as PDF">{{ m.icon('download', 15) }} Export</a>{% endif %}{% endset %}
+    {% set head_extra %}{% if procurement_exports %}<a class="schedule-btn" href="{{ url_for('procurement.archived_proposal_record' if archived else 'procurement.proposal_record', proposal_id=proposal.proposal_id) }}" target="_blank" rel="noopener" title="Print or save this proposal record as PDF">{{ m.icon('download', 15) }} Export</a>{% endif %}
+    {#- View event: the event (in the Archive if it was deleted); its Back returns here. #}
+    {%- if event.purged_at is none %}{{ m.view_button(url_for('procurement.archived_record', kind='events', record_id=event.event_id, proposal=proposal.proposal_id, next=archived.back_url if archived else None) if event.is_deleted else url_for('procurement.event_details', event_id=event.event_id, proposal=proposal.proposal_id, next=archived.back_url if archived else None), event.event_title, title='View event', text='View Event') }}{% endif %}{% endset %}
     <header class="page-head">
         {{ m.back_button(archived.back_url, 'Archive') if archived else m.back_button(url_for('procurement.proposal_management'), 'Proposal Management') }}
         <div class="page-head-text">
             <h2>{{ document.name if document else event.event_title }}</h2>
-            <p>PROP NO. {{ proposal.proposal_code }} &middot; Event ID {{ event.event_code }} <span class="office-pill">{{ current_office.office_name }}</span>{% if completed %} <span class="pill pill-approved">Completed</span>{% endif %}</p>
+            <p>PROP NO. {{ proposal.proposal_code }} &middot; Event ID {{ event.event_code }}</p>
         </div>
         {% if archived %}{% include "procurement_officer/_archived_actions.html" %}{% else %}
         <div class="page-head-actions">
             {{ head_extra }}
-            {% if not event.is_deleted %}{{ m.view_button(url_for('procurement.event_details', event_id=event.event_id), event.event_title, title='View event') }}{% endif %}
-            {% if not completed %}
-            <a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=proposal.proposal_id) }}" title="Update" aria-label="Update PROP NO. {{ proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>
-            {% endif %}
             {#- Once it has been at every office, its process is confirmed as complete; it then stays where it is. #}
             {% if can_complete %}
             <form method="post" action="{{ url_for('procurement.complete_proposal', proposal_id=proposal.proposal_id) }}"
@@ -48,20 +46,20 @@
         {% endif %}
     </header>
 
+    {% set office_update = not archived and not completed %}
     {% include "procurement_officer/_proposal_information.html" %}
+    {% include "procurement_officer/_proposal_document.html" %}
+
 
     <section class="schedule-panel" aria-labelledby="sec-tracking">
         <div class="panel-header">
-            <div class="panel-heading"><h3 id="sec-tracking">Current Office and Tracking History</h3></div>
+            <div class="panel-heading"><h3 id="sec-tracking">Tracking History</h3></div>
             <span class="reference-count">{{ history|length }} entr{{ 'y' if history|length == 1 else 'ies' }}</span>
         </div>
-        <div class="panel-body">
-            <div class="office-current">
-                <span>Current Office</span>
-                <strong>{{ current_office.office_name }}</strong>
-            </div>
+        <div class="panel-body tracking-body">
             {% include "procurement_officer/_proposal_history.html" %}
         </div>
     </section>
 </div>
 {% endblock %}
+

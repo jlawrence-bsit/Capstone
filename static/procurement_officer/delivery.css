@@ -235,3 +235,406 @@
 .po-empty strong { color: #334155; font-weight: 600; }
 .po-files > .upload-queue[data-po-queue] { margin-top: 0; }
 .po-saved + .po-empty, .po-saved + .po-empty + input + .upload-queue { margin-top: 8px; }
+
+/* =====================================================================
+   Delivery and Acquisition: upload, review, comparison (acquisition.js,
+   property_officer/_acquisition_parts.html)
+   ===================================================================== */
+.pill.dstatus-discrepancy { background: #fdecec; color: #b42318; }
+.dstatus-stack { display: flex; flex-wrap: wrap; gap: 6px; }
+.field-optional { margin-left: 4px; color: #7b8798; font-size: 11.5px; font-weight: 500; }
+.acq-muted { margin: 10px 0 0; color: #64748b; font-size: 13px; line-height: 1.5; }
+.acq-page .schedule-panel + .schedule-panel, .acq-page .schedule-panel + form, .acq-page form + .schedule-panel { margin-top: 18px; }
+
+/* Steps of the flow */
+.acq-steps { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 18px; padding: 0; list-style: none; counter-reset: none; }
+.acq-steps li { display: flex; align-items: center; gap: 9px; color: #7b8798; font-size: 13px; font-weight: 600; }
+.acq-steps li + li::before { content: ""; width: 20px; height: 1px; margin-right: 6px; margin-left: -18px; background: #cfd6e1; }
+.acq-step-no {
+  display: inline-grid; place-items: center; width: 24px; height: 24px; border: 1.5px solid #cfd6e1; border-radius: 50%;
+  background: #fff; color: #7b8798; font-size: 12px; font-weight: 700;
+}
+.acq-steps li.is-current { color: #172033; }
+.acq-steps li.is-current .acq-step-no { border-color: var(--theme-primary, #000034); background: var(--theme-primary, #000034); color: #fff; }
+.acq-steps li.is-done { color: #157a3d; }
+.acq-steps li.is-done .acq-step-no { border-color: #1f9d55; background: #e6f6ec; color: #157a3d; }
+
+/* Dropzones: several files (pages) per document */
+.acq-drop { position: relative; }
+.acq-drop .proof-input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+.acq-drop .proof-zone { cursor: pointer; font-weight: 400; }
+.acq-drop .proof-zone strong { font-weight: 700; }
+.acq-drop .proof-zone.has-files { padding-block: 16px; }
+.acq-drop .proof-zone.has-files .dropzone-icon { display: none; }
+.acq-drop .proof-input:focus-visible + .proof-zone { border-color: var(--theme-primary, #0f766e); box-shadow: 0 0 0 3px rgba(15, 118, 110, .2); }
+.acq-queue[hidden] { display: none; }
+
+/* A locked PDF */
+.acq-locked .panel-heading h3 { display: flex; align-items: center; gap: 8px; }
+.acq-unlock { display: grid; gap: 12px; max-width: 420px; margin-top: 14px; }
+.acq-unlock .form-actions { justify-content: flex-start; margin: 0; padding: 0; border: 0; }
+
+/* Documents kept for review, and saved ones */
+.acq-doc { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 0; }
+.acq-doc + .acq-doc { border-top: 1px solid #eef1f5; }
+.acq-doc-kind { min-width: 160px; color: #475569; font-size: 12.5px; font-weight: 700; }
+.acq-method { color: #7b8798; font-size: 12px; }
+.acq-flag-banner {
+  display: flex; align-items: center; gap: 8px; margin: 12px 0 0; padding: 10px 12px; border-radius: 8px;
+  background: #fff7e6; color: #925d0b; font-size: 13px; font-weight: 600;
+}
+.acq-corrections { flex-basis: 100%; color: #475569; font-size: 12.5px; }
+.acq-corrections summary { cursor: pointer; color: #64748b; font-weight: 600; }
+.acq-corrections ul { margin: 6px 0 0; padding-left: 18px; }
+.acq-corrected { margin-left: 6px; padding: 1px 7px; border-radius: 999px; background: #eef2ff; color: #3949ab; font-size: 11px; font-weight: 700; }
+
+/* Editable review tables */
+.acq-form .sheet { min-width: 640px; table-layout: auto; }
+.acq-form .sheet td { height: auto; padding: 6px 8px; vertical-align: top; }
+.acq-form .sheet th { padding: 8px; }
+.sheet .acq-no-col { width: 72px; }
+.sheet .acq-qty { width: 96px; }
+.sheet .acq-unit { width: 96px; }
+.sheet .acq-match-col { width: 22%; }
+.sheet .acq-tools-col { width: 40px; }
+.sheet .acq-progress-col { width: 13%; }
+.sheet.acq-expected { min-width: 900px; table-layout: auto; }
+.sheet.acq-expected th:nth-child(n + 3) { width: auto; }
+.sheet.acq-fields th:first-child { width: 32%; }
+.acq-input {
+  width: 100%; min-height: 34px; padding: 6px 9px; border: 1px solid #d5dce6; border-radius: 7px; background: #fff;
+  color: #172033; font: inherit; font-size: 13px;
+}
+.acq-input:hover { border-color: #9fb0c6; }
+.acq-input:focus { outline: 2px solid var(--theme-primary, #000034); outline-offset: 0; border-color: transparent; }
+textarea.acq-text { min-height: 34px; resize: vertical; line-height: 1.4; }
+.acq-match { padding-right: 26px; }
+.acq-label-cell { background: #f8fafc; }
+.acq-label { display: block; padding: 7px 2px; color: #334155; font-size: 13px; font-weight: 600; }
+.acq-row-tools { text-align: center; }
+.acq-remove {
+  width: 28px; height: 28px; margin-top: 3px; border: 0; border-radius: 50%; background: transparent; color: #7b8798;
+  font-size: 19px; line-height: 1; cursor: pointer;
+}
+.acq-remove:hover { background: #fdecef; color: #b4283c; }
+.acq-form tr.is-flagged td { background: #fffaeb; }
+.acq-form tr.is-flagged td.sheet-no { box-shadow: inset 3px 0 0 #f79009; background: #fef0c7; }
+.acq-form tr.is-flagged .acq-input { border-color: #fec84b; }
+.acq-form tr.is-missing .acq-input::placeholder { color: #a0aabb; font-style: italic; }
+.acq-flag-note { display: block; margin-top: 4px; color: #b54708; font-size: 11.5px; font-weight: 600; }
+.acq-details { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.acq-detail { padding: 1px 7px; border-radius: 6px; background: #eef2f7; color: #475569; font-size: 11.5px; }
+.acq-detail b { font-weight: 600; color: #334155; }
+.acq-empty { margin: 12px 2px 0; color: #7b8798; font-style: italic; font-size: 13px; }
+.acq-empty[hidden], .acq-stale[hidden] { display: none; }
+.acq-stale { display: flex; align-items: center; gap: 6px; color: #b54708; font-weight: 600; }
+.acq-unused { margin-top: 12px; color: #475569; font-size: 12.5px; }
+.acq-unused summary { cursor: pointer; color: #64748b; font-weight: 600; }
+.acq-unused ul { max-height: 220px; margin: 8px 0 0; padding-left: 18px; overflow: auto; }
+.acq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.acq-grid .acq-wide { grid-column: 1 / -1; }
+.acq-confirm {
+  display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 22px; border-top: 1px solid var(--hdr-line, #e3e8ef);
+  background: #fffaeb; color: #172033; font-size: 13.5px; font-weight: 600; cursor: pointer;
+}
+.acq-confirm input { width: 16px; height: 16px; accent-color: var(--theme-primary, #000034); }
+
+/* Comparison: summary and side by side */
+.acq-summary { display: grid; gap: 12px; margin-bottom: 14px; }
+.acq-result { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 10px; }
+.acq-result strong { display: block; font-size: 14px; }
+.acq-result span { font-size: 13px; }
+.acq-result.is-complete { background: #e6f6ec; color: #157a3d; }
+.acq-result.is-discrepancy { background: #fdecec; color: #b42318; }
+.acq-counts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.acq-counts > div { padding: 10px 12px; border: 1px solid #e3e8ef; border-radius: 10px; background: #fff; }
+.acq-counts dt { color: #64748b; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; }
+.acq-counts dd { margin: 4px 0 0; color: #172033; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.acq-counts dd small { display: block; color: #7b8798; font-size: 11.5px; font-weight: 500; }
+.acq-counts .is-warn { border-color: #fecdca; background: #fffbfa; }
+.acq-counts .is-warn dd { color: #b42318; }
+.sheet.acq-compare { min-width: 860px; table-layout: auto; }
+.sheet.acq-compare td { height: auto; padding: 8px 10px; vertical-align: top; }
+.sheet.acq-compare th { text-align: left; }
+.sheet.acq-compare th:nth-child(n + 3) { width: auto; }
+.sheet.acq-compare .acq-side { background: #e8edf5; color: #334155; text-align: center; }
+.sheet.acq-compare .acq-side.is-delivered { background: #e7f4f2; }
+.sheet.acq-compare tr > :nth-child(3) { border-right: 2px solid #cfd6e1; }
+.acq-none { color: #98a2b3; font-style: italic; }
+.acq-no { margin-right: 6px; color: #7b8798; font-size: 12px; font-weight: 700; }
+.acq-row.is-short td, .acq-row.is-missing td { background: #fffaeb; }
+.acq-row.is-over td, .acq-row.is-excess td { background: #f5f3ff; }
+.acq-row.is-different td { background: #fef3f2; }
+.acq-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.acq-tag.is-match { background: #e6f6ec; color: #157a3d; }
+.acq-tag.is-short, .acq-tag.is-missing { background: #fef0c7; color: #b54708; }
+.acq-tag.is-over, .acq-tag.is-excess { background: #ede9fe; color: #6d28d9; }
+.acq-tag.is-different { background: #fee4e2; color: #b42318; }
+.acq-note { display: block; margin-top: 4px; color: #64748b; font-size: 11.5px; }
+
+/* Acquisitions on the details page */
+.acq-list { display: grid; gap: 16px; }
+.acq-entry { padding: 16px; border: 1px solid #e3e8ef; border-radius: 12px; background: #fff; }
+.acq-entry-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.acq-entry-head h4 { margin: 0; color: #172033; font-size: 14.5px; }
+.acq-entry-head .acq-muted { margin-top: 2px; }
+.acq-notes { margin: 0 0 6px; }
+.acq-compare-details { margin-top: 8px; }
+.acq-compare-details summary { margin-bottom: 10px; cursor: pointer; color: #334155; font-size: 13px; font-weight: 700; }
+
+@media (max-width: 900px) {
+  .acq-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .acq-grid { grid-template-columns: minmax(0, 1fr); }
+  .acq-doc-kind { min-width: 0; flex-basis: 100%; }
+  .acq-steps li + li::before { display: none; }
+}
+
+/* Review tables: fixed columns, the description takes the rest (above the generic .sheet widths). */
+.acq-form .sheet.acq-items, .acq-form .sheet.acq-fields { table-layout: fixed; }
+.acq-form .sheet :is(th, td) { text-align: left; }
+.acq-form .sheet.acq-items th:nth-child(n) { width: auto; }
+.acq-form .sheet.acq-items th.sheet-no { width: 46px; text-align: center; }
+.acq-form .sheet.acq-items td.sheet-no { padding-top: 14px; text-align: center; vertical-align: top; }
+.acq-form .sheet.acq-items th.acq-no-col { width: 84px; }
+.acq-form .sheet.acq-items th.acq-qty { width: 110px; }
+.acq-form .sheet.acq-items th.acq-unit { width: 110px; }
+.acq-form .sheet.acq-items th.acq-match-col { width: 24%; }
+.acq-form .sheet :is(th.acq-tools-col) { width: 48px; }
+.acq-form .sheet.acq-fields th:first-child { width: 30%; }
+.acq-form .sheet.acq-fields th:nth-child(2) { width: auto; }
+.acq-form .sheet .acq-row-tools { text-align: center; }
+.acq-form .sheet.acq-fields .acq-label { padding-left: 4px; }
+.acq-form .sheet.acq-items th.acq-tools-col, .acq-form .sheet.acq-fields th.acq-tools-col { width: 48px; }
+.acq-form .sheet.acq-fields td.acq-label-cell, .acq-form .sheet.acq-fields th { text-align: left; }
+.sheet.acq-compare { table-layout: fixed; min-width: 900px; }
+.sheet.acq-compare :is(th, td) { text-align: left; width: auto; }
+.sheet.acq-compare th.acq-side { text-align: center; }
+.sheet.acq-compare .acq-c-item { width: 25%; }
+.sheet.acq-compare .acq-c-qty { width: 9%; }
+.sheet.acq-compare .acq-c-unit { width: 8%; }
+.sheet.acq-compare .acq-c-result { width: 16%; }
+.sheet.acq-compare tr > :nth-child(3) { border-right: 1px solid #dde3eb; }
+.sheet.acq-compare .acq-split { border-left: 2px solid #b8c2d1; }
+.sheet.acq-compare td.sheet-num { text-align: right; }
+.record-view .sheet.acq-compare :is(th, td), .record-view .sheet.acq-expected td:nth-child(3) { text-align: left; }
+.record-view .sheet.acq-compare th.acq-side { text-align: center; }
+.record-view .sheet.acq-compare td.sheet-num { text-align: right; }
+
+/* Password-protected files in the upload list */
+.acq-file.is-locked { border-color: #fec84b; background: #fffaeb; }
+.acq-file.is-locked .file-size { color: #b54708; font-weight: 600; }
+.acq-file.is-unlocked .file-size { color: #157a3d; }
+.acq-file.is-checking .file-size { color: #64748b; font-style: italic; }
+.acq-unlock-btn { flex: none; min-height: 32px; padding: 0 12px; font-size: 13px; }
+
+/* =====================================================================
+   Review sheets: spreadsheet cells (as the old Items List). Each cell is typed in directly: no boxes, the grid is
+   the sheet's; the cell being edited is outlined in the theme colour.
+   ===================================================================== */
+.acq-form .sheet td { padding: 0; vertical-align: top; }
+.acq-form .sheet td.sheet-no { padding: 0; vertical-align: middle; }
+.acq-form .sheet td.acq-row-tools { padding: 0; vertical-align: middle; }
+.acq-form .acq-remove { margin: 0; }
+.sheet-cell {
+  display: block; width: 100%; min-height: 38px; margin: 0; padding: 9px 11px; border: 0; border-radius: 0;
+  background: transparent; color: #172033; font: inherit; font-size: 13px; line-height: 20px; box-shadow: none;
+}
+.sheet-cell::placeholder { color: #a0aabb; }
+.sheet-cell:hover { background: #f8fafc; }
+.sheet-cell:focus { position: relative; z-index: 1; outline: 2px solid var(--theme-primary, #000034); outline-offset: -2px; background: #fff; }
+textarea.sheet-cell { height: 38px; overflow: hidden; resize: none; }
+select.sheet-cell { padding-right: 28px; cursor: pointer; }
+.sheet-cell.sheet-num { text-align: right; font-variant-numeric: tabular-nums; }
+.acq-form .sheet td .acq-details, .acq-form .sheet td .acq-flag-note { margin: 0; padding: 0 11px 8px; }
+.acq-form .sheet tr.is-flagged td { background: #fffaeb; }
+.acq-form .sheet tr.is-flagged .sheet-cell, .acq-form .sheet tr.is-flagged .acq-input { border: 0; }
+.acq-form tbody tr:focus-within td.sheet-no { background: color-mix(in srgb, var(--theme-primary, #000034) 16%, #eef2f7); color: #172033; font-weight: 700; }
+
+/* The notice, laid out as on the slip: a heading row of labels, the values below. */
+.acq-notice { display: grid; gap: 16px; }
+.acq-sheet-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 2px 8px; }
+.acq-sheet-title > span { color: #475569; font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; }
+.acq-add-col {
+  display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--theme-primary, #000034); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.acq-add-col:hover { background: #f1f4f9; }
+.acq-form .sheet.acq-notice-sheet { width: 100%; min-width: 0; table-layout: auto; }
+.acq-form .sheet.acq-notice-sheet :is(th, td) { min-width: 140px; width: auto; }
+.acq-form .sheet.acq-notice-sheet th { height: auto; padding: 8px 11px; text-align: left; vertical-align: bottom; white-space: normal; }
+.acq-notice-sheet th.is-custom { padding: 0; }
+.acq-col-custom { display: flex; align-items: center; }
+.acq-col-custom .sheet-cell { min-height: 36px; padding: 8px 11px; font-size: 12px; font-weight: 700; color: #475569; }
+.acq-col-custom .acq-remove { flex: none; width: 26px; height: 26px; margin-right: 4px; font-size: 17px; }
+.acq-notice-sheet td.is-flagged { background: #fffaeb; box-shadow: inset 0 -2px 0 #f79009; }
+.acq-notice-sheet td.is-missing .sheet-cell::placeholder { color: #c0c8d4; }
+.acq-notice-sheet td .acq-flag-note { display: block; }
+
+/* Saved notice on the details page: the same sheets, read-only. */
+.sheet.acq-notice-view { width: 100%; min-width: 0; table-layout: auto; }
+.sheet.acq-notice-view :is(th, td) { min-width: 130px; width: auto; height: auto; padding: 9px 11px; text-align: left; }
+.sheet.acq-notice-view td { font-weight: 600; font-variant-numeric: tabular-nums; }
+.acq-notice-view-block + .acq-notice-view-block { margin-top: 14px; }
+
+/* Items tables with the document's own columns (Stock No., Remarks, a second Quantity...): the description takes the
+   room left, every other column keeps a readable width, and a wide table scrolls sideways in its frame. */
+.sheet.acq-items-flex { width: 100%; table-layout: auto; }
+.acq-form .sheet.acq-items.acq-items-flex { table-layout: auto; min-width: 760px; }
+.acq-form .sheet.acq-items-flex th.acq-col-head { min-width: 110px; text-align: left; vertical-align: bottom; white-space: normal; }
+.acq-form .sheet.acq-items-flex th.acq-desc-col { min-width: 300px; width: 40%; }
+.acq-form .sheet.acq-items-flex th.acq-qty, .acq-form .sheet.acq-items-flex th.acq-unit { width: 110px; min-width: 96px; }
+.acq-form .sheet.acq-items-flex th.acq-no-col { width: 84px; min-width: 72px; }
+.acq-form .sheet.acq-items-flex th.is-custom { min-width: 130px; padding: 0; }
+.sheet.acq-expected.acq-items-flex :is(th, td) { text-align: left; }
+.sheet.acq-expected.acq-items-flex th.acq-desc-col { min-width: 280px; }
+.sheet.acq-expected.acq-items-flex :is(th.acq-qty, td.sheet-num) { text-align: right; }
+
+/* =====================================================================
+   Review and upload layout. Tables follow the system standard (static/css/tables.css: headings and values centred),
+   so the cells typed in, and their notes, are centred under their headings too. The slip details are plain labelled
+   fields.
+   ===================================================================== */
+/* Upload: the two documents side by side. */
+.acq-drop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.acq-drop-grid .acq-drop { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.acq-drop-grid .field-label { margin: 0; }
+.acq-drop-about { margin: 0 0 6px; color: #64748b; font-size: 12.5px; line-height: 1.4; }
+.acq-drop-grid .proof-zone { min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+/* Uploaded documents: kind, file and how it was read, together on one line. */
+.acq-docs-panel .panel-body { display: grid; gap: 0; }
+.acq-doc { display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; min-width: 0; padding: 9px 0; }
+.acq-doc-kind { flex: 0 0 160px; min-width: 0; }
+.acq-doc .file-chips { flex: 0 1 auto; min-width: 0; }
+.acq-doc .file-chip { max-width: 100%; }
+.acq-doc .file-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acq-method { flex: none; color: #7b8798; font-size: 12px; white-space: nowrap; }
+.acq-method::before { content: "·"; margin-right: 10px; color: #c3cad5; }
+.acq-docs-panel .acq-flag-banner { margin: 12px 0 0; }
+
+/* Section titles inside a panel ("Slip details", "Slip table"). */
+.acq-notice { display: grid; gap: 22px; }
+.acq-sheet-title { margin: 0 0 10px; }
+
+/* Slip details: label above, value below, four to a row; nothing boxed but the value. */
+.acq-fields-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px 18px; }
+.acq-fcard { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.acq-fcard-head { display: flex; align-items: center; gap: 6px; min-height: 20px; }
+.acq-fcard-label { color: #344054; font-size: 12.5px; font-weight: 600; }
+.acq-fcard-label-input { flex: 1 1 auto; min-width: 0; height: 22px; padding: 0 6px; border: 1px dashed #c3cfde; border-radius: 5px; background: transparent; color: #344054; font: inherit; font-size: 12.5px; font-weight: 600; }
+.acq-fcard-head .acq-remove { flex: none; width: 22px; height: 22px; margin: 0 0 0 auto; font-size: 16px; }
+.acq-fcard-input { width: 100%; height: 38px; padding: 0 12px; border: 1px solid #d5dce6; border-radius: 8px; background: #fff; color: #172033; font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; transition: border-color .15s ease, box-shadow .15s ease; }
+.acq-fcard-input::placeholder { color: #a0aabb; font-style: italic; }
+.acq-fcard-input:hover { border-color: #9fb0c6; }
+.acq-fcard-input:focus { outline: 0; border-color: var(--theme-primary, #000034); box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary, #000034) 18%, transparent); }
+.acq-fcard.is-flagged .acq-fcard-input { border-color: #f79009; background: #fffaeb; }
+.acq-fcard .acq-flag-note { margin: 0; color: #b54708; font-size: 11.5px; font-weight: 500; line-height: 1.35; }
+
+/* Review sheets: every column a steady width; what is typed in and its note centred under the heading. */
+.acq-page .acq-form .sheet :is(.sheet-cell, textarea.sheet-cell) { text-align: center; }
+.acq-page .acq-form .sheet td .acq-flag-note { padding: 0 10px 8px; color: #b54708; font-weight: 500; text-align: center; }
+.acq-page .acq-form .sheet thead th { height: 42px; padding: 0 10px; vertical-align: middle; line-height: 1.3; }
+.acq-page .acq-form .sheet.acq-notice-sheet { table-layout: fixed; min-width: 720px; }
+.acq-page .acq-form .sheet.acq-notice-sheet :is(th, td) { min-width: 0; width: auto; }
+.acq-page .acq-form .sheet.acq-notice-sheet th.is-custom { padding: 0; }
+.acq-page .acq-col-custom { gap: 2px; padding-right: 4px; }
+.acq-page .acq-col-custom .sheet-cell { min-height: 0; height: 42px; padding: 0 10px; text-align: center; }
+.acq-page .acq-notice-sheet td.is-flagged { background: #fffaeb; box-shadow: inset 0 -2px 0 #f79009; }
+
+.acq-page .acq-form .sheet.acq-items.acq-items-flex { table-layout: fixed; min-width: 820px; }
+.acq-page .acq-form .sheet.acq-items-flex th.sheet-no { width: 48px; padding: 0; }
+.acq-page .acq-form .sheet.acq-items-flex th.acq-no-col { width: 90px; min-width: 0; }
+.acq-page .acq-form .sheet.acq-items-flex th.acq-qty { width: 110px; min-width: 0; }
+.acq-page .acq-form .sheet.acq-items-flex th.acq-unit { width: 120px; min-width: 0; }
+.acq-page .acq-form .sheet.acq-items-flex th.acq-desc-col { width: auto; min-width: 0; }
+.acq-page .acq-form .sheet.acq-items-flex th.acq-col-head.is-custom { width: 150px; min-width: 0; padding: 0; }
+.acq-page .acq-form .sheet.acq-items-flex th.acq-match-col { width: 24%; }
+.acq-page .acq-form .sheet.acq-items-flex th.acq-tools-col { width: 46px; padding: 0; }
+.acq-page .acq-form .sheet.acq-items-flex td { vertical-align: top; }
+.acq-page .acq-form .sheet.acq-items-flex td.sheet-no { height: 40px; padding: 0; vertical-align: middle; }
+.acq-page .acq-form .sheet.acq-items-flex td.acq-row-tools { vertical-align: middle; }
+.acq-page .acq-form .sheet.acq-items-flex .sheet-cell.sheet-num { text-align: center; }
+.acq-page .acq-form .sheet tr.is-flagged td { background: #fffaeb; }
+.acq-page .acq-form .sheet tr.is-flagged td.sheet-no { box-shadow: inset 3px 0 0 #f79009; background: #fef0c7; color: #93370d; }
+
+/* Delivery information: the date and the remarks side by side. */
+.acq-page .acq-info-grid { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.acq-page .acq-info-grid .field { margin: 0; }
+.acq-page .acq-info-grid input[name="remarks"] { height: 40px; }
+
+@media (max-width: 900px) {
+  .acq-drop-grid, .acq-page .acq-info-grid { grid-template-columns: minmax(0, 1fr); }
+  .acq-doc { flex-wrap: wrap; }
+  .acq-doc-kind { flex-basis: 100%; }
+  .acq-method::before { display: none; }
+}
+.acq-page .acq-form .sheet.acq-items-flex thead th.acq-col-head,
+.acq-page .acq-form .sheet.acq-notice-sheet thead th.acq-col-head { vertical-align: middle; }
+
+/* New delivery: each document uploaded from its own section. */
+.acq-page > .acq-flag-banner { margin: 0 0 14px; }
+.acq-section-head { align-items: center; }
+.acq-section-head .panel-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.acq-section-head .panel-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.acq-item-tools { display: inline-flex; gap: 8px; }
+.acq-item-tools[hidden] { display: none; }
+.acq-section-files { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.acq-section-files .file-chip { max-width: 360px; }
+.acq-section-files .file-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acq-section-files .acq-method::before { display: none; }
+.acq-pick-btn { cursor: pointer; }
+.acq-pick-form { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.acq-pick-zone {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 150px;
+  padding: 22px 16px; border: 1.5px dashed #cdd5e0; border-radius: 10px; background: #fafbfd; color: #475569;
+  text-align: center; cursor: pointer; transition: border-color .15s ease, background-color .15s ease;
+}
+.acq-pick-zone svg { margin-bottom: 4px; color: var(--theme-primary, #000034); }
+.acq-pick-zone strong { color: #172033; font-size: 14px; }
+.acq-pick-zone span { font-size: 13px; }
+.acq-pick-zone small { margin-top: 2px; color: #8792a2; font-size: 12px; }
+.acq-pick-zone:hover, .acq-pick-zone.is-over { border-color: var(--theme-primary, #000034); background: color-mix(in srgb, var(--theme-primary, #000034) 5%, #fff); }
+.acq-manual { margin: 10px 2px 0; color: #64748b; font-size: 13px; text-align: center; }
+.acq-link { padding: 0; border: 0; background: none; color: var(--theme-primary, #000034); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+[data-acq-items-empty][hidden], [data-acq-items-body][hidden] { display: none; }
+.acq-pick-error { margin: 0 0 12px; }
+.acq-pick-error[hidden] { display: none; }
+.acq-actions-hint { margin-right: auto; color: #64748b; font-size: 13px; }
+.acq-form .form-actions .schedule-btn-primary:disabled { opacity: .55; cursor: not-allowed; }
+
+/* While a document is read. */
+.acq-reading { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(15, 23, 42, .35); }
+.acq-reading[hidden] { display: none; }
+.acq-reading-box { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 260px; padding: 24px 28px; border-radius: 14px; background: #fff; box-shadow: 0 20px 50px rgba(15, 23, 42, .25); color: #172033; text-align: center; }
+.acq-reading-box small { color: #64748b; font-size: 12.5px; }
+.acq-spinner { width: 30px; height: 30px; border: 3px solid #e3e8ef; border-top-color: var(--theme-primary, #000034); border-radius: 50%; animation: acq-spin .8s linear infinite; }
+@keyframes acq-spin { to { transform: rotate(360deg); } }
+@media (max-width: 720px) {
+  .acq-section-head { flex-direction: column; align-items: stretch; }
+  .acq-section-head .panel-actions { justify-content: flex-start; }
+}
+
+
+/* A document that was not properly read. */
+.acq-not-read { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid #f5c26b; border-radius: 10px; background: #fffaeb; color: #93370d; }
+.acq-not-read > svg { flex: none; color: #dc6803; }
+.acq-not-read-text { display: flex; flex: 1 1 auto; flex-direction: column; gap: 3px; min-width: 0; font-size: 13px; line-height: 1.45; }
+.acq-not-read-text strong { color: #7a2e0e; font-size: 14px; }
+.acq-not-read .acq-pick-btn { flex: none; }
+.acq-read-bad { flex: none; padding: 2px 8px; border-radius: 999px; background: #fef0c7; color: #93370d; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 720px) { .acq-not-read { flex-direction: column; align-items: flex-start; } }
+
+/* ---------- record details: documents and remarks ---------- */
+.acq-doc-list { display: flex; flex-direction: column; gap: 10px; }
+.acq-doc-entry { margin: 0; }
+.acq-remarks-form { display: flex; flex-direction: column; gap: 10px; }
+.delivery-remarks-box { width: 100%; min-height: 84px; padding: 10px 12px; border: 1px solid #d5dce6; border-radius: 8px; background: #fff; color: #172033; font: inherit; font-size: 13.5px; line-height: 1.5; resize: vertical; }
+.delivery-remarks-box:focus { outline: 0; border-color: var(--theme-primary, #000034); box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary, #000034) 18%, transparent); }
+.acq-remarks-actions { display: flex; justify-content: flex-end; }
+/* What was read, on the review page: shown as on the record's page, not as cells to type in. */
+.acq-form .sheet.sheet-view td { height: auto; padding: 8px 10px; vertical-align: middle; color: inherit; }
+.acq-form .sheet.sheet-view :is(th, td) { text-align: center; }
+.acq-form .sheet.sheet-view td.is-flagged { background: #fffaeb; }
+.acq-form .sheet.sheet-view td.sheet-no { padding-top: 8px; vertical-align: middle; }

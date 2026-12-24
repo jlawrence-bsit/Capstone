@@ -29,16 +29,6 @@
                 {{ m.follow_up_badge(proposal_follow_up_count()) }}
             </a>
 
-            <a
-                href="{{ url_for('procurement.delivery_monitoring') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'delivery_monitoring' else '' }}"
-                {% if nav|default('') == 'delivery_monitoring' %}aria-current="page"{% endif %}
-            >
-                {{ m.icon('package-check', 18) }}
-                <span>Delivery Monitoring</span>
-                {{ m.attention_badge(delivery_attention_counts(), 'delivery', 'deliveries', 'expected today') }}
-            </a>
-
             <p class="sidebar-section">Records</p>
             <a
                 href="{{ url_for('procurement.activity') }}"

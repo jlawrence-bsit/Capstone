@@ -1,0 +1,188 @@
+{# New delivery: each document (the Notice of Delivery, the Expected Items List) is uploaded from its own section,
+   read at once and shown below it as read. What is read is not changed by hand, so a document that was not
+   properly read (problems) opens a dialog to upload it again, and the record cannot be saved until it is. Remarks
+   are added on the record's page, once saved. values: services/delivery_flow.review_values. #}
+{% extends "property_officer/base.html" %}
+{% import "macros.html" as m %}
+{% set back = url_for('property.delivery_acquisition') %}
+{% set read = (meta.readings.keys()|list) if meta else [] %}
+{% set notice_shown = 'NOTICE' in read and 'NOTICE' not in problems %}
+{% set items_shown = values['items'] and 'EXPECTED_LIST' not in problems and ('EXPECTED_LIST' in read or notice_shown) %}
+{% set flagged = (values.fields|selectattr('review')|list|length if notice_shown else 0) + (values['items']|selectattr('review')|list|length if items_shown else 0) %}
+{% set ready = notice_shown and items_shown and not problems %}
+
+{#- The Upload (Replace, Reupload) button of a section: it opens the file chooser of the section's upload form. -#}
+{% macro pick_button(group) -%}
+<label class="schedule-btn{{ ' schedule-btn-primary' if group not in read or group in problems }} acq-pick-btn" for="pick-{{ group }}">{{ m.icon('upload', 15) }} {{ 'Reupload' if group in problems else 'Replace' if group in read else 'Upload' }}</label>
+{%- endmacro %}
+
+{#- The files of a section, each opening in the file viewer. -#}
+{% macro section_files(group) -%}
+{% if meta and group in read %}
+<div class="acq-section-files">
+    {% for f in meta.files %}{% if f.group == group %}
+    {% set url = url_for('property.pending_document', token=meta.token, number=loop.index) %}
+    {% set preview = url ~ '?preview=1' if f.name.rsplit('.', 1)[-1]|lower in preview_extensions else none %}
+    <a class="file-chip" {{ m.file_attrs(url, f.name, f.size, kinds[group] ~ ' · not saved yet', preview=preview) }} title="View {{ f.name }}">{{ m.icon('file-text', 14) }}<span class="file-chip-name">{{ f.name }}</span></a>
+    {% endif %}{% endfor %}
+    {% if group in problems %}<span class="acq-read-bad">Not properly read</span>
+    {% else %}<span class="acq-method">Read as {{ meta.readings[group].method }}</span>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{#- The empty area of a section: click or drop a file there. -#}
+{% macro pick_zone(group, title, text) -%}
+<label class="acq-pick-zone" for="pick-{{ group }}" data-acq-pick-zone="{{ group }}">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+    <strong>{{ title }}</strong>
+    <span>{{ text }}</span>
+    <small>Drop the file here or click to choose &middot; PDF, Excel, JPG or PNG &middot; up to {{ max_mb }} MB each</small>
+</label>
+{%- endmacro %}
+
+{#- A document that was not properly read: what was wrong and the way out, instead of what was read. The dialog
+    (acquisition.js) opens from data-acq-problem. -#}
+{% macro not_read(group) -%}
+<div class="acq-not-read" role="alert" data-acq-problem="{{ group }}" data-acq-problem-name="{{ kinds[group] }}">
+    {{ m.icon('alert', 18) }}
+    <div class="acq-not-read-text">
+        <strong>This document was not properly read.</strong>
+        <span>{{ problems[group] }} Please reupload the document to ensure that its information can be correctly extracted.</span>
+    </div>
+    <label class="schedule-btn schedule-btn-primary acq-pick-btn" for="pick-{{ group }}">{{ m.icon('upload', 15) }} Reupload Document</label>
+</div>
+{%- endmacro %}
+
+{#- The notice as read, as on the record's page: the slip's details, then its table (labels on top, values below). -#}
+{% macro notice_view() -%}
+{% for place, title in (('slip', 'Slip details'), ('table', 'Slip table')) %}
+{% set table = values.fields|selectattr('place', 'equalto', place)|list %}
+{% if table %}
+<div class="acq-sheet-block">
+    <div class="acq-sheet-title"><span id="sheet-{{ place }}">{{ title }}</span></div>
+    <div class="sheet-wrap">
+        <table class="sheet sheet-view acq-notice-view" aria-labelledby="sheet-{{ place }}">
+            <thead><tr>{% for f in table %}<th scope="col">{{ f.label }}</th>{% endfor %}</tr></thead>
+            <tbody><tr>{% for f in table %}<td class="{{ 'is-flagged' if f.review }}"{% if f.review and f.note %} title="{{ f.note }}"{% endif %}>{{ f.value or '—' }}</td>{% endfor %}</tr></tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+{% endfor %}
+{%- endmacro %}
+
+{#- The items as read, under the document's own columns, in its order. -#}
+{% macro items_view() -%}
+<div class="sheet-wrap">
+    <table class="sheet sheet-view acq-expected acq-items-flex acq-items-view" aria-labelledby="sec-items">
+        <thead><tr><th class="sheet-no">#</th>{% for c in values.columns %}<th scope="col" class="{{ 'acq-qty' if c.key == 'quantity' }}{{ 'acq-unit' if c.key == 'unit' }}{{ 'acq-no-col' if c.key == 'no' }}{{ 'acq-desc-col' if c.key == 'description' }}">{{ c.label }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for i in values['items'] %}
+            <tr class="{{ 'is-flagged' if i.review }}"{% if i.review and i.note %} title="{{ i.note }}"{% endif %}>
+                <td class="sheet-no"></td>
+                {% for c in values.columns %}
+                {% if c.key == 'quantity' %}{% set v = '{:,}'.format(i.quantity|int) if (i.quantity|string).isdigit() else i.quantity %}
+                {% elif c.key in ('no', 'description', 'unit') %}{% set v = i[c.key] %}
+                {% else %}{% set v = (i.details or {}).get(c.label, '') %}{% endif %}
+                <td class="{{ 'sheet-num' if c.key == 'quantity' }}">{{ v if v else '—' }}</td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% if extracted.get('too_many') %}<p class="field-help is-invalid">Only the first {{ max_items }} items were read.</p>{% endif %}
+{%- endmacro %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
+{% endblock %}
+{% block title %}New Delivery{% endblock %}
+{% block page_heading %}Delivery and Acquisition{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact acq-page">
+    <header class="page-head">
+        {{ m.back_button(back, 'Delivery and Acquisition') }}
+        <div class="page-head-text">
+            <h2>New Delivery</h2>
+            <p>Upload each document; what is read from it is shown below it.</p>
+        </div>
+    </header>
+
+    <form method="post" class="schedule-panel event-edit delivery-form acq-form" data-acq-review data-guard-changes{{ ' data-changed' if unsaved }}
+          action="{{ url_for('property.review_delivery', token=meta.token) if meta else url_for('property.new_delivery') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <section class="delivery-section" aria-labelledby="sec-notice">
+            <div class="panel-header acq-section-head">
+                <div class="panel-heading">
+                    <h3 id="sec-notice">Notice of Delivery <span class="form-required">*</span></h3>
+                    {{ section_files('NOTICE') }}
+                </div>
+                <div class="panel-actions">{{ pick_button('NOTICE') }}</div>
+            </div>
+            <div class="panel-body acq-notice">
+                {% if 'NOTICE' in problems %}{{ not_read('NOTICE') }}
+                {% elif notice_shown %}{{ notice_view() }}
+                {% else %}{{ pick_zone('NOTICE', 'Upload the Notice of Delivery', 'Its details and its table are read and shown here.') }}{% endif %}
+            </div>
+        </section>
+
+        <section class="delivery-section" aria-labelledby="sec-items">
+            <div class="panel-header acq-section-head">
+                <div class="panel-heading">
+                    <h3 id="sec-items">Expected Items{% if items_shown %} <span class="reference-count">{{ values['items']|length }}</span>{% endif %}</h3>
+                    {{ section_files('EXPECTED_LIST') }}
+                </div>
+                <div class="panel-actions">{{ pick_button('EXPECTED_LIST') }}</div>
+            </div>
+            <div class="panel-body">
+                {% if 'EXPECTED_LIST' in problems %}{{ not_read('EXPECTED_LIST') }}
+                {% elif items_shown %}{{ items_view() }}
+                {% else %}{{ pick_zone('EXPECTED_LIST', 'Upload the Expected Items List', 'Its items are read and listed here.') }}{% endif %}
+            </div>
+        </section>
+
+        {% if ready and flagged %}
+        <label class="acq-confirm">
+            <input type="checkbox" name="reviewed" value="1" required>
+            <span>I checked the highlighted values against the documents.</span>
+        </label>
+        {% endif %}
+        <div class="form-actions">
+            {% if not ready %}<span class="acq-actions-hint">{{ 'Reupload the document that was not properly read to create the record.' if problems else 'Upload the Notice of Delivery and the expected items to create the record.' }}</span>{% endif %}
+            {% if meta %}<button type="submit" class="schedule-btn" form="acq-discard" formnovalidate>Cancel</button>
+            {% else %}<a class="schedule-btn" href="{{ back }}">Cancel</a>{% endif %}
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving..."{{ ' disabled' if not ready }}>Create Delivery Record</button>
+        </div>
+    </form>
+    {% if meta %}
+    <form method="post" id="acq-discard" action="{{ url_for('property.cancel_delivery', token=meta.token) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+    {% endif %}
+    {#- Each document's upload: chosen with its section's Upload button
+        (acquisition.js). -#}
+    {% for group, title in [('NOTICE', 'Notice of Delivery'), ('EXPECTED_LIST', 'Expected Items List')] %}
+    <form method="post" enctype="multipart/form-data" class="acq-pick-form" data-acq-pick-form data-check-url="{{ url_for('property.check_document') }}"
+          action="{{ url_for('property.upload_delivery_document', token=meta.token) if meta else url_for('property.upload_delivery_document') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="group" value="{{ group }}">
+        <input type="file" id="pick-{{ group }}" name="files" multiple accept=".{{ extensions|join(',.') }},image/jpeg,image/png,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+               aria-label="{{ title }}: choose the file (its pages)" data-acq-pick data-title="{{ title }}"
+               data-max-files="{{ max_files }}" data-max-mb="{{ max_mb }}" data-extensions="{{ extensions|join(',') }}">
+    </form>
+    {% endfor %}
+    <div class="acq-reading" data-acq-reading hidden role="status" aria-live="polite">
+        <div class="acq-reading-box"><span class="acq-spinner" aria-hidden="true"></span><strong data-acq-reading-text>Reading the document…</strong><small>Photos can take a few seconds.</small></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/pdf_password.js') }}"></script>
+<script src="{{ url_for('static', filename='procurement_officer/acquisition.js') }}"></script>
+<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endblock %}

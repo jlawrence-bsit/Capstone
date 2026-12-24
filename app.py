@@ -45,7 +45,7 @@ from services import positions as positions_service
 from services.positions import ensure_default_positions, position_color
 from extensions import limiter
 from procurement import procurement_bp
-from procurement.delivery import MAX_FORM_BYTES, MAX_PROPOSAL_REQUEST_BYTES, MAX_REQUEST_BYTES
+from property_office.delivery import MAX_UPLOAD_REQUEST_BYTES
 from procurement.schedule import MAX_DOCUMENT_BYTES, MAX_FILES_PER_UPLOAD
 from property_office import property_bp
 from records import records_bp
@@ -58,10 +58,9 @@ csrf = CSRFProtect()
 LARGE_UPLOADS = {
     "procurement.upload_event_documents": MAX_FILES_PER_UPLOAD * MAX_DOCUMENT_BYTES + 1024 * 1024,
     "procurement.read_proposal_numbers": MAX_FILES_PER_UPLOAD * MAX_DOCUMENT_BYTES + 1024 * 1024,
-    "procurement.create_delivery": MAX_FORM_BYTES,
-    "procurement.edit_delivery": MAX_FORM_BYTES,
-    "procurement.update_delivery": MAX_REQUEST_BYTES,
-    "procurement.import_proposal_items": MAX_PROPOSAL_REQUEST_BYTES,
+    "property.new_delivery": MAX_UPLOAD_REQUEST_BYTES,
+    "property.record_acquisition": MAX_UPLOAD_REQUEST_BYTES,
+    "property.check_document": MAX_UPLOAD_REQUEST_BYTES,
 }
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -80,6 +79,7 @@ REQUIRED_TABLES = (
     "procurement_event_notification_schedules", "procurement_event_documents",
     "procurement_offices", "procurement_proposal_tracking",
     "delivery_items", "delivery_records", "delivery_transactions", "delivery_po_files",
+    "delivery_acquisitions", "delivery_documents", "delivery_received_rows",
 )
 
 MANILA_TZ = ZoneInfo("Asia/Manila")
@@ -172,9 +172,14 @@ def verify_database(app: Flask) -> None:
         "program_events": {"event_code", "is_deleted", "purged_at"},
         "notifications": {"is_deleted"},
         "user_otp_records": {"otp_target"},
-        "delivery_records": {"delivery_code", "po_file_name", "po_stored_name", "po_file_size", "is_deleted", "deleted_at", "deleted_by_name"},
-        "delivery_items": {"record_id", "delivered_quantity", "unit_cost", "aip_reference_number", "expense_class"},
-        "delivery_transactions": {"reverses_id", "reference_number"},
+        "delivery_records": {"delivery_code", "po_file_name", "po_stored_name", "po_file_size", "is_deleted", "deleted_at", "deleted_by_name",
+                             "notice_fields", "notice_text", "acquisition_status", "item_columns"},
+        "delivery_acquisitions": {"item_columns"},
+        "laboratories": {"station_columns", "building"},
+        "lab_stations": {"details"},
+        "delivery_items": {"record_id", "delivered_quantity", "unit_cost", "aip_reference_number", "expense_class",
+                           "item_no", "details", "source_cells", "needs_review"},
+        "delivery_transactions": {"reverses_id", "reference_number", "acquisition_id"},
     }
     inspector = inspect(db.engine)
 
@@ -821,6 +826,8 @@ def create_app(config_class=Config) -> Flask:
     from services.notification_view import notice_back
     app.jinja_env.globals["notice_back"] = notice_back
     app.jinja_env.filters["filesize"] = filesize
+    from services.laboratories import life_text as lab_life_text
+    app.jinja_env.filters["lab_life"] = lab_life_text  # a laboratory item's shelf life, Beyond Shelf Life once passed
     # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
     app.jinja_env.globals["activity_details"] = activity_text.describe_entry
     app.jinja_env.filters["log_date"] = activity_text.short_date

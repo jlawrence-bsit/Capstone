@@ -257,3 +257,33 @@ def toggle_office(office_id):
         "success",
     )
     return redirect(url_for("admin.offices"))
+
+
+# ------------------------------------------------------------------ IT asset shelf life
+def shelf_life_page(base_template, save_url, nav):
+    """IT Asset Shelf Life (System Configuration), the Administrator's."""
+    from flask_login import current_user
+    from services import shelf_life_settings
+
+    if request.method == "POST":
+        life, remind, errors = shelf_life_settings.read_form(request.form)
+        if errors:
+            values = {"shelf_life_years": request.form.get("shelf_life_years", ""),
+                      "shelf_life_reminder_years": request.form.get("shelf_life_reminder_years", "")}
+            flash("Please correct the highlighted fields.", "error")
+            return render_template("admin/shelf_life.html", base_template=base_template, save_url=save_url, nav=nav,
+                                   **shelf_life_settings.page_context(values, errors)), 400
+        if shelf_life_settings.save(life, remind, current_user.id):
+            flash("Shelf life settings saved. IT Asset Management and Laboratories now use them.", "success")
+        else:
+            flash("No changes to save.", "info")
+        return redirect(save_url)
+
+    return render_template("admin/shelf_life.html", base_template=base_template, save_url=save_url, nav=nav,
+                           **shelf_life_settings.page_context())
+
+
+@admin_bp.route("/settings/shelf-life", methods=["GET", "POST"])
+@admin_required
+def shelf_life_settings():
+    return shelf_life_page("admin/base.html", url_for("admin.shelf_life_settings"), "settings")

@@ -21,7 +21,7 @@
 
         <div class="panel-body">
             {% call m.filter_bar(url_for(ns ~ '.archive'), 'Filter the Archive', has_filters, q=filters.q, search='ID, title or details', sorts=sorts, sort=filters.sort, results='archive-results') %}
-                {% if ns == 'procurement' %}{{ m.select_filter('type', [('', 'All Types'), ('events', 'Events'), ('proposals', 'Proposals'), ('deliveries', 'Deliveries'), ('notifications', 'Notifications')], filters.type_key, 'Filter by Type') }}{% endif %}
+                {% if type_options %}{{ m.select_filter('type', type_options, filters.type_key, 'Filter by Type') }}{% endif %}
                 {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Date Deleted") }}
             {% endcall %}
 

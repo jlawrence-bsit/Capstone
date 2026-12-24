@@ -16,7 +16,7 @@ from auth.authentication import (
 from database.connection import db
 from database.models import AdminActivityLog, Notification, TermsAndConditionsVersion, User, utcnow
 from extensions import limiter
-from services import audit, email_service, notification_popups, notification_view, sms_service, terms_notice
+from services import audit, email_service, notification_popups, notification_view, shelf_life_reminders, sms_service, terms_notice
 
 from . import account_bp
 
@@ -452,7 +452,10 @@ def _no_store(data):
 def new_notifications():
     """New notifications for the pop-ups on every page (static/js/notification_popup.js)."""
     _notified_member()
-    return _no_store(notification_popups.popups(current_user, request.args.get("after", type=int)))
+    after = request.args.get("after", type=int)
+    if after is None:  # the first check after signing in: IT assets near the end of their shelf life first
+        shelf_life_reminders.check_at_sign_in(current_user)
+    return _no_store(notification_popups.popups(current_user, after))
 
 
 @account_bp.route("/notifications/<int:notification_id>/seen", methods=["POST"])

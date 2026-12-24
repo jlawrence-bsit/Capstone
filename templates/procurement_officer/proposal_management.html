@@ -51,7 +51,7 @@
                             <td class="id-cell" data-label="Event ID">{{ r.event.event_code }}</td>
                             <td class="proposal-name" data-label="Proposal"><span>{{ r.name or r.event.event_title }}</span></td>
                             <td data-label="Last Update"><div>{{ m.two_line(stamp(r.proposal.tracked_at)) }}{{ m.follow_up_tag(r.waiting) }}</div></td>
-                            <td data-label="Office"><div>{{ r.office.office_name }}{% if r.proposal.proposal_status == completed_status %}<span class="pill pill-approved proposal-done">Completed</span>{% endif %}</div></td>
+                            <td data-label="Office"><div>{% if r.proposal.proposal_status == completed_status %}<span class="pill pill-approved proposal-done">Completed</span>{% else %}{{ r.office.office_name }}{% endif %}</div></td>
                             <td class="col-actions">
                                 <div class="row-actions">
                                     {{ m.view_button(url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id), 'PROP NO. ' ~ r.proposal.proposal_code) }}

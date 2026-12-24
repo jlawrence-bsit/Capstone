@@ -1,4 +1,5 @@
-"""Archive panel (Procurement Officer): archived events, proposals, deliveries and notifications in one list."""
+"""Archive panel (Procurement Officer): archived events, proposals and notifications in one list. Deleted delivery
+records are the Supply and Property Officer's (their Archive: records/routes.py)."""
 
 from datetime import datetime, timezone
 
@@ -9,25 +10,20 @@ from werkzeug.exceptions import HTTPException
 
 from auth.authentication import procurement_officer_required
 from database.connection import db
-from database.models import DeliveryRecord, ProgramEvent, Notification, ProcurementProposal
+from database.models import ProgramEvent, Notification, ProcurementProposal
 from services import archive as archive_service
 from services import audit, listing, notification_urgency, notification_view
-from services import delivery as delivery_rules
 from services import proposals as proposal_rules
 
 from . import procurement_bp
-from .delivery import (_po_directory, _proof_directory, render_delivery_details, send_delivery_record, send_po_file,
-                       send_proof)
 from .proposals import _contents as proposal_contents
 from .proposals import send_proposal_record
-from .schedule import _render_details as render_event
+from .schedule import _render_details as render_event, proposal_back
 from .schedule import send_event_record
 
-KINDS = {"events": archive_service.EVENT, "proposals": archive_service.PROPOSAL, "deliveries": archive_service.DELIVERY,
-         "notifications": archive_service.NOTIFICATION}
+KINDS = {"events": archive_service.EVENT, "proposals": archive_service.PROPOSAL, "notifications": archive_service.NOTIFICATION}
 # Where a restored record goes back to (the confirmation dialogs say it).
-HOMES = {"events": "Program & Activity Schedule", "proposals": "Proposal Management", "deliveries": "Delivery Monitoring",
-         "notifications": "Notifications"}
+HOMES = {"events": "Program & Activity Schedule", "proposals": "Proposal Management", "notifications": "Notifications"}
 SORTS = {"newest": "Newest first", "oldest": "Oldest first"}
 
 
@@ -60,7 +56,7 @@ def _archive_url():
 def archive():
     filters = _filters()
     as_of = datetime.now(timezone.utc)
-    query = archive_service.unified_query(current_user, filters)
+    query = archive_service.unified_query(current_user, filters, KINDS.values())
     page = request.args.get("page", 1, type=int)
     pagination = query.paginate(page=page, per_page=filters["per_page"], error_out=False)
     if not pagination.items and pagination.total:  # the last page was emptied: show the one before it
@@ -87,6 +83,8 @@ def archive():
         stamp=proposal_rules.format_short,
         route_kinds={record_type: kind for kind, record_type in KINDS.items()},
         homes=HOMES,
+        type_options=[('', 'All Types'), ('events', 'Events'), ('proposals', 'Proposals'), ('notifications', 'Notifications')],
+        empty_text="Deleted events, proposals and notifications appear here.",
     )
     # The filters reload only the results (fetch); a normal visit or a reload gets the whole page.
     partial = request.headers.get("X-Requested-With") == "fetch"
@@ -148,8 +146,6 @@ def _find(kind, record_id):
         row = db.session.get(ProcurementProposal, record_id)
         if row is not None and row.event_id is None:
             row = None
-    elif kind == "deliveries":
-        row = db.session.get(DeliveryRecord, record_id)
     elif kind == "notifications":
         row = Notification.query.filter_by(
             notification_id=record_id, recipient_user_id=current_user.id, channel="IN_SYSTEM"
@@ -174,19 +170,13 @@ def archived_record(kind, record_id):
         "label": archive_service.TYPE_LABELS[KINDS[kind]],
         "home": HOMES[kind],
         "title": (getattr(row, titles[kind]) if kind in titles
-                  else row.delivery_code if kind == "deliveries" else f"PROP NO. {row.proposal_code}"),
+                  else f"PROP NO. {row.proposal_code}"),
         "back_url": back if back.startswith(home + "?") else home,
         "deleted": proposal_rules.format_stamp(row.deleted_at),
         "deleted_by": row.deleted_by_name,
     }
     if kind == "events":
-        return render_event(row, archived=archived)
-    if kind == "deliveries":
-        return render_delivery_details(
-            row, "procurement_officer/delivery_details.html", nav="archive", can_edit=False, archived=archived,
-            back_url=archived["back_url"], back_label="Archive",
-            proof_endpoint="procurement.archived_delivery_proof", po_file_endpoint="procurement.archived_delivery_po_file",
-            record_endpoint="procurement.archived_delivery_record")
+        return render_event(row, archived=archived, from_proposal=proposal_back(row))
     if kind == "proposals":
         event = db.session.get(ProgramEvent, row.event_id)
         if event is None:
@@ -198,12 +188,6 @@ def archived_record(kind, record_id):
         "procurement_officer/notification_details.html", nav="archive", item=row, archived=archived,
         details=notification_view.details(row, "procurement"), status=notification_urgency.status(row),
         back_url=archived["back_url"])
-
-
-@procurement_bp.route("/archive/deliveries/<int:record_id>/purchase-order/<int:file_id>")
-@procurement_officer_required
-def archived_delivery_po_file(record_id, file_id):
-    return send_po_file(record_id, file_id, archived=True)
 
 
 @procurement_bp.route("/archive/events/<int:event_id>/record")
@@ -225,25 +209,11 @@ def archived_proposal_record(proposal_id):
     return send_proposal_record(proposal, event, archived=True)
 
 
-@procurement_bp.route("/archive/deliveries/<int:record_id>/record")
-@procurement_officer_required
-def archived_delivery_record(record_id):
-    return send_delivery_record(record_id, archived=True)
-
-
-@procurement_bp.route("/archive/deliveries/<int:record_id>/proof/<int:transaction_id>")
-@procurement_officer_required
-def archived_delivery_proof(record_id, transaction_id):
-    return send_proof(record_id, transaction_id, archived=True)
-
-
 def _label(kind, row):
     if kind == "events":
         return f"Event {row.event_code}: {row.event_title}"
     if kind == "proposals":
         return f"PROP NO. {row.proposal_code}"
-    if kind == "deliveries":
-        return f"Delivery {delivery_rules.archive_label(row)}"
     return f"Notification \"{row.title}\""
 
 
@@ -253,12 +223,10 @@ def _restore(kind, row):
         archive_service.restore_event(row)
     elif kind == "proposals":
         archive_service.restore_proposal(row)
-    elif kind == "deliveries":
-        delivery_rules.restore_record(row)
     else:
         archive_service.restore_notification(row)
     action = {"events": "PROCUREMENT_EVENT_RESTORED", "proposals": "PROCUREMENT_PROPOSAL_RESTORED",
-              "deliveries": "PROCUREMENT_DELIVERY_RESTORED", "notifications": "PROCUREMENT_NOTIFICATION_RESTORED"}[kind]
+              "notifications": "PROCUREMENT_NOTIFICATION_RESTORED"}[kind]
     audit.log_event(action, category="USER", remarks=_label(kind, row))
 
 
@@ -271,13 +239,10 @@ def _purge(kind, row):
             extra = f"; 0 proposal(s) and {len(paths)} document(s) deleted with it"
     elif kind == "proposals":
         archive_service.purge_proposal(row)
-    elif kind == "deliveries":
-        proofs, po_files = delivery_rules.purge_record(row)
-        paths = [_proof_directory() / name for name in proofs] + [_po_directory() / name for name in po_files]
     else:
         archive_service.purge_notification(row)
     action = {"events": "PROCUREMENT_EVENT_PURGED", "proposals": "PROCUREMENT_PROPOSAL_PURGED",
-              "deliveries": "PROCUREMENT_DELIVERY_PURGED", "notifications": "PROCUREMENT_NOTIFICATION_PURGED"}[kind]
+              "notifications": "PROCUREMENT_NOTIFICATION_PURGED"}[kind]
     audit.log_event(action, category="USER", remarks=label + extra)
     return paths
 
@@ -339,7 +304,7 @@ def _posted_records(everything):
         if filters["deleted_until"].tzinfo is None:
             abort(400)
         kinds = {record_type: kind for kind, record_type in KINDS.items()}
-        return [(kinds[r.record_type], r.record_id) for r in archive_service.unified_query(current_user, filters)]
+        return [(kinds[r.record_type], r.record_id) for r in archive_service.unified_query(current_user, filters, KINDS.values())]
 
     records = []
     for value in dict.fromkeys(request.form.getlist("item")):

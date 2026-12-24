@@ -1,0 +1,12 @@
+{# The proposal's document, on both the View and the Update page. Needs: document. #}
+{% import "macros.html" as m %}
+{% if document %}
+<section class="schedule-panel" aria-labelledby="sec-document">
+    <div class="panel-header">
+        <div class="panel-heading"><h3 id="sec-document">Proposal Document</h3></div>
+    </div>
+    <div class="panel-body">
+        {{ m.file_entry(document.url, document.name, document.size, document.meta, document.available) }}
+    </div>
+</section>
+{% endif %}

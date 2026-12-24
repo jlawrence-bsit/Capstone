@@ -99,7 +99,7 @@
             var current = find(id);
             overview.classList.toggle("is-current", !current);
             sections.forEach(function (section) { section.classList.toggle("is-current", section === current); });
-            window.scrollTo(0, 0);
+            window.pageScrollTo(0);
             if (!moveFocus) return;
             var focusTarget = current ? current.querySelector("[data-section-title]") : overview.querySelector("[data-section-link]");
             if (focusTarget) focusTarget.focus({ preventScroll: true });

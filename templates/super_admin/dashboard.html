@@ -18,12 +18,15 @@
     <a class="summary-card-link" href="{{ url_for('superadmin.security', alerts=1) }}"><div class="card card-red"><div><small>Security Alerts</small><strong>{{ security.failed + security.blocked + security.denied }}</strong><span class="card-note">last 24 hours</span></div></div></a>
 </section>
 
-<div class="dash-grid">
-
-    <div class="dash-col">
-        <section class="panel" id="alerts">
+{#- The same order as the Administrator's dashboard: what needs action, then the modules, then the system, then
+    what happened most recently. Each row's panels share one height. -#}
+<div class="dash-row">
+        <section class="panel attention-panel" id="alerts">
             <div class="page-header">
-                <div><h2>Needs Your Attention</h2></div>
+                <div>
+                    <h2>Needs Your Attention</h2>
+                    <p class="head-sub">Alerts and notifications that still need action</p>
+                </div>
                 {% if notifications %}
                 <form method="post" action="{{ url_for('superadmin.mark_alerts_read') }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -66,38 +69,28 @@
                 </ul>
             {% endif %}
 
+            {% if alerts and not notifications %}
+                <div class="dash-empty is-quiet">
+                    <span class="dash-empty-icon" aria-hidden="true">{{ m.icon('bell', 18) }}</span>
+                    <p class="dash-empty-text">No notifications are waiting. New ones will appear here.</p>
+                </div>
+            {% endif %}
+
             {% if not alerts and not notifications %}
-                <p class="empty">Nothing needs your attention.</p>
+                <div class="dash-empty">
+                    <span class="dash-empty-icon" aria-hidden="true">{{ m.icon('check', 22) }}</span>
+                    <p class="dash-empty-title">All caught up</p>
+                    <p class="dash-empty-text">No alerts or notifications need your attention.</p>
+                </div>
             {% endif %}
         </section>
-
         <section class="panel">
             <div class="page-header">
-                <div><h2>Recent Activity</h2></div>
-                <a class="btn-sm btn-view" href="{{ url_for('superadmin.activity') }}">View All</a>
-            </div>
-
-            {% with feed = recent %}{% include "admin/_activity_feed.html" %}{% endwith %}
-        </section>
-    </div>
-
-    <div class="dash-col">
-        <section class="panel">
-            <div class="page-header">
-                <div><h2>Services</h2></div>
-                <a class="btn-sm btn-view" href="{{ url_for('superadmin.health') }}">View All</a>
-            </div>
-            <dl class="status-list">
-                {% for c in checks %}
-                    <dt>{{ c.name }}</dt>
-                    <dd><span class="health-pill is-{{ c.level }}" title="{{ c.detail }}">{{ c.state }}</span></dd>
-                {% endfor %}
-            </dl>
-        </section>
-
-        <section class="panel">
-            <div class="page-header">
-                <div><h2>Accounts by Position</h2></div>
+                <div>
+                    <h2>Accounts by Position</h2>
+                    <p class="head-sub">Active, pending and total accounts of each position</p>
+                </div>
+                <a class="btn-sm btn-view" href="{{ url_for('superadmin.users') }}">View All</a>
             </div>
             <div class="table-wrap">
                 <table class="role-table">
@@ -115,8 +108,40 @@
                 </table>
             </div>
         </section>
-    </div>
-
 </div>
+
+{% set activity_endpoint, shelf_life_endpoint = 'superadmin.activity', none %}
+{% include "admin/_module_stats.html" %}
+
+<section class="panel services-panel">
+    <div class="page-header">
+        <div>
+            <h2>Services</h2>
+            <p class="head-sub">{% if health.issues %}{{ health.issues }} of {{ checks|length }} services need a check{% else %}All {{ checks|length }} services are working{% endif %}</p>
+        </div>
+        <a class="btn-sm btn-view" href="{{ url_for('superadmin.health') }}">View All</a>
+    </div>
+    <ul class="service-grid">
+        {% for c in checks %}
+        <li class="service-tile is-{{ c.level }}">
+            <span class="service-name">{{ c.name }}</span>
+            <span class="health-pill is-{{ c.level }}">{{ c.state }}</span>
+            <span class="service-detail" title="{{ c.detail }}">{{ c.detail }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+
+<section class="panel activity-panel">
+            <div class="page-header">
+                <div>
+                    <h2>Recent Activity</h2>
+                    <p class="head-sub">The latest actions recorded across the system</p>
+                </div>
+                <a class="btn-sm btn-view" href="{{ url_for('superadmin.activity') }}">View All</a>
+            </div>
+
+            {% with feed = recent %}{% include "admin/_activity_feed.html" %}{% endwith %}
+        </section>
 
 {% endblock %}

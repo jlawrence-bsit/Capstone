@@ -798,6 +798,12 @@ button.rf-title:hover { background: #eef2f7; }
 }
 .view-btn:focus-visible { outline: 2px solid var(--theme-primary, #1010CA); outline-offset: 2px; }
 .view-btn:active { background: color-mix(in srgb, var(--theme-primary, #1010CA) 11%, #fff); transform: translateY(1px); box-shadow: none; }
+/* A labelled View button (macros.html view_button text=, e.g. View Event): filled with the theme colour, white words. */
+.view-btn.view-btn-text { width: auto; min-width: 0; min-height: 38px; padding: 0 14px; border-radius: 9px; font-size: 13px;
+  border-color: var(--theme-primary, #1010CA); background: var(--theme-primary, #1010CA); color: #fff; }
+.view-btn.view-btn-text:hover { border-color: color-mix(in srgb, var(--theme-primary, #1010CA) 88%, #000);
+  background: color-mix(in srgb, var(--theme-primary, #1010CA) 88%, #000); color: #fff; }
+.view-btn.view-btn-text:active { background: color-mix(in srgb, var(--theme-primary, #1010CA) 80%, #000); }
 
 /* ---------- Page bar under every list (macros.html: pager) ---------- */
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; color: #5b6b80; font-size: 13px; font-weight: 500; }

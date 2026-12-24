@@ -1,9 +1,22 @@
-{# Delivery details: supplier and classification, items and quantities, and delivery monitoring (status, progress
-   and the transaction history). Shared by the Procurement Officer (can_edit) and the Supply and
-   Property Officer (read-only), and by the Archive (archived: procurement/archive.py). Context:
-   procurement.delivery.render_delivery_details. #}
+{# Delivery details: the Notice of Delivery details (or, for records made before, their category), the
+   uploaded documents, the expected items and their quantities, delivery progress, every acquisition (its comparison,
+   findings and the officer's remarks) and the transaction history. The Supply and Property Officer's page (can_edit)
+   and their Archive (archived: records/routes.py). Context: property_office.delivery.render_delivery_details. #}
 {% import "macros.html" as m %}
 {% import "_delivery_items.html" as sheet with context %}
+{% import "property_officer/_acquisition_parts.html" as acq with context %}
+
+{% macro documents_row(documents, kind) -%}
+{% if documents %}
+<div class="acq-doc">
+    <span class="acq-doc-kind">{{ kinds[kind] }}</span>
+    <span class="file-chips">{% for d in documents %}{% set url = url_for(document_endpoint, record_id=record.record_id, document_id=d.document_id) %}<a class="file-chip" {{ m.file_attrs(url, d.file_name, d.file_size, kinds[kind] ~ (' · read as ' ~ d.read_method if d.read_method else '')) }} title="View {{ d.file_name }}">{{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ d.file_name }}</span></a>{% endfor %}</span>
+    {% set read = documents[0].read_method %}{% if read %}<span class="acq-method">Read as {{ read }}</span>{% endif %}
+    {% set corrections = (documents[0].extraction or {}).get('corrections') or [] %}
+    {% if corrections and kind != 'EXPECTED_LIST' %}<details class="acq-corrections"><summary>{{ corrections|length }} correction{{ 's' if corrections|length != 1 }} to what was read</summary><ul>{% for c in corrections %}<li>{{ c }}</li>{% endfor %}</ul></details>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
 
 {% macro qty(n) -%}{{ '{:,}'.format(n) }}{%- endmacro %}
 {% macro bar(percent, status, label) -%}
@@ -25,8 +38,9 @@
     <div class="page-head-text">
         <h2>{{ record.delivery_code }}</h2>
         <p>
-            {{ record.supplier }}
+            {% if record.reference %}<span>{{ record.reference }}</span>{% endif %}
             <span class="pill dstatus {{ status_class(status) }}">{{ status_label(status) }}</span>
+            {% if record.acquisition_status %}<span class="pill dstatus {{ acquisition_class(record.acquisition_status) }}" title="Acquisition">{{ acquisition_label(record.acquisition_status) }}</span>{% endif %}
             {% if overdue %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Overdue</span>
             {% elif expected_today %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Expected today</span>{% endif %}
         </p>
@@ -36,12 +50,9 @@
     {% if can_edit %}
     <div class="page-head-actions">
             {{ head_extra }}
-            <a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_delivery', record_id=record.record_id) }}" title="Edit" aria-label="Edit delivery record {{ record.delivery_code }}">{{ m.icon('edit', 15) }}</a>
             {% if status != 'DELIVERED' %}
-            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.update_delivery', record_id=record.record_id) }}">{{ m.icon('package-check', 15) }} Update Delivery</a>
-            {% endif %}
-            {% if status != 'DELIVERED' %}
-            <form method="post" action="{{ url_for('procurement.delete_delivery', record_id=record.record_id) }}"
+            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('property.record_acquisition', record_id=record.record_id) }}">{{ m.icon('package-check', 15) }} Record Acquisition</a>
+            <form method="post" action="{{ url_for('property.delete_delivery', record_id=record.record_id) }}"
                   data-confirm="{{ record.delivery_code }} will be moved to the Archive."
                   data-confirm-title="Delete delivery?" data-confirm-label="Delete">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -52,10 +63,107 @@
     {% endif %}
 </header>
 
-<!-- SUPPLIER AND CLASSIFICATION -->
+{% if record.from_documents %}
+{#- A record made from its documents, in this order: the notice, its items, the documents themselves, the dates and
+    the remarks. What was read is shown as read: it is not changed by hand. -#}
+<!-- NOTICE OF DELIVERY -->
 <section class="schedule-panel{{ ' is-due-today' if overdue or expected_today }}">
     <div class="panel-header">
-        <div class="panel-heading"><h3>Supplier and Classification</h3></div>
+        <div class="panel-heading"><h3>Notice of Delivery</h3></div>
+    </div>
+    <div class="panel-body acq-notice">
+        {% for place, title in (('slip', 'Slip details'), ('table', 'Slip table')) %}
+        {% set shown = [] %}
+        {% for f in record.notice_fields if place_of(f) == place %}{% set _ = shown.append(f) %}{% endfor %}
+        {% if shown %}
+        <div class="acq-notice-view-block">
+            <div class="acq-sheet-title"><span>{{ title }}</span></div>
+            <div class="sheet-wrap">
+                <table class="sheet acq-notice-view">
+                    <thead><tr>{% for f in shown %}<th scope="col">{{ f.label }}</th>{% endfor %}</tr></thead>
+                    <tbody><tr>{% for f in shown %}<td>{{ f.value or '—' }}{% if f.read is not none and f.read != f.value %} <span class="acq-corrected" title="Read as “{{ f.read or 'not found' }}”, corrected by the officer">Corrected</span>{% endif %}</td>{% endfor %}</tr></tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+        {% endfor %}
+    </div>
+</section>
+
+<!-- EXPECTED ITEMS -->
+<section class="schedule-panel">
+    <div class="panel-header">
+        <div class="panel-heading"><h3 id="items-title">Expected Items <span class="reference-count">{{ record['items']|length }}</span></h3></div>
+    </div>
+    <div class="panel-body">
+        {{ sheet.expected_sheet(record['items'], 'items-title', item_columns(record), column_value) }}
+    </div>
+</section>
+
+<!-- DOCUMENTS: the original files, to view or download -->
+{% set kept = record.documents|selectattr('acquisition_id', 'none')|list %}
+<section class="schedule-panel">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Documents <span class="reference-count">{{ kept|length }}</span></h3></div>
+    </div>
+    <div class="panel-body acq-doc-list">
+        {% for kind in ('NOTICE', 'EXPECTED_LIST') %}
+        {% for d in kept if d.kind == kind %}
+        {% set url = url_for(document_endpoint, record_id=record.record_id, document_id=d.document_id) %}
+        {% set preview = url ~ '?preview=1' if d.file_name.rsplit('.', 1)[-1]|lower in preview_extensions else none %}
+        {% set about = kinds[kind] ~ (' · read as ' ~ d.read_method if d.read_method else '') %}
+        <div class="file-entry acq-doc-entry">
+            {{ m.file_badge(d.file_name) }}
+            <div class="file-entry-info">
+                <a class="file-entry-name" {{ m.file_attrs(url, d.file_name, d.file_size, about, preview=preview) }} title="View {{ d.file_name }}">{{ d.file_name }}</a>
+                <span class="file-entry-meta">{{ kinds[kind] }}{% if d.file_size %} &middot; {{ d.file_size|filesize }}{% endif %}{% if d.read_method %} &middot; read as {{ d.read_method }}{% endif %}</span>
+            </div>
+            <div class="file-entry-actions">{{ m.view_file_button(url, d.file_name, d.file_size, about, preview=preview) }}{{ m.download_button(url ~ '?download=1', d.file_name) }}</div>
+        </div>
+        {% endfor %}
+        {% endfor %}
+        {% if not kept %}<p class="delivery-empty">No documents.</p>{% endif %}
+        {% if record.acquisitions %}<p class="acq-muted">The Delivered Items List of each acquisition is kept with it, below.</p>{% endif %}
+    </div>
+</section>
+
+<!-- DATE -->
+<section class="schedule-panel">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Date</h3></div>
+    </div>
+    <div class="panel-body">
+        <dl class="overview">
+            <div><dt>Expected Delivery Date</dt><dd>{{ record.expected_date.strftime('%B %d, %Y') if record.expected_date else '—' }}</dd></div>
+            <div><dt>Date Recorded</dt><dd>{{ record.created_at.astimezone(manila_tz).strftime('%B %d, %Y') if record.created_at else '—' }}</dd></div>
+            {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
+        </dl>
+    </div>
+</section>
+
+<!-- REMARKS: the officer's observations -->
+<section class="schedule-panel" id="remarks">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Remarks</h3></div>
+    </div>
+    <div class="panel-body">
+        {% if can_edit and not archived %}
+        <form method="post" action="{{ url_for('property.delivery_remarks', record_id=record.record_id) }}" class="acq-remarks-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="version" value="{{ version }}">
+            <textarea name="remarks" rows="3" maxlength="2000" class="delivery-remarks-box" aria-label="Remarks" placeholder="Add observations about this delivery.">{{ record.remarks or '' }}</textarea>
+            <div class="acq-remarks-actions"><button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">Save Remarks</button></div>
+        </form>
+        {% else %}
+        <p class="desc">{{ record.remarks or '—' }}</p>
+        {% endif %}
+    </div>
+</section>
+{% else %}
+<!-- DELIVERY INFORMATION (records made before Delivery and Acquisition) -->
+<section class="schedule-panel{{ ' is-due-today' if overdue or expected_today }}">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Delivery Information</h3></div>
     </div>
     <div class="panel-body">
         <dl class="overview">
@@ -65,7 +173,6 @@
                 {%- if record.po_files %}<span class="file-chips">{% for f in record.po_files %}{% set file_url = url_for(po_file_endpoint, record_id=record.record_id, file_id=f.file_id) %}<a class="file-chip" {{ m.file_attrs(file_url, f.file_name, f.file_size, 'Purchase order', preview=file_url ~ '?preview=1' if f.stored_name.rsplit('.', 1)[-1]|lower in preview_extensions) }} title="View {{ f.file_name }}">{{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ f.file_name }}</span></a>{% endfor %}</span>{% else %}—{% endif -%}
             </dd></div>
             {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
-            <div><dt>Supplier Name</dt><dd>{{ record.supplier }}</dd></div>
             <div><dt>Supply Category</dt><dd>{{ record.category }}</dd></div>
             <div><dt>Expected Delivery Date</dt><dd>{{ record.expected_date.strftime('%B %d, %Y') if record.expected_date else '—' }}</dd></div>
             <div><dt>Receiving Office / Department</dt><dd>{{ offices|join(' · ') }}</dd></div>
@@ -82,22 +189,79 @@
         {{ sheet.items_sheet(record['items'], 'items-title') }}
     </div>
 </section>
+{% endif %}
 
 <!-- DELIVERY MONITORING -->
 {% set dates = accepted|map(attribute='delivery_date')|select|unique|sort %}
 <section class="schedule-panel">
     <div class="panel-header">
-        <div class="panel-heading"><h3>Delivery Monitoring</h3></div>
+        <div class="panel-heading"><h3>Delivery Progress</h3></div>
     </div>
     <div class="panel-body">
         <dl class="overview">
             <div><dt>Overall Status</dt><dd><span class="pill dstatus {{ status_class(status) }}">{{ status_label(status) }}</span></dd></div>
             <div><dt>Progress</dt><dd class="delivery-overall">{{ bar(record.progress_percent, status, 'Overall delivery progress') }}<span>{{ record.progress_percent }}%</span></dd></div>
             <div><dt>Delivery Dates</dt><dd>{% for d in dates %}{{ d.strftime('%b %d, %Y') }}{{ ' · ' if not loop.last }}{% else %}—{% endfor %}</dd></div>
-            <div><dt>Remarks</dt><dd class="desc">{{ record.remarks or '—' }}</dd></div>
+            {% if not record.from_documents %}<div><dt>Remarks</dt><dd class="desc">{{ record.remarks or '—' }}</dd></div>{% endif %}
         </dl>
     </div>
 </section>
+
+<!-- ACQUISITIONS -->
+{% if record.acquisitions or record.from_documents %}
+<section class="schedule-panel" id="acquisitions">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Acquisitions <span class="reference-count">{{ record.acquisitions|length }}</span></h3></div>
+    </div>
+    <div class="panel-body acq-list">
+        {% for a in record.acquisitions|reverse %}
+        {% set stamp = a.confirmed_at.astimezone(manila_tz) %}
+        <article class="acq-entry" id="acquisition-{{ a.acquisition_id }}">
+            <header class="acq-entry-head">
+                <div>
+                    <h4>Acquisition {{ record.acquisitions|length - loop.index0 }} · {{ a.delivery_date.strftime('%B %d, %Y') if a.delivery_date else '—' }}</h4>
+                    <p class="acq-muted">Confirmed by {{ a.confirmed_by_name or '—' }} on {{ stamp.strftime('%b %d, %Y %I:%M %p') }}</p>
+                </div>
+                <span class="pill dstatus {{ 'dstatus-delivered' if a.result == 'COMPLETE' else 'dstatus-discrepancy' }}">{{ 'Complete' if a.result == 'COMPLETE' else 'With Discrepancy' }}</span>
+            </header>
+            {% if a.comparison and a.comparison.summary %}{{ acq.summary({'result': a.result, 'findings': a.findings, 'summary': a.comparison.summary}, findings) }}{% endif %}
+            {% if a.remarks or a.discrepancy_reason or a.follow_up %}
+            <dl class="overview acq-notes">
+                {% if a.remarks %}<div><dt>Remarks</dt><dd class="desc">{{ a.remarks }}</dd></div>{% endif %}
+                {% if a.discrepancy_reason %}<div><dt>Reason for the Discrepancy</dt><dd class="desc">{{ a.discrepancy_reason }}</dd></div>{% endif %}
+                {% if a.follow_up %}<div><dt>Follow-up Actions</dt><dd class="desc">{{ a.follow_up }}</dd></div>{% endif %}
+            </dl>
+            {% endif %}
+            {{ documents_row(a.documents, 'DELIVERED_LIST') }}
+            {% if a.rows %}
+            {% set delivered_columns = item_columns(a) %}
+            <details class="acq-compare-details">
+                <summary>Delivered Items List ({{ a.rows|length }})</summary>
+                <div class="sheet-wrap">
+                    <table class="sheet sheet-view acq-expected acq-items-flex" aria-label="Delivered Items List of acquisition {{ record.acquisitions|length - loop.index0 }}">
+                        <thead><tr><th class="sheet-no">#</th>{{ acq.sheet_view_head(delivered_columns) }}<th>Result</th></tr></thead>
+                        <tbody>
+                            {% for r in a.rows|sort(attribute='position') %}
+                            <tr><td class="sheet-no"></td>{{ acq.sheet_view_cells(r, delivered_columns, column_value) }}<td>{{ match_labels.get(r.match, '—') }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+            {% endif %}
+            {% if a.comparison and a.comparison.rows %}
+            <details class="acq-compare-details"{{ ' open' if loop.first }}>
+                <summary>Side-by-side comparison</summary>
+                {{ acq.comparison_table(a.comparison, 'acquisition-' ~ a.acquisition_id) }}
+            </details>
+            {% endif %}
+        </article>
+        {% else %}
+        <p class="delivery-empty">No acquisition recorded yet.{% if can_edit and status != 'DELIVERED' %} Use <a href="{{ url_for('property.record_acquisition', record_id=record.record_id) }}">Record Acquisition</a> when the items arrive.{% endif %}</p>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 
 <!-- TRANSACTION HISTORY -->
 <section class="schedule-panel" id="history">
@@ -107,7 +271,7 @@
     <div class="panel-body">
         {% if history %}
         <div class="table-wrap">
-            <table class="event-table schedule-table delivery-history-table card-table{{ ' has-actions' if can_edit }}">
+            <table class="event-table schedule-table delivery-history-table card-table">
                 <thead>
                     <tr>
                         <th>Delivery Date</th>
@@ -116,7 +280,6 @@
                         <th>Receiving Office</th>
                         <th>Remarks</th>
                         <th>Recorded</th>
-                        {% if can_edit %}<th class="col-actions">Actions</th>{% endif %}
                     </tr>
                 </thead>
                 <tbody>
@@ -149,18 +312,6 @@
                             {% if not (tx.received_by or tx.reference_number or tx.remarks or tx.proof_stored_name) %}—{% endif %}</div>
                         </td>
                         <td data-label="Recorded" {{ shared }}><div>{{ tx.created_by_name or '—' }}<small class="delivery-time">{{ stamp.strftime('%b %d, %Y') }}<br>{{ stamp.strftime('%I:%M %p') }}</small></div></td>
-                        {% if can_edit %}
-                        <td class="col-actions">
-                            {% if tx.action in reversible and not undone %}
-                            <form method="post" action="{{ url_for('procurement.reverse_delivery', record_id=record.record_id, transaction_id=tx.transaction_id) }}"
-                                  data-confirm="The delivery of {{ qty(tx.quantity) }} {{ tx.item.unit or '' }} of {{ tx.item.item_name }} will be reversed."
-                                  data-confirm-title="Reverse delivery?" data-confirm-label="Reverse">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="schedule-btn" title="Undo a delivery recorded by mistake">{{ m.icon('restore', 15) }} Reverse</button>
-                            </form>
-                            {% else %}—{% endif %}
-                        </td>
-                        {% endif %}
                     </tr>
                     {% endfor %}
                     {% endfor %}

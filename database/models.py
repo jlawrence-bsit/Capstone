@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from flask import current_app
 from flask_login import UserMixin
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy import (
     CheckConstraint,
     ForeignKeyConstraint,
@@ -479,6 +480,10 @@ class SystemColor(db.Model):
     logo_image_path = db.Column(db.String(500))
     theme_mode = db.Column(db.String(10), nullable=False, default="system", server_default=text("'system'"))
     system_name = db.Column(db.String(100))
+    # IT Asset Management (System Configuration > IT Asset Shelf Life): years from the acquisition year, and how many
+    # years before its end the Laboratory Custodian is reminded (migrations/manual/32_shelf_life_settings.sql).
+    shelf_life_years = db.Column(db.SmallInteger, nullable=False, default=5, server_default=text("5"))
+    shelf_life_reminder_years = db.Column(db.SmallInteger, nullable=False, default=2, server_default=text("2"))
 
     updated_at = db.Column(
         db.DateTime(timezone=True),
@@ -502,6 +507,11 @@ class SystemColor(db.Model):
         CheckConstraint(
             "secondary_color ~ '^#[0-9A-Fa-f]{6}$'",
             name="ck_system_color_secondary_hex"
+        ),
+        CheckConstraint("shelf_life_years BETWEEN 1 AND 30", name="ck_system_shelf_life_years"),
+        CheckConstraint(
+            "shelf_life_reminder_years >= 0 AND shelf_life_reminder_years < shelf_life_years",
+            name="ck_system_shelf_life_reminder_years"
         ),
     )
 
@@ -1572,7 +1582,7 @@ class RegistrationPosition(db.Model):
 
 
 class DeliveryRecord(db.Model):
-    """One purchase order delivery: one supplier, one typed category, many items (Delivery Monitoring).
+    """One delivery with many items (Delivery and Acquisition).
     The delivery status is worked out from the items (migrations/manual/16_supplier_deliveries.sql)."""
 
     __tablename__ = "delivery_records"
@@ -1585,8 +1595,7 @@ class DeliveryRecord(db.Model):
     po_file_name = db.Column(db.String(255))
     po_stored_name = db.Column(db.String(255))
     po_file_size = db.Column(db.BigInteger)
-    supplier = db.Column(db.String(200), nullable=False)
-    category = db.Column(db.String(150), nullable=False)
+    category = db.Column(db.String(150))
     expected_date = db.Column(db.Date)
     receiving_office = db.Column(db.String(150))  # kept from older records; now entered with each delivery
     remarks = db.Column(db.Text)
@@ -1599,11 +1608,45 @@ class DeliveryRecord(db.Model):
     deleted_at = db.Column(db.DateTime(timezone=True))
     deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     deleted_by_name = db.Column(db.String(255))
+    # Delivery and Acquisition (migrations/manual/26_delivery_acquisition.sql). notice_fields: the details read from the
+    # Notice of Delivery, [{key, label, value, review}]; notice_text: everything read from it. acquisition_status:
+    # AWAITING until an acquisition is confirmed, then VERIFIED or DISCREPANCY (that of the latest one); NULL for
+    # records from before.
+    notice_fields = db.Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    # The columns of the items table, as on the document: [{"key": "no"|"description"|"quantity"|"unit"|None, "label"}].
+    item_columns = db.Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    notice_text = db.Column(db.Text)
+    acquisition_status = db.Column(db.String(20))
 
     items = db.relationship(
         "DeliveryItem", back_populates="record", cascade="all, delete-orphan", passive_deletes=True,
         order_by="DeliveryItem.item_id",
     )
+    documents = db.relationship(
+        "DeliveryDocument", back_populates="record", cascade="all, delete-orphan", passive_deletes=True,
+        order_by="DeliveryDocument.document_id",
+    )
+    acquisitions = db.relationship(
+        "DeliveryAcquisition", back_populates="record", cascade="all, delete-orphan", passive_deletes=True,
+        order_by="DeliveryAcquisition.acquisition_id",
+    )
+
+    @property
+    def from_documents(self):
+        """Started from a Notice of Delivery (Delivery and Acquisition), not typed in the older form."""
+        return self.acquisition_status is not None
+
+    def notice_value(self, key):
+        return next((f.get("value") for f in self.notice_fields or () if f.get("key") == key and f.get("value")), None)
+
+    @property
+    def reference(self):
+        """How the list names the record: the P.O., Control or P.R. No. of its notice."""
+        for key, label in (("po_no", "P.O. No."), ("control_no", "Control No."), ("pr_no", "P.R. No.")):
+            value = self.notice_value(key)
+            if value:
+                return f"{label} {value}"
+        return None
     po_files = db.relationship(
         "DeliveryPoFile", back_populates="record", cascade="all, delete-orphan", passive_deletes=True,
         order_by="DeliveryPoFile.file_id",
@@ -1623,7 +1666,6 @@ class DeliveryRecord(db.Model):
     __table_args__ = (
         UniqueConstraint("delivery_code", name="uq_delivery_record_code"),
         CheckConstraint("delivery_code ~ '^DEL-[0-9]{4}-[0-9]{3,}$'", name="ck_delivery_record_code"),
-        CheckConstraint("BTRIM(supplier) <> ''", name="ck_delivery_record_supplier"),
         CheckConstraint("BTRIM(category) <> ''", name="ck_delivery_record_category"),
         Index("idx_delivery_records_updated", text("updated_at DESC")),
         Index("idx_delivery_records_expected", "expected_date"),
@@ -1668,12 +1710,18 @@ class DeliveryItem(db.Model):
     item_id = db.Column(db.BigInteger, primary_key=True)
     record_id = db.Column(
         db.BigInteger, db.ForeignKey("delivery_records.record_id", ondelete="CASCADE"), nullable=False)
-    item_name = db.Column(db.String(200), nullable=False)
+    item_name = db.Column(db.String(500), nullable=False)
     quantity = db.Column(db.Integer, nullable=False, server_default=text("1"))
     unit = db.Column(db.String(30))
     unit_cost = db.Column(db.Numeric(14, 2))  # optional; Total is quantity x unit_cost
     aip_reference_number = db.Column(db.String(50))  # Annual Investment Plan reference number
     expense_class = db.Column(db.String(50))  # MOOE, PS, CO...: from the proposal it was imported from
+    # Read from the Expected Items List: its No., the row's other columns {heading: value}, the cells as read, and
+    # whether the reading was uncertain (shown flagged until the officer reviewed it).
+    item_no = db.Column(db.String(30))
+    details = db.Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    source_cells = db.Column(JSONB)
+    needs_review = db.Column(db.Boolean, nullable=False, default=False, server_default=text("FALSE"))
     delivered_quantity = db.Column(db.Integer, nullable=False, server_default=text("0"), default=0)
     created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
@@ -1734,6 +1782,9 @@ class DeliveryTransaction(db.Model):
     proof_file_size = db.Column(db.BigInteger)
     reverses_id = db.Column(
         db.BigInteger, db.ForeignKey("delivery_transactions.transaction_id", ondelete="CASCADE"))
+    # The acquisition that recorded this delivery (Delivery and Acquisition), if any.
+    acquisition_id = db.Column(
+        db.BigInteger, db.ForeignKey("delivery_acquisitions.acquisition_id", ondelete="SET NULL"))
     created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     created_by_name = db.Column(db.String(200))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
@@ -1745,6 +1796,101 @@ class DeliveryTransaction(db.Model):
         CheckConstraint("delivered_total >= 0", name="ck_delivery_tx_total"),
         Index("idx_delivery_tx_item", "item_id", text("created_at DESC")),
         Index("uq_delivery_tx_reverses", "reverses_id", unique=True),
+    )
+
+
+class DeliveryAcquisition(db.Model):
+    """One verified delivery of a record: the Delivered Items List compared with the expected items and confirmed by
+    the Supply and Property Officer. result: COMPLETE, or DISCREPANCY with findings (INCOMPLETE, EXCESS, DIFFERENT);
+    comparison: the side-by-side comparison as it was confirmed."""
+
+    __tablename__ = "delivery_acquisitions"
+
+    acquisition_id = db.Column(db.BigInteger, primary_key=True)
+    record_id = db.Column(db.BigInteger, db.ForeignKey("delivery_records.record_id", ondelete="CASCADE"), nullable=False)
+    result = db.Column(db.String(20), nullable=False)
+    findings = db.Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    comparison = db.Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    # The columns of the Delivered Items List, as on the document (see DeliveryRecord.item_columns).
+    item_columns = db.Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    delivery_date = db.Column(db.Date)
+    remarks = db.Column(db.Text)
+    discrepancy_reason = db.Column(db.Text)
+    follow_up = db.Column(db.Text)
+    confirmed_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    confirmed_by_name = db.Column(db.String(200))
+    confirmed_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    record = db.relationship("DeliveryRecord", back_populates="acquisitions")
+    rows = db.relationship("DeliveryReceivedRow", back_populates="acquisition", cascade="all, delete-orphan",
+                           passive_deletes=True, order_by="DeliveryReceivedRow.position")
+    documents = db.relationship("DeliveryDocument", back_populates="acquisition", order_by="DeliveryDocument.document_id")
+
+    __table_args__ = (
+        CheckConstraint("result IN ('COMPLETE', 'DISCREPANCY')", name="ck_delivery_acquisition_result"),
+        Index("idx_delivery_acquisitions_record", "record_id", "confirmed_at"),
+    )
+
+
+class DeliveryDocument(db.Model):
+    """An uploaded document of a delivery record (NOTICE, EXPECTED_LIST, or a DELIVERED_LIST of an acquisition), kept
+    in uploads/delivery_documents under stored_name, with what was read from it (extraction)."""
+
+    __tablename__ = "delivery_documents"
+
+    document_id = db.Column(db.BigInteger, primary_key=True)
+    record_id = db.Column(db.BigInteger, db.ForeignKey("delivery_records.record_id", ondelete="CASCADE"), nullable=False)
+    acquisition_id = db.Column(
+        db.BigInteger, db.ForeignKey("delivery_acquisitions.acquisition_id", ondelete="CASCADE"))
+    kind = db.Column(db.String(20), nullable=False)
+    file_name = db.Column(db.String(255), nullable=False)
+    stored_name = db.Column(db.String(255), nullable=False)
+    file_size = db.Column(db.BigInteger)
+    read_method = db.Column(db.String(60))
+    extraction = db.Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    uploaded_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    uploaded_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    record = db.relationship("DeliveryRecord", back_populates="documents")
+    acquisition = db.relationship("DeliveryAcquisition", back_populates="documents")
+
+    __table_args__ = (
+        UniqueConstraint("stored_name", name="uq_delivery_document_stored"),
+        CheckConstraint("kind IN ('NOTICE', 'EXPECTED_LIST', 'DELIVERED_LIST')", name="ck_delivery_document_kind"),
+        CheckConstraint("BTRIM(file_name) <> ''", name="ck_delivery_document_name"),
+        Index("idx_delivery_documents_record", "record_id", "document_id"),
+    )
+
+
+class DeliveryReceivedRow(db.Model):
+    """A row of a Delivered Items List as the officer reviewed it, and the expected item it matched (match: MATCH,
+    SHORT, OVER, DIFFERENT; EXCESS when it was not expected)."""
+
+    __tablename__ = "delivery_received_rows"
+
+    row_id = db.Column(db.BigInteger, primary_key=True)
+    acquisition_id = db.Column(
+        db.BigInteger, db.ForeignKey("delivery_acquisitions.acquisition_id", ondelete="CASCADE"), nullable=False)
+    position = db.Column(db.Integer, nullable=False)
+    item_no = db.Column(db.String(30))
+    description = db.Column(db.String(500), nullable=False)
+    quantity = db.Column(db.Integer)
+    unit = db.Column(db.String(30))
+    details = db.Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    source_cells = db.Column(JSONB)
+    needs_review = db.Column(db.Boolean, nullable=False, default=False, server_default=text("FALSE"))
+    matched_item_id = db.Column(db.BigInteger, db.ForeignKey("delivery_items.item_id", ondelete="SET NULL"))
+    match = db.Column(db.String(20))
+    note = db.Column(db.Text)
+
+    acquisition = db.relationship("DeliveryAcquisition", back_populates="rows")
+
+    __table_args__ = (
+        CheckConstraint("quantity IS NULL OR quantity >= 0", name="ck_delivery_received_quantity"),
+        CheckConstraint("BTRIM(description) <> ''", name="ck_delivery_received_description"),
+        CheckConstraint("match IS NULL OR match IN ('MATCH', 'SHORT', 'OVER', 'DIFFERENT', 'EXCESS')",
+                        name="ck_delivery_received_match"),
+        Index("idx_delivery_received_rows_acquisition", "acquisition_id", "position"),
     )
 
 
@@ -1820,8 +1966,8 @@ class ItAsset(db.Model):
         Index("idx_it_assets_office", "office"),
         Index("idx_it_assets_location", "location"),
         CheckConstraint(
-            "(station_id IS NULL AND station_slot IS NULL) OR (station_id IS NOT NULL AND station_slot IN "
-            "('system_unit', 'monitor', 'keyboard', 'mouse', 'ups'))", name="ck_it_asset_station_slot"),
+            "(station_id IS NULL AND station_slot IS NULL) OR (station_id IS NOT NULL AND station_slot ~ "
+            "'^[a-z0-9_]{1,20}$')", name="ck_it_asset_station_slot"),  # a column of its laboratory
         Index("uq_it_assets_station_slot", "station_id", "station_slot", unique=True,
               postgresql_where=text("station_id IS NOT NULL")),
     )
@@ -1835,6 +1981,9 @@ class Laboratory(db.Model):
     lab_id = db.Column(db.BigInteger, primary_key=True)
     name = db.Column(db.String(150), nullable=False)
     room = db.Column(db.String(255))
+    building = db.Column(db.String(255))
+    # The equipment columns of its stations: [{"key", "label"}]; [] = the usual five (services/laboratories.py).
+    station_columns = db.Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
     updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
@@ -1844,6 +1993,7 @@ class Laboratory(db.Model):
 
     __table_args__ = (
         CheckConstraint("BTRIM(name) <> ''", name="ck_laboratory_name"),
+        CheckConstraint("jsonb_typeof(station_columns) = 'array'", name="ck_laboratory_station_columns"),
         Index("uq_laboratories_name", func.lower(name), unique=True),
     )
 
@@ -1858,6 +2008,8 @@ class LabStation(db.Model):
     name = db.Column(db.String(50), nullable=False)
     position = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
     condition = db.Column(db.String(100))
+    # The values of its laboratory's text columns (from an imported file: CLEAN, ISSUES, ...): {column key: text}.
+    details = db.Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
     updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
@@ -1867,6 +2019,7 @@ class LabStation(db.Model):
 
     __table_args__ = (
         CheckConstraint("BTRIM(name) <> ''", name="ck_lab_station_name"),
+        CheckConstraint("jsonb_typeof(details) = 'object'", name="ck_lab_station_details"),
         Index("uq_lab_stations_name", "lab_id", func.lower(name), unique=True),
         Index("idx_lab_stations_lab", "lab_id", "position"),
     )

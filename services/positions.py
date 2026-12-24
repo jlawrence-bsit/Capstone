@@ -14,8 +14,8 @@ FALLBACK_COLOR = "#475569"
 # The modules each position works in, as named in its sidebar (shown in Registration Positions).
 MODULES = {
     "Laboratory Custodian": ("IT Asset Management", "Laboratories", "Notifications", "Activity Logs", "Archive"),
-    "Supply and Property Officer": ("Delivery Status",),
-    "Procurement Officer": ("Program & Activity Schedule", "Proposal Management", "Delivery Monitoring"),
+    "Supply and Property Officer": ("Delivery and Acquisition", "Property and MOOE", "Common-Use Supplies"),
+    "Procurement Officer": ("Program & Activity Schedule", "Proposal Management"),
 }
 
 # The two administrative roles are not registration positions, but the Activity Logs and Security Monitoring

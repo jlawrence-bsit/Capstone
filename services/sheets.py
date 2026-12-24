@@ -84,35 +84,7 @@ def workbook(sheet_name, columns, rows, instructions=None):
     """The .xlsx file as bytes. `rows`: dicts by column key. `instructions`: (heading, [lines]) for the second sheet of a
     file that can be imported again."""
     book = Workbook()
-    sheet = book.active
-    sheet.title = sheet_name
-    line = Side(style="thin", color="D5DCE6")
-    border = Border(left=line, right=line, top=line, bottom=line)
-    grey = PatternFill("solid", fgColor="EEF1F5")
-
-    for index, column in enumerate(columns, start=1):
-        letter, wraps = get_column_letter(index), column.kind in ("text", "long")
-        heading = sheet.cell(row=1, column=index, value=column.label)
-        heading.font = Font(bold=True, color="FFFFFF")
-        heading.fill = PatternFill("solid", fgColor="7A8699" if column.info else "000034")
-        heading.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
-        heading.border = border
-        sheet.column_dimensions[letter].width = column.width
-        # Rows added below the last one get the same format.
-        sheet.column_dimensions[letter].number_format = _FORMATS[column.kind]
-        align = Alignment(horizontal="left" if wraps else "center", vertical="top", wrap_text=wraps)
-        for number, row in enumerate(rows, start=2):
-            cell = sheet.cell(row=number, column=index)
-            _write(cell, row.get(column.key))
-            cell.number_format, cell.alignment, cell.border = _FORMATS[column.kind], align, border
-            if column.info:
-                cell.fill, cell.font = grey, Font(color="5B6678")
-        if instructions and column.kind in ("number", "date") and not column.info:  # money is not checked
-            sheet.add_data_validation(_typing_rule(column, letter))
-    sheet.row_dimensions[1].height = 30
-    sheet.freeze_panes = "B2"
-    sheet.auto_filter.ref = f"A1:{get_column_letter(len(columns))}{max(len(rows) + 1, 2)}"
-
+    _fill(book.active, sheet_name, columns, rows, instructions)
     if instructions:
         guide = book.create_sheet("Instructions", 1)
         guide.column_dimensions["A"].width = 110
@@ -126,6 +98,68 @@ def workbook(sheet_name, columns, rows, instructions=None):
     out = io.BytesIO()
     book.save(out)
     return out.getvalue()
+
+
+def workbook_of(pages):
+    """An .xlsx file of several sheets, as bytes: `pages` [(sheet name, columns, rows, lines above the table)], in that
+    order (the lines are optional: the first one is the sheet's title). A name is made fit for Excel (at most 31
+    characters, none of [ ] : * ? / \\, each once)."""
+    book, used = Workbook(), set()
+    for number, (name, columns, rows, *top) in enumerate(pages or [("Sheet", [], [])]):
+        sheet = book.active if number == 0 else book.create_sheet()
+        _fill(sheet, sheet_title(name, used), columns, rows, top=top[0] if top else ())
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+def sheet_title(name, used):
+    """A sheet name Excel accepts, not in `used` (whatever its capitals); it is added to `used`."""
+    base = re.sub(r"[\[\]:*?/\\]", " ", name or "").strip(" '") or "Sheet"
+    title, count = base[:31].strip(), 1
+    while title.lower() in used:
+        count += 1
+        tail = f" ({count})"
+        title = base[:31 - len(tail)].strip() + tail
+    used.add(title.lower())
+    return title
+
+
+def _fill(sheet, sheet_name, columns, rows, instructions=None, top=()):
+    """One sheet: `top` (lines above the table, the first one its title, then a blank row), its headings, then one row
+    per dict of `rows`."""
+    sheet.title = sheet_name
+    for number, text in enumerate(top, start=1):
+        cell = sheet.cell(row=number, column=1, value=text)
+        cell.font = Font(bold=True, size=14, color="000034") if number == 1 else Font(size=11, color="5B6678")
+    first = len(top) + 2 if top else 1  # the headings' row
+    line = Side(style="thin", color="D5DCE6")
+    border = Border(left=line, right=line, top=line, bottom=line)
+    grey = PatternFill("solid", fgColor="EEF1F5")
+
+    for index, column in enumerate(columns, start=1):
+        letter, wraps = get_column_letter(index), column.kind in ("text", "long")
+        heading = sheet.cell(row=first, column=index, value=column.label)
+        heading.font = Font(bold=True, color="FFFFFF")
+        heading.fill = PatternFill("solid", fgColor="7A8699" if column.info else "000034")
+        heading.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        heading.border = border
+        sheet.column_dimensions[letter].width = column.width
+        # Rows added below the last one get the same format.
+        sheet.column_dimensions[letter].number_format = _FORMATS[column.kind]
+        align = Alignment(horizontal="left" if wraps else "center", vertical="top", wrap_text=wraps)
+        for number, row in enumerate(rows, start=first + 1):
+            cell = sheet.cell(row=number, column=index)
+            _write(cell, row.get(column.key))
+            cell.number_format, cell.alignment, cell.border = _FORMATS[column.kind], align, border
+            if column.info:
+                cell.fill, cell.font = grey, Font(color="5B6678")
+        if instructions and column.kind in ("number", "date") and not column.info:  # money is not checked
+            sheet.add_data_validation(_typing_rule(column, letter))
+    sheet.row_dimensions[first].height = 30
+    sheet.freeze_panes = f"B{first + 1}"
+    if columns:
+        sheet.auto_filter.ref = f"A{first}:{get_column_letter(len(columns))}{first + max(len(rows), 1)}"
 
 
 def download(body, stem):

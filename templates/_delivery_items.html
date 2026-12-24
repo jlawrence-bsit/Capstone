@@ -60,3 +60,37 @@
     </table>
 </div>
 {% endmacro %}
+
+{# The expected items of a record made from a Notice of Delivery: the No. and description as read (with the row's other
+   columns as tags), the quantity, and what has been received through its acquisitions. #}
+{#- The expected items of a record made from documents, with the columns of its document (columns: see
+    services/delivery_flow.item_columns), then how much has been delivered. -#}
+{% macro expected_sheet(items, title_id, columns, column_value) %}
+<div class="sheet-wrap">
+    <table class="sheet sheet-view acq-expected acq-items-flex" aria-labelledby="{{ title_id }}">
+        <thead>
+            <tr>
+                <th class="sheet-no">#</th>
+                {% for c in columns %}<th class="{{ 'acq-qty' if c.key == 'quantity' }}{{ 'acq-unit' if c.key == 'unit' }}{{ 'acq-no-col' if c.key == 'no' }}{{ 'acq-desc-col' if c.key == 'description' }}">{{ c.label }}</th>{% endfor %}
+                <th class="acq-qty">Delivered</th>
+                <th class="acq-qty">Remaining</th>
+                <th class="acq-progress-col">Progress</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in items %}
+            <tr>
+                <td class="sheet-no"></td>
+                {% for c in columns %}{% set value = column_value(item, c) %}<td class="{{ 'sheet-num' if c.key == 'quantity' }}">{{ value if value != '' else '—' }}</td>{% endfor %}
+                <td class="sheet-num sheet-fixed">{{ '{:,}'.format(item.delivered_quantity) }}</td>
+                <td class="sheet-num sheet-fixed">{{ '{:,}'.format(item.remaining_quantity) }}</td>
+                <td><div class="sheet-progress">
+                    <progress class="delivery-progress {{ status_class('DELIVERED' if item.is_delivered else 'PARTIAL' if item.delivered_quantity else 'PENDING') }}" max="100" value="{{ item.progress_percent }}" aria-label="{{ item.item_name }} delivered"></progress>
+                    <small class="delivery-progress-text">{{ item.progress_percent }}%</small>
+                </div></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endmacro %}

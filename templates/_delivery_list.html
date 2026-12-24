@@ -1,5 +1,5 @@
-{# Delivery Monitoring panel: live search and filters, and one list of delivery records.
-   Shared by the Procurement Officer (can_edit) and the Supply and Property Officer (read-only).
+{# Delivery and Acquisition panel: live search and filters, and one list of delivery records (the Supply and Property
+   Officer's, can_edit).
    Needs the context from services.delivery.list_context plus can_edit, list_endpoint and details_endpoint. #}
 {% import "macros.html" as m %}
 
@@ -11,19 +11,19 @@
         </div>
         {% if can_edit %}
         <div class="panel-actions">
-            {% if (procurement_exports is not defined or procurement_exports) %}<a class="schedule-btn" href="{{ url_for('procurement.export_deliveries') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the delivery records as an Excel file">{{ m.icon('download', 15) }} Export</a>{% endif %}
+            {% if (procurement_exports is not defined or procurement_exports) %}<a class="schedule-btn" href="{{ url_for('property.export_deliveries') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the delivery records as an Excel file">{{ m.icon('download', 15) }} Export</a>{% endif %}
             {% if delivery_import_enabled %}
-            <a class="schedule-btn" href="{{ url_for('procurement.import_deliveries') }}" title="Add or update records from an Excel file">{{ m.icon('upload', 15) }} Import</a>
+            <a class="schedule-btn" href="{{ url_for('property.import_deliveries') }}" title="Add or update records from an Excel file">{{ m.icon('upload', 15) }} Import</a>
             {% endif %}
-            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('procurement.create_delivery') }}">
-                {{ m.icon('plus', 15) }} Add Delivery Record
+            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('property.new_delivery') }}" title="Upload a Notice of Delivery and its list of expected items">
+                {{ m.icon('plus', 15) }} New Delivery
             </a>
         </div>
         {% endif %}
     </div>
 
     <div class="panel-body">
-        {% call m.filter_bar(url_for(list_endpoint), 'Filter deliveries', has_filters, q=filters.q, search='Delivery ID, reference number, supplier, category or item', sorts=sorts, sort=filters.sort, results='delivery-results') %}
+        {% call m.filter_bar(url_for(list_endpoint), 'Filter deliveries', has_filters, q=filters.q, search='Delivery ID, notice details or item', sorts=sorts, sort=filters.sort, results='delivery-results') %}
             {{ m.select_filter('status', [('', 'All Statuses'), ('OVERDUE', 'Overdue')] + statuses.items()|list, filters.status, 'Filter by Status') }}
             {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Expected Delivery", presets=date_presets) }}
         {% endcall %}

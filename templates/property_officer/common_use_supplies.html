@@ -1,0 +1,26 @@
+{% extends "property_officer/base.html" %}
+{% import "macros.html" as m %}
+
+{#- Common-Use Supplies: supplies shared by the offices, with their stock and issuance. No records are kept for it yet: the page shows the panel only. -#}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+{% endblock %}
+{% block title %}Common-Use Supplies{% endblock %}
+{% block page_heading %}Common-Use Supplies{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+    <section class="schedule-panel">
+        <div class="panel-header">
+            <div class="panel-heading">
+                <h3>Common-Use Supplies</h3>
+            </div>
+        </div>
+
+        <div class="panel-body">
+            {% call m.empty_state('shopping-cart', 'No common-use supplies yet') %}Common-use supplies received and issued to the offices appear here.{% endcall %}
+        </div>
+    </section>
+</div>
+{% endblock %}

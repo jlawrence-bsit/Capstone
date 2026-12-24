@@ -44,7 +44,7 @@ DEFAULT_POSITION_COLORS = {
     "Procurement Officer": "#199AD6",
 }
 
-ALLOWED_CERT_EXTENSIONS = {"pdf", "jpg", "jpeg", "png"}
+ALLOWED_CERT_EXTENSIONS = {"pdf"}  # uploads are PDF only
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
 
@@ -62,6 +62,8 @@ class Config:
     SECRET_KEY = os.getenv("SECRET_KEY")
     SQLALCHEMY_DATABASE_URI = _database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
+    # Cloud databases (e.g. Supabase) close idle connections: test each one before use and renew them regularly.
+    SQLALCHEMY_ENGINE_OPTIONS = {"pool_pre_ping": True, "pool_recycle": 280}
 
     APP_BASE_URL = (
         os.getenv("APP_BASE_URL") or "http://127.0.0.1:5000"

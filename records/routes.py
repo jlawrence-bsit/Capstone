@@ -2,7 +2,8 @@
 
 The same pages as the Procurement Officer's (procurement/activity.py, procurement/archive.py), with the same
 templates, for the roles that have no records of their own to delete: their Activity Logs are their own work, their
-Notifications are the in-system notifications sent to them, and their Archive holds the notifications they deleted.
+Notifications are the in-system notifications sent to them, and their Archive holds the notifications they deleted
+(and, for the Supply and Property Officer, the deleted delivery records of Delivery and Acquisition).
 """
 from datetime import datetime, timezone
 from functools import wraps
@@ -10,13 +11,18 @@ from functools import wraps
 from flask import abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy.exc import SQLAlchemyError
+from werkzeug.exceptions import HTTPException
 
 from admin import routes as admin_routes
 from database.connection import db
-from database.models import Notification, utcnow
+from database.models import DeliveryRecord, Notification, utcnow
 from services import activity_text, audit, listing, notification_urgency, notification_view, reports
 from services import archive as archive_service
+from services import delivery as delivery_rules
 from services import proposals as proposal_rules
+from property_office.delivery import (_po_directory, _proof_directory, render_delivery_details, send_delivery_record,
+                                      send_document, send_po_file, send_proof)
+from services import delivery_flow
 
 from . import records_bp
 
@@ -27,7 +33,7 @@ LAYOUTS = {
 }
 NOTIFICATIONS_PER_PAGE = 15
 SORTS = {"newest": "Newest first", "oldest": "Oldest first"}
-KIND = "notifications"  # the only kind of record these roles can delete
+KIND = "notifications"  # the kind of record every one of these roles can delete
 
 
 def _position():
@@ -222,13 +228,28 @@ def bulk_notifications():
     return redirect(url_for("records.notifications"))
 
 
-# ------------------------------------------------------------------ archive (the user's deleted notifications)
+# ------------------------------------------------------------------ archive
+# What each role's Archive holds: everyone's own deleted notifications, and the Supply and Property Officer's deleted
+# delivery records (Delivery and Acquisition, shared by every Supply and Property Officer).
+PROPERTY_OFFICER = "Supply and Property Officer"
+ARCHIVE_KINDS = {"deliveries": archive_service.DELIVERY, KIND: archive_service.NOTIFICATION}
+HOMES = {"deliveries": "Delivery and Acquisition", KIND: "Notifications"}
+
+
+def _kinds():
+    """{route kind: record type} of this user's Archive."""
+    return ARCHIVE_KINDS if _position() == PROPERTY_OFFICER else {KIND: archive_service.NOTIFICATION}
+
+
 def _archive_filters():
     start, end = listing.date_span(request.args)
     sort = request.args.get("sort", "newest")
+    kinds = _kinds()
+    key = request.args.get("type", "")
+    key = key if key in kinds and len(kinds) > 1 else ""
     return {
-        "type": archive_service.NOTIFICATION,
-        "type_key": "",
+        "type": kinds[key] if key else (archive_service.NOTIFICATION if len(kinds) == 1 else None),
+        "type_key": key,
         "q": request.args.get("q", "").strip()[:100],
         "date_from": start,
         "date_to": end,
@@ -247,17 +268,21 @@ def _safe_next(default):
 
 
 def _find(kind, record_id):
-    """The user's own archived notification; anything else is a 404."""
+    """An archived row of a kind this Archive holds (a notification only the user's own); anything else is a 404."""
     row = None
     if kind == KIND:
         row = Notification.query.filter_by(
             notification_id=record_id, recipient_user_id=current_user.id, channel="IN_SYSTEM").first()
+    elif kind == "deliveries" and kind in _kinds():
+        row = db.session.get(DeliveryRecord, record_id)
     if row is None or not row.is_deleted:
         abort(404)
     return row
 
 
-def _label(row):
+def _label(kind, row):
+    if kind == "deliveries":
+        return f"Delivery {delivery_rules.archive_label(row)}"
     return f"Notification \"{row.title}\""
 
 
@@ -265,12 +290,14 @@ def _label(row):
 @records_user_required
 def archive():
     filters = _archive_filters()
-    query = archive_service.unified_query(current_user, filters)
+    kinds = _kinds()
+    query = archive_service.unified_query(current_user, filters, kinds.values())
     pagination = query.paginate(page=request.args.get("page", 1, type=int), per_page=filters["per_page"],
                                 error_out=False)
     if not pagination.items and pagination.total:
         pagination = query.paginate(page=pagination.pages, per_page=filters["per_page"], error_out=False)
-    filtered = bool(filters["q"] or filters["date_from"] or filters["date_to"])
+    filtered = bool(filters["type_key"] or filters["q"] or filters["date_from"] or filters["date_to"])
+    several = len(kinds) > 1
     context = dict(
         nav="archive",
         pagination=pagination,
@@ -283,14 +310,16 @@ def archive():
         back_to=request.full_path if request.query_string else None,
         bulk_url=url_for("records.bulk_archive", **{
             key: value for key, value in (
-                ("q", filters["q"]),
+                ("type", filters["type_key"]), ("q", filters["q"]),
                 ("from", filters["date_from"] and filters["date_from"].isoformat()),
                 ("to", filters["date_to"] and filters["date_to"].isoformat())) if value}),
         bulk_filtered=filtered,
         as_of=datetime.now(timezone.utc).isoformat(),
         stamp=proposal_rules.format_short,
-        route_kinds={archive_service.NOTIFICATION: KIND},
-        homes={KIND: "Notifications"},
+        route_kinds={record_type: kind for kind, record_type in kinds.items()},
+        homes={kind: HOMES[kind] for kind in kinds},
+        type_options=[("", "All Types"), ("deliveries", "Deliveries"), (KIND, "Notifications")] if several else None,
+        empty_text="Deleted delivery records and notifications appear here." if several else None,
     )
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = make_response(render_template(
@@ -303,37 +332,91 @@ def archive():
 @records_bp.route("/archive/<kind>/<int:record_id>")
 @records_user_required
 def archived_record(kind, record_id):
-    """An archived notification, read-only; it can be restored or permanently deleted from here."""
+    """An archived record, read-only; it can be restored or permanently deleted from here."""
     row = _find(kind, record_id)
     back, home = request.args.get("next", ""), _archive_url()
     archived = {
-        "kind": kind, "id": record_id, "label": "Notification", "home": "Notifications", "title": row.title,
+        "kind": kind, "id": record_id, "label": "Delivery" if kind == "deliveries" else "Notification",
+        "home": HOMES[kind], "title": row.delivery_code if kind == "deliveries" else row.title,
         "back_url": back if back.startswith(home + "?") else home,
         "deleted": proposal_rules.format_stamp(row.deleted_at), "deleted_by": row.deleted_by_name,
     }
+    if kind == "deliveries":
+        return render_delivery_details(
+            row, "property_officer/delivery_details.html", nav="archive", can_edit=False, archived=archived,
+            back_url=archived["back_url"], back_label="Archive",
+            proof_endpoint="records.archived_delivery_proof", po_file_endpoint="records.archived_delivery_po_file",
+            record_endpoint="records.archived_delivery_record", document_endpoint="records.archived_delivery_document")
     return render_template(
         "procurement_officer/notification_details.html", nav="archive", item=row, archived=archived,
         details=notification_view.details(row, "records"), status=notification_urgency.status(row),
         back_url=archived["back_url"])
 
 
-def _restore(row):
-    archive_service.restore_notification(row)
-    audit.log_event("PROCUREMENT_NOTIFICATION_RESTORED", category="USER", remarks=_label(row))
+def _property_officer_only():
+    if _position() != PROPERTY_OFFICER:
+        abort(404)
 
 
-def _purge(row):
-    label = _label(row)
+@records_bp.route("/archive/deliveries/<int:record_id>/record")
+@records_user_required
+def archived_delivery_record(record_id):
+    _property_officer_only()
+    return send_delivery_record(record_id, archived=True)
+
+
+@records_bp.route("/archive/deliveries/<int:record_id>/proof/<int:transaction_id>")
+@records_user_required
+def archived_delivery_proof(record_id, transaction_id):
+    _property_officer_only()
+    return send_proof(record_id, transaction_id, archived=True)
+
+
+@records_bp.route("/archive/deliveries/<int:record_id>/purchase-order/<int:file_id>")
+@records_user_required
+def archived_delivery_po_file(record_id, file_id):
+    _property_officer_only()
+    return send_po_file(record_id, file_id, archived=True)
+
+
+@records_bp.route("/archive/deliveries/<int:record_id>/documents/<int:document_id>")
+@records_user_required
+def archived_delivery_document(record_id, document_id):
+    _property_officer_only()
+    return send_document(record_id, document_id, archived=True)
+
+
+def _restore(kind, row):
+    """Restore one archived record and log it. The caller commits."""
+    if kind == "deliveries":
+        delivery_rules.restore_record(row)
+        audit.log_event("PROCUREMENT_DELIVERY_RESTORED", category="USER", remarks=_label(kind, row))
+    else:
+        archive_service.restore_notification(row)
+        audit.log_event("PROCUREMENT_NOTIFICATION_RESTORED", category="USER", remarks=_label(kind, row))
+    return []
+
+
+def _purge(kind, row):
+    """Permanently delete one archived record and log it. Returns the files to remove once the caller commits."""
+    label = _label(kind, row)
+    if kind == "deliveries":
+        documents = delivery_flow.document_files(row)
+        proofs, po_files = delivery_rules.purge_record(row)
+        audit.log_event("PROCUREMENT_DELIVERY_PURGED", category="USER", remarks=label)
+        return ([_proof_directory() / name for name in proofs] + [_po_directory() / name for name in po_files]
+                + [delivery_flow.documents_directory() / name for name in documents])
     archive_service.purge_notification(row)
     audit.log_event("PROCUREMENT_NOTIFICATION_PURGED", category="USER", remarks=label)
+    return []
 
 
 def _one(kind, record_id, change, done_text, failed_text):
     row = _find(kind, record_id)
     back = redirect(_safe_next(_archive_url()))
-    label = _label(row)
+    label = _label(kind, row)
     try:
-        change(row)
+        paths = change(kind, row)
         db.session.commit()
     except archive_service.ArchiveError as error:
         db.session.rollback()
@@ -341,9 +424,10 @@ def _one(kind, record_id, change, done_text, failed_text):
         return back
     except Exception:  # noqa: BLE001
         db.session.rollback()
-        current_app.logger.exception("Unable to change archived notification %s.", record_id)
+        current_app.logger.exception("Unable to change archived %s %s.", kind, record_id)
         flash(failed_text, "error")
         return back
+    archive_service.remove_files(paths)
     flash(f"{label} was {done_text}.", "success")
     return back
 
@@ -364,10 +448,12 @@ def purge_archived(kind, record_id):
 @records_bp.route("/archive/bulk", methods=["POST"])
 @records_user_required
 def bulk_archive():
+    """Restore or permanently delete several archived records. One that cannot be changed does not stop the rest."""
     back = redirect(_safe_next(_archive_url()))
     action, _, scope = request.form.get("action", "").partition(":")
     if action not in ("restore", "purge"):
         abort(400)
+    kinds = _kinds()
     if scope == "all":
         filters = _archive_filters()
         try:
@@ -376,34 +462,52 @@ def bulk_archive():
             abort(400)
         if filters["deleted_until"].tzinfo is None:
             abort(400)
-        ids = [r.record_id for r in archive_service.unified_query(current_user, filters)]
+        by_type = {record_type: kind for kind, record_type in kinds.items()}
+        records = [(by_type[r.record_type], r.record_id)
+                   for r in archive_service.unified_query(current_user, filters, kinds.values())]
     else:
-        ids = []
+        records = []
         for value in dict.fromkeys(request.form.getlist("item")):
             kind, _, record_id = value.partition(":")
-            if kind != KIND or not record_id.isdecimal():
+            if kind not in kinds or not record_id.isdecimal():
                 abort(400)
-            ids.append(int(record_id))
-    if not ids:
+            records.append((kind, int(record_id)))
+    if not records:
         flash("Select at least one record.", "error")
         return back
 
-    rows = Notification.query.filter(
-        Notification.notification_id.in_(ids), Notification.recipient_user_id == current_user.id,
-        Notification.channel == "IN_SYSTEM", Notification.is_deleted.is_(True)).all()
+    done, gone, problems, paths = 0, 0, [], []
     try:
-        for row in rows:
-            _restore(row) if action == "restore" else _purge(row)
+        for kind, record_id in records:
+            try:
+                row = _find(kind, record_id)
+            except HTTPException:
+                gone += 1  # already handled in another tab
+                continue
+            label = _label(kind, row)
+            try:
+                with db.session.begin_nested():
+                    paths += (_restore if action == "restore" else _purge)(kind, row)
+                done += 1
+            except archive_service.ArchiveError as error:
+                problems.append(f"{label}: {error}")
+            except SQLAlchemyError:
+                current_app.logger.exception("Unable to %s %s %s.", action, kind, record_id)
+                problems.append(f"{label}: something else still uses this record.")
         db.session.commit()
-    except (SQLAlchemyError, archive_service.ArchiveError):
+    except Exception:  # noqa: BLE001
         db.session.rollback()
-        current_app.logger.exception("Unable to %s the selected archived notifications.", action)
+        current_app.logger.exception("Unable to %s the selected archived records.", action)
         flash("Unable to complete the action. Nothing was changed.", "error")
         return back
 
+    archive_service.remove_files(paths)
     verb = "restored" if action == "restore" else "permanently deleted"
-    if rows:
-        flash(f"{len(rows)} record{'s were' if len(rows) != 1 else ' was'} {verb}.", "success")
-    else:
+    if done:
+        flash(f"{done} record{'s were' if done != 1 else ' was'} {verb}.", "success")
+    elif gone and not problems:
         flash("Those records are no longer in the Archive.", "info")
+    if problems:
+        shown = " ".join(problems[:3]) + (f" And {len(problems) - 3} more." if len(problems) > 3 else "")
+        flash(f"{len(problems)} record{'s' if len(problems) != 1 else ''} could not be {verb}. {shown}", "error")
     return back

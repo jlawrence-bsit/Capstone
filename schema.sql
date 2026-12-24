@@ -250,6 +250,8 @@ CREATE TABLE IF NOT EXISTS system_color (
     background_image_path VARCHAR(500),
     theme_mode VARCHAR(10) NOT NULL DEFAULT 'system',
     system_name VARCHAR(100),
+    shelf_life_years SMALLINT NOT NULL DEFAULT 5,
+    shelf_life_reminder_years SMALLINT NOT NULL DEFAULT 2,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     CONSTRAINT ck_system_color_singleton CHECK (id = 1),
@@ -258,7 +260,11 @@ CREATE TABLE IF NOT EXISTS system_color (
     CONSTRAINT ck_system_color_secondary_hex
         CHECK (secondary_color ~ '^#[0-9A-Fa-f]{6}$'),
     CONSTRAINT ck_system_color_theme_mode
-        CHECK (theme_mode IN ('light', 'dark', 'system'))
+        CHECK (theme_mode IN ('light', 'dark', 'system')),
+    CONSTRAINT ck_system_shelf_life_years
+        CHECK (shelf_life_years BETWEEN 1 AND 30),
+    CONSTRAINT ck_system_shelf_life_reminder_years
+        CHECK (shelf_life_reminder_years >= 0 AND shelf_life_reminder_years < shelf_life_years)
 );
 
 CREATE INDEX IF NOT EXISTS ix_system_color_updated_by
@@ -1211,7 +1217,7 @@ CREATE INDEX IF NOT EXISTS idx_delivery_po_files_record ON delivery_po_files (re
 CREATE TABLE IF NOT EXISTS delivery_items (
     item_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     record_id BIGINT NOT NULL REFERENCES delivery_records(record_id) ON DELETE CASCADE,
-    item_name VARCHAR(200) NOT NULL,
+    item_name VARCHAR(500) NOT NULL,
     quantity INTEGER NOT NULL DEFAULT 1,            -- ordered
     unit VARCHAR(30),
     unit_cost NUMERIC(14, 2),                       -- Total is quantity x unit_cost, not stored
@@ -1354,3 +1360,155 @@ BEGIN
     END IF;
 END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_it_assets_station_slot ON it_assets (station_id, station_slot) WHERE station_id IS NOT NULL;
+
+-- ---------------------------------------------------------------- Delivery and Acquisition (26_delivery_acquisition.sql)
+-- Notice details, uploaded documents, acquisitions and delivered rows of a delivery record.
+ALTER TABLE delivery_records ALTER COLUMN supplier DROP NOT NULL;
+ALTER TABLE delivery_records ALTER COLUMN category DROP NOT NULL;
+ALTER TABLE delivery_records ADD COLUMN IF NOT EXISTS notice_fields JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE delivery_records ADD COLUMN IF NOT EXISTS notice_text TEXT;
+ALTER TABLE delivery_records ADD COLUMN IF NOT EXISTS acquisition_status VARCHAR(20);
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'ck_delivery_record_acquisition_status') THEN
+        ALTER TABLE delivery_records ADD CONSTRAINT ck_delivery_record_acquisition_status
+            CHECK (acquisition_status IS NULL OR acquisition_status IN ('AWAITING', 'VERIFIED', 'DISCREPANCY'));
+    END IF;
+END $$;
+
+ALTER TABLE delivery_items ADD COLUMN IF NOT EXISTS item_no VARCHAR(30);
+ALTER TABLE delivery_items ADD COLUMN IF NOT EXISTS details JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE delivery_items ADD COLUMN IF NOT EXISTS source_cells JSONB;
+ALTER TABLE delivery_items ADD COLUMN IF NOT EXISTS needs_review BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE IF NOT EXISTS delivery_acquisitions (
+    acquisition_id      BIGSERIAL PRIMARY KEY,
+    record_id           BIGINT NOT NULL REFERENCES delivery_records(record_id) ON DELETE CASCADE,
+    result              VARCHAR(20) NOT NULL,
+    findings            JSONB NOT NULL DEFAULT '[]'::jsonb,
+    comparison          JSONB NOT NULL DEFAULT '{}'::jsonb,
+    delivery_date       DATE,
+    remarks             TEXT,
+    discrepancy_reason  TEXT,
+    follow_up           TEXT,
+    confirmed_by        BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    confirmed_by_name   VARCHAR(200),
+    confirmed_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT ck_delivery_acquisition_result CHECK (result IN ('COMPLETE', 'DISCREPANCY'))
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_acquisitions_record ON delivery_acquisitions (record_id, confirmed_at);
+
+CREATE TABLE IF NOT EXISTS delivery_documents (
+    document_id     BIGSERIAL PRIMARY KEY,
+    record_id       BIGINT NOT NULL REFERENCES delivery_records(record_id) ON DELETE CASCADE,
+    acquisition_id  BIGINT REFERENCES delivery_acquisitions(acquisition_id) ON DELETE CASCADE,
+    kind            VARCHAR(20) NOT NULL,
+    file_name       VARCHAR(255) NOT NULL,
+    stored_name     VARCHAR(255) NOT NULL,
+    file_size       BIGINT,
+    read_method     VARCHAR(60),
+    extraction      JSONB NOT NULL DEFAULT '{}'::jsonb,
+    uploaded_by     BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    uploaded_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_delivery_document_stored UNIQUE (stored_name),
+    CONSTRAINT ck_delivery_document_kind CHECK (kind IN ('NOTICE', 'EXPECTED_LIST', 'DELIVERED_LIST')),
+    CONSTRAINT ck_delivery_document_name CHECK (BTRIM(file_name) <> '')
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_documents_record ON delivery_documents (record_id, document_id);
+
+CREATE TABLE IF NOT EXISTS delivery_received_rows (
+    row_id           BIGSERIAL PRIMARY KEY,
+    acquisition_id   BIGINT NOT NULL REFERENCES delivery_acquisitions(acquisition_id) ON DELETE CASCADE,
+    position         INTEGER NOT NULL,
+    item_no          VARCHAR(30),
+    description      VARCHAR(500) NOT NULL,
+    quantity         INTEGER,
+    unit             VARCHAR(30),
+    details          JSONB NOT NULL DEFAULT '{}'::jsonb,
+    source_cells     JSONB,
+    needs_review     BOOLEAN NOT NULL DEFAULT FALSE,
+    matched_item_id  BIGINT REFERENCES delivery_items(item_id) ON DELETE SET NULL,
+    match            VARCHAR(20),
+    note             TEXT,
+    CONSTRAINT ck_delivery_received_quantity CHECK (quantity IS NULL OR quantity >= 0),
+    CONSTRAINT ck_delivery_received_description CHECK (BTRIM(description) <> ''),
+    CONSTRAINT ck_delivery_received_match CHECK (match IS NULL OR match IN ('MATCH', 'SHORT', 'OVER', 'DIFFERENT', 'EXCESS'))
+);
+CREATE INDEX IF NOT EXISTS idx_delivery_received_rows_acquisition ON delivery_received_rows (acquisition_id, position);
+
+-- The deliveries an acquisition recorded (its RECEIVED entries in the item history).
+ALTER TABLE delivery_transactions ADD COLUMN IF NOT EXISTS acquisition_id BIGINT
+    REFERENCES delivery_acquisitions(acquisition_id) ON DELETE SET NULL;
+
+COMMENT ON COLUMN delivery_records.notice_fields IS 'Details read from the Notice of Delivery: [{key, label, value, review}]';
+COMMENT ON COLUMN delivery_records.acquisition_status IS 'AWAITING, VERIFIED or DISCREPANCY; NULL for records from before Delivery and Acquisition';
+COMMENT ON TABLE delivery_documents IS 'Uploaded Notice of Delivery, Expected Items List and Delivered Items List files, with what was read';
+COMMENT ON TABLE delivery_acquisitions IS 'One verified delivery: findings, comparison and the officer''s remarks';
+COMMENT ON TABLE delivery_received_rows IS 'The rows of a Delivered Items List, as reviewed, and the expected item each matched';
+
+
+-- ---------------------------------------------------------------- 27_delivery_item_columns.sql
+-- Delivery and Acquisition: no supplier is recorded any more, and each record keeps the columns of its items table.
+--
+-- * delivery_records.supplier is dropped, with its check. Notices and issue slips are read for their own details
+--   (notice_fields); the supplier is not one of them. Older backups that still hold the column are accepted
+--   (services/backup_service.REMOVED_COLUMNS).
+-- * delivery_records.item_columns: the columns of the items table, in the order of the document, so any layout can be
+--   shown as it was read: [{"key": "no" | "description" | "quantity" | "unit" | null, "label": "Stock No."}, ...].
+--   key null: another column (Stock No., Remarks, a second Quantity...); its value is in delivery_items.details under
+--   its label. '[]': the usual No., Description, Quantity, Unit (records made before this).
+
+ALTER TABLE delivery_records DROP CONSTRAINT IF EXISTS ck_delivery_record_supplier;
+ALTER TABLE delivery_records DROP COLUMN IF EXISTS supplier;
+
+ALTER TABLE delivery_records ADD COLUMN IF NOT EXISTS item_columns JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE delivery_records DROP CONSTRAINT IF EXISTS ck_delivery_record_item_columns;
+ALTER TABLE delivery_records ADD CONSTRAINT ck_delivery_record_item_columns CHECK (jsonb_typeof(item_columns) = 'array');
+
+
+-- ---------------------------------------------------------------- 28_acquisition_item_columns.sql
+-- Delivery and Acquisition: each acquisition keeps the columns of its Delivered Items List, in the order of the
+-- document, as delivery_records.item_columns does for the expected items (27_delivery_item_columns.sql):
+-- [{"key": "no" | "description" | "quantity" | "unit" | null, "label": "..."}]. key null: another column; its value is
+-- in delivery_received_rows.details under its label. '[]': the usual No., Description, Quantity, Unit.
+
+ALTER TABLE delivery_acquisitions ADD COLUMN IF NOT EXISTS item_columns JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE delivery_acquisitions DROP CONSTRAINT IF EXISTS ck_delivery_acquisition_item_columns;
+ALTER TABLE delivery_acquisitions ADD CONSTRAINT ck_delivery_acquisition_item_columns CHECK (jsonb_typeof(item_columns) = 'array');
+
+
+
+-- ---------------------------------------------------------------- 29_lab_station_columns.sql
+-- Laboratories: each laboratory keeps the equipment columns of its stations, in its own order and with its own
+-- headings, as an imported file or the Edit Laboratory form gives them:
+-- [{"key": "system_unit" | "monitor" | "keyboard" | "mouse" | "ups" | "c_<name>", "label": "..."}].
+-- '[]': the usual System Unit, Monitor, Keyboard, Mouse and UPS. An asset at a station is in one of its
+-- laboratory's columns (it_assets.station_slot = the column's key), so the slot is no longer one of five fixed names.
+-- Nothing saved changes: the five usual keys still fit the new check.
+
+ALTER TABLE laboratories ADD COLUMN IF NOT EXISTS station_columns JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE laboratories DROP CONSTRAINT IF EXISTS ck_laboratory_station_columns;
+ALTER TABLE laboratories ADD CONSTRAINT ck_laboratory_station_columns CHECK (jsonb_typeof(station_columns) = 'array');
+
+ALTER TABLE it_assets DROP CONSTRAINT IF EXISTS ck_it_asset_station_slot;
+ALTER TABLE it_assets ADD CONSTRAINT ck_it_asset_station_slot CHECK (
+    (station_id IS NULL AND station_slot IS NULL)
+    OR (station_id IS NOT NULL AND station_slot ~ '^[a-z0-9_]{1,20}$'));
+
+
+
+-- ---------------------------------------------------------------- 30_laboratory_building.sql
+-- Laboratories: the room and the building are kept apart (laboratories.room was "Room / Building"). A laboratory saved
+-- before keeps what it had in room; nothing is moved.
+
+ALTER TABLE laboratories ADD COLUMN IF NOT EXISTS building VARCHAR(255);
+
+
+
+-- ---------------------------------------------------------------- 31_lab_station_details.sql
+-- Laboratories: the values of an imported stations file that are not IT assets (CLEAN, PERIPHERALS, ISSUES, ...) are
+-- kept on each station, by column key ({"c_clean": "/", ...}), so a laboratory shows its file's own columns.
+
+ALTER TABLE lab_stations ADD COLUMN IF NOT EXISTS details JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE lab_stations DROP CONSTRAINT IF EXISTS ck_lab_station_details;
+ALTER TABLE lab_stations ADD CONSTRAINT ck_lab_station_details CHECK (jsonb_typeof(details) = 'object');

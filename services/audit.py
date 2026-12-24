@@ -125,6 +125,8 @@ ACTION_LABELS = {
     "PROCUREMENT_DELIVERY_PURGED": "Delivery record permanently deleted",
     "PROCUREMENT_DELIVERY_EXPORTED": "Delivery record exported",
     "PROCUREMENT_DELIVERIES_IMPORTED": "Delivery records imported",
+    "PROCUREMENT_PROPOSAL_ITEMS_READ": "Delivery documents read",
+    "PROPERTY_CANCEL_DELIVERY": "Delivery draft cancelled",
     # IT Asset Management (Laboratory Custodian)
     "IT_ASSETS_IMPORTED": "Inventory file imported",
     "IT_ASSET_CONDITION_UPDATED": "Asset condition updated",
@@ -133,6 +135,7 @@ ACTION_LABELS = {
     "IT_ASSET_ASSIGNEE_UPDATED": "Assigned user changed",
     "IT_ASSET_REMARKS_UPDATED": "Asset remarks updated",
     "IT_ASSET_DATE_FILLED": "Acquisition date filled in",
+    "SHELF_LIFE_SETTINGS_UPDATED": "Shelf life settings updated",
     # Laboratories (Laboratory Custodian)
     "LAB_IMPORTED": "Laboratories file imported",
     "LAB_CREATED": "Laboratory added",
@@ -142,6 +145,7 @@ ACTION_LABELS = {
     "LAB_STATION_REMOVED": "Station removed",
     "LAB_STATION_RENAMED": "Station renamed",
     "LAB_STATION_CONDITION_UPDATED": "Station condition updated",
+    "LAB_STATION_VALUE_UPDATED": "Station value updated",
     "LAB_STATION_ASSET_ASSIGNED": "Equipment put at a station",
     "LAB_STATION_ASSET_REMOVED": "Equipment taken from a station",
     "PROCUREMENT_DELIVERY_REVERSED": "Delivery reversed",
@@ -211,6 +215,7 @@ ACTION_FILTER = {
             "OFFICE_DEFAULT_CHANGED",
         ),
         "Terms & Conditions": ("TERMS_DRAFT_SAVED", "TERMS_VERSION_PUBLISHED", "TERMS_VERSION_RESTORED"),
+        "IT asset shelf life": ("SHELF_LIFE_SETTINGS_UPDATED",),
     },
     "Backup & Reports": {
         "Backups": ("BACKUP_CREATED", "BACKUP_DOWNLOADED", "BACKUP_VERIFIED", "BACKUP_DELETED", "BACKUP_FAILED"),
@@ -239,6 +244,7 @@ ACTION_FILTER = {
     },
     "Deliveries": {
         "Delivery created": ("PROCUREMENT_DELIVERY_RECORD_CREATED", "PROCUREMENT_DELIVERIES_IMPORTED"),
+        "Delivery documents read": ("PROCUREMENT_PROPOSAL_ITEMS_READ",),
         "Delivery updated": (
             "PROCUREMENT_DELIVERY_RECORD_UPDATED", "PROCUREMENT_DELIVERY_ITEM_CREATED",
             "PROCUREMENT_DELIVERY_ITEM_UPDATED", "PROCUREMENT_DELIVERY_ITEM_REMOVED",
@@ -250,6 +256,7 @@ ACTION_FILTER = {
         ),
         "Delivery archived or deleted": (
             "PROCUREMENT_DELIVERY_RECORD_DELETED", "PROCUREMENT_DELIVERY_ARCHIVED", "PROCUREMENT_DELIVERY_PURGED",
+            "PROPERTY_CANCEL_DELIVERY",
         ),
         "Delivery restored": ("PROCUREMENT_DELIVERY_RESTORED",),
         "Delivery exported": ("PROCUREMENT_DELIVERY_EXPORTED",),
@@ -271,6 +278,7 @@ ACTION_FILTER = {
         "Stations added or removed": ("LAB_STATIONS_ADDED", "LAB_STATION_REMOVED"),
         "Station renamed": ("LAB_STATION_RENAMED",),
         "Station condition updated": ("LAB_STATION_CONDITION_UPDATED",),
+        "Station value updated": ("LAB_STATION_VALUE_UPDATED",),
         "Equipment put at or taken from a station": ("LAB_STATION_ASSET_ASSIGNED", "LAB_STATION_ASSET_REMOVED"),
     },
     "Notifications": {

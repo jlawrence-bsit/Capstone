@@ -23,6 +23,7 @@ TYPE_LABELS = {
     "EVENT_REMINDER": "Proposal submission reminder",
     "PROPOSAL_NOT_MOVING": "Proposal follow-up",
     "DELIVERY_DUE": "Delivery follow-up",
+    "SHELF_LIFE_ENDING": "Shelf life reminder",
     "SECURITY_FAILED_LOGINS": "Security alert",
     "BACKUP_RESTORED": "System maintenance",
 }
@@ -79,13 +80,13 @@ def _proposal(record_id):
     }
 
 
-def _delivery(record_id, endpoint="procurement.delivery_details"):
+def _delivery(record_id, endpoint="property.delivery_details"):
     from database.models import DeliveryRecord
 
     record = db.session.get(DeliveryRecord, record_id)
     if record is None:
         return None
-    concern = _concern("Delivery ID", record.delivery_code, "Supplier", record.supplier)
+    concern = _concern("Delivery ID", record.delivery_code, "Reference", record.reference or "—")
     if record.is_deleted:
         return _deleted(concern)
     return {
@@ -94,6 +95,11 @@ def _delivery(record_id, endpoint="procurement.delivery_details"):
         "action": "Open delivery",
         "icon": "package-check",
     }
+
+
+def _without_link(found):
+    """The record a notification is about, named but not linked (this panel cannot open it)."""
+    return {**found, "url": None} if found else None
 
 
 def _registration(endpoint, in_scope):
@@ -110,15 +116,28 @@ def _registration(endpoint, in_scope):
     return resolve
 
 
+def _acquisition_year(year):
+    """The laboratory IT assets acquired in one year (a shelf life reminder): opened in Laboratories, where each
+    station shows the shelf life of its items. Laboratory Custodian only."""
+    if (getattr(current_user, "position", None) or "").strip() != "Laboratory Custodian":
+        return None
+    return {**_concern("Acquired", str(year), "Items", "Laboratory IT assets acquired in " + str(year)),
+            "url": url_for("records.laboratories"), "action": "View laboratories", "icon": "building"}
+
+
 # panel -> reference_type -> resolver(reference_id). The scopes repeat the guards of the target pages
 # (admin.routes._get_user, procurement_officer_required), so a link never leads to a 403 or 404.
 RESOLVERS = {
-    "procurement": {"EVENT": _event, "PROPOSAL": _proposal, "DELIVERY": _delivery},
+    # Deliveries are the Supply and Property Officer's: an older delivery notice of a Procurement Officer names the
+    # record but has no link.
+    "procurement": {"EVENT": _event, "PROPOSAL": _proposal,
+                    "DELIVERY": lambda record_id: _without_link(_delivery(record_id))},
     # Supply and Property Officer and Laboratory Custodian (records/routes.py): only the Supply and Property Officer
-    # can open a delivery, on Delivery Status.
+    # can open a delivery, on Delivery and Acquisition.
     "records": {"DELIVERY": lambda record_id: (
         _delivery(record_id, "property.delivery_details")
-        if (getattr(current_user, "position", None) or "").strip() == "Supply and Property Officer" else None)},
+        if (getattr(current_user, "position", None) or "").strip() == "Supply and Property Officer" else None),
+                "IT_ASSET_YEAR": _acquisition_year},
     "admin": {"user": _registration(
         "admin.registration_details",
         lambda u: not u.is_super_admin and not u.is_admin and u.account_role != "ADMINISTRATOR",
@@ -155,7 +174,7 @@ PURGED = {
     "PROPOSAL": ("ProcurementProposal", lambda item: _named(
         item, "PROP NO.", r"PROP (?:ID|NO\.) (\S+)", "Title", r" for (.+?) has remained at ")),
     "DELIVERY": ("DeliveryRecord", lambda item: _named(
-        item, "Delivery ID", r"The delivery (\S+) from ", "Supplier", r"The delivery \S+ from (.+?) \(")),
+        item, "Delivery ID", r"The delivery (\S+)", "Reference", r"The delivery \S+ \(([^)]+)\)")),
 }
 
 

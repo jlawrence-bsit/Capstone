@@ -1,7 +1,8 @@
 """In-system notifications for deliveries that need attention: expected today, or past the expected date and still not
-fully delivered (the same rule as the red marks of Delivery Monitoring, services.delivery.attention_counts).
+fully delivered (the same rule as the red marks of Delivery and Acquisition, services.delivery.attention_counts).
 
-Every approved Procurement Officer and Supply and Property Officer gets one notification per record and expected date. It is raised on the expected
+Every approved Supply and Property Officer (who records the deliveries) gets one notification per record and expected
+date. It is raised on the expected
 date ("expected today") and, if the delivery still has not arrived, reworded the next day ("overdue"), so one record
 never fills the Inbox. Changing the expected date starts a new one; the old one counts as done. Safe to run often:
 the deduplication key is unique. Run with the event reminders (services/event_reminders.py) and at sign-in.
@@ -14,15 +15,13 @@ from services import delivery, notification_service
 
 TRIGGER = "DELIVERY_DUE"
 REFERENCE_TYPE = "DELIVERY"
-FOLLOW_UP = "Please follow up with the supplier and record the delivery in Delivery Monitoring once it is received."
-# The Supply and Property Officer only views deliveries: they prepare to receive it.
-FOLLOW_UP_PROPERTY = "Please coordinate with the Procurement Office and be ready to receive and inspect the delivery."
+FOLLOW_UP = "Please follow up with the supplier and record the delivery in Delivery and Acquisition once it is received."
 PROPERTY_POSITION = "Supply and Property Officer"
 
 
 def follow_up(position):
-    """The closing request of the notification, for the recipient's position."""
-    return FOLLOW_UP_PROPERTY if (position or "").strip() == PROPERTY_POSITION else FOLLOW_UP
+    """The closing request of the notification (the same for every recipient: only Supply and Property Officers get it)."""
+    return FOLLOW_UP
 
 
 def _long_date(value):
@@ -36,7 +35,9 @@ def key(record_id, expected):
 def text(record, on, closing=FOLLOW_UP):
     """(title, message) for the record as it is on the day `on`."""
     state = delivery.status_label(record.status)
-    about = f"The delivery {record.delivery_code} from {record.supplier} ({record.category})"
+    about = (f"The delivery {record.delivery_code}"
+             + (f" ({record.reference})" if record.reference else "")
+             + (f" ({record.category})" if record.category else ""))
     if record.expected_date >= on:
         return (f"Delivery expected today: {record.delivery_code}",
                 f"{about} is expected today, {_long_date(record.expected_date)}. Its status is \u201c{state}\u201d. {closing}")
@@ -56,8 +57,7 @@ def create_notifications(now=None):
     on = delivery.today() if now is None else now.astimezone(delivery.MANILA).date()
     created = updated = 0
     N = Notification
-    groups = ((notification_service.procurement_officer_ids(), FOLLOW_UP),
-              (notification_service.property_officer_ids(), FOLLOW_UP_PROPERTY))
+    groups = ((notification_service.property_officer_ids(), FOLLOW_UP),)
     for record in records_due(on):
         base = key(record.record_id, record.expected_date)
         for people, closing in groups:

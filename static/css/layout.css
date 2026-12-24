@@ -2646,3 +2646,35 @@ button.btn-primary:hover {
 .admin-main:focus {
   outline: none;
 }
+
+/* On a wide screen the page scrolls inside its content area, under the top bar, so the scrollbar starts below the
+   top bar (static/js/app.js pageScroller reads and sets that scroll). A narrow screen and printing scroll the window. */
+@media screen and (min-width: 801px) {
+  .admin-shell {
+    height: 100vh !important;
+    height: 100dvh !important;
+    overflow: hidden;
+  }
+
+  .admin-main {
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden;
+  }
+
+  /* Its bottom space is a spacer, not padding: padding would hold a bar kept at the bottom (Save, Confirm Import)
+     above the edge. A field being typed in is never behind that bar. */
+  .admin-main > .content {
+    flex: 1 1 auto !important;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 0 !important;
+    scroll-padding-bottom: 84px;
+  }
+
+  .admin-main > .content::after {
+    content: "";
+    flex: 0 0 20px;
+  }
+}

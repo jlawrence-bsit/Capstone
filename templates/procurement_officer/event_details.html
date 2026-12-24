@@ -19,7 +19,9 @@
     {#- Export: the printable Event Record, in a new tab, to print or save as PDF. -#}
     {% set head_extra %}{% if procurement_exports %}<a class="schedule-btn" href="{{ url_for('procurement.archived_event_record' if archived else 'procurement.event_record', event_id=event.event_id) }}" target="_blank" rel="noopener" title="Print or save this event record as PDF">{{ m.icon('download', 15) }} Export</a>{% endif %}{% endset %}
     <header class="page-head">
-        {{ m.back_button(archived.back_url, 'Archive') if archived else m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}
+        {% if from_proposal %}{{ m.back_button(from_proposal.url, from_proposal.label) }}
+        {% elif archived %}{{ m.back_button(archived.back_url, 'Archive') }}
+        {% else %}{{ m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}{% endif %}
         <div class="page-head-text">
             <h2>{{ event.event_title }}</h2>
             <p>Event ID {{ event.event_code }} {{ m.event_status(row) }}</p>
@@ -151,7 +153,7 @@
                     <svg class="dropzone-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
                     <p class="dropzone-title"><strong>Drag and drop</strong> proposal documents here</p>
                     <p class="dropzone-sub">or <span class="dropzone-link">browse your device</span></p>
-                    <p class="dropzone-hint">Up to {{ max_mb }} MB each &middot; up to {{ max_files }} files at a time &middot; the Proposal No. of each is read for you to check</p>
+                    <p class="dropzone-hint">PDF only &middot; up to {{ max_mb }} MB each &middot; up to {{ max_files }} files at a time &middot; the Proposal No. of each is read for you to check</p>
                     <input type="file" name="documents" id="document-input" multiple accept=".{{ allowed_extensions|join(',.') }}" class="dropzone-input" tabindex="-1" aria-describedby="upload-status">
                 </div>
                 <p class="upload-status" id="upload-status" role="status" aria-live="polite" hidden></p>
@@ -232,7 +234,7 @@
                         {% for proposal, office in proposals %}
                         <tr>
                             <td data-label="PROP NO.">{{ proposal.proposal_code }}</td>
-                            <td data-label="Office"><div>{{ office.office_name }}{% if proposal.proposal_status == 'ACCEPTED' %}<span class="pill pill-approved proposal-done">Completed</span>{% endif %}</div></td>
+                            <td data-label="Office"><div>{% if proposal.proposal_status == 'ACCEPTED' %}<span class="pill pill-approved proposal-done">Completed</span>{% else %}{{ office.office_name }}{% endif %}</div></td>
                             <td class="nowrap" data-label="Last Update">{{ stamp(proposal.tracked_at) }}</td>
                             <td class="col-actions">{% if proposal.is_deleted %}<span class="muted">Deleted</span>{% else %}{{ m.view_button(url_for('procurement.proposal_details', proposal_id=proposal.proposal_id), 'PROP NO. ' ~ proposal.proposal_code) }}{% endif %}</td>
                         </tr>
@@ -279,5 +281,6 @@
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/event_schedule.js') }}"></script>
 <script src="{{ url_for('static', filename='procurement_officer/event_details.js') }}"></script>
+<script src="{{ url_for('static', filename='procurement_officer/pdf_password.js') }}"></script>
 <script src="{{ url_for('static', filename='procurement_officer/document_upload.js') }}"></script>
 {% if can_edit %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endif %}{% endblock %}

@@ -6,6 +6,11 @@ office and tracking date together, so the list, the details page and the history
 Once a proposal has been at every active office, the Procurement Officer confirms that its process is complete
 (complete_proposal). A completed proposal can no longer be moved, and needs no follow-up, until the completion is
 undone (reopen_proposal).
+
+Routing follows the office sequence (route_plan): the active offices in the order set in System Configuration, the
+starting office first. The last office of that order is the final one. A proposal goes forward only to the next office
+of the sequence, or back to an office it has already been at (its tracking history); at the final office it goes no
+further.
 """
 
 import re
@@ -68,7 +73,7 @@ def _office_order():
 
 
 def office_choices():
-    """Offices that can be chosen now (active ones), in configured order."""
+    """Offices that can be chosen now (active ones), in configured order: the routing sequence."""
     return (
         ProcurementOffice.query.filter_by(is_active=True)
         .order_by(*_office_order())
@@ -254,6 +259,87 @@ def reopen_proposal(proposal_id):
     return proposal
 
 
+def visited_office_ids(proposal):
+    """Every office the proposal has been at, from its tracking history (and the one it is at now)."""
+    visited = {proposal.office_id}
+    for entry in proposal.tracking:
+        visited.update(i for i in (entry.previous_office_id, entry.new_office_id) if i)
+    return visited
+
+
+STEP_LABELS = {"done": "Completed", "current": "Current office", "next": "Next", "upcoming": "Upcoming"}
+
+
+def route_plan(proposal, sequence=None, current=None):
+    """Where the proposal stands in the routing sequence and where it can go:
+    {steps: [{office, state (done | current | next | upcoming), label, final, arrived}], current, next, back,
+     previous, at_final, missed, off_sequence, completed, done_count}. previous: the office of `back` it came from
+     (the one Return to Previous Office offers first), else the last of `back`.
+
+    next: the office after the current one in the sequence, or, when the proposal skipped an earlier office (moved
+    freely before routing followed the sequence), the first one it skipped; None at the final office (the last of the
+    sequence). back: the active offices it
+    has already been at, other than the current and the next one. sequence: the active offices in order (by default
+    office_choices()); current: the office it is at (by default read from the database)."""
+    sequence = office_choices() if sequence is None else sequence
+    visited = visited_office_ids(proposal)
+    current = current or next((o for o in sequence if o.office_id == proposal.office_id), None) \
+        or db.session.get(ProcurementOffice, proposal.office_id)
+    ids = [o.office_id for o in sequence]
+    position = ids.index(proposal.office_id) if proposal.office_id in ids else None
+    before = sequence if position is None else sequence[:position]
+    missed = [o for o in before if o.office_id not in visited]
+    at_final = position is not None and position == len(sequence) - 1  # the last office of the configured order
+    done = getattr(proposal, "proposal_status", None) == COMPLETED_STATUS
+    if at_final or done or getattr(proposal, "is_deleted", False):  # at the final office, complete, or archived
+        following = None
+    elif missed:
+        following = missed[0]
+    elif position is not None and position + 1 < len(sequence):
+        following = sequence[position + 1]
+    else:
+        following = None
+    back = [o for o in sequence if o.office_id in visited and o.office_id != proposal.office_id
+            and (following is None or o.office_id != following.office_id)]
+    came_from = proposal.tracking[-1].previous_office_id if proposal.tracking else None
+    previous = next((o for o in back if o.office_id == came_from), back[-1] if back else None)
+    arrived = {}
+    for entry in proposal.tracking:
+        if entry.new_office_id and entry.created_at:
+            arrived[entry.new_office_id] = max(entry.created_at, arrived.get(entry.new_office_id, entry.created_at))
+    steps = []
+    for office in sequence:
+        if office.office_id == proposal.office_id:
+            state = "current"
+        elif following is not None and office.office_id == following.office_id:
+            state = "next"
+        elif office.office_id in visited:
+            state = "done"
+        else:
+            state = "upcoming"
+        steps.append({"office": office, "state": state, "label": STEP_LABELS[state], "final": office is sequence[-1],
+                      "arrived": arrived.get(office.office_id)})
+    return {
+        "steps": steps, "current": current, "next": following, "back": back, "previous": previous, "at_final": at_final,
+        "missed": missed if at_final else [], "off_sequence": position is None, "completed": done,
+        "done_count": sum(1 for o in sequence if o.office_id in visited),
+    }
+
+
+def route_error(plan, target):
+    """Why the proposal cannot go to `target` (an office) from where route_plan says it stands, or None: it goes only
+    to the next office of the sequence, or back to an office it has already been at."""
+    if plan["next"] is not None and target.office_id == plan["next"].office_id:
+        return None
+    if target.office_id in {o.office_id for o in plan["back"]}:
+        return None
+    if plan["at_final"]:
+        return (f"{plan['current'].office_name} is the final office, so the proposal cannot go forward. It can only be "
+                "routed back to an office it has already been at.")
+    return (f"{target.office_name} is not the next office in the routing sequence, and the proposal has not been "
+            "there before. Proceed to the next office or route it back to a previous one.")
+
+
 def assign_office(proposal_id, new_office_id, expected_office_id, user):
     """Move a proposal to another office. Returns (proposal, entry) or (proposal, None) if nothing changed.
 
@@ -281,6 +367,10 @@ def assign_office(proposal_id, new_office_id, expected_office_id, user):
         return proposal, None
     if not target.is_active:
         raise OfficeUpdateError("That office is no longer available. Select another office.")
+    db.session.expire(proposal, ["tracking"])  # the latest history, read under the lock
+    problem = route_error(route_plan(proposal), target)
+    if problem:
+        raise OfficeUpdateError(problem)
 
     previous = db.session.get(ProcurementOffice, proposal.office_id)
     entry = ProcurementProposalTracking(

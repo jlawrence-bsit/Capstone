@@ -28,14 +28,26 @@
     {{ summary(url_for('admin.users', status='Inactive' if counts.inactive and not counts.suspended else 'Suspended'), 'red', 'lock', 'Suspended / Inactive', counts.restricted, counts.suspended ~ ' suspended · ' ~ counts.inactive ~ ' inactive') }}
 </section>
 
-<div class="dash-grid">
-
-    <div class="dash-col">
-
-        <section class="panel">
+{#- Most urgent first: the review queue and the week's registrations, then the work of the modules, then the
+    accounts and the system, then what happened most recently. Each row's panels share one height. -#}
+<div class="dash-row">
+        <section class="panel reg-panel">
             <div class="page-header">
-                <div><h2>Registrations to Review</h2></div>
-                {% if counts.review > review_queue|length %}<a class="btn-sm btn-view" href="{{ url_for('admin.users', status='Pending', verification='ready') }}">View All</a>{% endif %}
+                <div>
+                    <h2>Registrations to Review {% if counts.review %}<span class="count-badge">{{ counts.review }}</span>{% endif %}</h2>
+                    <p class="head-sub">Applicants who finished verification and wait for approval</p>
+                </div>
+                <a class="btn-sm btn-view" href="{{ url_for('admin.users', status='Pending') }}">View All</a>
+            </div>
+
+            {#- Where the pending applications stand. -#}
+            <div class="reg-strip">
+                <a class="reg-cell {{ 'is-on' if counts.review }}" href="{{ url_for('admin.users', status='Pending', verification='ready') }}">
+                    <span class="reg-dot is-ready"></span><span>Ready for review</span><b>{{ counts.review }}</b>
+                </a>
+                <a class="reg-cell" href="{{ url_for('admin.users', status='Pending', verification='incomplete') }}">
+                    <span class="reg-dot is-verifying"></span><span>Still verifying</span><b>{{ counts.incomplete }}</b>
+                </a>
             </div>
 
             {% if review_queue %}
@@ -57,53 +69,63 @@
                     </table>
                 </div>
             {% else %}
-                <div class="notice notice-ok">
-                    {{ m.icon('check', 18) }}
-                    <span>No registrations are waiting for review.</span>
+                <div class="dash-empty">
+                    <span class="dash-empty-icon" aria-hidden="true">{{ m.icon('check', 22) }}</span>
+                    <p class="dash-empty-title">All caught up</p>
+                    <p class="dash-empty-text">No registrations are waiting for review. New ones appear here once the applicant
+                        finishes verification{% if counts.incomplete %}; {{ counts.incomplete }} {{ 'is' if counts.incomplete == 1 else 'are' }} still verifying{% endif %}.</p>
                 </div>
             {% endif %}
-
-            {% if counts.incomplete %}
-                <p class="panel-note">
-                    <span>{{ counts.incomplete }} {{ 'applicant has' if counts.incomplete == 1 else 'applicants have' }} not finished verification.</span>
-                    <a href="{{ url_for('admin.users', status='Pending', verification='incomplete') }}">View</a>
-                </p>
-            {% endif %}
         </section>
-
-        <section class="panel">
+        <section class="panel trend-panel">
             <div class="page-header">
-                <div><h2>Recent Activity</h2></div>
-                <a class="btn-sm btn-view" href="{{ url_for('admin.activity') }}">View All</a>
-            </div>
-            {% include "admin/_activity_feed.html" %}
-        </section>
-
-    </div>
-
-    <div class="dash-col">
-
-        <section class="panel">
-            <div class="page-header">
-                <div><h2>New Registrations</h2></div>
-                <span class="head-note">Last 7 days</span>
+                <div>
+                    <h2>New Registrations</h2>
+                    <p class="head-sub">Accounts registered each day</p>
+                </div>
+                <span class="range-chip">Last 7 days</span>
             </div>
 
-            <p class="trend-total"><strong>{{ trend.total }}</strong> <span>new &middot; {{ trend.before }} in the previous 7 days</span></p>
-            <div class="bar-chart" role="img" aria-label="Registrations per day: {% for day in trend.days %}{{ day.date }}, {{ day.value }}{{ '; ' if not loop.last }}{% endfor %}">
+            {%- set change = trend.total - trend.before %}
+            <div class="trend-head">
+                <p class="trend-total"><strong>{{ trend.total }}</strong> <span>new registration{{ '' if trend.total == 1 else 's' }}</span></p>
+                <span class="trend-change {{ 'is-up' if change > 0 else 'is-down' if change < 0 else 'is-flat' }}"
+                      title="{{ trend.before }} in the previous 7 days">
+                    {%- if change > 0 %}&#9650; {{ change }} more{% elif change < 0 %}&#9660; {{ -change }} fewer{% else %}No change{% endif %}
+                    <small>vs previous 7 days</small>
+                </span>
+            </div>
+
+            <div class="bar-chart {{ 'is-empty' if not trend.total }}" role="img" aria-label="Registrations per day: {% for day in trend.days %}{{ day.date }}, {{ day.value }}{{ '; ' if not loop.last }}{% endfor %}">
                 {% for day in trend.days %}
                     <div class="bar-col" title="{{ day.date }}: {{ day.value }}">
                         <span class="bar-value">{{ day.value or '' }}</span>
                         <span class="bar {{ '' if day.value else 'is-zero' }}" style="--size: {{ (day.value / trend.peak * 100)|round|int }}%"></span>
-                        <span class="bar-label">{{ day.label }}</span>
+                        <span class="bar-label {{ 'is-today' if loop.last }}">{{ day.label }}</span>
                     </div>
                 {% endfor %}
+                {% if not trend.total %}<p class="bar-chart-empty">No registrations in the last 7 days</p>{% endif %}
             </div>
-        </section>
 
+            {%- set busiest = trend.days|sort(attribute='value', reverse=true)|first %}
+            <p class="trend-foot">
+                <span>Daily average <b>{{ '%.1f'|format(trend.total / 7) }}</b></span>
+                <span>Busiest day <b>{{ (busiest.date ~ ' (' ~ busiest.value ~ ')') if busiest.value else '—' }}</b></span>
+            </p>
+        </section>
+</div>
+
+{% set activity_endpoint, shelf_life_endpoint = 'admin.activity', 'admin.shelf_life_settings' %}
+{% include "admin/_module_stats.html" %}
+
+<div class="dash-row">
         <section class="panel">
             <div class="page-header">
-                <div><h2>Active Accounts by Position</h2></div>
+                <div>
+                    <h2>Active Accounts by Position</h2>
+                    <p class="head-sub">Approved accounts in each registration position</p>
+                </div>
+                <a class="btn-sm btn-view" href="{{ url_for('admin.users', status='Approved') }}">View All</a>
             </div>
 
             {% if distribution %}
@@ -119,10 +141,12 @@
                 <p class="empty">No positions are configured.</p>
             {% endif %}
         </section>
-
         <section class="panel">
             <div class="page-header">
-                <div><h2>System Status</h2></div>
+                <div>
+                    <h2>System Status</h2>
+                    <p class="head-sub">Services and configuration in use</p>
+                </div>
             </div>
 
             <dl class="status-list">
@@ -139,9 +163,17 @@
                 <dd><a href="{{ url_for('admin.offices') }}">{{ operations.offices }}</a></dd>
             </dl>
         </section>
-
-    </div>
-
 </div>
+
+<section class="panel activity-panel">
+            <div class="page-header">
+                <div>
+                    <h2>Recent Activity</h2>
+                    <p class="head-sub">The latest actions recorded across the system</p>
+                </div>
+                <a class="btn-sm btn-view" href="{{ url_for('admin.activity') }}">View All</a>
+            </div>
+            {% include "admin/_activity_feed.html" %}
+        </section>
 
 {% endblock %}

@@ -47,7 +47,7 @@ def test_damaged_or_other_files_are_refused(generated):
 
 def test_preview_page_cannot_run_anything(generated, tmp_path):
     import app as application
-    import procurement.delivery as routes
+    import property_office.delivery as routes
     (tmp_path / "abc.docx").write_bytes(read("basic.docx"))
     (tmp_path / "bad.docx").write_bytes(b"not a docx")
     (tmp_path / "abc.pdf").write_bytes(b"%PDF-1.4")
