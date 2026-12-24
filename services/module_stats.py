@@ -1,0 +1,83 @@
+"""Read-only figures of the operational modules for the Administrator's dashboard (admin/overview.py).
+
+Procurement (events and proposals of the Procurement Officer, deliveries of the Supply and Property Officer) and the
+Laboratory Custodian's IT Asset Management and Laboratories (shelf life: only the items in a laboratory). Every figure uses the same rule as the module's own pages
+(services.delivery, services.proposals, services.it_assets), so the numbers agree with what the officers see.
+"""
+from datetime import timedelta
+
+from sqlalchemy import func
+
+from database.connection import db
+from database.models import (
+    DeliveryRecord,
+    ItAsset,
+    LabStation,
+    Laboratory,
+    ProcurementProposal,
+    ProgramEvent,
+)
+from services import delivery, it_assets, laboratories, proposals
+from services import shelf_life_reminders as shelf
+
+UPCOMING_DAYS = 30
+
+
+def _count(query):
+    return query.order_by(None).count()
+
+
+def procurement():
+    on = delivery.today()
+    events = ProgramEvent.query.filter(ProgramEvent.is_deleted.is_(False))
+    live = ProcurementProposal.query.filter(ProcurementProposal.is_deleted.is_(False))
+    records = DeliveryRecord.query.filter(delivery.active())
+    attention = delivery.attention_counts()
+    return {
+        "events": {
+            "total": _count(events),
+            "upcoming": _count(events.filter(ProgramEvent.start_date >= on,
+                                             ProgramEvent.start_date <= on + timedelta(days=UPCOMING_DAYS))),
+            "ongoing": _count(events.filter(ProgramEvent.start_date <= on, ProgramEvent.end_date >= on)),
+            "pending": _count(events.filter(ProgramEvent.submission_status == "PENDING")),
+        },
+        "proposals": {
+            "total": _count(live),
+            "in_process": _count(live.filter(ProcurementProposal.proposal_status != proposals.COMPLETED_STATUS)),
+            "completed": _count(live.filter(ProcurementProposal.proposal_status == proposals.COMPLETED_STATUS)),
+        },
+        "deliveries": {
+            "total": _count(records),
+            "pending": _count(records.filter(delivery._status_filter("PENDING"))),
+            "partial": _count(records.filter(delivery._status_filter("PARTIAL"))),
+            "delivered": _count(records.filter(delivery._status_filter("DELIVERED"))),
+            "today": attention["today"],
+            "overdue": attention["overdue"],
+        },
+        "upcoming_days": UPCOMING_DAYS,
+    }
+
+
+def laboratory():
+    on = it_assets.today()
+    total = _count(ItAsset.query)
+    in_labs = ItAsset.query.filter(laboratories.in_labs())  # shelf life counts only the items in a laboratory
+    A, first = ItAsset.acquisition_year, on.year - it_assets.shelf_life_years()  # acquired in `first`: ends this year
+    life = {
+        "within": _count(in_labs.filter(A > first + 1, A <= on.year)),  # 2 years or more left
+        "ending": _count(in_labs.filter(A >= first, A <= first + 1)),  # ends this year or next
+        "beyond": _count(in_labs.filter(A < first)),  # shelf life passed: Beyond Shelf Life
+        "unknown": _count(in_labs.filter(A.is_(None) | (A > on.year))),
+    }
+    due = shelf.years_due(on)
+    reminded = sum(count for year, count in due.items() if shelf.years_left(year, on) >= 0)
+    return {
+        "assets": total,
+        "placed": len(laboratories.asset_numbers_in_labs()),
+        "labs": _count(Laboratory.query),
+        "stations": db.session.query(func.count(LabStation.station_id)).scalar() or 0,
+        "life": life,
+        "reminded": reminded,
+        "shelf_life_years": it_assets.shelf_life_years(),
+        "reminder_years": it_assets.reminder_years(),
+    }

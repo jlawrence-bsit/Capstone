@@ -180,11 +180,12 @@ def remove_files(paths):
 
 
 # ------------------------------------------------------------------ the unified list
-def unified_query(user, filters):
+def unified_query(user, filters, kinds=None):
     """All archived records in one list: (record_type, record_id, title, code, details, created_at, deleted_at, deleted_by,
     trigger); trigger is what kind of notification it is (empty for the others).
 
-    Notifications are the user's own; events, proposals and deliveries are shared by every Procurement Officer.
+    Notifications are the user's own; events and proposals are shared by every Procurement Officer, deliveries by
+    every Supply and Property Officer. kinds: the record types this Archive holds (by default all of them).
     """
     E, P, N, R = ProgramEvent, ProcurementProposal, Notification, DeliveryRecord
     D, O = SharedDocument, ProcurementOffice
@@ -217,7 +218,7 @@ def unified_query(user, filters):
     )
     deliveries = (
         db.session.query(
-            literal(DELIVERY).label("record_type"), R.record_id.label("record_id"), R.supplier.label("title"),
+            literal(DELIVERY).label("record_type"), R.record_id.label("record_id"), R.delivery_code.label("title"),
             R.delivery_code.label("code"), R.category.label("details"),
             R.created_at.label("created_at"), R.deleted_at.label("deleted_at"), R.deleted_by_name.label("deleted_by"),
             literal("").label("trigger"),
@@ -234,7 +235,8 @@ def unified_query(user, filters):
 
     kind = filters.get("type")
     selected = {EVENT: events, PROPOSAL: proposals, DELIVERY: deliveries, NOTIFICATION: notifications}
-    queries = [selected[kind]] if kind in selected else [events, proposals, deliveries, notifications]
+    allowed = [k for k in (EVENT, PROPOSAL, DELIVERY, NOTIFICATION) if kinds is None or k in kinds]
+    queries = [selected[kind]] if kind in allowed else [selected[k] for k in allowed]
     sub = (queries[0].subquery() if len(queries) == 1
            else union_all(*[q.statement for q in queries]).subquery())
     query = db.session.query(sub)

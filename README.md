@@ -25,8 +25,8 @@ A web application for CCSFP personnel to manage accounts, procurement events, pr
 - **Archive:** deleting an event, proposal or notification moves it to the Archive after a confirmation. Deleting a record, even permanently, does not change the records related to it: proposals stay when their event is deleted and completed notifications stay completed. The Archive page lists everything in one table with type, keyword, and deletion-date filters and sorting, opens the read-only contents of a record when its row is clicked, and offers Restore or Delete permanently for one record, the ticked records, or everything the filters show.
 - **Reminders:** on-screen pop-ups, in-system notifications and SMS, each sent once per event, reminder and recipient.
 - **Notifications:** every new notification (proposals not moving, registrations to review, repeated failed sign-ins, database restores) also pops up on any open page and is sent as a text message to the recipient's mobile number. Several of one kind go out as one text, between 8 AM and 8 PM; security alerts go out at any time. Deliveries expected today or overdue, and events whose proposal is due today or overdue, always have a notification, even without a reminder of their own; proposals and deliveries that still need a follow-up pop up again at every sign-in until they are done. The Inbox can be searched by title, message, kind, or the ID of the related event or proposal, within the All, Unread or Read tab.
-- **Delivery Monitoring:** one record per supplier and supply category, with an automatic Delivery ID (`DEL-2026-001`), one or more uploaded purchase order files (at least one, up to 10) and any number of items. Deleting a record moves it to the Archive, where it can be restored or permanently deleted. Only the remarks are optional. Leaving the add, edit or update page with unsaved changes asks first. One delivery can bring several items, and there can be as many deliveries as needed, each with an optional proof of delivery file; delivered and remaining quantities, progress and the status (Pending, Partially Delivered, Delivered) are worked out automatically. Nothing can be delivered beyond the ordered quantity, and a mistake is reversed instead of edited, so the full history is kept. The Supply and Property Officer sees the same records read-only. Each record's Export button (also in the Archive) opens a printable Delivery Record to print or save as PDF, with signature lines; every export is written to the Activity Logs. Events and proposals have the same Export button, which opens a printable Event Record or Proposal Record.
-- **Laboratory Custodian and Supply and Property Officer:** besides their own pages, both have Activity Logs (their own work), Notifications (with pop-ups) and an Archive of the notifications they deleted. After signing in, the Supply and Property Officer opens on Delivery Status and the Laboratory Custodian on IT Asset Management. The Supply and Property Officer is notified when a delivery is expected today or overdue.
+- **Delivery and Acquisition (Supply and Property Officer):** two stages, driven by the documents (see *Delivery and Acquisition from documents* below). **Delivery:** upload the Notice of Delivery and the Expected Items List, check what was read, and save a Delivery Record with an automatic Delivery ID (`DEL-2026-001`), the notice details, the expected items and the original files. **Acquisition:** upload the Delivered Items List of a record; it is read, compared with the items still expected (Complete, Incomplete, Excess, Item Discrepancy) and shown side by side, and the officer confirms it with remarks, the reason for any discrepancy and follow-up actions. Delivered and remaining quantities, progress and the status (Pending, Partially Delivered, Delivered) follow on their own; nothing is received beyond the expected quantity. Notice details and expected items can be corrected until the first acquisition. Deleting a record moves it to the Supply and Property Officer's Archive. Records made with the earlier typed form stay viewable and can take acquisitions. Each record's Export button opens a printable Delivery Record with its acquisitions.
+- **Laboratory Custodian and Supply and Property Officer:** besides their own pages, both have Activity Logs (their own work), Notifications (with pop-ups) and an Archive of the notifications they deleted (the Supply and Property Officer's also holds deleted delivery records). After signing in, the Supply and Property Officer opens on Delivery and Acquisition and the Laboratory Custodian on IT Asset Management. The Supply and Property Officer is notified when a delivery is expected today or overdue.
 - **IT Asset Management (Laboratory Custodian):** the IT inventory is filled from the official property records file (Excel .xlsx or CSV). Columns are matched automatically and can be changed by hand; the import shows a preview first, matches records by Property Number, adds new ones, updates changed ones, never deletes, and never empties a saved value with a blank cell. Each import and its original file are kept in Import History. The inventory has search, filters (office, location, condition, shelf life), sorting and pages. Only Condition, Location, Accountable Person, Assigned To and Remarks can be edited; every change is logged with its old and new value. Shelf life is 5 years from the acquisition date: Within Shelf Life, Ending Within 12 Months, or Beyond Shelf Life, and a missing or invalid date is flagged. Needs migration `19_it_assets.sql`.
 - **Laboratories (Laboratory Custodian):** the computer laboratories (name, room or building) and their stations (PC-01, PC-02, ...). The list shows how many stations each laboratory has and how many are Serviceable, For Repair or Unserviceable. A laboratory's page lists its stations with the IT assets at each one (System Unit, Monitor, Keyboard, Mouse, UPS, by Property Number) and the station's condition, which can be changed from its cell. Putting an asset at a station sets its Location to the laboratory's name; choosing an asset that is at another station moves it. A station or laboratory can be deleted only when no equipment is at it. Every change is logged. Needs migration `20_laboratories.sql`.
 - **File viewer:** every uploaded file (event documents, proposal documents, purchase orders, proofs of delivery and appointment certificates) opens in the same in-page viewer: name, type, size and details, then the file itself with zoom (PDF and images), Download, Open in new tab and Close. Word, Excel and PowerPoint files show their details with Download. It is one component: `templates/_file_viewer.html`, `static/js/file_viewer.js` and `static/css/file_viewer.css`; a link opens it when made with `m.file_attrs()`, `m.view_file_button()` or `m.file_entry()` from `templates/macros.html`.
@@ -76,12 +76,42 @@ After `11_remove_calendar_reference.sql` you may delete the old `uploads/institu
 
 `12_rename_events_table.sql` renames the events table to `program_events` (data, IDs and links are unchanged). Backups made before the rename can still be restored.
 
-## Import from Proposal (Delivery Monitoring)
+## Delivery and Acquisition from documents
 
-On **Add Delivery Record**, **Import from Proposal** (beside **Add Row**) reads the PROCUREMENT items of the proposal's
-DETAILED BUDGETARY REQUIREMENTS table and adds them to the Items List: empty rows first, then new rows. Nothing is saved
-until **Save Record**. The code is in `services/proposal_import.py`; the upload route is `import_proposal_items` in
-`procurement/delivery.py`.
+The documents can be PDFs (with text, scanned or password-protected) or photos (JPG, PNG), several pages each. They are
+read with the same readers as the proposals (`services/proposal_import.py`): pdfplumber for PDFs with text, and OpenCV
+with **Tesseract OCR** for scans and photos. Nothing depends on one layout:
+
+- **Notice details** (`services/delivery_reading.py`) are found by their labels wherever they are (a table, "Label: value"
+  lines, or a label starting a line), tolerating OCR mistakes: Control No., Date, P.R. No., C.A.F.O.A. No., Contract/P.O.
+  No., Delivery Receipt/Sales Invoice, A.I.R. No. and more. No supplier is recorded (the column was dropped in
+  `27_delivery_item_columns.sql`). Any other labelled value is kept as written
+  (`delivery_records.notice_fields`, JSONB) and flagged for review.
+- **Item tables** are recognised by their headings in any order (No., Qty, Unit, Description, Particulars, U/M...) or,
+  without headings, from their content. Wrapped text is joined to its item, totals are skipped, and lines such as
+  `18 1000 pc(s) ENVELOPE, brown long` are read when there is no table. Requisition and Issue Slips work as they are:
+  a heading over two rows ("Requisition" over "Description"), a second Quantity column (kept as "Issuance Quantity"),
+  Stock No. and Remarks.
+- **Any columns:** each record keeps the columns of its items table in the document's order
+  (`delivery_records.item_columns`, JSONB; `migrations/manual/27_delivery_item_columns.sql`) and the other columns'
+  values per item (`delivery_items.details`, JSONB). The Delivered Items List of each acquisition does the same
+  (`delivery_acquisitions.item_columns`, `delivery_received_rows.details`;
+  `migrations/manual/28_acquisition_item_columns.sql`). The review sheets, the details page and the printed record show
+  those columns; the officer can add, rename or remove columns. Description, Quantity and Unit are always there: the
+  delivery is compared on them.
+- **Photos** are turned the right way up when taken sideways, small pictures are enlarged and the light evened out.
+  Tables ruled only between their columns are read column by column, with the rows lined up by height (a photo is
+  seldom flat), an item running from the line with its quantity to the next.
+- Uncertain values are highlighted, and saving asks the officer to confirm they were checked.
+- **Comparison** (`services/delivery_compare.py`) standardises descriptions and units (pc / pcs / pc(s) / piece) before
+  pairing rows; the officer can pair a row by hand ("Match to").
+- The files, what was read, the officer's corrections and each confirmed comparison are kept (`delivery_documents`,
+  `delivery_acquisitions`, `delivery_received_rows`; `migrations/manual/26_delivery_acquisition.sql`).
+
+The steps are in `services/delivery_flow.py` and the pages in `property_office/delivery.py`. Uploads waiting for review
+are kept in `uploads/delivery_pending` for up to 3 hours; saved documents are in `uploads/delivery_documents`.
+
+## Document readers
 
 | Files | Needs |
 | --- | --- |

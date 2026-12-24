@@ -1,4 +1,4 @@
-{# Results of the Delivery Monitoring list; reloaded on its own when the filters change. Five columns only: items,
+{# Results of the Delivery and Acquisition list; reloaded on its own when the filters change. Five columns only: items,
    category, quantities and progress are on the details page. #}
 {% import "macros.html" as m %}
 {% if pagination.items %}
@@ -7,7 +7,7 @@
         <thead>
             <tr>
                 <th>Delivery ID</th>
-                <th>Supplier</th>
+                <th>Reference</th>
                 <th>Expected Delivery</th>
                 <th>Status</th>
                 <th class="col-actions">Actions</th>
@@ -19,27 +19,30 @@
             {% set late = is_overdue(record) %}
             <tr class="{{ 'is-due-today' if due or late }}">
                 <td data-label="Delivery ID"><span class="delivery-id">{{ record.delivery_code }}</span></td>
-                <td data-label="Supplier">{{ record.supplier }}</td>
+                <td data-label="Reference">{{ record.reference or '—' }}</td>
                 <td data-label="Expected"><div>
                     <span class="nowrap">{{ record.expected_date.strftime('%b %d, %Y') if record.expected_date else '—' }}</span>
                     {% if late %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Overdue</span>
                     {% elif due %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Expected today</span>{% endif %}</div>
                 </td>
-                <td data-label="Status"><span class="pill dstatus {{ status_class(record.status) }}">{{ status_label(record.status) }}</span></td>
+                <td data-label="Status"><div class="dstatus-stack">
+                    <span class="pill dstatus {{ status_class(record.status) }}">{{ status_label(record.status) }}</span>
+                    {% if record.acquisition_status %}<span class="pill dstatus {{ acquisition_class(record.acquisition_status) }}" title="Acquisition">{{ acquisition_label(record.acquisition_status) }}</span>{% endif %}</div>
+                </td>
                 <td class="col-actions">
                     <div class="row-actions">
                         {{ m.view_button(url_for(details_endpoint, record_id=record.record_id), 'delivery record ' ~ record.delivery_code) }}
                         {% if can_edit %}
                         {% if record.status == 'DELIVERED' %}
-                        <button type="button" class="schedule-btn btn-icon" disabled title="All items are already delivered" aria-label="Update delivery of {{ record.delivery_code }}">{{ m.icon('package-check', 15) }}</button>
+                        <button type="button" class="schedule-btn btn-icon" disabled title="Every expected item has been received" aria-label="Record acquisition of {{ record.delivery_code }}">{{ m.icon('package-check', 15) }}</button>
                         {% else %}
-                        <a class="schedule-btn btn-icon" href="{{ url_for('procurement.update_delivery', record_id=record.record_id) }}" title="Update Delivery" aria-label="Update delivery of {{ record.delivery_code }}">{{ m.icon('package-check', 15) }}</a>
+                        <a class="schedule-btn btn-icon" href="{{ url_for('property.record_acquisition', record_id=record.record_id) }}" title="Record Acquisition" aria-label="Record acquisition of {{ record.delivery_code }}">{{ m.icon('package-check', 15) }}</a>
                         {% endif %}
                         {% if record.status == 'DELIVERED' %}
                         {{ m.delete_button('Delete delivery record ' ~ record.delivery_code, disabled='A completed delivery is kept as a record and cannot be deleted') }}
                         {% else %}
-                        <form method="post" action="{{ url_for('procurement.delete_delivery', record_id=record.record_id) }}"
-                              data-confirm="{{ record.delivery_code }} and its delivery history will be permanently deleted."
+                        <form method="post" action="{{ url_for('property.delete_delivery', record_id=record.record_id) }}"
+                              data-confirm="{{ record.delivery_code }} will be moved to the Archive."
                               data-confirm-title="Delete delivery?" data-confirm-label="Delete">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             {{ m.delete_button('Delete delivery record ' ~ record.delivery_code) }}
@@ -57,5 +60,5 @@
 {% elif has_filters %}
 {% call m.empty_state('search', 'No matching deliveries') %}Try another search or filter, or <a href="{{ url_for(list_endpoint) }}">clear the filters</a>.{% endcall %}
 {% else %}
-{% call m.empty_state('package-check', 'No delivery records yet') %}{% if can_edit %}Use <a href="{{ url_for('procurement.create_delivery') }}">Add Delivery Record</a> to add the first one.{% else %}Deliveries the Procurement Officer records will appear here.{% endif %}{% endcall %}
+{% call m.empty_state('package-check', 'No delivery records yet') %}{% if can_edit %}Use <a href="{{ url_for('property.new_delivery') }}">New Delivery</a> to upload the first Notice of Delivery.{% else %}Delivery records will appear here.{% endif %}{% endcall %}
 {% endif %}

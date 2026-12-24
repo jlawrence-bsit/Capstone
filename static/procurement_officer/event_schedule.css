@@ -949,6 +949,7 @@
 .doc-number input.is-invalid, .doc-number-form input.is-missing { border-color: #e7a8b3; background: #fff8f9; }
 .doc-number input:disabled { background: #f3f6f9; color: #7b8798; }
 .doc-number-note { margin: 0; font-size: 12.5px; color: #64748b; }
+.doc-number-unlock { grid-column: 2; justify-self: start; min-height: 30px; padding: 0 12px; font-size: 12.5px; }  /* a password-protected PDF not unlocked yet */
 .doc-number-note.is-ok { color: #067647; }
 .doc-number-note.is-ok::before { content: "✓ "; }
 .doc-number-note.is-check { color: #b54708; }

@@ -1,0 +1,183 @@
+{# Parts shared by the Delivery and Acquisition steps (delivery_upload, delivery_review, acquisition_upload,
+   acquisition_review). Import with context. #}
+{% import "macros.html" as m %}
+
+{#- The steps of the flow, the current one marked. -#}
+{% macro steps(names, current) -%}
+<ol class="acq-steps" aria-label="Steps">
+    {% for name in names %}
+    <li class="{{ 'is-done' if loop.index < current else 'is-current' if loop.index == current }}"{% if loop.index == current %} aria-current="step"{% endif %}>
+        <span class="acq-step-no">{% if loop.index < current %}{{ m.icon('check', 13) }}{% else %}{{ loop.index }}{% endif %}</span>{{ name }}
+    </li>
+    {% endfor %}
+</ol>
+{%- endmacro %}
+
+{#- A dropzone for the pages of one document (several files: PDF, Excel, JPG or PNG). acquisition.js lists what is chosen. -#}
+{% macro dropzone(field, title, required=True, about='') -%}
+<div class="field acq-drop" data-acq-drop>
+    <span class="field-label" id="{{ field }}-label">{{ title }}{% if required %} <span class="form-required">*</span>{% else %} <span class="field-optional">Optional</span>{% endif %}</span>
+    {% if about %}<span class="acq-drop-about">{{ about }}</span>{% endif %}
+    <input type="file" class="proof-input" id="{{ field }}" name="{{ field }}" multiple accept=".{{ extensions|join(',.') }},image/jpeg,image/png,application/pdf"
+           aria-labelledby="{{ field }}-label" aria-describedby="{{ field }}-hint"{{ ' required' if required }} data-acq-input
+           data-max-files="{{ max_files }}" data-max-mb="{{ max_mb }}" data-extensions="{{ extensions|join(',') }}">
+    <label class="dropzone proof-zone" for="{{ field }}" data-acq-zone>
+        <svg class="dropzone-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+        <p class="dropzone-title"><strong>Drag and drop files</strong> or <span class="dropzone-link">browse</span></p>
+        <p class="dropzone-hint" id="{{ field }}-hint">PDF, Excel, JPG or PNG &middot; up to {{ max_mb }} MB each &middot; {{ max_files }} pages max</p>
+    </label>
+    <ul class="upload-queue acq-queue" aria-label="{{ title }}: chosen files" data-acq-list hidden></ul>
+    <small class="field-help is-invalid" role="alert" data-acq-error hidden></small>
+</div>
+{%- endmacro %}
+
+{#- The password of a locked PDF: the system's password dialog opens on its own (pdf_password.js); the form below is
+    what it sends, and what works without scripts. -#}
+{% macro locked_form(locked) -%}
+<section class="schedule-panel acq-locked" data-acq-locked data-file="{{ locked.name }}"{{ ' data-wrong' if locked.wrong }}>
+    <div class="panel-header"><div class="panel-heading"><h3>{{ m.icon('lock', 16) }} Password-Protected Document Detected</h3></div></div>
+    <div class="panel-body">
+        <p class="acq-muted">“{{ locked.name }}” is password-protected. The password is not saved.</p>
+        <form method="post" action="{{ locked.unlock_url }}" class="acq-unlock" data-acq-unlock>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="field">
+                <span class="field-label">Document password</span>
+                <input type="password" name="password" autocomplete="off" maxlength="128" required data-acq-password>
+            </label>
+            {% if locked.wrong %}<p class="field-help is-invalid" role="alert">The password is incorrect. Please try again.</p>{% endif %}
+            <div class="form-actions">
+                <button type="submit" class="schedule-btn" form="acq-cancel">Cancel</button>
+                <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Reading...">Unlock Document</button>
+            </div>
+        </form>
+        <form method="post" action="{{ locked.cancel_url }}" id="acq-cancel" data-acq-cancel>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="unread_only" value="1">
+        </form>
+    </div>
+</section>
+{%- endmacro %}
+
+{#- The files kept for review, each opening in the file viewer. -#}
+{% macro pending_files(meta, group, kinds, record_id=None) -%}
+{% set files = meta.files|selectattr('group', 'equalto', group)|list %}
+{% if files %}
+<div class="acq-doc">
+    <span class="acq-doc-kind">{{ kinds[group] }}</span>
+    <span class="file-chips">
+    {% for f in meta.files %}{% if f.group == group %}
+        {% set url = url_for('property.pending_document', token=meta.token, number=loop.index, record=record_id) %}
+        <a class="file-chip" {{ m.file_attrs(url, f.name, f.size, kinds[group] ~ ' · not saved yet') }} title="View {{ f.name }}">{{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ f.name }}</span></a>
+    {% endif %}{% endfor %}
+    </span>
+    {% if meta.readings.get(group) %}<span class="acq-method">Read as {{ meta.readings[group].method }}</span>{% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{#- The other columns of a row, as read: small "Heading: value" tags. -#}
+{% macro details(values) -%}
+{% if values %}<span class="acq-details">{% for k, v in values.items() %}<span class="acq-detail"><b>{{ k }}:</b> {{ v }}</span>{% endfor %}</span>{% endif %}
+{%- endmacro %}
+
+{#- The comparison summary: the counts, the share accounted for and the findings. -#}
+{% macro summary(comparison, findings) -%}
+{% set s = comparison.summary %}
+<div class="acq-summary">
+    <div class="acq-result {{ 'is-complete' if comparison.result == 'COMPLETE' else 'is-discrepancy' }}">
+        {{ m.icon('check' if comparison.result == 'COMPLETE' else 'alert', 18) }}
+        <div>
+            <strong>{{ 'Complete Delivery' if comparison.result == 'COMPLETE' else 'Discrepancy found' }}</strong>
+            <span>{% if comparison.result == 'COMPLETE' %}Every expected item was delivered in the expected quantity.{% else %}{% for f in comparison.findings %}{{ findings[f] }}{{ ' · ' if not loop.last }}{% endfor %}{% endif %}</span>
+        </div>
+    </div>
+    <dl class="acq-counts">
+        <div><dt>Accounted for</dt><dd>{{ s.percent }}%<small>{{ '{:,}'.format(s.accounted) }} of {{ '{:,}'.format(s.outstanding) }}</small></dd></div>
+        <div><dt>Complete</dt><dd>{{ s.matched }}</dd></div>
+        <div class="{{ 'is-warn' if s.short or s.missing }}"><dt>Incomplete</dt><dd>{{ s.short + s.missing }}<small>{{ s.short }} short · {{ s.missing }} not delivered</small></dd></div>
+        <div class="{{ 'is-warn' if s.over or s.not_expected }}"><dt>Excess</dt><dd>{{ s.over + s.not_expected }}<small>{{ s.over }} over · {{ s.not_expected }} not expected</small></dd></div>
+        <div class="{{ 'is-warn' if s.different }}"><dt>Item Discrepancy</dt><dd>{{ s.different }}</dd></div>
+    </dl>
+</div>
+{%- endmacro %}
+
+{#- The side-by-side comparison: what was expected and what was delivered, one row per pair. -#}
+{% macro comparison_table(comparison, labelled_by) -%}
+<div class="sheet-wrap">
+    <table class="sheet acq-compare" aria-labelledby="{{ labelled_by }}">
+        <colgroup><col class="acq-c-item"><col class="acq-c-qty"><col class="acq-c-unit"><col class="acq-c-item"><col class="acq-c-qty"><col class="acq-c-unit"><col class="acq-c-result"></colgroup>
+        <thead>
+            <tr>
+                <th class="acq-side" colspan="3">Expected</th>
+                <th class="acq-side is-delivered acq-split" colspan="3">Delivered</th>
+                <th rowspan="2">Result</th>
+            </tr>
+            <tr>
+                <th>Item</th><th class="acq-qty">Still expected</th><th class="acq-unit">Unit</th>
+                <th class="acq-split">Item</th><th class="acq-qty">Quantity</th><th class="acq-unit">Unit</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in comparison.rows %}
+            <tr class="acq-row is-{{ r.status|lower }}">
+                {% if r.expected %}
+                <td>{% if r.expected.no %}<span class="acq-no">{{ r.expected.no }}</span>{% endif %}{{ r.expected.description }}</td>
+                <td class="sheet-num">{{ '{:,}'.format(r.expected.outstanding) }}</td>
+                <td>{{ r.expected.unit or '—' }}</td>
+                {% else %}<td colspan="3" class="acq-none">Not on the expected list</td>{% endif %}
+                {% if r.delivered %}
+                <td class="acq-split">{% if r.delivered.no %}<span class="acq-no">{{ r.delivered.no }}</span>{% endif %}{{ r.delivered.description }}</td>
+                <td class="sheet-num">{{ '{:,}'.format(r.delivered.quantity or 0) }}</td>
+                <td>{{ r.delivered.unit or '—' }}</td>
+                {% else %}<td colspan="3" class="acq-none acq-split">Not delivered</td>{% endif %}
+                <td><span class="acq-tag is-{{ r.status|lower }}">{{ r.label }}</span>{% if r.note %}<small class="acq-note">{{ r.note }}</small>{% endif %}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{%- endmacro %}
+
+{#- Items sheets with the document's own columns (the Expected Items, prefix "item", and the Delivered Items List,
+    prefix "row"). columns: [{key, label}] (services/delivery_flow.item_columns); key "no" / "description" /
+    "quantity" / "unit" are the usual ones, the delivery is compared on them; key none is another column of the
+    document, kept under its heading (row.details), which can be renamed or removed. -#}
+{% macro sheet_head(c, prefix) -%}
+<th class="acq-col-head{{ ' is-custom' if not c.key }}{{ ' acq-qty' if c.key == 'quantity' }}{{ ' acq-unit' if c.key == 'unit' }}{{ ' acq-no-col' if c.key == 'no' }}{{ ' acq-desc-col' if c.key == 'description' }}" scope="col">
+    <input type="hidden" name="{{ prefix }}_layout" value="{{ c.key or '' }}">
+    {% if c.key %}<input type="hidden" name="{{ prefix }}_col" value="{{ c.label }}"><span class="acq-col-label">{{ c.label }}</span>
+    {% else %}<span class="acq-col-custom"><input type="text" name="{{ prefix }}_col" value="{{ c.label }}" maxlength="80" placeholder="Heading" aria-label="Heading of the column" class="sheet-cell" required>
+        <button type="button" class="acq-remove" data-acq-remove-col title="Remove column" aria-label="Remove this column">&times;</button></span>{% endif %}
+</th>
+{%- endmacro %}
+
+{% macro extra_cell(prefix, value='') -%}
+<td><input type="text" name="{{ prefix }}_extra" value="{{ value }}" maxlength="300" class="sheet-cell"></td>
+{%- endmacro %}
+
+{#- The # cell of a row, with what identifies it; then a cell per column. -#}
+{% macro sheet_cells(r, columns, prefix) -%}
+<td class="sheet-no"><input type="hidden" name="{{ prefix }}_key" value="{{ r.key }}"><input type="hidden" name="{{ prefix }}_review" value="{{ '1' if r.review else '' }}">
+    {%- if not columns|selectattr('key', 'equalto', 'no')|list %}<input type="hidden" name="{{ prefix }}_no" value="{{ r.no }}">{% endif %}</td>
+{% for c in columns %}
+{% if c.key == 'no' %}<td><input type="text" name="{{ prefix }}_no" value="{{ r.no }}" maxlength="30" class="sheet-cell" aria-label="{{ c.label }}"></td>
+{% elif c.key == 'description' %}<td{% if r.review and r.note %} title="{{ r.note }}"{% endif %}><textarea name="{{ prefix }}_description" rows="1" maxlength="500" class="sheet-cell acq-text" aria-label="{{ c.label }}" required data-acq-grow>{{ r.description }}</textarea></td>
+{% elif c.key == 'quantity' %}<td><input type="text" name="{{ prefix }}_quantity" value="{{ r.quantity }}" inputmode="numeric" class="sheet-cell sheet-num" aria-label="{{ c.label }}" required></td>
+{% elif c.key == 'unit' %}<td><input type="text" name="{{ prefix }}_unit" value="{{ r.unit }}" maxlength="30" class="sheet-cell" aria-label="{{ c.label }}"></td>
+{% else %}{{ extra_cell(prefix, (r.details or {}).get(c.label, '')) }}{% endif %}
+{% endfor %}
+{%- endmacro %}
+
+{#- Add Column's copies: a heading and an empty cell. -#}
+{% macro column_templates(prefix) -%}
+<template data-acq-item-col-head>{{ sheet_head({'key': none, 'label': ''}, prefix) }}</template>
+<template data-acq-item-col-cell>{{ extra_cell(prefix) }}</template>
+{%- endmacro %}
+
+{#- A saved table, read-only: the document's columns, then `after` columns given by the caller. -#}
+{% macro sheet_view_head(columns) -%}
+{% for c in columns %}<th class="{{ 'acq-qty' if c.key == 'quantity' }}{{ 'acq-unit' if c.key == 'unit' }}{{ 'acq-no-col' if c.key == 'no' }}{{ 'acq-desc-col' if c.key == 'description' }}">{{ c.label }}</th>{% endfor %}
+{%- endmacro %}
+{% macro sheet_view_cells(row, columns, column_value) -%}
+{% for c in columns %}{% set value = column_value(row, c) %}<td class="{{ 'sheet-num' if c.key == 'quantity' }}">{{ value if value != '' else '—' }}</td>{% endfor %}
+{%- endmacro %}

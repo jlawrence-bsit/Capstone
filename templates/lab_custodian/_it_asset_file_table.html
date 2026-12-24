@@ -1,5 +1,5 @@
 {# An imported file shown as it is: its own columns and rows, each row with what the import does to it.
-   Changed cells of an updated row are marked, with the old value on hover. Context: headers, file_rows, total, shown. #}
+   A changed cell looks like any other; pointing at it shows the old value. Context: headers, file_rows, total, shown. #}
 {% set derived = file_rows and file_rows[0].derived_date is defined %}
 {% set after = file_rows[0].derived_after if derived else -1 %}
 {% set status = {'add': ('import-add', 'New'), 'update': ('import-update', 'Updated'), 'same': ('import-same', 'Unchanged'), 'skip': ('import-skip', 'Skipped')} %}

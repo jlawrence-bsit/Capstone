@@ -85,5 +85,5 @@
 {% elif has_filters %}
 {% call m.empty_state('search', 'No matching records') %}Try another search or filter, or <a href="{{ url_for(ns ~ '.archive') }}">clear the filters</a>.{% endcall %}
 {% else %}
-{% call m.empty_state('archive', 'The Archive is empty') %}{{ 'Deleted events, proposals and notifications appear here.' if ns == 'procurement' else 'Deleted notifications appear here.' }}{% endcall %}
+{% call m.empty_state('archive', 'The Archive is empty') %}{{ empty_text|default('Deleted notifications appear here.') }}{% endcall %}
 {% endif %}

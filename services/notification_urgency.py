@@ -31,6 +31,14 @@ A notification is marked only while the action it asks for is still open AND a r
         expected today    -> red    until midnight
         past that date    -> red    ("Overdue") until it is delivered or given another date.
 
+  IT assets near the end of their shelf life (SHELF_LIFE_ENDING, about an acquisition year)
+      the inventory still has assets acquired in that year (services/shelf_life_reminders.py); the years left of
+      their shelf life (5 years from that year) are
+        2 or more         -> amber  ("2 years left") until the year turns
+        1                 -> orange ("1 year left")
+        0 or less         -> red    ("Ends this year", "Ended N years ago": Beyond Shelf Life)
+      It is open until those assets leave the inventory.
+
 Anything else (e.g. "Database restored") asks for no action and is never marked.
 
 Three statuses are kept apart: read/unread (stored on the notification, changed only by the user), urgency
@@ -162,10 +170,6 @@ def _delivery_due(item, now):
     # Received in full, or given another expected date (that date gets its own notification): done here.
     if record.status == "DELIVERED" or record.expected_date != expected:
         return _state(RESOLVED)
-    # The Supply and Property Officer's copy asks them to be ready to receive it (services/delivery_reminders.py).
-    if delivery_reminders.FOLLOW_UP_PROPERTY in (item.message or ""):
-        return _state(OPEN, _delivery_mark(record.expected_date, now),
-                      "Coordinate with the Procurement Office and be ready to receive the delivery.")
     return _state(OPEN, _delivery_mark(record.expected_date, now),
                   "Follow up with the supplier and record the delivery once it is received.")
 
@@ -180,8 +184,25 @@ def _delivery_mark(expected, now):
     return None
 
 
+def _shelf_life_ending(item, now):
+    from services import shelf_life_reminders as shelf
+
+    year = item.reference_id
+    if not year or not shelf.count_of(year):
+        return _state(GONE, note="These IT assets are no longer in a laboratory.")
+    today = now.astimezone(MANILA).date()
+    if not shelf.is_due(year, today):  # the shelf life setting was lengthened: not due yet
+        return _state(GONE, note="Not due yet under the current shelf life setting.")
+    left = shelf.years_left(year, today)
+    turn = _manila_midnight(today.replace(year=today.year + 1, month=1, day=1))  # the count changes with the year
+    level = "upcoming" if left >= 2 else ("soon" if left == 1 else "urgent")
+    return _state(OPEN, _mark(level, shelf.left_text(left), turn if left >= 0 else None),
+                  "Plan the replacement or disposal of these items.")
+
+
 RULES = {
     "DELIVERY_DUE": _delivery_due,
+    "SHELF_LIFE_ENDING": _shelf_life_ending,
     "EVENT_REMINDER": _event_reminder,
     "PROPOSAL_NOT_MOVING": _proposal_not_moving,
     "REGISTRATION_READY": _registration,

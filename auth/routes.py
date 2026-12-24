@@ -1102,7 +1102,7 @@ def user_dashboard():
     # No dashboard of their own: each opens on its main page.
     homes = {
         "Laboratory Custodian": "records.it_assets",
-        "Supply and Property Officer": "property.delivery_status",
+        "Supply and Property Officer": "property.delivery_acquisition",
     }
     home = homes.get((current_user.position or "").strip())
     if home:

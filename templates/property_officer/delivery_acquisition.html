@@ -1,12 +1,13 @@
-{% extends "procurement_officer/base.html" %}
+{% extends "property_officer/base.html" %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
 {% endblock %}
-{% block title %}Delivery Monitoring{% endblock %}
-{% block page_heading %}Delivery Monitoring{% endblock %}
+{% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">{% endblock %}
+{% block title %}Delivery and Acquisition{% endblock %}
+{% block page_heading %}Delivery and Acquisition{% endblock %}
 
 {% block content %}
 <div class="schedule-page">

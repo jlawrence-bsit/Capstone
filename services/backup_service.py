@@ -36,7 +36,7 @@ LEGACY_TABLE_NAMES = {"institutional_calendar": "program_events"}
 # Columns removed from the schema; older backups that still contain them are accepted and those values skipped.
 REMOVED_COLUMNS = {
     "program_events": {"source_document_id"},
-    "delivery_records": {"po_id"},  # now delivery_code
+    "delivery_records": {"po_id", "supplier"},  # po_id: now delivery_code; supplier: dropped (27_delivery_item_columns.sql)
     "delivery_items": {
         "item_type", "supplier", "stage", "status", "expected_date", "remarks", "proposal_id", "receiving_office",
         "delay_reason", "revised_expected_date", "actual_delivery_date", "received_by", "reference_no",

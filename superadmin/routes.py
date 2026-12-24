@@ -9,7 +9,7 @@ from sqlalchemy.orm import aliased
 from auth.authentication import super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, Notification, User, utcnow
-from services import audit, system_health
+from services import audit, module_stats, system_health
 from services import activity_text
 from services import notification_urgency, notification_view
 
@@ -94,6 +94,8 @@ def dashboard():
         health=system_health.overall(checks),
         roles=_position_totals(),
         action_label=audit.action_label,
+        procurement=_admin_overview._safe(module_stats.procurement),
+        laboratory=_admin_overview._safe(module_stats.laboratory),
     )
 
 
@@ -165,6 +167,7 @@ from flask import request  # noqa: E402
 from sqlalchemy import and_  # noqa: E402
 
 from admin import routes as _admin  # noqa: E402
+from admin import overview as _admin_overview  # noqa: E402
 from config import STATUS_APPROVED, STATUS_INACTIVE, STATUS_PENDING, STATUS_REJECTED, STATUS_SUSPENDED  # noqa: E402
 from database.models import RegistrationPosition, UserAccountStatus, UserAuthentication  # noqa: E402
 from services import reports  # noqa: E402

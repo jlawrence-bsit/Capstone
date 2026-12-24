@@ -373,3 +373,14 @@ dialog.terms-notice[open] { display: flex; flex-direction: column; }
 .terms-notice-document:focus-visible { outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 40%, transparent); outline-offset: 2px; }
 .terms-notice-error { margin: 12px 22px 0; color: #b91c1c; font-size: .8rem; }
 .terms-notice .rpop-open[disabled] { opacity: .65; cursor: progress; }
+
+/* Password-protected PDF (static/procurement_officer/pdf_password.js): the reminder pop-up's look, with a password field. */
+.pdf-password-dialog form { margin: 0; }
+.pdfpw-file { margin: 12px 22px 0; padding: 8px 12px; border: 1px solid #eceef2; border-radius: 8px; background: #f9fafb; color: #111827; font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
+.pdfpw-field { display: grid; gap: 6px; margin: 14px 22px 0; }
+.pdfpw-field > label:first-child { color: #374151; font-size: .78rem; font-weight: 600; }
+.pdfpw-field input[type="password"], .pdfpw-field input[type="text"] { min-height: 38px; padding: 0 12px; border: 1px solid #d6d9e0; border-radius: 8px; background: #fff; color: #111827; font: inherit; font-size: .88rem; }
+.pdfpw-field input[type="password"]:focus, .pdfpw-field input[type="text"]:focus { border-color: var(--rm-accent); outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 25%, transparent); outline-offset: 0; }
+.pdfpw-field input[aria-invalid="true"] { border-color: #dc2626; }
+.pdfpw-error { margin: 0; color: #b91c1c; font-size: .78rem; font-weight: 500; }
+.pdfpw-show { display: inline-flex; align-items: center; gap: 6px; color: #4b5563; font-size: .78rem; cursor: pointer; }

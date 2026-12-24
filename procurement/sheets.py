@@ -1,4 +1,5 @@
 """Export to Excel, edit, import: delivery records and the items of one record. Proposals and events can be exported only.
+The delivery routes are the Supply and Property Officer's (property_office/sheets.py); the helpers are here.
 
 An import adds and updates, and never deletes. A row with an ID updates that record; a row without one adds a record.
 Nothing is saved until the preview is confirmed, and then everything is saved together or not at all. The values go
@@ -23,7 +24,6 @@ from services import proposals as proposal_rules
 from services.sheets import Column
 
 from . import procurement_bp, proposals, schedule
-from .delivery import get_record
 
 # Off for now: no Import buttons, and the import pages answer "not found". Set to True to bring them back, with the
 # Instructions sheet and the Item ID column that an import needs.
@@ -33,7 +33,6 @@ MAX_ERRORS_SHOWN = 50
 
 DELIVERY_COLUMNS = (
     Column("code", "Delivery ID", width=15, required=True),
-    Column("supplier", "Supplier Name", width=30, required=True),
     Column("category", "Category Name", width=24, required=True),
     Column("expected_date", "Expected Delivery Date", "date", 17),
     Column("remarks", "Remarks", "long", 34),
@@ -50,20 +49,20 @@ DELIVERY_COLUMNS = (
 )
 DELIVERY_HELP = (
     ("How to use this file", (
-        "Change the rows on the Deliveries sheet, save the file, then use Import on the Delivery Monitoring page. "
+        "Change the rows on the Deliveries sheet, save the file, then use Import on the Delivery and Acquisition page. "
         "You will see every change before anything is saved.",
         "Each row is one item. The rows of one record have the same Delivery ID.",
         "Grey columns (Total, Delivered, Remaining, Status) are for information only. Changes there are ignored.",
     )),
     ("To update a record", (
         "Keep its Delivery ID and Item ID as they are and change the other columns.",
-        "Supplier, category, date and remarks belong to the whole record, so changing them on one of its rows is enough. "
+        "Category, date and remarks belong to the whole record, so changing them on one of its rows is enough. "
         "To clear the date or the remarks, empty them on every row of the record.",
         "To add an item to a record, add a row with its Delivery ID and leave the Item ID empty.",
     )),
     ("To add a new record", (
         "Add one row per item and leave the Delivery ID and Item ID empty. The Delivery ID is given automatically.",
-        "Rows with the same supplier, category and expected date become one record.",
+        "Rows with the same category and expected date become one record.",
     )),
     ("Good to know", (
         "Removing a row does not delete anything. Delete records and items in the system.",
@@ -116,8 +115,8 @@ def _import_switch():
     return {"delivery_import_enabled": IMPORT_ENABLED}
 
 
-# Off for now: no Export buttons on Program & Activity Schedule, Proposal Management and Delivery Monitoring (their
-# lists and details pages, the Archive's included). The export routes still work. Set to True to bring the buttons back.
+# Off for now: no Export buttons on Program & Activity Schedule and Proposal Management (their lists and details
+# pages, the Archive's included). The export routes still work. Set to True to bring the buttons back.
 # Only the Procurement Officer's pages: the Supply and Property Officer's delivery pages keep theirs.
 EXPORTS_SHOWN = False
 
@@ -191,11 +190,11 @@ def _row_numbers(rows):
 
 
 # ------------------------------------------------------------------ delivery records
-RECORD_FIELDS = ("supplier", "category", "expected_date", "remarks")
+RECORD_FIELDS = ("category", "expected_date", "remarks")
 
 
 def _saved_fields(record):
-    return {"supplier": record.supplier, "category": record.category, "remarks": record.remarks or "",
+    return {"category": record.category, "remarks": record.remarks or "",
             "expected_date": record.expected_date.isoformat() if record.expected_date else ""}
 
 
@@ -205,7 +204,7 @@ def _clean_field(key, value):
 
 def _delivery_rows(records):
     return [{
-        "code": record.delivery_code, "supplier": record.supplier, "category": record.category,
+        "code": record.delivery_code, "category": record.category,
         "expected_date": record.expected_date, "remarks": record.remarks, "item_id": str(item.item_id),
         "item_name": item.item_name, "item_quantity": item.quantity, "item_unit": item.unit,
         "item_unit_cost": item.unit_cost, "item_total": item.total_cost, "item_aip_reference_number": item.aip_reference_number,
@@ -215,29 +214,29 @@ def _delivery_rows(records):
 
 
 def _delivery_groups(rows):
-    """The rows of each record, together: [(Delivery ID or "", [rows])]. New records are told apart by supplier,
-    category and expected date; a date typed on only some of the rows still counts for all of them."""
+    """The rows of each record, together: [(Delivery ID or "", [rows])]. New records are told apart by category and
+    expected date; a date typed on only some of the rows still counts for all of them."""
     groups, last = {}, None
     for row in rows:
         code = row["code"].replace(" ", "").upper()
-        supplier, category, on = (delivery_rules._squash(row.get(key, "")).casefold() for key in RECORD_FIELDS[:3])
+        category, on = (delivery_rules._squash(row.get(key, "")).casefold() for key in RECORD_FIELDS[:2])
         if code:
             key = code
-        elif supplier or category:
-            key, undated = (supplier, category, on), (supplier, category, "")
+        elif category:
+            key, undated = (category, on), (category, "")
             if not on:
-                key = next((k for k in reversed(groups) if isinstance(k, tuple) and k[:2] == key[:2]), key)
+                key = next((k for k in reversed(groups) if isinstance(k, tuple) and k[:1] == key[:1]), key)
             elif undated in groups and key not in groups:
                 groups = {key if k == undated else k: members for k, members in groups.items()}
         else:
-            key = last if last is not None else ("", "", "")  # only an item: it belongs to the record above it
+            key = last if last is not None else ("", "")  # only an item: it belongs to the record above it
         groups.setdefault(key, []).append(row)
         last = key
     return [(key if isinstance(key, str) else "", members) for key, members in groups.items()]
 
 
 def _record_fields(members, saved, problems):
-    """Supplier, category, date and remarks of a record. They repeat on each of its rows, so a value changed on one row
+    """Category, date and remarks of a record. They repeat on each of its rows, so a value changed on one row
     counts for all of them, and two different new values are a mistake."""
     fields = {}
     for key in RECORD_FIELDS:
@@ -385,7 +384,7 @@ def plan_deliveries(rows, lock=False):
         elif record:
             lines = _delivery_changes(record, old, cleaned)
             if lines:
-                plan.add(_entry("update", code, record.supplier, lines), (record, cleaned))
+                plan.add(_entry("update", code, record.category, lines), (record, cleaned))
             else:
                 plan.unchanged += 1
         else:
@@ -395,13 +394,13 @@ def plan_deliveries(rows, lock=False):
 
 def _new_delivery_entry(cleaned):
     data, twin = cleaned["fields"], _delivery_twin(cleaned)
-    lines = [_line("Category Name", data["category"])]
+    lines = []
     if data["expected_date"]:
         lines.append(_line("Expected Delivery Date", _show_date(data["expected_date"].isoformat())))
     if data["remarks"]:
         lines.append(_line("Remarks", _short(data["remarks"])))
     lines += [_line("Item", f"{i['name']}, {delivery_rules._amount(i['quantity'], i['unit'])}") for i in cleaned["items"]]
-    return _entry("add", "New record", data["supplier"], lines,
+    return _entry("add", "New record", data["category"], lines,
                   f"{twin} already has the same details. Importing this adds it again." if twin else "")
 
 
@@ -428,10 +427,10 @@ def _event_row(event):
 KINDS = {
     "deliveries": {
         "sheet": "Deliveries", "columns": DELIVERY_COLUMNS, "help": DELIVERY_HELP, "plan": plan_deliveries,
-        "save": save_deliveries, "noun": "delivery record", "id_label": "Delivery ID", "name_label": "Supplier Name",
-        "heading": "Delivery Monitoring", "nav": "delivery_monitoring", "back": "procurement.delivery_monitoring",
-        "export": "procurement.export_deliveries", "start": "procurement.import_deliveries",
-        "confirm": "procurement.confirm_deliveries", "action": "PROCUREMENT_DELIVERIES_IMPORTED", "stem": "delivery-records",
+        "save": save_deliveries, "noun": "delivery record", "id_label": "Delivery ID", "name_label": "Category Name",
+        "heading": "Delivery and Acquisition", "nav": "delivery_acquisition", "back": "property.delivery_acquisition",
+        "export": "property.export_deliveries", "start": "property.import_deliveries",
+        "confirm": "property.confirm_deliveries", "action": "PROCUREMENT_DELIVERIES_IMPORTED", "stem": "delivery-records",
     },
 }
 
@@ -515,31 +514,6 @@ def _confirm(kind):
     return redirect(url_for(info["back"]))
 
 
-@procurement_bp.route("/delivery-monitoring/export")
-@procurement_officer_required
-def export_deliveries():
-    records = delivery_rules.records_query(delivery_rules.list_filters(request.args)).limit(sheets.MAX_ROWS + 1).all()
-    info = KINDS["deliveries"]
-    if not IMPORT_ENABLED:  # a plain list
-        info = {**info, "help": None, "columns": [Column(c.key, c.label, c.kind, c.width) for c in DELIVERY_COLUMNS
-                                                  if c.key != "item_id"]}
-    return _export(info, _delivery_rows(records), len(records))
-
-
-@procurement_bp.route("/delivery-monitoring/import", methods=["GET", "POST"])
-@procurement_officer_required
-@import_required
-def import_deliveries():
-    return _import("deliveries")
-
-
-@procurement_bp.route("/delivery-monitoring/import/confirm", methods=["POST"])
-@procurement_officer_required
-@import_required
-def confirm_deliveries():
-    return _confirm("deliveries")
-
-
 @procurement_bp.route("/proposals/export")
 @procurement_officer_required
 def export_proposals():
@@ -559,44 +533,3 @@ def export_events():
     info = {"sheet": "Events", "columns": EVENT_COLUMNS, "noun": "event", "stem": "events",
             "back": "procurement.program_activity_schedule"}
     return _export(info, [_event_row(event) for event in events], len(events))
-
-
-# ------------------------------------------------------------------ the items of one record, inside its form
-@procurement_bp.route("/delivery-monitoring/items/template")
-@procurement_officer_required
-@import_required
-def items_template():
-    """An empty items file, or the saved items of ?record=<id>."""
-    record_id = request.args.get("record", type=int)
-    items = get_record(record_id).items if record_id else []
-    rows = [{"item_name": i.item_name, "item_quantity": i.quantity, "item_unit": i.unit, "item_unit_cost": i.unit_cost,
-             "item_aip_reference_number": i.aip_reference_number} for i in items]
-    return sheets.download(sheets.workbook("Items", ITEM_COLUMNS, rows, ITEM_HELP), "delivery-items")
-
-
-@procurement_bp.route("/delivery-monitoring/items/read", methods=["POST"])
-@procurement_officer_required
-@import_required
-def read_items():
-    """The rows of an items file, for delivery.js to put in the form. Nothing is saved here."""
-    g.audit_logged = True
-    storage = request.files.get("file")
-    if storage is None or not storage.filename:
-        abort(400)
-    try:
-        rows, problems = sheets.read(storage, "Items", ITEM_COLUMNS)
-    except sheets.SheetError as error:
-        return jsonify(error=str(error)), 400
-    items = []
-    for row in rows:
-        quantity = delivery_rules._int(row["item_quantity"])
-        if quantity is None and row["item_quantity"]:
-            problems.append(f"Row {row['row']}: “{row['item_quantity'][:30]}” is not a whole number.")
-        unit_cost = delivery_rules._cost(row.get("item_unit_cost")) if row.get("item_unit_cost") else None
-        if unit_cost is None and row.get("item_unit_cost"):
-            problems.append(f"Row {row['row']}: “{row['item_unit_cost'][:30]}” is not a Unit Cost.")
-        items.append({"name": delivery_rules._squash(row["item_name"])[:200], "unit": delivery_rules._squash(row["item_unit"])[:30],
-                      "quantity": "" if quantity is None else quantity,
-                      "unit_cost": delivery_rules.cost_text(unit_cost),
-                      "aip_reference_number": delivery_rules._squash(row.get("item_aip_reference_number"))[:50]})
-    return jsonify(items=items, problems=problems[:5])

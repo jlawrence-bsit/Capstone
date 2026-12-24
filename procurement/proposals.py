@@ -221,14 +221,14 @@ def proposal_record(proposal_id):
 @procurement_bp.route("/proposals/<int:proposal_id>/edit")
 @procurement_officer_required
 def edit_proposal(proposal_id):
-    """The same contents, with the form that moves the proposal to another office."""
+    """The same contents, with the office routing: the sequence of offices, Proceed to Next Office, and Route Back."""
     proposal, event = _get_proposal(proposal_id)
     if proposal_rules.is_completed(proposal):
         flash(f"PROP NO. {proposal.proposal_code} is completed, so its office can no longer be changed.", "info")
         return redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))
     return render_template(
         "procurement_officer/proposal_edit.html",
-        choices=[o for o in proposal_rules.office_choices() if o.office_id != proposal.office_id],
+        plan=proposal_rules.route_plan(proposal), short=proposal_rules.format_short,
         **_contents(proposal, event),
     )
 
@@ -309,5 +309,5 @@ def update_proposal_office(proposal_id):
         current_app.logger.exception("Unable to update office for proposal %s.", proposal_id)
         flash("Unable to update the office. Nothing was changed. Please try again.", "error")
         return back
-    flash(f"Office updated to {entry.new_office_name}.", "success")
+    flash(f"PROP NO. {proposal.proposal_code} moved to {entry.new_office_name}.", "success")
     return redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))

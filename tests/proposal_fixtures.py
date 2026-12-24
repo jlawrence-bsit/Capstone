@@ -470,3 +470,52 @@ def build(out=OUT):
 if __name__ == "__main__":
     for line in build():
         print(line)
+
+
+# ------------------------------------------------------------------ password-protected PDF
+_PAD = bytes.fromhex("28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A")
+
+
+def _rc4(key, data):
+    s, j = list(range(256)), 0
+    for i in range(256):
+        j = (j + s[i] + key[i % len(key)]) % 256
+        s[i], s[j] = s[j], s[i]
+    out, i, j = bytearray(), 0, 0
+    for byte in data:
+        i = (i + 1) % 256
+        j = (j + s[i]) % 256
+        s[i], s[j] = s[j], s[i]
+        out.append(byte ^ s[(s[i] + s[j]) % 256])
+    return bytes(out)
+
+
+def encrypt_pdf(data, user_password, owner_password="owner"):
+    """A copy of a PDF written by this module (or make_pdf in test_proposal_number: no strings outside streams) that
+    needs `user_password` to open: the standard security handler, RC4 40-bit (revision 2)."""
+    import hashlib
+    import re
+    import struct
+    padded = lambda p: (p.encode("latin-1") + _PAD)[:32]  # noqa: E731
+    o = _rc4(hashlib.md5(padded(owner_password)).digest()[:5], padded(user_password))
+    permissions, file_id = -4, b"ccsfp-test-pdf-1"
+    key = hashlib.md5(padded(user_password) + o + struct.pack("<i", permissions) + file_id).digest()[:5]
+    objects = re.findall(rb"(\d+) 0 obj\n(.*?)\nendobj\n", data, re.S)
+    out, offsets = b"%PDF-1.4\n", []
+    for number, body in objects:
+        stream = re.match(rb"(<< /Length )(\d+)( >>\nstream\n)(.*)(\nendstream)$", body, re.S)
+        if stream:
+            object_key = hashlib.md5(key + int(number).to_bytes(3, "little") + b"\0\0").digest()[:10]
+            sealed = _rc4(object_key, stream.group(4))
+            body = stream.group(1) + str(len(sealed)).encode() + stream.group(3) + sealed + stream.group(5)
+        offsets.append(len(out))
+        out += number + b" 0 obj\n" + body + b"\nendobj\n"
+    handler = len(objects) + 1
+    offsets.append(len(out))
+    out += (f"{handler} 0 obj\n<< /Filter /Standard /V 1 /R 2 /O <{o.hex()}> /U <{_rc4(key, _PAD).hex()}> "
+            f"/P {permissions} >>\nendobj\n").encode()
+    xref = len(out)
+    out += f"xref\n0 {handler + 1}\n0000000000 65535 f \n".encode() + "".join(f"{x:010d} 00000 n \n" for x in offsets).encode()
+    out += (f"trailer\n<< /Size {handler + 1} /Root 1 0 R /Encrypt {handler} 0 R /ID [<{file_id.hex()}> <{file_id.hex()}>] >>\n"
+            f"startxref\n{xref}\n%%EOF\n").encode()
+    return out

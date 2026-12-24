@@ -11,7 +11,10 @@
 
 <section class="panel">
     <div class="page-header">
-        <div><h2>Offices <span class="count-badge" aria-label="{{ offices|length }} {{ 'office' if offices|length == 1 else 'offices' }}">{{ offices|length }}</span></h2></div>
+        <div>
+            <h2>Offices <span class="count-badge" aria-label="{{ offices|length }} {{ 'office' if offices|length == 1 else 'offices' }}">{{ offices|length }}</span></h2>
+            <p class="offices-hint">Proposals are routed through the active offices in this order. The last one is the final office.</p>
+        </div>
         <div class="page-actions">
             <button type="button" class="btn-sm btn-main" data-office-add aria-haspopup="dialog">{{ m.icon('plus', 15) }} Add Office</button>
         </div>
@@ -30,7 +33,7 @@
                     <tr class="{{ '' if o.is_active else 'is-inactive' }}" data-office>
                         <td data-label="Order"><div class="office-order">
                             {% if not has_filters and offices|length > 1 %}
-                            <button type="button" class="office-grip" {% if o.is_default %}title="The starting office stays first" aria-label="{{ o.office_name }} is the starting office and stays first." data-office-locked{% else %}title="Drag to reorder" aria-label="Reorder {{ o.office_name }}. Use the up and down arrow keys."{% endif %} data-office-grip
+                            <button type="button" class="office-grip" {% if o.is_default %}title="The starting office stays first" aria-label="{{ o.office_name }} is the starting office and stays first." data-office-locked="{{ o.office_name }} is the starting office and stays first."{% else %}title="Drag to reorder" aria-label="Reorder {{ o.office_name }}. Use the up and down arrow keys."{% endif %} data-office-grip
                                     data-url="{{ url_for('admin.move_office', office_id=o.office_id) }}">{{ m.icon('grip', 18) }}</button>
                             {% endif %}
                             <span data-office-place>{{ positions[o.office_id] }}</span>

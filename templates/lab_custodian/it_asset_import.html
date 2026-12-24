@@ -33,7 +33,7 @@
     </section>
     {% endif %}
 
-    {% if not plan.errors and (plan.entries or plan.removed) %}
+    {% if not plan.errors and plan.entries %}
     {% set added, updated = plan.count('add'), plan.count('update') %}
     <section class="schedule-panel import-panel" aria-labelledby="import-review">
         <div class="panel-header">
@@ -43,14 +43,9 @@
                 {% if updated %}<span class="pill import-update">{{ '{:,}'.format(updated) }} updated</span>{% endif %}
                 {% if plan.unchanged %}<span class="pill import-same">{{ '{:,}'.format(plan.unchanged) }} unchanged</span>{% endif %}
                 {% if plan.skipped %}<span class="pill import-skip">{{ '{:,}'.format(plan.skipped|length) }} skipped</span>{% endif %}
-                {% if plan.removed %}<span class="pill import-remove">{{ '{:,}'.format(plan.removed|length) }} removed</span>{% endif %}
             </div>
         </div>
         <div class="panel-body">
-            {% if plan.removed %}
-            {% set at_stations = plan.removed|selectattr('station')|list|length %}
-            <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>This file becomes the inventory. {{ '{:,}'.format(plan.removed|length) }} saved asset{{ 's' if plan.removed|length != 1 }} not in it will be removed{% if at_stations %}, and {{ at_stations }} of them will be taken off {{ 'its station' if at_stations == 1 else 'their stations' }}{% endif %}. They stay listed in this import's history.</span></div>
-            {% endif %}
             {% with total = data.rows|length %}{% include "lab_custodian/_it_asset_file_table.html" %}{% endwith %}
         </div>
         <form method="post" action="{{ url_for('records.confirm_it_asset_import', token=token) }}" class="form-actions">
@@ -62,33 +57,6 @@
     </section>
     {% endif %}
 
-    {% if not plan.errors and plan.removed %}
-    <section class="schedule-panel import-panel" aria-labelledby="import-removed">
-        <div class="panel-header"><div class="panel-heading"><h3 id="import-removed">To Be Removed <span class="reference-count">{{ plan.removed|length }}</span></h3></div></div>
-        <div class="panel-body">
-            {% with removed = plan.removed %}{% include "lab_custodian/_it_asset_removed.html" %}{% endwith %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% if not plan.errors and plan.skipped %}
-    <section class="schedule-panel import-panel" aria-labelledby="import-skipped">
-        <div class="panel-header"><div class="panel-heading"><h3 id="import-skipped">Skipped Rows <span class="reference-count">{{ plan.skipped|length }}</span></h3></div></div>
-        <div class="panel-body">
-            <div class="table-wrap">
-                <table class="event-table skipped-table card-table">
-                    <thead><tr><th>Row</th><th>Property Number</th><th>Reason</th></tr></thead>
-                    <tbody>
-                        {% for item in plan.skipped[:shown] %}
-                        <tr><td data-label="Row">{{ item.row }}</td><td data-label="Property Number">{{ item.number or '—' }}</td><td data-label="Reason">{{ item.reason }}</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% if plan.skipped|length > shown %}<p class="muted asset-more">and {{ '{:,}'.format(plan.skipped|length - shown) }} more</p>{% endif %}
-        </div>
-    </section>
-    {% endif %}
 </div>
 {% endblock %}
 

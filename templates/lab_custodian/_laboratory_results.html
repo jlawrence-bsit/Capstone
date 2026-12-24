@@ -6,25 +6,21 @@
         <thead>
             <tr>
                 <th class="col-lab">Laboratory</th>
-                <th>Room / Building</th>
-                <th>Stations</th>
-                <th>Serviceable</th>
-                <th>For Repair</th>
-                <th>Unserviceable</th>
-                <th title="Station equipment in this laboratory that is not at a station yet">Waiting</th>
+                <th>Room</th>
+                <th>Building</th>
+                <th>PCs</th>
+                <th>Last Updated</th>
                 <th class="col-actions">Actions</th>
             </tr>
         </thead>
         <tbody>
-            {% for lab, stations, serviceable, repair, unserviceable in pagination.items %}
+            {% for lab, stations, _serviceable, _repair, _unserviceable in pagination.items %}
             <tr>
-                <td data-label="Laboratory" class="col-lab"><span class="asset-number">{{ lab.name }}</span></td>
-                <td data-label="Room / Building">{{ lab.room or '' }}</td>
-                <td data-label="Stations">{{ stations }}</td>
-                <td data-label="Serviceable">{{ serviceable }}</td>
-                <td data-label="For Repair">{{ repair }}</td>
-                <td data-label="Unserviceable">{{ unserviceable }}</td>
-                <td data-label="Waiting">{% if waiting[lab.lab_id] %}<a class="waiting-link" href="{{ url_for('records.laboratory', lab_id=lab.lab_id) }}#sec-waiting">{{ waiting[lab.lab_id] }}</a>{% else %}0{% endif %}</td>
+                <td data-label="Laboratory" class="col-lab"><a class="lab-name-link" href="{{ url_for('records.laboratory', lab_id=lab.lab_id) }}">{{ lab.name }}</a></td>
+                <td data-label="Room">{{ lab.room or '—' }}</td>
+                <td data-label="Building">{{ lab.building or '—' }}</td>
+                <td data-label="PCs">{{ stations }}</td>
+                <td data-label="Last Updated">{{ m.two_line(lab.updated_at|log_datetime) if lab.updated_at else '—' }}</td>
                 <td class="col-actions">
                     <div class="row-actions">
                         {{ m.view_button(url_for('records.laboratory', lab_id=lab.lab_id), lab.name) }}

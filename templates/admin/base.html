@@ -54,6 +54,7 @@
                     {% for key, endpoint, label, icon in [
                         ('positions', 'admin.positions', 'Registration Positions', 'users'),
                         ('offices', 'admin.offices', 'Proposal Offices', 'building'),
+                        ('shelf_life', 'admin.shelf_life_settings', 'IT Asset Shelf Life', 'monitor'),
                         ('appearance', 'admin.appearance_settings', 'Appearance & Branding', 'palette'),
                     ] %}
                     {% set here = in_settings and sub == key %}
@@ -100,6 +101,7 @@
     {% set sub_title = {
         'positions': 'Registration Positions',
         'offices': 'Proposal Offices',
+        'shelf_life': 'IT Asset Shelf Life',
         'appearance': 'Appearance & Branding'
     }.get(sub_nav|default('')) if nav|default('') == 'settings' %}
     {{ sub_title or page_title.get(nav|default(''), 'Administrator') }}

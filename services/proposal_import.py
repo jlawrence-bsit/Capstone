@@ -30,11 +30,14 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from xml.etree import ElementTree
 
+from services import pdf_password
+
 UP, LEFT = object(), object()  # cells covered by a merged cell: from above / from the left
 
 DOCUMENT_EXTENSIONS = ("docx", "doc", "odt", "rtf", "pdf", "xlsx", "csv")
 IMAGE_EXTENSIONS = ("jpg", "jpeg", "png", "tif", "tiff", "bmp", "webp")
-EXTENSIONS = DOCUMENT_EXTENSIONS + IMAGE_EXTENSIONS
+EXTENSIONS = DOCUMENT_EXTENSIONS + IMAGE_EXTENSIONS  # formats read and served (older saved files included)
+UPLOAD_EXTENSIONS = ("pdf",)  # formats that can be uploaded
 MAX_FILES = 10
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_PAGES = 30  # pages read from one document
@@ -74,9 +77,10 @@ class MissingDependency(ProposalError):
 # ------------------------------------------------------------------ entry point
 def extract_procurement(files, options=None):
     """files: [(file name, bytes)] in upload order. options: photos_one_proposal (bool), skip_hashes (set of SHA-256
-    of proposals already imported in this form). Returns one result per proposal, in upload order:
-    {file_name, file_hash, status (ok | skipped | error), message, method, rows: [...]}. One failure never stops the
-    others."""
+    of proposals already imported in this form), password (of a password-protected PDF, sent with that file alone).
+    Returns one result per proposal, in upload order:
+    {file_name, file_hash, status (ok | skipped | error | locked), message, method, rows: [...]}; a locked result
+    (the PDF needs its password) also has wrong_password. One failure never stops the others."""
     options = options or {}
     skip = set(options.get("skip_hashes") or ())
     documents = _group(files, bool(options.get("photos_one_proposal")))
@@ -88,10 +92,14 @@ def extract_procurement(files, options=None):
             result.update(status="skipped", message="already imported, skipped")
         else:
             try:
+                parts = [(n, pdf_password.unlock(d, options.get("password")) if extension_of(n) == "pdf" else d)
+                         for n, d in parts]
                 method, rows = _extract(parts)
                 checks = sum(1 for row in rows if row["warning"])
                 result.update(status="ok", method=method, rows=rows,
                               message=f"{_count(len(rows), 'item')} found" + (f", {checks} to check" if checks else ""))
+            except pdf_password.PasswordRequired as locked:
+                result.update(status="locked", message=str(locked), wrong_password=locked.wrong)
             except ProposalError as error:
                 result["message"] = str(error)
             except Exception:  # noqa: BLE001 - one damaged file must not stop the others
@@ -107,8 +115,8 @@ _ZIP_PARTS = {"docx": "word/document.xml", "xlsx": "xl/workbook.xml", "odt": "co
 def check_file(name, data):
     """Why the upload cannot be a proposal (the problem, shown as is), or None. Checks the content, not only the name."""
     extension = extension_of(name)
-    if extension not in EXTENSIONS:
-        return f"{extension.upper() or 'files without an extension'} files are not supported."
+    if extension not in UPLOAD_EXTENSIONS:
+        return f"{extension.upper() or 'files without an extension'} files are not supported. Upload a PDF file."
     if not data:
         return "the file is empty."
     if len(data) > MAX_FILE_BYTES:

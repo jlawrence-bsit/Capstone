@@ -1,4 +1,5 @@
-"""Administrator dashboard: live statistics, pending work and operational status."""
+"""Administrator dashboard: live statistics, pending work, the figures of Procurement and of the Laboratory Custodian's
+modules (services.module_stats) and operational status."""
 from collections import Counter
 from datetime import datetime, time, timedelta
 
@@ -16,7 +17,7 @@ from database.models import (
     UserAccountStatus,
     UserAuthentication,
 )
-from services import audit
+from services import audit, module_stats
 from services.date_filters import MANILA, today as manila_today
 from services.notification_service import as_utc
 
@@ -118,4 +119,16 @@ def dashboard():
         operations=operations,
         trend=_registration_trend(),
         distribution=_position_distribution(),
+        procurement=_safe(module_stats.procurement),
+        laboratory=_safe(module_stats.laboratory),
     )
+
+
+def _safe(figures):
+    """A module's figures, or None when they cannot be read: the dashboard still opens."""
+    try:
+        return figures()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Could not read the dashboard figures of %s", figures.__name__)
+        return None

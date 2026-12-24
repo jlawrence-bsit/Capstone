@@ -122,10 +122,11 @@ def test_damaged_files(generated, name):
 
 
 def test_file_checks(generated):
-    assert pi.check_file("basic.docx", read("basic.docx")) is None
-    assert "not really a DOCX" in pi.check_file("damaged.docx", read("damaged.docx"))
+    assert pi.check_file("basic.pdf", read("basic.pdf")) is None
+    assert "not really a PDF" in pi.check_file("x.pdf", read("basic.docx"))
     assert "not supported" in pi.check_file("virus.exe", b"MZ")
-    assert "not really a PNG" in pi.check_file("x.png", read("basic.pdf"))
+    for name in ("basic.docx", "large.xlsx", "large.csv", "basic_photo_p1.jpg"):  # uploads are PDF only
+        assert "Upload a PDF file" in pi.check_file(name, read(name))
     assert "empty" in pi.check_file("x.pdf", b"")
 
 

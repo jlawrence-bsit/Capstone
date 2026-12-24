@@ -21,7 +21,7 @@ import re
 import zipfile
 from xml.etree import ElementTree
 
-from services import proposal_import
+from services import pdf_password, proposal_import
 
 MAX_LENGTH = 50
 PAGES = 3  # PDF pages and scans read: the number is on the first page
@@ -48,8 +48,9 @@ def valid(number):
     return None
 
 
-def read_number(name, data):
-    """The Proposal No. of one document. Never raises: problems become a "missing" result with the reason."""
+def read_number(name, data, password=None):
+    """The Proposal No. of one document. Never raises: problems become a "missing" result with the reason, and a
+    password-protected PDF without its password (or with a wrong one) a "locked" result."""
     extension = proposal_import.extension_of(name)
     try:
         if extension == "doc":
@@ -57,6 +58,7 @@ def read_number(name, data):
         if extension == "docx":
             return _pick(_docx_lines(data), scanned=False)
         if extension == "pdf":
+            data = pdf_password.unlock(data, password)
             lines = _pdf_lines(data)
             if any(line.strip() for line in lines):
                 return _pick(lines, scanned=False)
@@ -67,6 +69,8 @@ def read_number(name, data):
         if extension == "xlsx":
             return _pick(_xlsx_lines(data), scanned=False)
         return _missing(f"{extension.upper()} files are not read automatically. Type the Proposal No.")
+    except pdf_password.PasswordRequired as locked:
+        return {"number": "", "status": "locked", "message": str(locked), "wrong_password": locked.wrong}
     except proposal_import.ProposalError as error:
         return _missing(f"It could not be read automatically ({error}). Type the Proposal No.")
     except Exception:  # noqa: BLE001 - a damaged or unusual file

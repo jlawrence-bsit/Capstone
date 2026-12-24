@@ -176,7 +176,7 @@ def _account(user):
 
 
 def _page(path):
-    """'/property-officer/delivery-status' -> 'Property Officer › Delivery Status'."""
+    """'/property-officer/common-use-supplies' -> 'Property Officer › Common Use Supplies'."""
     parts = [p for p in (path or "").split("?")[0].split("/") if p and not p.isdigit()]
     if not parts:
         return "the requested page"
@@ -486,6 +486,11 @@ def _station_condition(r, _t):
     return m and _changed_text(f"the condition of station {m[2]} of {_quote(m[1])}", m[3], m[4]) + "."
 
 
+def _station_value(r, _t):
+    m = re.match(_STATION + r"(.+?) changed from “(.*)” to “(.*)”$", r or "", re.S)
+    return m and _changed_text(f"the {m[3]} of station {m[2]} of {_quote(m[1])}", m[4], m[5]) + "."
+
+
 def _station_asset_assigned(r, _t):
     m = re.match(_STATION + r"(.+?) set to property (.+)$", r or "", re.S)
     return m and f"Property {m[4]} was put at station {m[2]} of {_quote(m[1])} as its {m[3]}."
@@ -623,6 +628,25 @@ def _rejected(r, target):
 
 
 # ------------------------------------------------------------------ system configuration
+def _shelf_life_settings(r, _t):
+    """Shelf life changed from 5 years to 6 years; Reminder changed from 2 years to 3 years before the end."""
+    parts = []
+    for part in (r or "").split("; "):
+        m = re.match(r"Shelf life changed from (.+) to (.+)$", part)
+        if m:
+            parts.append(f"the IT asset shelf life was changed from {m[1]} to {m[2]}")
+            continue
+        m = re.match(r"Reminder changed from (.+) to (.+) before the end$", part)
+        if m:
+            parts.append(f"the shelf life reminder was changed from {m[1]} to {m[2]} before the end")
+            continue
+        return None
+    if not parts:
+        return None
+    text = " and ".join(parts)
+    return text[0].upper() + text[1:] + "."
+
+
 def _system_name(r, _t):
     m = re.match(r"(.*) -> (.*)", r)
     if not m:
@@ -879,6 +903,7 @@ RENDERERS = {
     "LAB_STATION_REMOVED": _station_removed,
     "LAB_STATION_RENAMED": _station_renamed,
     "LAB_STATION_CONDITION_UPDATED": _station_condition,
+    "LAB_STATION_VALUE_UPDATED": _station_value,
     "LAB_STATION_ASSET_ASSIGNED": _station_asset_assigned,
     "LAB_STATION_ASSET_REMOVED": _station_asset_removed,
     "PROCUREMENT_DELIVERY_RESTORED": _delivery_archive("restored from the Archive"),
@@ -903,6 +928,7 @@ RENDERERS = {
     "ACCOUNT_REJECTED": _rejected,
     "ACCOUNT_CREATED": _account_created,
     "SYSTEM_NAME_UPDATED": _system_name,
+    "SHELF_LIFE_SETTINGS_UPDATED": _shelf_life_settings,
     "SYSTEM_THEME_UPDATED": _theme,
     "POSITION_UPDATED": _position_updated,
     "OFFICE_CREATED": _office("added"),

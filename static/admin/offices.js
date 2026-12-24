@@ -37,7 +37,7 @@
 
 /* Order of the offices. Drag a handle with the mouse or a finger, or focus it and press the up and down arrow keys.
    The new place is saved once, when the row is dropped or the keys rest. The starting office stays first: trying to move
-   it only shakes its row. */
+   it only shakes its row. The order is the routing order of proposals: the last office is the final one. */
 (function () {
     "use strict";
 
@@ -57,7 +57,7 @@
     function isLocked(row) { return !!row.querySelector("[data-office-locked]"); }
 
     function refuse(row) {
-        if (status) status.textContent = row.querySelector(".office-name").textContent + " is the starting office and stays first.";
+        if (status) status.textContent = row.querySelector("[data-office-locked]").getAttribute("data-office-locked");
         if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
         row.getAnimations().forEach(function (animation) { animation.cancel(); });
         // The row passes the edge of the list for a moment, which must not bring up a scroll bar under it.
@@ -100,16 +100,16 @@
 
         var edge = drag.y < 70 ? -10 : drag.y > window.innerHeight - 50 ? 10 : 0;
         if (edge) {
-            var before = window.scrollY;
-            window.scrollBy({ top: edge, behavior: "instant" });
-            if (window.scrollY !== before) request();  // keeps scrolling while the pointer rests at the edge
+            var before = window.pageScrollY();
+            window.pageScrollBy(edge);
+            if (window.pageScrollY() !== before) request();  // keeps scrolling while the pointer rests at the edge
         }
 
         var rows = drag.rows;
         var own = drag.boxes[drag.from];
         var first = drag.boxes[drag.top];
-        var last = drag.boxes[rows.length - 1];
-        var shift = drag.y + window.scrollY - drag.start;
+        var last = drag.boxes[drag.bottom];
+        var shift = drag.y + window.pageScrollY() - drag.start;
         shift = Math.max(first.top - own.top, Math.min(last.bottom - own.bottom, shift));
         drag.row.style.transform = "translateY(" + shift + "px)";
 
@@ -117,7 +117,7 @@
         drag.boxes.forEach(function (box, index) {
             var middle = (box.top + box.bottom) / 2;
             if (index >= drag.top && index < drag.from && own.top + shift < middle) to = Math.min(to, index);
-            if (index > drag.from && own.bottom + shift > middle) to = Math.max(to, index);
+            if (index > drag.from && index <= drag.bottom && own.bottom + shift > middle) to = Math.max(to, index);
         });
         if (to === drag.to) return;
 
@@ -150,13 +150,14 @@
 
         var boxes = rows.map(function (item) {
             var box = item.getBoundingClientRect();
-            return { top: box.top + window.scrollY, bottom: box.bottom + window.scrollY };
+            return { top: box.top + window.pageScrollY(), bottom: box.bottom + window.pageScrollY() };
         });
         var from = rows.indexOf(row);
         drag = {
             id: event.pointerId, grip: grip, row: row, rows: rows, boxes: boxes, from: from, to: from, waiting: false,
             top: isLocked(rows[0]) ? 1 : 0,  // the highest place it can go to
-            y: event.clientY, start: event.clientY + window.scrollY,
+            bottom: isLocked(rows[rows.length - 1]) ? rows.length - 2 : rows.length - 1,  // and the lowest
+            y: event.clientY, start: event.clientY + window.pageScrollY(),
             size: boxes[from].bottom - boxes[from].top + (rows.length > 1 ? boxes[1].top - boxes[0].bottom : 0)
         };
     });

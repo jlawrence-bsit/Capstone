@@ -1,6 +1,30 @@
 (function () {
     "use strict";
 
+    /* On a wide screen the page scrolls inside its content area, under the top bar (css/layout.css), so its scrollbar
+       starts below the top bar; on a narrow one the window scrolls. These read and set the page's scroll either way. */
+    window.pageScroller = function () {
+        var content = document.querySelector(".admin-main > .content");
+        return content && getComputedStyle(content).overflowY === "auto" ? content : null;
+    };
+    window.pageScrollY = function () {
+        var scroller = window.pageScroller();
+        return scroller ? scroller.scrollTop : window.scrollY;
+    };
+    window.pageScrollTo = function (top) {
+        var scroller = window.pageScroller();
+        if (scroller) scroller.scrollTop = top; else window.scrollTo(0, top);
+    };
+    window.pageScrollBy = function (by) {
+        var scroller = window.pageScroller();
+        if (scroller) scroller.scrollTop += by; else window.scrollBy({ top: by, behavior: "instant" });
+    };
+    // Where an element starts, in the page's scroll (under the top bar when the content area scrolls).
+    window.pageTopOf = function (element) {
+        var scroller = window.pageScroller(), top = element.getBoundingClientRect().top;
+        return scroller ? top - scroller.getBoundingClientRect().top + scroller.scrollTop : top + window.scrollY - 90;
+    };
+
     /* A pop-up is answered with its own buttons: a click outside it does nothing (no page closes one that way), and
        Escape does not close it either. Escape still reaches the pop-up's own menus and fields. */
     document.addEventListener("cancel", function (event) {
@@ -673,11 +697,11 @@
                     }
                 }
 
-                var scrollY = window.scrollY;
+                var scrollY = window.pageScrollY();
                 morph(content, fragment, keepPair);
                 // Something around the bar changed shape: the new bar took its place, so put the one in use back.
                 if (keepPair && !keep.isConnected && keepPair.twin.isConnected) keepPair.twin.replaceWith(keep);
-                if (!options.scrollTop) window.scrollTo(0, scrollY);
+                if (!options.scrollTop) window.pageScrollTo(scrollY);
                 if (listAt) listAt[0].scrollTop = listAt[1];
 
                 // Moving the form detaches it for a moment, which drops focus: give it back where it was.
@@ -694,8 +718,8 @@
                 initFilterForms(content);
 
                 if (options.scrollTop) {
-                    var top = content.getBoundingClientRect().top + window.scrollY - 90;
-                    if (window.scrollY > top) window.scrollTo(0, Math.max(0, top));
+                    var top = window.pageTopOf(content) - (window.pageScroller() ? 16 : 0);
+                    if (window.pageScrollY() > top) window.pageScrollTo(Math.max(0, top));
                 }
             })
             .catch(function (error) {
@@ -818,7 +842,7 @@
         // A page left by an ordinary load and come back to with Back: put it where it was scrolled to.
         var entry = performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
         if (entry && entry.type === "back_forward" && history.state && history.state.scroll) {
-            window.scrollTo(0, history.state.scroll);
+            window.pageScrollTo(history.state.scroll);
         }
         window.addEventListener("pagehide", function () {
             try { history.replaceState(stateWithScroll(), "", window.location.href); } catch (e) { /* ignore */ }
@@ -879,7 +903,7 @@
     }
 
     function stateWithScroll() {
-        return Object.assign({}, history.state || {}, { soft: true, scroll: window.scrollY, page: currentPage });
+        return Object.assign({}, history.state || {}, { soft: true, scroll: window.pageScrollY(), page: currentPage });
     }
 
     var sidebar = document.querySelector(".sidebar");
@@ -1081,7 +1105,7 @@
                 currentPage = options.page || Date.now();
                 if (options.mode !== "none") history.pushState({ soft: true, scroll: 0, page: currentPage }, "", url.href);
                 else history.replaceState(Object.assign({}, history.state, { page: currentPage }), "", url.href);
-                window.scrollTo(0, options.scroll || 0);
+                window.pageScrollTo(options.scroll || 0);
 
                 window.initPageUI(content);
                 initFilterForms(content);

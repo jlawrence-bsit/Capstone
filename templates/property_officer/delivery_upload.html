@@ -1,0 +1,50 @@
+{# Delivery stage, step 1: upload the Notice of Delivery and the Expected Items List. They are read on the server
+   (services/delivery_reading.py) and shown for review; nothing is saved until the record is. `locked`: a PDF needs its
+   password. #}
+{% extends "property_officer/base.html" %}
+{% import "macros.html" as m %}
+{% import "property_officer/_acquisition_parts.html" as acq with context %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
+{% endblock %}
+{% block title %}New Delivery{% endblock %}
+{% block page_heading %}Delivery and Acquisition{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact acq-page">
+    <header class="page-head">
+        {{ m.back_button(url_for('property.delivery_acquisition'), 'Delivery and Acquisition') }}
+        <div class="page-head-text">
+            <h2>New Delivery</h2>
+            <p>Upload the Notice of Delivery and the expected items list.</p>
+        </div>
+    </header>
+    {{ acq.steps(['Upload documents', 'Review and correct', 'Delivery record'], 1) }}
+
+    {% if locked %}
+    {{ acq.locked_form(locked) }}
+    {% else %}
+    <form method="post" enctype="multipart/form-data" class="schedule-panel event-edit delivery-form" data-acq-upload data-check-url="{{ url_for('property.check_document') }}"
+          action="{{ url_for('property.new_delivery') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <section class="delivery-section" aria-labelledby="sec-docs">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-docs">Documents</h3></div></div>
+            <div class="panel-body acq-drop-grid">
+                {{ acq.dropzone('notice_files', 'Notice of Delivery', about='The delivery slip with the P.R., P.O. and A.I.R. numbers.') }}
+                {{ acq.dropzone('list_files', 'Expected Items List', required=False, about='The items, quantities and units to expect.') }}
+            </div>
+        </section>
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ url_for('property.delivery_acquisition') }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Reading the documents...">Read Documents</button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/pdf_password.js') }}"></script>
+<script src="{{ url_for('static', filename='procurement_officer/acquisition.js') }}"></script>{% endblock %}

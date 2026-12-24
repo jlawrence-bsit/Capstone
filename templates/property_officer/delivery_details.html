@@ -7,7 +7,7 @@
 {% endblock %}
 {% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">{% endblock %}
 {% block title %}{{ record.delivery_code }} · Delivery{% endblock %}
-{% block page_heading %}Delivery Status{% endblock %}
+{% block page_heading %}{{ 'Archive' if archived else 'Delivery and Acquisition' }}{% endblock %}
 
 {% block content %}
 <div class="schedule-page event-compact delivery-details-page record-view">
@@ -15,3 +15,4 @@
 </div>
 {% endblock %}
 
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/delivery.js') }}"></script>{% endblock %}

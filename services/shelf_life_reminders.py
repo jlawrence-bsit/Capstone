@@ -1,0 +1,121 @@
+"""In-system reminders for IT assets near the end of their shelf life (IT Asset Management, Laboratory Custodian).
+
+Only the IT assets in a laboratory (services.laboratories.asset_numbers_in_labs) are counted. An asset's shelf life
+is a number of years from its acquisition year (services.it_assets.shelf_life). Once the
+assets of one acquisition year have that many years left or less (both set by the Administrator in System
+Configuration > IT Asset Shelf Life: services.it_assets.shelf_life_years and reminder_years), every approved Laboratory Custodian
+gets one notification for that year (not one per asset): how many assets, the year their shelf life ends and what is
+left. It is reworded as time passes (2 years left, 1 year left, ends this year, ended) and when the number of assets
+changes, so one acquisition year never fills the Inbox. Like the proposal and delivery follow-ups it pops up at every
+sign-in while it still applies (services.notification_popups.STANDING), until its assets leave the inventory or the
+notification is deleted. Safe to run often: the deduplication key is unique. Run with the event reminders
+(services/event_reminders.py) and at the Laboratory Custodian's sign-in (account/routes.py new_notifications).
+"""
+from sqlalchemy import func
+
+from database.connection import db
+from database.models import ItAsset, Notification
+from services import it_assets, laboratories, notification_service
+
+TRIGGER = "SHELF_LIFE_ENDING"
+REFERENCE_TYPE = "IT_ASSET_YEAR"  # reference_id: the acquisition year
+POSITION = "Laboratory Custodian"
+FOLLOW_UP = "Please check these items and plan their replacement or disposal before their shelf life ends."
+
+
+def custodian_ids():
+    """Approved Laboratory Custodians."""
+    return notification_service._approved_ids(lambda u: (u.position or "").strip() == POSITION)
+
+
+def is_custodian(user):
+    return bool(user) and (getattr(user, "position", None) or "").strip() == POSITION
+
+
+def years_left(year, on):
+    """Whole years left of the shelf life of assets acquired in `year` (0: it ends this year; below 0: it ended)."""
+    return year + it_assets.shelf_life_years() - on.year
+
+
+def left_text(left):
+    if left > 1:
+        return f"{left} years left"
+    if left == 1:
+        return "1 year left"
+    if left == 0:
+        return "Ends this year"
+    return f"Ended {-left} year{'s' if left != -1 else ''} ago"
+
+
+def years_due(on):
+    """{acquisition year: number of assets} of the years with reminder_years() years left or less."""
+    last = on.year - it_assets.shelf_life_years() + it_assets.reminder_years()
+    rows = (db.session.query(ItAsset.acquisition_year, func.count(ItAsset.asset_id))
+            .filter(ItAsset.acquisition_year.isnot(None), ItAsset.acquisition_year <= last, laboratories.in_labs())
+            .group_by(ItAsset.acquisition_year).all())
+    return {year: count for year, count in rows if count}
+
+
+def is_due(year, on):
+    """Whether assets acquired in `year` are within the reminder period under the current settings."""
+    return years_left(year, on) <= it_assets.reminder_years()
+
+
+def count_of(year):
+    return ItAsset.query.filter(ItAsset.acquisition_year == year, laboratories.in_labs()).count()
+
+
+def text(year, count, on):
+    left, life = years_left(year, on), it_assets.shelf_life_years()
+    ends = year + life
+    items = f"{count:,} laboratory IT asset{'s' if count != 1 else ''}"
+    if left > 0:
+        title = f"Shelf life ending in {left} year{'s' if left != 1 else ''}: {items} acquired in {year}"
+        state = f"will reach the end of their {life}-year shelf life in {ends} ({left_text(left).lower()})"
+    elif left == 0:
+        title = f"Shelf life ends this year: {items} acquired in {year}"
+        state = f"reach the end of their {life}-year shelf life this year ({ends})"
+    else:
+        title = f"Beyond shelf life: {items} acquired in {year}"
+        state = f"reached the end of their {life}-year shelf life in {ends} and are beyond their shelf life"
+    return title, f"{items} acquired in {year} {state}. {FOLLOW_UP}"
+
+
+def key(year):
+    return f"SHELF:{year}"
+
+
+def create_notifications(on=None):
+    """Raise or reword the reminder of every acquisition year with reminder_years() years left or less. Returns how
+    many were created."""
+    on = on or it_assets.today()
+    people = custodian_ids()
+    if not people:
+        return 0
+    created = updated = 0
+    N = Notification
+    for year, count in sorted(years_due(on).items()):
+        title, message = text(year, count, on)
+        updated += N.query.filter(
+            N.event_trigger == TRIGGER, N.reference_id == year, N.recipient_user_id.in_(people),
+            N.deduplication_key.startswith(key(year) + ":", autoescape=True), N.message != message,
+            N.is_deleted.is_(False),  # a deleted one keeps the words it had when it was deleted
+        ).update({N.title: title, N.message: message}, synchronize_session=False)
+        created += len(notification_service._notify(
+            people, TRIGGER, title, message, reference_type=REFERENCE_TYPE, reference_id=year, dedup_key=key(year)))
+    if created or updated:
+        db.session.commit()
+    return created
+
+
+def check_at_sign_in(user):
+    """The Laboratory Custodian's first look at the pop-ups after signing in: bring the reminders up to date first."""
+    if not is_custodian(user):
+        return
+    try:
+        create_notifications()
+    except Exception:  # noqa: BLE001 - a failed check must not break the page
+        db.session.rollback()
+        from flask import current_app
+        current_app.logger.exception("Could not check the shelf life of the IT assets")
+

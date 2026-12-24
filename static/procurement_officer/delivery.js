@@ -1,4 +1,4 @@
-/* Delivery Monitoring: the items of a record (Add and Edit Record) or the quantities of a new delivery (Update).
+/* Delivery and Acquisition: the items of a record (Add and Edit Record) or the quantities of a new delivery (Update).
    - The Items List of Add and Edit is read-only: its rows come only from Import from Proposal and cannot be typed,
      changed or removed. Each value is a hidden field (sent with the form) shown as text.
    - The Items List on Update follows the quantities as they are typed.
@@ -229,7 +229,7 @@
   function wasRead(file, results) {
     var name = file.name.slice(0, 120), photo = /\.(jpe?g|png|tiff?|bmp|webp)$/i.test(file.name);
     return results.some(function (result) {
-      if (result.status === "error") { return false; }
+      if (result.status === "error" || result.status === "locked") { return false; }
       if (result.file_name === name) { file.proposalHash = result.file_hash; return true; }
       return photo && / \(\+\d+ pages?\)$/.test(result.file_name);
     });
@@ -259,7 +259,7 @@
       button.setAttribute("aria-busy", on ? "true" : "false");
       label.textContent = on ? "Reading…" : "Import from Proposal";
       if (on) {
-        show([["", "Reading " + count + (count === 1 ? " file" : " files") + "… Scanned proposals and photos can take up to a minute."]]);
+        show([["", "Reading " + count + (count === 1 ? " file" : " files") + "… Scanned proposals can take up to a minute."]]);
       }
     }
 
@@ -274,51 +274,97 @@
         show(tooLarge.map(function (file) { return ["is-error", file.name + ": larger than " + (maxBytes / 1048576) + " MB."]; }));
         return;
       }
+      // A password-protected PDF comes back "locked": its password is asked for (pdf_password.js) and the file is
+      // sent again alone with it, until it opens or the dialog is cancelled.
+      var state = { lines: [], added: 0, sources: [], read: [], locked: [] };
+      busy(true, files.length);
+      post(files, null)
+        .then(function (data) {
+          take(data.results, files, state, true);
+          return state.locked.reduce(function (chain, file) {
+            return chain.then(function () { return unlock(file, false, state); });
+          }, Promise.resolve());
+        })
+        .then(function () { finish(state); })
+        .catch(function (error) {
+          finish(state);
+          show(state.lines.concat([["is-error", error && error.message && error.message.indexOf("Failed to fetch") < 0 ? error.message
+            : "The files could not be sent. Check your connection and try again."]]));
+        })
+        .then(function () { busy(false); });
+    });
+
+    function post(files, password) {
       var body = new FormData();
       files.forEach(function (file) { body.append("files", file, file.name); });
-      if (pages.checked) { body.append("photos_one_proposal", "1"); }
+      if (pages && pages.checked) { body.append("photos_one_proposal", "1"); }
       hashes().forEach(function (hash) { body.append("imported", hash); });
+      if (password !== null) { body.append("password", password); }
       body.append("csrf_token", form.querySelector("[name=csrf_token]").value);
-      busy(true, files.length);
-      fetch(button.getAttribute("data-import-proposal"), { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
+      return fetch(button.getAttribute("data-import-proposal"), { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
         .then(function (response) {
           if (response.status === 429) { throw new Error("Too many imports in a short time. Wait a few minutes and try again."); }
           if (response.status === 413) { throw new Error("The files are too large to upload together."); }
           return response.json().catch(function () { throw new Error("The files could not be read. Reload the page (you may have been signed out) and try again."); });
         })
         .then(function (data) {
-          if (data.error) { show([["is-error", data.error]]); return; }
-          // What was added is told in a success pop-up; the list keeps only what needs attention.
-          var known = hashes(), lines = [], added = 0, sources = [];
-          data.results.forEach(function (result) {
-            if (result.status === "skipped") { lines.push(["is-skipped", result.file_name + ": already imported, skipped"]); return; }
-            if (result.status !== "ok") { lines.push(["is-error", result.file_name + ": " + result.message]); return; }
-            var done = addProposalRows(result.rows), checks = result.rows.filter(function (r) { return r.warning; }).length;
-            if (done.added) { added += done.added; sources.push(result.file_name); }
-            var notes = [];
-            if (checks) { notes.push(checks + (checks === 1 ? " row" : " rows") + " to check (tinted; point at a row to see why)"); }
-            if (done.left) { notes.push(done.left + " not added: a record can have at most " + maxRows + " items"); }
-            if (notes.length) { lines.push(["is-check", result.file_name + ": " + notes.join("; ")]); }
-            if (done.added && known.indexOf(result.file_hash) < 0) { known.push(result.file_hash); }
-          });
-          imported.value = known.join(",");
-          show(lines);
-          if (added && typeof window.showToast === "function") {
-            window.showToast("success", "Added " + added + (added === 1 ? " item" : " items") + " from " +
-              (sources.length === 1 ? "\u201c" + sources[0] + "\u201d" : sources.length + " proposals") + ".");
-          }
-          // The proposals read (and those already imported, after the form came back with an error) are saved with
-          // the record: the Purchase Order Information list (below) keeps them for Save Record.
-          var read = files.filter(function (file) { return wasRead(file, data.results); });
-          var field = document.querySelector("[data-po-files]");
-          if (read.length && field) { field.dispatchEvent(new CustomEvent("po:add", { detail: { files: read } })); }
-        })
-        .catch(function (error) {
-          show([["is-error", error && error.message && error.message.indexOf("Failed to fetch") < 0 ? error.message
-            : "The files could not be sent. Check your connection and try again."]]);
-        })
-        .then(function () { busy(false); });
-    });
+          if (data.error) { throw new Error(data.error); }
+          return data;
+        });
+    }
+
+    /* The results of one request: rows added to the Items List, what needs attention kept in state.lines. */
+    function take(results, files, state, first) {
+      var known = hashes();
+      results.forEach(function (result) {
+        if (result.status === "locked") {
+          var file = files.filter(function (f) { return f.name.slice(0, 120) === result.file_name; })[0];
+          if (first && file) { state.locked.push(file); }
+          return;
+        }
+        if (result.status === "skipped") { state.lines.push(["is-skipped", result.file_name + ": already imported, skipped"]); return; }
+        if (result.status !== "ok") { state.lines.push(["is-error", result.file_name + ": " + result.message]); return; }
+        var done = addProposalRows(result.rows), checks = result.rows.filter(function (r) { return r.warning; }).length;
+        if (done.added) { state.added += done.added; state.sources.push(result.file_name); }
+        var notes = [];
+        if (checks) { notes.push(checks + (checks === 1 ? " row" : " rows") + " to check (tinted; point at a row to see why)"); }
+        if (done.left) { notes.push(done.left + " not added: a record can have at most " + maxRows + " items"); }
+        if (notes.length) { state.lines.push(["is-check", result.file_name + ": " + notes.join("; ")]); }
+        if (done.added && known.indexOf(result.file_hash) < 0) { known.push(result.file_hash); }
+      });
+      imported.value = known.join(",");
+      files.forEach(function (file) { if (wasRead(file, results)) { state.read.push(file); } });
+    }
+
+    function unlock(file, wrong, state) {
+      var ask = typeof window.askPdfPassword === "function" ? window.askPdfPassword(file.name, wrong) : Promise.resolve(null);
+      return ask.then(function (password) {
+        if (password === null) {
+          state.lines.push(["is-error", file.name + ": not read. The document is password-protected and its password was not entered."]);
+          return;
+        }
+        show([["", "Unlocking and reading " + file.name + "…"]]);
+        return post([file], password).then(function (data) {
+          var result = data.results[0];
+          if (result && result.status === "locked") { return unlock(file, true, state); }  // incorrect password: ask again
+          take(data.results, [file], state, false);
+        });
+      });
+    }
+
+    function finish(state) {
+      // What was added is told in a success pop-up; the list keeps only what needs attention.
+      show(state.lines);
+      if (state.added && typeof window.showToast === "function") {
+        window.showToast("success", "Added " + state.added + (state.added === 1 ? " item" : " items") + " from " +
+          (state.sources.length === 1 ? "\u201c" + state.sources[0] + "\u201d" : state.sources.length + " proposals") + ".");
+      }
+      // The proposals read (and those already imported, after the form came back with an error) are saved with
+      // the record: the Purchase Order Information list (below) keeps them for Save Record.
+      var field = document.querySelector("[data-po-files]");
+      if (state.read.length && field) { field.dispatchEvent(new CustomEvent("po:add", { detail: { files: state.read } })); }
+      state.read = [];
+    }
   }
 
   form.addEventListener("input", sync);
@@ -372,7 +418,7 @@
     var maxMb = parseInt(field.getAttribute("data-max-mb"), 10) || 10;
     if (file) {
       var extension = file.name.split(".").pop().toLowerCase();
-      if (field.getAttribute("data-extensions").split(",").indexOf(extension) < 0) { problem = "“" + file.name + "” is not supported. Attach a PDF, PNG or JPG file."; }
+      if (field.getAttribute("data-extensions").split(",").indexOf(extension) < 0) { problem = "“" + file.name + "” is not supported. Attach a PDF file."; }
       else if (!file.size) { problem = "“" + file.name + "” is empty."; }
       else if (file.size > maxMb * 1024 * 1024) { problem = "“" + file.name + "” is larger than " + maxMb + " MB."; }
       if (problem) { input.value = ""; }

@@ -1,20 +1,38 @@
 {% extends "layouts/app_shell.html" %}
 {% import "macros.html" as m %}
 
-{% block title %}Delivery Status{% endblock %}
+{% block title %}Delivery and Acquisition{% endblock %}
 {% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">{% endblock %}
 {% block nav_label %}Property Officer{% endblock %}
 
 {% block sidebar_nav %}
             <p class="sidebar-section">Supply and Property</p>
             <a
-                href="{{ url_for('property.delivery_status') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'delivery_status' else '' }}"
-                {% if nav|default('') == 'delivery_status' %}aria-current="page"{% endif %}
+                href="{{ url_for('property.delivery_acquisition') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'delivery_acquisition' else '' }}"
+                {% if nav|default('') == 'delivery_acquisition' %}aria-current="page"{% endif %}
             >
                 {{ m.icon('package-check', 18) }}
-                <span>Delivery Status</span>
+                <span>Delivery and Acquisition</span>
                 {{ m.attention_badge(delivery_attention_counts(), 'delivery', 'deliveries', 'expected today') }}
+            </a>
+
+            <a
+                href="{{ url_for('property.property_mooe') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'property_mooe' else '' }}"
+                {% if nav|default('') == 'property_mooe' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('boxes', 18) }}
+                <span>Property and MOOE</span>
+            </a>
+
+            <a
+                href="{{ url_for('property.common_use_supplies') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'common_use_supplies' else '' }}"
+                {% if nav|default('') == 'common_use_supplies' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('shopping-cart', 18) }}
+                <span>Common-Use Supplies</span>
             </a>
 
             {% include "_records_nav.html" %}
@@ -33,4 +51,4 @@
     </a>
 {% endblock %}
 
-{% block topbar_title %}{% block page_heading %}Delivery Status{% endblock %}{% endblock %}
+{% block topbar_title %}{% block page_heading %}Delivery and Acquisition{% endblock %}{% endblock %}

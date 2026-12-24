@@ -48,20 +48,6 @@
         </div>
     </section>
 
-    <section class="schedule-panel import-panel" aria-labelledby="sec-columns">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-columns">Column Matching</h3></div></div>
-        <div class="panel-body">
-            <div class="table-wrap">
-                <table class="event-table asset-changes-table card-table">
-                    <thead><tr>{% for f in fields %}<th>{{ f.label }}</th>{% endfor %}</tr></thead>
-                    <tbody>
-                        <tr>{% for f in fields %}<td data-label="{{ f.label }}">{% if columns.get(f.key) %}{{ columns.get(f.key) }}{% else %}<span class="muted">—</span>{% endif %}</td>{% endfor %}</tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </section>
-
     <section class="schedule-panel import-panel" aria-labelledby="sec-changes">
         <div class="panel-header">
             <div class="panel-heading"><h3 id="sec-changes">{{ 'Imported File' if file_rows is not none else 'Added and Updated' }}</h3></div>
@@ -87,25 +73,6 @@
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-removed">Removed from the Inventory <span class="reference-count">{{ removed|length }}</span></h3></div></div>
         <div class="panel-body">
             {% include "lab_custodian/_it_asset_removed.html" %}
-        </div>
-    </section>
-    {% endif %}
-
-    {% if skipped %}
-    <section class="schedule-panel import-panel" aria-labelledby="sec-skipped">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-skipped">Skipped Rows</h3></div></div>
-        <div class="panel-body">
-            <div class="table-wrap">
-                <table class="event-table skipped-table card-table">
-                    <thead><tr><th>Row</th><th>Property Number</th><th>Reason</th></tr></thead>
-                    <tbody>
-                        {% for item in skipped[:shown] %}
-                        <tr><td data-label="Row">{{ item.row }}</td><td data-label="Property Number">{{ item.number or '—' }}</td><td data-label="Reason">{{ item.reason }}</td></tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% if skipped|length > shown %}<p class="muted asset-more">and {{ '{:,}'.format(skipped|length - shown) }} more.</p>{% endif %}
         </div>
     </section>
     {% endif %}

@@ -1,13 +1,16 @@
 """IT Asset Management (Laboratory Custodian): the master inventory of laboratory IT equipment.
 
 Every asset comes from an official property record imported from an Excel (.xlsx) or CSV file; there is no manual
-Add or Delete. Each imported file is the whole inventory: it matches assets by Property Number (whatever its capitals
-or spacing), adds new ones, updates existing ones (keeping their station and never emptying a saved value with a blank
-cell), and removes the assets the file does not list. A removed asset is kept, with all its values, in that import's
-history. Nothing is saved before the preview is confirmed. Official fields stay read-only in the system; only the operational fields can be edited.
+Add or Delete. Files are imported one after another into the same inventory: each matches assets by Property Number
+(whatever its capitals or spacing), adds the new ones and updates the saved ones (keeping their station; a blank cell
+in one of the file's columns empties that saved value, as the file has it; a column the file does not have changes
+nothing). An asset a file does not list stays as it is. Nothing is saved before the preview is confirmed. Official
+fields stay read-only in the system; only the operational fields can be edited.
 
-Shelf life is a standard five years from the Acquisition Date, worked out from today's date every time it is shown.
-It never changes the condition or the record itself.
+Shelf life (shown on every asset here; counted in the figures and reminders only for the items in a laboratory) is a
+number of years from the Acquisition Date set by the Administrator (System Configuration > IT Asset
+Shelf Life; five until it is changed), worked out from today's date every time it is shown. It never changes the
+condition or the record itself.
 """
 import csv
 import hashlib
@@ -28,12 +31,15 @@ from openpyxl import load_workbook
 from sqlalchemy import func, or_
 
 from database.connection import db
-from database.models import ItAsset, ItAssetImport
+from database.models import ItAsset, ItAssetImport, SystemColor
 from services import listing
 from services.search import like_pattern
 
 MANILA = ZoneInfo("Asia/Manila")
-SHELF_LIFE_YEARS = 5
+# Shelf life settings (system_color row): the values used until the Administrator changes them, and the limits.
+DEFAULT_SHELF_LIFE_YEARS = 5
+DEFAULT_REMINDER_YEARS = 2
+MAX_SHELF_LIFE_YEARS = 30
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_UNPACKED_BYTES = 80 * 1024 * 1024
 MAX_ROWS = 5000
@@ -131,6 +137,25 @@ def today():
 
 
 # ------------------------------------------------------------------ shelf life
+def _settings():
+    return db.session.get(SystemColor, 1)  # the identity map keeps it for the rest of the request
+
+
+def shelf_life_years():
+    """Years of shelf life from the acquisition year, as the Administrator set them."""
+    row = _settings()
+    years = getattr(row, "shelf_life_years", None)
+    return years if years and 1 <= years <= MAX_SHELF_LIFE_YEARS else DEFAULT_SHELF_LIFE_YEARS
+
+
+def reminder_years():
+    """The Laboratory Custodian is reminded once this many years (or fewer) of the shelf life are left."""
+    row = _settings()
+    years = getattr(row, "shelf_life_reminder_years", None)
+    years = DEFAULT_REMINDER_YEARS if years is None or years < 0 else years
+    return min(years, shelf_life_years() - 1)
+
+
 def _years(n):
     return f"{n} year{'s' if n != 1 else ''}"
 
@@ -148,11 +173,16 @@ def shelf_life(asset, on=None):
     if year > on.year:
         return {"status": "unknown", "label": SHELF_LIFE["unknown"], "age": None, "remaining": None, "ends": None,
                 "problem": "The acquisition year is in the future"}
-    age, ends = on.year - year, year + SHELF_LIFE_YEARS
-    if age >= SHELF_LIFE_YEARS:
+    life = shelf_life_years()
+    age, ends = on.year - year, year + life
+    if age >= life:
         status, remaining = "beyond", (f"Ended {_years(on.year - ends)} ago" if on.year > ends else "Ends this year")
+        if on.year > ends:  # past its shelf life: Beyond Shelf Life on the Laboratories pages
+            return {"status": status, "label": SHELF_LIFE[status], "age": _years(age), "remaining": remaining,
+                    "ends": ends, "problem": None, "passed": True,
+                    "note": f"Shelf life ended in {ends} ({remaining.lower()})"}
     else:
-        status, remaining = ("ending" if age == SHELF_LIFE_YEARS - 1 else "within"), _years(ends - on.year)
+        status, remaining = ("ending" if age == life - 1 else "within"), _years(ends - on.year)
     return {"status": status, "label": SHELF_LIFE[status], "age": _years(age) if age else "Less than a year",
             "remaining": remaining, "ends": ends, "problem": None}
 
@@ -160,7 +190,8 @@ def shelf_life(asset, on=None):
 def _shelf_filter(status, on):
     """The same boundaries as shelf_life(), as a query condition."""
     A = ItAsset.acquisition_year
-    beyond, ending = on.year - SHELF_LIFE_YEARS, on.year - SHELF_LIFE_YEARS + 1
+    life = shelf_life_years()
+    beyond, ending = on.year - life, on.year - life + 1
     return {
         "beyond": A <= beyond,
         "ending": A == ending,
@@ -179,13 +210,15 @@ def list_filters(args):
         "location": args.get("location", "").strip()[:255],
         "condition": args.get("condition", "").strip()[:100],
         "shelf": shelf if shelf in SHELF_LIFE else "",
+        # One acquisition year (from a shelf life reminder's "View items").
+        "acquired": args.get("acquired", type=int) if hasattr(args, "getlist") else None,
         "sort": sort if sort in SORTS else "property",
         "per_page": listing.page_size(args, default=25),
     }
 
 
 def has_filters(filters):
-    return any(filters[k] for k in ("q", "office", "location", "condition", "shelf"))
+    return any(filters.get(k) for k in ("q", "office", "location", "condition", "shelf", "acquired"))
 
 
 def assets_query(filters, on=None):
@@ -201,6 +234,8 @@ def assets_query(filters, on=None):
             query = query.filter(func.lower(getattr(A, key)) == filters[key].lower())
     if filters["shelf"]:
         query = query.filter(_shelf_filter(filters["shelf"], on or today()))
+    if filters.get("acquired"):
+        query = query.filter(A.acquisition_year == filters["acquired"])
     order = {
         "property": (func.lower(A.property_number).asc(),),
         "description": (func.lower(A.description).asc().nulls_last(), func.lower(A.property_number)),
@@ -611,7 +646,7 @@ class Plan:
     unchanged: int = 0
     total: int = 0
     errors: list = field(default_factory=list)    # problems that stop the whole import
-    removed: list = field(default_factory=list)   # saved assets the file does not list: {id, number, name, lines, station}
+    removed: list = field(default_factory=list)   # none now: kept so older imports' reports read the same way
 
     def count(self, kind):
         return sum(1 for e in self.entries if e["kind"] == kind)
@@ -678,7 +713,13 @@ def plan_import(table, mapping, lock=False):
                 notes.append(f"{problem}; {'the saved value is kept' if asset else 'left empty'}.")
                 continue
             if value is None:
-                continue  # a blank cell never empties a saved value
+                # A blank cell: the record becomes as the file has it, so a saved value is emptied (the Acquisition
+                # Date keeps its own rule below: a blank one is read from the property code).
+                if asset is None or f.key == "acquisition_year" or getattr(asset, f.key) in (None, ""):
+                    continue
+                changes[f.key] = None
+                lines.append({"label": f.label, "old": show(f, getattr(asset, f.key), asset), "new": "— (emptied)"})
+                continue
             old = getattr(asset, f.key) if asset is not None else None
             if asset is not None and old == value and not (f.key == "acquisition_year" and asset.acquisition_date_text):
                 continue
@@ -709,28 +750,8 @@ def plan_import(table, mapping, lock=False):
             if notes:
                 plan.skipped.append({"row": number_row, "number": number, "reason": " ".join(notes) + " Nothing else changed."})
 
-    # The file is the whole inventory: saved assets it does not list are removed. A file without a single usable
-    # Property Number removes nothing.
-    if seen:
-        query = ItAsset.query.filter(~func.lower(ItAsset.property_number).in_(list(seen)))
-        if lock:
-            query = query.with_for_update()
-        plan.removed = [removal(asset) for asset in query.order_by(ItAsset.property_number).all()]
+    # Files are imported one after another into the same inventory: an asset a file does not list stays as it is.
     return plan
-
-
-def removal(asset):
-    """What an import keeps of an asset it removes: every value as the pages show it, and its station."""
-    lines = [{"label": f.label, "value": show(f, getattr(asset, f.key), asset)}
-             for f in FIELDS[1:] if getattr(asset, f.key) not in (None, "") or
-             (f.key == "acquisition_year" and asset.acquisition_date_text)]
-    station = None
-    if asset.station is not None:
-        from services.laboratories import SLOT_LABEL
-        slot = SLOT_LABEL.get(asset.station_slot, asset.station_slot or "")
-        station = f"{asset.station.lab.name}, station {asset.station.name}" + (f" ({slot})" if slot else "")
-    return {"id": asset.asset_id, "number": asset.property_number, "name": asset.description or "",
-            "lines": lines, "station": station}
 
 
 def removed_entries(record):
@@ -791,23 +812,17 @@ def save_import(plan, held, user, stored_name):
             asset.last_import_id, asset.updated_at, asset.updated_by = record.import_id, now, user.id
         for key, value in changes.items():
             setattr(asset, key, value)
-    # Assets the file does not list leave the inventory (their values stay in this import's report). One at a station
-    # is taken off it first, logged on the station like any other removal.
-    if plan.removed:
-        from services.laboratories import take_asset
-        for item in plan.removed:
-            asset = db.session.get(ItAsset, item["id"])
-            if asset is None:
-                continue
-            if asset.station is not None:
-                take_asset(asset, user, note="; not in the imported inventory file")
-            db.session.delete(asset)
     return record
 
 
 def import_summary(record):
-    parts = [f"{record.added_count:,} added", f"{record.updated_count:,} updated",
-             f"{record.unchanged_count:,} unchanged", f"{record.skipped_count:,} skipped"]
+    """What an import did: how many added and updated first, then any unchanged and skipped (and, for an older import
+    that still removed the assets its file did not list, those)."""
+    parts = [f"{record.added_count:,} added", f"{record.updated_count:,} updated"]
+    if record.unchanged_count:
+        parts.append(f"{record.unchanged_count:,} unchanged")
+    if record.skipped_count:
+        parts.append(f"{record.skipped_count:,} skipped")
     removed = len(removed_entries(record))
     if removed:
         parts.append(f"{removed:,} removed")

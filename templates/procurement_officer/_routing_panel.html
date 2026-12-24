@@ -1,0 +1,63 @@
+{# Office routing panel (the proposal's Update page; services/proposals.route_plan): the offices in
+   the order set in System Configuration, the last one final. The two actions sit on the timeline either side of the current office,
+   each confirmed in the same dialog: Return (to plan.previous, the office it came from) and Forward (to plan.next).
+   Neither shows for a completed or archived proposal. The server checks the same rules (assign_office).
+   Needs: plan, proposal, current_office, completed, can_complete; archived (optional). #}
+{% import "macros.html" as m %}
+{% set movable = not archived and not completed %}
+<section class="schedule-panel routing-panel" aria-labelledby="sec-routing">
+    <div class="panel-header routing-head">
+        <div class="routing-heading">
+            <h3 id="sec-routing">Office Routing</h3>
+            {%- set status -%}
+                {%- if completed -%}
+                    Completed at <strong>{{ current_office.office_name }}</strong>
+                {%- elif plan.off_sequence -%}
+                    At <strong>{{ current_office.office_name }}</strong>, no longer in the routing
+                {%- elif archived -%}
+                    At <strong>{{ current_office.office_name }}</strong>
+                {%- elif plan.at_final -%}
+                    Final office reached
+                    {%- if plan.missed %} &middot; Not yet at {{ plan.missed|map(attribute='office_name')|join(', ') }}
+                    {%- elif can_complete %} &middot; Ready to be completed{% endif %}
+                {%- elif not plan.next -%}
+                    There is no next office
+                {%- endif -%}
+            {%- endset %}
+            {% if status|trim %}<p class="routing-status">{{ status }}</p>{% endif %}
+        </div>
+    </div>
+    <div class="panel-body routing-body">
+        {% include "procurement_officer/_routing_steps.html" %}
+    </div>
+    {% if movable %}
+    {#- The two moves. Their buttons (form=) sit on the timeline, in the gaps either side of the current office
+        (_routing_steps.html), and in this footer, which is shown instead on narrow screens and when the current office
+        is no longer in the routing. #}
+    <form id="routing-return" method="post" action="{{ url_for('procurement.update_proposal_office', proposal_id=proposal.proposal_id) }}"
+          data-confirm="PROP NO. {{ proposal.proposal_code }} will be moved from {{ current_office.office_name }} to {{ plan.previous.office_name if plan.previous else '' }}."
+          data-confirm-title="Return to the previous office?" data-confirm-label="Return">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="current_office_id" value="{{ proposal.office_id }}">
+        <input type="hidden" name="office_id" value="{{ plan.previous.office_id if plan.previous else '' }}">
+    </form>
+    <form id="routing-forward" method="post" action="{{ url_for('procurement.update_proposal_office', proposal_id=proposal.proposal_id) }}"
+          data-confirm="PROP NO. {{ proposal.proposal_code }} will be moved from {{ current_office.office_name }} to {{ plan.next.office_name if plan.next else '' }}."
+          data-confirm-title="Forward to the next office?" data-confirm-label="Forward">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="current_office_id" value="{{ proposal.office_id }}">
+        <input type="hidden" name="office_id" value="{{ plan.next.office_id if plan.next else '' }}">
+    </form>
+    <div class="routing-actions{{ ' is-always' if plan.off_sequence or (plan.previous and plan.steps and plan.steps[0].state == 'current') }}">
+        <button type="submit" form="routing-return" class="schedule-btn routing-btn"
+                {% if plan.previous %}title="Return to {{ plan.previous.office_name }}"{% else %}disabled title="It has not been at another office yet"{% endif %}>
+            {{ m.icon('back', 15) }} Return
+        </button>
+        <button type="submit" form="routing-forward" class="schedule-btn schedule-btn-primary routing-btn"
+                {% if plan.next %}title="Forward to {{ plan.next.office_name }}"{% else %}disabled title="There is no next office"{% endif %}>
+            Forward {{ m.icon('arrow', 15) }}
+        </button>
+    </div>
+    {% endif %}
+</section>
+

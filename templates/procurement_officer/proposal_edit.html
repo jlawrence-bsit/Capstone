@@ -1,4 +1,4 @@
-{# Update a proposal: move it to another office, with the rest of the proposal in view. Only the office can change. #}
+{# Update a proposal: route it to the next office or back to a previous one, with the rest of the proposal in view. Only the office can change. #}
 {% extends "procurement_officer/base.html" %}
 {% import "macros.html" as m %}
 
@@ -18,47 +18,29 @@
             <h2>Update PROP NO. {{ proposal.proposal_code }}</h2>
             <p>{{ document.name if document else event.event_title }}</p>
         </div>
+        {#- View event: the event (in the Archive if it was deleted); its Back returns to this page. #}
+        {% if event.purged_at is none %}
+        <div class="page-head-actions">
+            {{ m.view_button(url_for('procurement.archived_record', kind='events', record_id=event.event_id, proposal=proposal.proposal_id, **{'from': 'update'}) if event.is_deleted else url_for('procurement.event_details', event_id=event.event_id, proposal=proposal.proposal_id, **{'from': 'update'}), event.event_title, title='View event', text='View Event') }}
+        </div>
+        {% endif %}
     </header>
 
     {% include "procurement_officer/_proposal_information.html" %}
 
-    <form method="post" action="{{ url_for('procurement.update_proposal_office', proposal_id=proposal.proposal_id) }}" class="schedule-panel proposal-edit" data-require-choice data-guard-changes
-          data-confirm="PROP NO. {{ proposal.proposal_code }} will be moved from {{ current_office.office_name }} to {choice}."
-          data-confirm-title="Update office?" data-confirm-label="Update Office">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <input type="hidden" name="current_office_id" value="{{ proposal.office_id }}">
-        <div class="panel-header">
-            <div class="panel-heading"><h3>Update Office</h3></div>
-        </div>
-        <div class="panel-body office-form">
-            <div class="office-current">
-                <span>Current Office</span>
-                <strong>{{ current_office.office_name }}</strong>
-            </div>
-            <div class="office-field">
-                <label for="office-select">Move to <span class="form-required">*</span></label>
-                <select id="office-select" name="office_id" data-menu aria-label="Move to office" required>
-                    <option value="">Select an office</option>
-                    {% for o in choices %}<option value="{{ o.office_id }}">{{ o.office_name }}</option>{% endfor %}
-                </select>
-            </div>
-        </div>
-        <div class="form-actions">
-            <a class="schedule-btn" href="{{ url_for('procurement.proposal_management') }}">Cancel</a>
-            <button type="submit" class="schedule-btn schedule-btn-primary" data-choice-submit>Update Office</button>
-        </div>
-    </form>
+    {% include "procurement_officer/_routing_panel.html" %}
+
+    {% include "procurement_officer/_proposal_document.html" %}
 
     <section class="schedule-panel" aria-labelledby="sec-tracking">
         <div class="panel-header">
             <div class="panel-heading"><h3 id="sec-tracking">Tracking History</h3></div>
             <span class="reference-count">{{ history|length }} entr{{ 'y' if history|length == 1 else 'ies' }}</span>
         </div>
-        <div class="panel-body">
+        <div class="panel-body tracking-body">
             {% include "procurement_officer/_proposal_history.html" %}
         </div>
     </section>
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endblock %}

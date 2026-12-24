@@ -2,7 +2,7 @@
 (static/js/notification_popup.js, #notice-dialog in layouts/app_shell.html).
 
 popups() gives the unread notifications the viewer has not been shown in this sign-in; a concern that is already done
-does not pop up. At sign-in, proposals and deliveries that still need a follow-up pop up again even when their notification was read. Each has the parts of the event reminder: type, heading, what to do, details (with a status) and the
+does not pop up. At sign-in, proposals and deliveries that still need a follow-up, and IT assets near the end of their shelf life, pop up again even when their notification was read. Each has the parts of the event reminder: type, heading, what to do, details (with a status) and the
 page to open. The details come from the record as it is now, not from the text of the notification.
 """
 from datetime import datetime, timezone
@@ -79,14 +79,31 @@ def _delivery_due(item):
     return {
         "urgency": "overdue" if days else "today", "heading": "Delivery overdue" if days else "Delivery expected today",
         "view": "View delivery", "body": delivery_reminders.follow_up(getattr(current_user, "position", None)),
-        "rows": [["Delivery ID", record.delivery_code], ["Supplier", record.supplier], ["Category", record.category],
+        "rows": [["Delivery ID", record.delivery_code], ["Reference", record.reference], ["Category", record.category],
                  ["Status", delivery.status_label(record.status), f"{record.progress_percent}% delivered"],
                  ["Expected delivery", _long_date(record.expected_date),
                   f"{days} day{'' if days == 1 else 's'} overdue" if days else "Today"]],
     }
 
 
-CONTENT = {"DELIVERY_DUE": _delivery_due, "PROPOSAL_NOT_MOVING": _not_moving, "REGISTRATION_READY": _registration, "EVENT_REMINDER": _event_reminder}
+def _shelf_life(item):
+    from services import it_assets
+    from services import shelf_life_reminders as shelf
+
+    year, count = item.reference_id, shelf.count_of(item.reference_id)
+    if not count or not shelf.is_due(year, it_assets.today()):  # gone, or no longer due after a settings change
+        return None
+    left = shelf.years_left(year, it_assets.today())
+    heading = ("Beyond shelf life" if left < 0 else "Shelf life ends this year" if left == 0
+               else f"Shelf life ending in {left} year{'s' if left != 1 else ''}")
+    return {
+        "urgency": "upcoming", "heading": heading, "view": "View laboratories", "body": shelf.FOLLOW_UP,
+        "rows": [["Items", f"{count:,} laboratory IT asset{'s' if count != 1 else ''}"], ["Acquired", str(year)],
+                 ["Shelf life ends", str(year + it_assets.shelf_life_years()), shelf.left_text(left)]],
+    }
+
+
+CONTENT = {"SHELF_LIFE_ENDING": _shelf_life, "DELIVERY_DUE": _delivery_due, "PROPOSAL_NOT_MOVING": _not_moving, "REGISTRATION_READY": _registration, "EVENT_REMINDER": _event_reminder}
 
 
 def _entry(item, panel):
@@ -120,7 +137,7 @@ def settings(user):
             "list": "" if panel == "superadmin" else url_for(f"{panel}.notifications")}
 
 
-STANDING = ("PROPOSAL_NOT_MOVING", "DELIVERY_DUE")  # shown at every sign-in while their action is open
+STANDING = ("PROPOSAL_NOT_MOVING", "DELIVERY_DUE", "SHELF_LIFE_ENDING")  # shown at every sign-in while open
 
 
 def _follow_ups(mine):

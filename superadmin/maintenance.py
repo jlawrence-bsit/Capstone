@@ -27,6 +27,12 @@ from . import superadmin_bp
 
 RESTORE_PHRASE = "RESTORE"
 BACKUPS_PER_PAGE = 10
+# Backup History: an icon and a colour for each kind of entry
+HISTORY_TONES = {
+    "BACKUP_CREATED": ("ok", "database"), "BACKUP_VERIFIED": ("ok", "check"),
+    "BACKUP_DOWNLOADED": ("info", "download"), "BACKUP_RESTORED": ("warn", "restore"),
+    "BACKUP_DELETED": ("muted", "trash"), "BACKUP_FAILED": ("bad", "alert"),
+}
 SYSTEM_ACTIONS = ("BACKUP_CREATED", "BACKUP_DOWNLOADED", "BACKUP_VERIFIED", "BACKUP_DELETED", "BACKUP_RESTORED", "BACKUP_FAILED")
 
 
@@ -91,6 +97,9 @@ def maintenance():
         history=history,
         action_label=audit.action_label,
         restore_phrase=RESTORE_PHRASE,
+        warn_days=current_app.config["BACKUP_RETENTION_WARNING_DAYS"],
+        history_tones=HISTORY_TONES,
+        system_actions=SYSTEM_ACTIONS,
     )
 
 

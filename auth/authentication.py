@@ -57,7 +57,7 @@ def validate_certificate(upload):
     ext = safe.rsplit(".", 1)[-1].lower() if "." in safe else ""
 
     if ext not in ALLOWED_CERT_EXTENSIONS:
-        return None, "Certificate must be a PDF, JPG or PNG file."
+        return None, "Certificate must be a PDF file."
 
     stream = upload.stream
     stream.seek(0, os.SEEK_END)

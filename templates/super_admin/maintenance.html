@@ -3,18 +3,55 @@
 
 {% set nav = 'maintenance' %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/maintenance.css') }}">
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/maintenance.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
 {% block title %}Backup &amp; Recovery{% endblock %}
 
 {% block content %}
 
+{%- set headline = {'ok': 'Backups are up to date', 'warn': 'Backup is outdated', 'bad': 'No backup available'} %}
+
+<!-- STATUS: can the system be recovered right now? -->
+<section class="hl-banner is-{{ status.level }}">
+    <span class="hl-banner-icon" aria-hidden="true">{{ m.icon('shield' if status.level == 'ok' else 'alert', 22) }}</span>
+    <div class="hl-banner-body">
+        <h2>{{ headline[status.level] }}</h2>
+        <p>{{ status.detail }}.
+           {%- if status.level == 'ok' %} The system can be restored from the latest backup.
+           {%- else %} Create a backup now so the system can be recovered if something goes wrong.{% endif %}
+           <span class="hl-checked">A backup is recommended at least every {{ warn_days }} days.</span></p>
+    </div>
+    {% if status.level != 'ok' %}
+        <form method="post" action="{{ url_for('superadmin.create_backup') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-sm btn-main" data-loading-text="Creating backup...">{{ m.icon('database', 16) }} Create Backup Now</button>
+        </form>
+    {% endif %}
+</section>
+
 <!-- SUMMARY -->
 <section class="cards" aria-label="Backup summary">
-    <div class="card card-{{ status.level }}"><div><small>Latest Backup</small><strong class="health-word">{{ status.state }}</strong><span class="card-note">{{ status.detail }}</span></div></div>
-    <a class="summary-card-link" href="{{ url_for('superadmin.maintenance', kind='manual') }}"><div class="card card-navy"><div><small>Manual Backups</small><strong>{{ manual_total }}</strong><span class="card-note">created by you</span></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.maintenance', kind='pre-restore') }}"><div class="card card-slate"><div><small>Safety Copies</small><strong>{{ safety_total }}</strong><span class="card-note">saved before each restore</span></div></div></a>
-    <div class="card card-teal"><div><small>Storage Used</small><strong class="health-word">{{ info.backups.size|filesize }}</strong><span class="card-note">{{ info.backups.free|filesize }} free on the server</span></div></div>
+    <div class="card card-{{ status.level }}">
+        <span class="card-icon" aria-hidden="true">{{ m.icon('clock', 18) }}</span>
+        <div><small>Latest Backup</small><strong class="health-word">{{ status.state }}</strong><span class="card-note">{{ status.detail }}</span></div>
+    </div>
+    <a class="summary-card-link" href="{{ url_for('superadmin.maintenance', kind='manual') }}">
+        <div class="card card-navy">
+            <span class="card-icon" aria-hidden="true">{{ m.icon('database', 18) }}</span>
+            <div><small>Manual Backups</small><strong>{{ manual_total }}</strong><span class="card-note">Created by a super administrator</span></div>
+        </div>
+    </a>
+    <a class="summary-card-link" href="{{ url_for('superadmin.maintenance', kind='pre-restore') }}">
+        <div class="card card-slate">
+            <span class="card-icon" aria-hidden="true">{{ m.icon('shield', 18) }}</span>
+            <div><small>Safety Copies</small><strong>{{ safety_total }}</strong><span class="card-note">Saved automatically before each restore</span></div>
+        </div>
+    </a>
+    <div class="card card-teal">
+        <span class="card-icon" aria-hidden="true">{{ m.icon('archive', 18) }}</span>
+        <div><small>Storage Used</small><strong class="health-word">{{ info.backups.size|filesize }}</strong><span class="card-note">{{ info.backups.free|filesize }} free on the server</span></div>
+    </div>
 </section>
 
 <!-- BACKUPS -->
@@ -22,6 +59,7 @@
     <div class="page-header">
         <div>
             <h2>Backups</h2>
+            <p class="head-sub">Copies of all records and uploaded files, newest first</p>
         </div>
 
         <div class="page-actions">
@@ -62,17 +100,22 @@
                 {% for b in pagination.items %}
                     <tr>
                         <td data-label="Backup"><div>
-                            <span class="backup-name">{{ 'Safety copy' if b.kind == 'pre-restore' else 'Manual backup' }}</span>
+                            <span class="backup-kind is-{{ 'safety' if b.kind == 'pre-restore' else 'manual' }}">{{ m.icon('shield' if b.kind == 'pre-restore' else 'database', 13) }} {{ 'Safety copy' if b.kind == 'pre-restore' else 'Manual backup' }}</span>
                             <span class="backup-file" title="{{ b.filename }}">{{ b.filename }}</span>
                             {% if not b.readable %}<span class="pill pill-rejected">Unreadable</span>{% endif %}
                         </div></td>
                         <td data-label="Created"><div>
-                            {{ (b.created_at or b.modified_at).astimezone().strftime('%b %d, %Y %I:%M %p') }}
-                            {% if b.created_by %}<br><span class="muted">{{ b.created_by }}</span>{% endif %}
+                            {%- set made = (b.created_at or b.modified_at).astimezone() %}
+                            <span class="backup-date">{{ made.strftime('%b %d, %Y') }}</span>
+                            <span class="backup-meta">{{ made.strftime('%I:%M %p') }}{% if b.created_by %} &middot; {{ b.created_by }}{% endif %}</span>
                         </div></td>
                         <td data-label="Size">{{ b.size|filesize }}</td>
                         <td data-label="Contents">
-                            {% if b.readable %}{{ b.tables }} tables &middot; {{ b.rows }} rows &middot; {{ b.files }} files{% else %}<span class="muted">&mdash;</span>{% endif %}
+                            {% if b.readable %}<span class="backup-contents">
+                                <span><strong>{{ '{:,}'.format(b.tables) }}</strong> tables</span>
+                                <span><strong>{{ '{:,}'.format(b.rows) }}</strong> records</span>
+                                <span><strong>{{ '{:,}'.format(b.files) }}</strong> files</span>
+                            </span>{% else %}<span class="muted">&mdash;</span>{% endif %}
                         </td>
                         <td class="col-actions">
                             <div class="row-actions">
@@ -99,7 +142,14 @@
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="5" class="empty">{% if has_filters %}No backups match these filters. <a href="{{ url_for('superadmin.maintenance') }}">Clear filters</a>.{% else %}No backups yet. Select <strong>Create Backup</strong> to save the first one.{% endif %}</td></tr>
+                    <tr><td colspan="5" class="empty">
+                        {% if has_filters %}No backups match these filters. <a href="{{ url_for('superadmin.maintenance') }}">Clear filters</a>.
+                        {% else %}<div class="dash-empty">
+                            <span class="dash-empty-icon is-warn" aria-hidden="true">{{ m.icon('database', 20) }}</span>
+                            <p class="dash-empty-title">No backups yet</p>
+                            <p class="dash-empty-text">Select Create Backup to save a copy of all records and uploaded files.</p>
+                        </div>{% endif %}
+                    </td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -108,28 +158,67 @@
     {{ m.pager(pagination, 'superadmin.maintenance', 'Backups pagination') }}
 </section>
 
-<!-- HISTORY -->
-<section class="panel">
-    <div class="page-header">
-        <div>
-            <h2>Backup History</h2>
-        </div>
-    </div>
+<div class="dash-row">
 
-    {% if history %}
-        <ul class="history-list">
-            {% for e in history %}
-                <li>
-                    <strong>{{ action_label(e.action) }}</strong>
-                    <span class="muted">{{ activity_details(e) }}</span>
-                    <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at|log_datetime }}</time>
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p class="empty">No backup activity has been recorded yet.</p>
-    {% endif %}
-</section>
+    <!-- HISTORY -->
+    <section class="panel">
+        <div class="page-header">
+            <div>
+                <h2>Backup History</h2>
+                <p class="head-sub">The latest backup and restore activity</p>
+            </div>
+            <a class="btn-sm btn-view" href="{{ url_for('superadmin.activity', action=system_actions|join(',')) }}">View All</a>
+        </div>
+
+        {% if history %}
+            <ol class="bk-history">
+                {% for e in history %}
+                    {%- set tone, icon = history_tones.get(e.action, ('muted', 'activity')) %}
+                    <li class="is-{{ tone }}">
+                        <span class="bk-history-icon" aria-hidden="true">{{ m.icon(icon, 15) }}</span>
+                        <div>
+                            <strong>{{ action_label(e.action) }}</strong>
+                            <p>{{ activity_details(e) }}</p>
+                        </div>
+                        <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at|log_datetime }}</time>
+                    </li>
+                {% endfor %}
+            </ol>
+        {% else %}
+            <div class="dash-empty">
+                <span class="dash-empty-icon" aria-hidden="true">{{ m.icon('clock', 20) }}</span>
+                <p class="dash-empty-title">No activity yet</p>
+                <p class="dash-empty-text">Backups created, checked, restored or deleted will be listed here.</p>
+            </div>
+        {% endif %}
+    </section>
+
+    <!-- GUIDANCE -->
+    <section class="panel">
+        <div class="page-header">
+            <div>
+                <h2>How Recovery Works</h2>
+                <p class="head-sub">What each action does to the system</p>
+            </div>
+        </div>
+
+        <ol class="bk-steps">
+            <li>
+                <span class="bk-step-icon" aria-hidden="true">{{ m.icon('database', 16) }}</span>
+                <div><strong>Create a backup</strong><p>Saves every record and uploaded file into one file on the server. Do this at least every {{ warn_days }} days and before any major change.</p></div>
+            </li>
+            <li>
+                <span class="bk-step-icon" aria-hidden="true">{{ m.icon('check', 16) }}</span>
+                <div><strong>Check and download</strong><p>Check confirms a backup is complete. Download a copy and keep it somewhere other than this server.</p></div>
+            </li>
+            <li>
+                <span class="bk-step-icon is-warn" aria-hidden="true">{{ m.icon('restore', 16) }}</span>
+                <div><strong>Restore</strong><p>Replaces all current data with the backup. A safety copy is saved first, and everyone is signed out when it finishes.</p></div>
+            </li>
+        </ol>
+    </section>
+
+</div>
 
 <!-- RESTORE DIALOG -->
 <dialog class="logout-dialog restore-dialog" id="restore-dialog" aria-labelledby="restore-title">

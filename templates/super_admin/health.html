@@ -3,60 +3,99 @@
 
 {% set nav = 'health' %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
 {% block title %}System Health{% endblock %}
 
 {% block content %}
+{%- set icons = {'database': 'database', 'backups': 'archive', 'storage': 'boxes', 'email': 'mail', 'sms': 'phone',
+                 'messages': 'bell', 'reminders': 'clock'} %}
+{%- set groups = [('Data & Storage', ['database', 'backups', 'storage']),
+                  ('Messaging', ['email', 'sms', 'messages']),
+                  ('Background Jobs', ['reminders'])] %}
+{%- set by_key = {} %}{% for c in checks %}{% set _ = by_key.update({c.key: c}) %}{% endfor %}
+{%- set issues = checks|rejectattr('level', 'equalto', 'ok')|list %}
 
-<!-- SERVICES -->
-<section class="panel">
-    <div class="page-header">
-        <div class="title-with-state">
-            <h2>Services</h2>
-            <span class="health-pill is-{{ overall.level }}">{{ overall.label }}</span>
-        </div>
-        <a class="btn-sm btn-view" href="{{ url_for('superadmin.health') }}">{{ m.icon('refresh', 15) }} Check Again</a>
+<!-- OVERALL: one line for the whole system, with what to look at -->
+<section class="hl-banner is-{{ overall.level }}">
+    <span class="hl-banner-icon" aria-hidden="true">{{ m.icon('check' if overall.level == 'ok' else 'alert', 22) }}</span>
+    <div class="hl-banner-body">
+        <h2>{{ overall.label }}</h2>
+        <p>{% if issues %}{{ issues|length }} of {{ checks|length }} services need attention: {{ issues|map(attribute='name')|join(', ') }}.
+           {%- else %}All {{ checks|length }} services are working normally.{% endif %}
+           <span class="hl-checked">Checked {{ now_text }}</span></p>
     </div>
-
-    <ul class="health-grid">
-        {% for c in checks %}
-            <li class="health-item is-{{ c.level }}">
-                <div>
-                    <strong>{{ c.name }}</strong>
-                    <span>{{ c.detail }}</span>
-                </div>
-                <span class="health-pill is-{{ c.level }}">{{ c.state }}</span>
-            </li>
-        {% endfor %}
-    </ul>
+    <a class="btn-sm btn-view" href="{{ url_for('superadmin.health') }}">{{ m.icon('refresh', 15) }} Check Again</a>
 </section>
 
-<div class="system-grid">
+<!-- SERVICES, by area -->
+<section class="panel">
+    <div class="page-header">
+        <div>
+            <h2>Services</h2>
+            <p class="head-sub">What the system depends on, checked each time this page opens</p>
+        </div>
+        <ul class="hl-legend" aria-label="Legend">
+            <li><span class="health-dot is-ok"></span>Working</li>
+            <li><span class="health-dot is-warn"></span>Needs attention</li>
+            <li><span class="health-dot is-bad"></span>Not working</li>
+        </ul>
+    </div>
+
+    {% for title, keys in groups %}
+    {%- set items = [] %}{% for k in keys if k in by_key %}{% set _ = items.append(by_key[k]) %}{% endfor %}
+    {% if items %}
+    <div class="hl-group">
+        <p class="hl-group-title">{{ title }}</p>
+        <ul class="hl-grid">
+            {% for c in items %}
+            <li class="hl-item is-{{ c.level }}">
+                <span class="hl-icon" aria-hidden="true">{{ m.icon(icons.get(c.key, 'settings'), 18) }}</span>
+                <div class="hl-text">
+                    <strong>{{ c.name }}</strong>
+                    <span title="{{ c.detail }}">{{ c.detail }}</span>
+                </div>
+                <span class="health-pill is-{{ c.level }}">{{ c.state }}</span>
+                {% if c.key == 'backups' and c.level != 'ok' %}<a class="hl-fix" href="{{ url_for('superadmin.maintenance') }}">Open Backup &amp; Recovery {{ m.icon('chevron-right', 13) }}</a>{% endif %}
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+    {% endfor %}
+</section>
+
+<div class="dash-row hl-row">
 
     <!-- MESSAGES -->
     <section class="panel" id="messages">
         <div class="page-header">
-            <div><h2>Message Delivery &middot; Last {{ delivery_days }} Days</h2></div>
+            <div>
+                <h2>Message Delivery</h2>
+                <p class="head-sub">Emails and text messages sent in the last {{ delivery_days }} days</p>
+            </div>
         </div>
 
-        <div class="table-wrap">
-            <table class="delivery-totals-table card-table">
-                <thead><tr><th>Channel</th><th>Sent</th><th>Waiting</th><th>Failed</th></tr></thead>
-                <tbody>
-                    {% for name, sent, waiting, failed in deliveries %}
-                        <tr>
-                            <td data-label="Channel"><strong>{{ name }}</strong></td>
-                            <td data-label="Sent">{{ sent }}</td>
-                            <td data-label="Waiting">{{ waiting }}</td>
-                            <td data-label="Failed">{% if failed %}<span class="pill pill-rejected">{{ failed }}</span>{% else %}0{% endif %}</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div class="hl-channels">
+            {% for name, sent, waiting, failed in deliveries %}
+            {%- set total = sent + waiting + failed %}
+            <div class="hl-channel {{ 'has-failed' if failed }}">
+                <p class="hl-channel-name">{{ m.icon('mail' if name == 'Email' else 'phone', 15) }} {{ name }}
+                    <span>{{ '{:,}'.format(total) }} total</span></p>
+                <dl>
+                    <div><dt>Sent</dt><dd>{{ '{:,}'.format(sent) }}</dd></div>
+                    <div><dt>Waiting</dt><dd>{{ '{:,}'.format(waiting) }}</dd></div>
+                    <div class="is-failed"><dt>Failed</dt><dd>{{ '{:,}'.format(failed) }}</dd></div>
+                </dl>
+                <div class="hl-track" aria-hidden="true">
+                    {% if total %}<span class="is-sent" style="flex-grow: {{ sent }}"></span><span class="is-waiting" style="flex-grow: {{ waiting }}"></span><span class="is-failed" style="flex-grow: {{ failed }}"></span>{% endif %}
+                </div>
+            </div>
+            {% endfor %}
         </div>
 
+        <p class="sub-title">Latest Failures</p>
         {% if failures %}
-            <h3 class="sub-title">Latest Failures</h3>
             <ul class="failure-list">
                 {% for item, user in failures %}
                     <li>
@@ -68,23 +107,28 @@
                     </li>
                 {% endfor %}
             </ul>
+        {% else %}
+            <p class="hl-none">{{ m.icon('check', 15) }} No message failed in the last {{ delivery_days }} days.</p>
         {% endif %}
     </section>
 
     <!-- TECHNICAL INFORMATION -->
     <section class="panel">
         <div class="page-header">
-            <div><h2>System Information</h2></div>
+            <div>
+                <h2>System Information</h2>
+                <p class="head-sub">The server, database and storage in use</p>
+            </div>
         </div>
 
-        <dl class="facts">
-            <dt>Database</dt><dd>{{ 'PostgreSQL' if info.database.engine == 'postgresql' else info.database.engine }} {{ info.database.version or '' }}</dd>
-            <dt>Database size</dt><dd>{{ info.database.size|filesize if info.database.size else 'Not available' }}</dd>
-            <dt>Uploaded files</dt><dd>{{ info.storage.uploads|filesize }}</dd>
-            <dt>Logo and background</dt><dd>{{ info.storage.branding|filesize }}</dd>
-            <dt>Running for</dt><dd>{{ info.runtime.uptime_seconds|duration }}</dd>
-            <dt>Python</dt><dd>{{ info.runtime.python }}</dd>
-            <dt>Flask</dt><dd>{{ info.runtime.flask }}</dd>
+        <dl class="hl-facts">
+            <div><dt>{{ m.icon('database', 15) }} Database</dt><dd>{{ 'PostgreSQL' if info.database.engine == 'postgresql' else info.database.engine }} {{ info.database.version or '' }}</dd></div>
+            <div><dt>{{ m.icon('database', 15) }} Database size</dt><dd>{{ info.database.size|filesize if info.database.size else 'Not available' }}</dd></div>
+            <div><dt>{{ m.icon('upload', 15) }} Uploaded files</dt><dd>{{ info.storage.uploads|filesize }}</dd></div>
+            <div><dt>{{ m.icon('palette', 15) }} Logo and background</dt><dd>{{ info.storage.branding|filesize }}</dd></div>
+            <div><dt>{{ m.icon('clock', 15) }} Running for</dt><dd>{{ info.runtime.uptime_seconds|duration }}</dd></div>
+            <div><dt>{{ m.icon('settings', 15) }} Python</dt><dd>{{ info.runtime.python }}</dd></div>
+            <div><dt>{{ m.icon('settings', 15) }} Flask</dt><dd>{{ info.runtime.flask }}</dd></div>
         </dl>
     </section>
 

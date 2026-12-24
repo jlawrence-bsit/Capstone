@@ -1,6 +1,6 @@
-"""Delivery Monitoring rules: supplier records, their items, delivery transactions and the automatic status.
+"""Delivery and Acquisition rules (Supply and Property Officer): delivery records, their items, delivery transactions and the automatic status.
 
-A record is one supplier and one typed category with many items. One delivery can bring any number of those items and
+A record is one delivery with many items. One delivery can bring any number of those items and
 there can be as many deliveries as it takes (partial deliveries, several batches). It is stored as one transaction per
 item, all with the same date, office, remarks and proof; history() puts them together again:
   * An item's delivered quantity is the total of its transactions and can never pass its ordered quantity
@@ -37,7 +37,7 @@ UNIT_SUGGESTIONS = ("Piece", "Unit", "Set", "Box", "Pack", "Ream", "Bottle", "Ca
 HISTORY_LABELS = {"RECEIVED": "Delivery", "CONFIRMED": "Delivery", "CORRECTED": "Correction", "REVERSED": "Reversal"}
 REVERSIBLE = ("RECEIVED", "CONFIRMED")
 
-SORTS = {"recent": "Recently updated", "expected": "Expected delivery: soonest", "id": "Delivery ID: newest", "supplier": "Supplier A–Z"}
+SORTS = {"recent": "Recently updated", "expected": "Expected delivery: soonest", "id": "Delivery ID: newest"}
 MAX_QUANTITY = 1_000_000
 MAX_UNIT_COST = Decimal("999999999.99")  # delivery_items.unit_cost is NUMERIC(14, 2)
 MAX_ROWS = 100
@@ -102,7 +102,7 @@ def is_overdue(record, on=None):
 
 def attention_counts():
     """Not fully delivered and expected today or already overdue: {"today": n, "overdue": n, "total": n}.
-    Drives the red badge on Delivery Monitoring / Delivery Status in the sidebar."""
+    Drives the red badge on Delivery and Acquisition in the sidebar."""
     due, on = DeliveryRecord.expected_date, today()
     due_today, overdue = (db.session.query(func.count().filter(due == on), func.count().filter(due < on))
                           .select_from(DeliveryRecord).filter(due <= on, active(), _not_delivered()).one())
@@ -134,7 +134,8 @@ def records_query(filters):
     if filters["q"]:
         like = like_pattern(filters['q'])
         query = query.filter(or_(
-            R.delivery_code.ilike(like), R.po_reference_no.ilike(like), R.supplier.ilike(like), R.category.ilike(like),
+            R.delivery_code.ilike(like), R.po_reference_no.ilike(like), R.category.ilike(like),
+            func.cast(R.notice_fields, db.Text).ilike(like),
             exists().where(DeliveryItem.record_id == R.record_id, DeliveryItem.item_name.ilike(like)),
         ))
     if filters["status"] == "OVERDUE":
@@ -149,7 +150,6 @@ def records_query(filters):
         "recent": (R.updated_at.desc(), R.record_id.desc()),
         "expected": (R.expected_date.asc().nulls_last(), R.record_id.desc()),
         "id": (R.delivery_code.desc(),),
-        "supplier": (func.lower(R.supplier).asc(), R.record_id.desc()),
     }[filters["sort"]])
 
 
@@ -202,7 +202,7 @@ def history(record):
 
 # ------------------------------------------------------------------ form values
 FIELDS = {  # name: (label, longest, required)
-    "supplier": ("Supplier Name", 200, True), "category": ("Category Name", 150, True),
+    "category": ("Category Name", 150, True),
     "expected_date": ("Expected Delivery Date", 10, True),
     "remarks": ("Remarks", 2000, False),
 }
@@ -456,7 +456,7 @@ def parse_delivery(form, record):
 # ------------------------------------------------------------------ saving (the caller commits)
 def lock_record(record_id, archived=False):
     """The record with its latest items, locked until commit, or None. archived: one in the Archive instead of one
-    in Delivery Monitoring."""
+    in Delivery and Acquisition."""
     record = db.session.get(DeliveryRecord, record_id, with_for_update=True, populate_existing=True)
     if record is not None and bool(record.is_deleted) != archived:
         return None
@@ -467,7 +467,8 @@ def lock_record(record_id, archived=False):
 
 
 def _name(record):
-    return f"{record.delivery_code} ({record.supplier})"
+    reference = record.reference
+    return f"{record.delivery_code} ({reference})" if reference else record.delivery_code
 
 
 def _touch(record, user):
@@ -622,7 +623,7 @@ def reverse(record, transaction_id, user):
 
 
 def archive_label(record):
-    """How the Archive and the Activity Logs name a record: DEL-2026-001 (supplier)."""
+    """How the Archive and the Activity Logs name a record: DEL-2026-001 (P.O. No. 2026-11-02747)."""
     return _name(record)
 
 

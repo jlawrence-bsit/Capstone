@@ -4,7 +4,7 @@
 {% if pagination.items %}
 <p class="asset-total">{{ '{:,}'.format(pagination.total) }} asset{{ 's' if pagination.total != 1 }}</p>
 <div class="table-wrap" data-hscroll-source>
-    <table class="event-table schedule-table asset-table card-table" data-csrf="{{ csrf_token() }}" data-conditions="{{ condition_choices|tojson|forceescape }}">
+    <table class="event-table schedule-table asset-table card-table" data-csrf="{{ csrf_token() }}">
         <thead>
             <tr>
                 <th class="col-number">Property Number</th>
@@ -35,11 +35,8 @@
                 <td data-label="Assigned To" class="col-person">{{ asset.assigned_to or '' }}</td>
                 <td data-label="Office" class="col-office">{{ asset.office or '' }}</td>
                 <td data-label="Location" class="col-location">{{ asset.location or '' }}</td>
-                <td data-label="Condition" class="col-condition">
-                    <button type="button" class="cond-cell" data-cond-edit data-url="{{ url_for('records.update_it_asset_condition', asset_id=asset.asset_id) }}" data-version="{{ asset.updated_at.isoformat() if asset.updated_at else '' }}" data-number="property {{ asset.property_number }}" title="Change condition" aria-label="Change condition of property {{ asset.property_number }}">
-                        <span data-cond-value>{{ asset.condition or '' }}</span>{{ m.icon('edit', 13) }}
-                    </button>
-                </td>
+                {#- Plain text, shown only: a condition is changed on the item's Edit page. -#}
+                <td data-label="Condition" class="col-condition">{{ asset.condition or '' }}</td>
                 <td data-label="Remarks" class="col-desc col-remarks"><span class="asset-desc">{{ asset.remarks or '' }}</span></td>
                 <td class="col-actions">
                     <div class="row-actions">

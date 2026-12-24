@@ -3,14 +3,14 @@
 The list of computer laboratories (live search, sort and pages), one laboratory with its stations, adding, editing and
 deleting a laboratory, adding and removing stations, and one station: its name and the IT assets at it
 (System Unit, Monitor, Keyboard, Mouse, UPS). A station's condition follows its items (services.laboratories).
-The list can be exported to Excel (one row per station) and the same kind of file imported again: a preview first,
+The list can be exported to Excel (one sheet per laboratory, one row per station) and the same kind of file imported again: a preview first,
 then Confirm Import; it adds and updates, keeps saved values for blank cells and never deletes.
 The rules live in services/laboratories.py.
 """
+import re
 from pathlib import Path
-from types import SimpleNamespace
 
-from flask import abort, current_app, flash, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -18,7 +18,7 @@ from sqlalchemy.orm import selectinload
 
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
-from services import activity_text, audit, sheets
+from services import audit, sheets
 from services import it_assets as asset_rules
 from services import laboratories as rules
 from services.sheets import Column
@@ -68,18 +68,101 @@ def laboratories():
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _no_store(render_template(
         "lab_custodian/_laboratory_results.html" if partial else "lab_custodian/laboratories.html",
-        nav="laboratories", pagination=pagination, filters=filters, has_filters=bool(filters["q"]), sorts=rules.SORTS,
-        waiting={lab.lab_id: len(rules.lab_equipment(lab)[0]) for lab, *_ in pagination.items}))
+        nav="laboratories", pagination=pagination, filters=filters, has_filters=bool(filters["q"]), sorts=rules.SORTS))
     response.headers["Vary"] = "X-Requested-With"
     return response
 
 
+def _lab_records(lab):
+    """All of a laboratory's stations in its own columns: what each holds (an item's Property Number, or the text)."""
+    if lab is None:
+        return None
+    columns = rules.columns_of(lab)
+    rows = []
+    for station in lab.stations:
+        here = rules.slots_of(station)
+        rows.append([station.name] + [here[key].property_number if key in here else rules.detail_of(station, key)
+                                      for key, _ in columns])
+    # its serial numbers (its file's "Property Number") read as such, with the matched Property Number first
+    return rules.with_property_numbers({"headers": [rules.station_label(lab)] + [label for _, label in columns],
+                                        "rows": rows, "station_index": 0})
+
+
+def _file_view(table):
+    """What the system reads in a stations file, to show as it is: {stations, headers, rows, total}. A column with
+    nothing in it is left out; at most PREVIEW_SHOWN rows."""
+    width = len(table["headers"])
+    every = []
+    for raw in table["rows"]:
+        cells = [_cell_text(cell) for cell in raw[1:width + 1]]
+        every.append(cells + [""] * (width - len(cells)))
+    kept = [i for i in range(width) if any(row[i] for row in every)]
+    station = rules.file_mapping(table["headers"]).get("station")
+    return {"stations": rules.station_rows(table), "headers": [str(table["headers"][i] or "") for i in kept],
+            "station_index": kept.index(station) if station in kept else None,
+            "rows": [[row[i] for i in kept] for row in every[:PREVIEW_SHOWN]], "total": len(every)}
+
+
+def _kept_file(lab):
+    """The file a laboratory was last imported from, read again to be shown as it is: {name, size, view}, or None."""
+    path = rules.lab_file(lab.lab_id) if lab is not None else None
+    if path is None:
+        return None
+    name = rules.imported_file(lab) or f"{lab.name}{path.suffix}"
+    try:
+        body = path.read_bytes()
+        return {"name": name, "size": len(body), "view": _file_view(asset_rules.read_file(name, body))}
+    except Exception:  # noqa: BLE001
+        current_app.logger.exception("The kept file of laboratory %s could not be read.", lab.lab_id)
+        return None
+
+
+def _shown_file(lab):
+    """The kept file of a laboratory as shown: its serial numbers read as such, the matched Property Number first."""
+    kept = _kept_file(lab)
+    if kept:
+        kept["view"] = rules.with_property_numbers(kept["view"])
+    return kept
+
+
 def _lab_form(lab=None, values=None, problems=(), status=200):
+    kept, records = _shown_file(lab), _lab_records(lab)
+    table = kept["view"] if kept else records
+    # the shelf life of each matched IT asset (its Property Number is the table's first column)
+    numbers = [row[0] for row in table["rows"]] if table and table.get("property_index") == 0 else []
+    lives = {number: asset_rules.shelf_life(asset) for number, asset in rules.assets_by_number(numbers).items()}
     return _no_store((render_template(
-        "lab_custodian/laboratory_form.html", nav="laboratories", lab=lab, problems=problems,
-        values=values or ({"name": lab.name, "room": lab.room or ""} if lab else {"name": "", "room": "", "stations": ""}),
-        version=rules.version(lab) if lab else "", most=rules.MOST_STATIONS,
+        "lab_custodian/laboratory_form.html", nav="laboratories", lab=lab, problems=problems, records=records,
+        imported=rules.imported_file(lab) if lab else None, kept=kept, lives=lives, shown_heading=rules.shown_heading,
+        values=values or ({"name": lab.name, "room": lab.room or "", "building": lab.building or "",
+                           "columns": rules.columns_text(rules.columns_of(lab))}
+                          if lab else {"name": "", "room": "", "building": "", "columns": rules.columns_text(rules.SLOTS)}),
+        version=rules.version(lab) if lab else "", most_columns=rules.MOST_COLUMNS,
+        max_mb=asset_rules.MAX_FILE_BYTES // (1024 * 1024),
     ), status))
+
+
+def _chosen_file():
+    """The stations file chosen on the laboratory form: (name, table), (None, None) without one, or (None, problem)."""
+    storage = request.files.get("file")
+    if storage is None or not storage.filename:
+        return None, None
+    name = Path(storage.filename).name[-200:]
+    try:
+        body = storage.stream.read(asset_rules.MAX_FILE_BYTES + 1)
+        table = asset_rules.read_file(name, body)
+        table["body"] = body  # kept on the laboratory once it is imported
+        return name, table
+    except asset_rules.ImportError_ as error:
+        return None, str(error)
+    except Exception:  # noqa: BLE001
+        current_app.logger.exception("A laboratory's stations file could not be read.")
+        return None, "The file could not be read. It may be damaged."
+
+
+def _plan_problems(plan):
+    shown = plan.errors[:5] + ([f"and {len(plan.errors) - 5} more."] if len(plan.errors) > 5 else [])
+    return ["Nothing was saved."] + shown
 
 
 @records_bp.route("/laboratories/new", methods=["GET", "POST"])
@@ -88,16 +171,43 @@ def add_laboratory():
     if request.method == "GET":
         return _lab_form()
     values = rules.lab_values(request.form)
-    values["stations"] = request.form.get("stations", "").strip()[:5]
-    number, problem = rules.station_count(values["stations"])
-    problems = rules.lab_problems(values) + ([problem] if problem else [])
+    problems = rules.lab_problems(values)
     if problems:
         return _lab_form(None, values, problems, 400)
-    lab = Laboratory(name=values["name"], room=values["room"] or None, updated_by=current_user.id)
+    name, table = _chosen_file()
+    if name is None and table is not None:
+        return _lab_form(None, values, [table], 400)
+    if name is not None:
+        # With its stations file: its contents were shown on the form when it was chosen, so Confirm Import saves the
+        # laboratory with its stations (one a PC row) at once. A file that cannot be imported changes nothing.
+        new = {"name": values["name"], "room": values["room"], "building": values["building"]}
+        plan = rules.plan_import(table, rules.file_mapping(table["headers"]), None, new)
+        if plan.errors:
+            db.session.rollback()
+            return _lab_form(None, values, _plan_problems(plan), 400)
+        try:
+            rules.apply_import(plan, current_user)
+            audit.log_event(rules.IMPORT_ACTION, category="USER",
+                            remarks=f"Imported “{name}” as the new laboratory {values['name']}: {rules.import_summary(plan)}")
+            db.session.commit()
+        except IntegrityError:
+            db.session.rollback()
+            return _lab_form(None, values, [f"There is already a laboratory named “{values['name']}”."], 409)
+        except Exception:  # noqa: BLE001
+            db.session.rollback()
+            current_app.logger.exception("Unable to add a laboratory from its stations file.")
+            return _lab_form(None, values, ["Unable to import the file. Nothing was saved. Please try again."], 500)
+        lab = Laboratory.query.filter(func.lower(Laboratory.name) == values["name"].lower()).first()
+        rules.keep_lab_file(lab.lab_id, name, table["body"])
+        count = len(lab.stations)
+        flash(f"{lab.name} added with {count} station{'s' if count != 1 else ''}.", "success")
+        return redirect(url_for("records.laboratory", lab_id=lab.lab_id))
+    lab = Laboratory(name=values["name"], room=values["room"] or None, building=values["building"] or None,
+                     updated_by=current_user.id, station_columns=[])
     db.session.add(lab)
     db.session.flush()
-    added = rules.add_stations(lab, number, current_user)
-    where = f" ({lab.room})" if lab.room else ""
+    added = []
+    where = f" ({rules.place_text(lab)})" if rules.place_text(lab) else ""
     audit.log_event(rules.LAB_CREATED, category="USER",
                     remarks=f"Laboratory {lab.name}{where} added with {len(added)} station{'s' if len(added) != 1 else ''}")
     if not _saved("a new laboratory"):
@@ -106,44 +216,76 @@ def add_laboratory():
     return redirect(url_for("records.laboratory", lab_id=lab.lab_id))
 
 
+@records_bp.route("/laboratories/new/count", methods=["POST"])
+@lab_custodian_required
+def count_lab_stations():
+    """A chosen stations file read at once for Add Laboratory (nothing kept): its number of stations, for Number of
+    Stations, and its columns and rows, shown under it."""
+    storage = request.files.get("file")
+    if storage is None or not storage.filename:
+        return jsonify(error="Choose the Excel or CSV file."), 400
+    name = Path(storage.filename).name[-200:]
+    try:
+        table = asset_rules.read_file(name, storage.stream.read(asset_rules.MAX_FILE_BYTES + 1))
+    except asset_rules.ImportError_ as error:
+        return jsonify(error=str(error)), 400
+    except Exception:  # noqa: BLE001
+        return jsonify(error="The file could not be read. It may be damaged."), 400
+    view = _file_view(table)
+    if view["stations"] is None:
+        return jsonify(error="The file needs a PC Number column (PC #, PC No., ...)."), 400
+    return jsonify(**view)  # as the file is: the Property Numbers are matched once it is imported
+
+
 @records_bp.route("/laboratories/<int:lab_id>/edit", methods=["GET", "POST"])
 @lab_custodian_required
 def edit_laboratory(lab_id):
-    lab = _get_lab(lab_id)
+    lab = _get_lab(lab_id, full=True)
     if request.method == "GET":
         return _lab_form(lab)
     values = rules.lab_values(request.form)
     problems = rules.lab_problems(values, lab)
     if problems:
         return _lab_form(lab, values, problems, 400)
+    name, table = _chosen_file()
+    if name is None and table is not None:
+        return _lab_form(lab, values, [table], 400)
     lab = _get_lab(lab_id, lock=True)
     if request.form.get("version") != rules.version(lab):
         db.session.rollback()
         flash("This laboratory was changed by someone else while you were editing. Check the values and save again.", "warning")
         return _lab_form(_get_lab(lab_id), values, (), 409)
-    changed, old_name = [], lab.name
-    for key, label in (("name", "Name"), ("room", "Room / Building")):
+    changed = []
+    for key, label in (("name", "Name"), ("room", "Room"), ("building", "Building")):
         old, new = getattr(lab, key) or "", values[key]
         if old != new:
             audit.log_event(rules.LAB_UPDATED, category="USER",
                             remarks=rules.lab_remark(lab, f"{label} changed from “{old}” to “{new}”"))
             setattr(lab, key, new or None)
             changed.append(key)
-    if "name" in changed:  # its equipment (at its stations, or in the room) keeps the laboratory's name as Location
-        location = asset_rules.FIELD_BY_KEY["location"]
-        unplaced = ItAsset.query.filter(func.lower(func.btrim(ItAsset.location)) == old_name.strip().lower(),
-                                        ItAsset.station_id.is_(None)).all()
-        for asset in [a for station in lab.stations for a in station.assets] + unplaced:
-            if (asset.location or "") != lab.name:
-                audit.log_event(asset_rules.EDIT_ACTIONS["location"], category="USER",
-                                remarks=asset_rules.edit_remark(asset, location, asset.location or "", lab.name))
-                asset.location = lab.name
-                asset.updated_at, asset.updated_by = rules.now(), current_user.id
+    # Renaming it changes no item's Location or Assigned To: those stay as imported in IT Asset Management.
+    summary = ""
+    if name is not None:
+        # The chosen stations file (shown on the form in place of its records): imported into this laboratory, as
+        # with Import File on its page. A file that cannot be imported changes nothing, not even the fields above.
+        db.session.flush()
+        plan = rules.plan_import(table, rules.file_mapping(table["headers"]), lab)
+        if plan.errors:
+            db.session.rollback()
+            return _lab_form(_get_lab(lab_id, full=True), values, _plan_problems(plan), 400)
+        if plan.entries:
+            summary = rules.import_summary(plan)
+            rules.apply_import(plan, current_user)
+            audit.log_event(rules.IMPORT_ACTION, category="USER",
+                            remarks=f"Imported “{name}” into {lab.name}: {summary}")
+            changed.append("stations")
     if changed:
         rules.touch(lab, current_user)
         if not _saved(f"laboratory {lab_id}"):
-            return _lab_form(_get_lab(lab_id), values, (), 500)
-        flash(f"{lab.name} updated.", "success")
+            return _lab_form(_get_lab(lab_id, full=True), values, (), 500)
+        if summary:
+            rules.keep_lab_file(lab_id, name, table["body"])
+        flash(f"{lab.name} updated" + (f": {summary}." if summary else "."), "success")
     else:
         flash("No changes to save.", "info")
     return redirect(url_for("records.laboratory", lab_id=lab_id))
@@ -183,51 +325,32 @@ def _free_equipment(station_ids, what):
 @lab_custodian_required
 def laboratory(lab_id):
     lab = _get_lab(lab_id, full=True)
-    waiting, _other = rules.lab_equipment(lab)  # room equipment (air conditioner, printer, ...) is not shown
-    # Which stations still have each slot free, for the Assign editor: {slot: [station id, ...]}.
-    free = {key: [s.station_id for s in lab.stations if key not in rules.slots_of(s)] for key, _ in rules.SLOTS}
+    columns = rules.columns_of(lab)
+    items = rules.item_columns(lab)
+    # Serial numbers (its file's "Property Number") matched with the IT Asset records: their Property Numbers.
+    kept = _kept_file(lab)
+    if kept:
+        kept["view"] = rules.with_property_numbers(kept["view"])
+    serials = rules.serial_columns(lab)
+    matched = rules.match_serials(rules.detail_of(s, key) for s in lab.stations for key in serials) if serials and not kept else {}
+    # The IT asset of each matched Property Number: its View button and its shelf life.
+    numbers = set(matched.values()) | ({row[0] for row in kept["view"]["rows"] if row and row[0]}
+                                       if kept and kept["view"].get("property_index") == 0 else set())
+    found = rules.assets_by_number(numbers)
+    asset_ids = {number: asset.asset_id for number, asset in found.items()}
+    lives = {number: asset_rules.shelf_life(asset) for number, asset in found.items()}
     # Stations with an item of the wrong kind in a slot (put there before only computer equipment was allowed).
     wrong = [s.name for s in lab.stations if any(not rules.fits(a, k) for k, a in rules.slots_of(s).items())]
     # Which marks the stations table uses, for its key: 2 For Repair, 3 Unserviceable.
     marks = {rules.item_state(a.condition) for s in lab.stations for a in s.assets}
     return _no_store(render_template(
-        "lab_custodian/laboratory.html", nav="laboratories", lab=lab, slots=rules.SLOTS, slots_of=rules.slots_of,
-        item_state=rules.item_state, most=rules.MOST_STATIONS,
-        waiting=waiting, free=free,
-        is_set=rules.is_set, slot_label=rules.SLOT_LABEL, fits=rules.fits, wrong=wrong, marks=marks,
+        "lab_custodian/laboratory.html", nav="laboratories", lab=lab, slots=columns, slots_of=rules.slots_of,
+        item_slots=items, detail_of=rules.detail_of, station_label=rules.station_label(lab), kept=kept,
+        serial_keys=serials, matched=matched, asset_ids=asset_ids, lives=lives, shown_heading=rules.shown_heading, plain_serial=rules.plain_serial,
+        station_ids={s.name.lower(): s.station_id for s in lab.stations},
+        item_state=rules.item_state,
+        is_set=rules.is_set, slot_label=dict(columns), fits=rules.fits, wrong=wrong, marks=marks,
     ))
-
-
-@records_bp.route("/laboratories/<int:lab_id>/assign/<int:asset_id>", methods=["POST"])
-@lab_custodian_required
-def assign_lab_asset(lab_id, asset_id):
-    """Put one of the laboratory's unassigned assets at one of its stations."""
-    back = redirect(url_for("records.laboratory", lab_id=lab_id) + "#sec-waiting")
-    station = db.session.query(LabStation).filter_by(
-        station_id=request.form.get("station", type=int) or 0, lab_id=lab_id).with_for_update().first()
-    asset = db.session.query(ItAsset).filter_by(asset_id=asset_id).with_for_update().populate_existing().first()
-    if station is None or asset is None:
-        db.session.rollback()
-        flash("Choose one of this laboratory's stations." if asset else "That asset is no longer in the inventory.", "error")
-        return back
-    slot = request.form.get("slot", "")
-    problem = rules.assign_problem(asset, station, slot)
-    if problem:
-        db.session.rollback()
-        flash(problem, "error")
-        return back
-    chosen = dict(rules.slots_of(station))
-    chosen[slot] = asset
-    try:
-        rules.apply_station(station, {"name": station.name}, chosen, current_user)
-        db.session.commit()
-    except Exception:  # noqa: BLE001
-        db.session.rollback()
-        current_app.logger.exception("Unable to assign asset %s to station %s.", asset_id, station.station_id)
-        flash("Unable to save the change. Nothing was changed. Please try again.", "error")
-        return back
-    flash(f"Property {asset.property_number} put at {station.name} as its {rules.SLOT_LABEL[slot]}.", "success")
-    return back
 
 
 @records_bp.route("/laboratories/stations/<int:station_id>/delete", methods=["POST"])
@@ -235,75 +358,38 @@ def assign_lab_asset(lab_id, asset_id):
 def delete_lab_station(station_id):
     station = _get_station(station_id, lock=True)
     lab_id, lab, name = station.lab_id, station.lab, station.name
-    freed = _free_equipment([station.station_id], "station")  # its items go back to Waiting for a Station
+    freed = _free_equipment([station.station_id], "station")  # its items are taken off it
     audit.log_event(rules.STATION_REMOVED, category="USER", remarks=rules.lab_remark(lab, f"station {name} removed"))
     db.session.delete(station)
     rules.touch(lab, current_user)
     if _saved(f"the removal of station {station_id}"):
         flash(f"{name} deleted from {lab.name}."
-              + (f" {freed} item{'s are' if freed != 1 else ' is'} now in Waiting for a Station." if freed else ""), "success")
+              + (f" {freed} item{'s were' if freed != 1 else ' was'} taken off it." if freed else ""), "success")
     return redirect(url_for("records.laboratory", lab_id=lab_id))
 
 
 # ------------------------------------------------------------------ one station
-def _new_station(lab):
-    """A stand-in for the station being added (not in the database), for the form and its checks."""
-    return SimpleNamespace(station_id=None, lab=lab, lab_id=lab.lab_id, name="", condition=None, assets=[], updated_at=None)
-
-
 def _station_page(station, values=None, problems=(), status=200):
-    creating = station.station_id is None
     current = rules.slots_of(station)
-    timeline = [] if creating else [
-        {"when": entry.created_at, "text": activity_text.describe_entry(entry),
-         "who": actor.full_name if actor else "a former user"} for entry, actor in rules.station_history(station)]
+    columns = rules.columns_of(station.lab)
+    text = rules.text_columns(station.lab)
+    matched = rules.match_serials(rules.detail_of(station, key) for key in rules.serial_columns(station.lab))
+    found = rules.assets_by_number(matched.values())
     return _no_store((render_template(
-        "lab_custodian/lab_station.html", nav="laboratories", station=station, lab=station.lab, slots=rules.SLOTS,
-        creating=creating, origin={"lab": station.lab_id} if creating else {"station": station.station_id},
+        "lab_custodian/lab_station.html", nav="laboratories", station=station, lab=station.lab, slots=columns,
+        text_keys=text, locked=rules.locked_columns(station.lab), detail_of=rules.detail_of,
+        serial_keys=rules.serial_columns(station.lab), shown_heading=rules.shown_heading, tidy_heading=rules.tidy_heading, matched=matched,
+        asset_ids={number: asset.asset_id for number, asset in found.items()},
+        lives={number: asset_rules.shelf_life(asset) for number, asset in found.items()},
+        plain_serial=rules.plain_serial, unmatched=rules.UNMATCHED, value_longest=rules.VALUE_LONGEST,
+        origin={"station": station.station_id},
         values=values or {"name": station.name,
-                          **{key: current[key].property_number if key in current else "" for key, _ in rules.SLOTS}},
+                          **{key: rules.detail_of(station, key) if key in text
+                             else current[key].property_number if key in current else "" for key, _ in columns}},
         current=current, problems=problems, unsaved=values is not None, version=rules.version(station),
-        condition=None if creating else rules.station_condition(station), choices=rules.free_assets(station), timeline=timeline,
-        fits=rules.fits, wrong=[label for key, label in rules.SLOTS if key in current and not rules.fits(current[key], key)],
+        condition=rules.station_condition(station), choices=rules.free_assets(station),
+        fits=rules.fits, wrong=[label for key, label in columns if key in current and not rules.fits(current[key], key)],
     ), status))
-
-
-@records_bp.route("/laboratories/<int:lab_id>/stations/new", methods=["GET", "POST"])
-@lab_custodian_required
-def new_lab_station(lab_id):
-    lab = _get_lab(lab_id, full=True)
-    if request.method == "GET":
-        values = {"name": rules.next_station_name(lab), **{key: "" for key, _ in rules.SLOTS}}
-        return _station_page(_new_station(lab), values)
-    values = rules.station_values(request.form)
-    problems, chosen = rules.station_problems(values, _new_station(lab))
-    if problems:
-        return _station_page(_new_station(lab), values, problems, 400)
-    lab = _get_lab(lab_id, lock=True)
-    problems, chosen = rules.station_problems(values, _new_station(lab))  # again, now that the laboratory is locked
-    if problems:
-        db.session.rollback()
-        return _station_page(_new_station(_get_lab(lab_id, full=True)), values, problems, 400)
-    ids = [asset.asset_id for asset in chosen.values() if asset is not None]
-    if ids:
-        db.session.query(ItAsset).filter(ItAsset.asset_id.in_(ids)).with_for_update().populate_existing().all()
-    try:
-        station = LabStation(lab=lab, name=values["name"], position=max([s.position for s in lab.stations] or [0]) + 1,
-                             updated_by=current_user.id)
-        db.session.add(station)
-        db.session.flush()
-        audit.log_event(rules.STATIONS_ADDED, category="USER",
-                        remarks=rules.lab_remark(lab, f"1 station added ({station.name})"))
-        rules.apply_station(station, values, chosen, current_user)
-        rules.touch(lab, current_user)
-        db.session.commit()
-    except Exception:  # noqa: BLE001
-        db.session.rollback()
-        current_app.logger.exception("Unable to add a station to laboratory %s.", lab_id)
-        flash("Unable to add the station. Nothing was changed. Please try again.", "error")
-        return _station_page(_new_station(_get_lab(lab_id, full=True)), values, (), 500)
-    flash(f"{station.name} added to {lab.name}.", "success")
-    return redirect(url_for("records.laboratory", lab_id=lab_id))
 
 
 @records_bp.route("/laboratories/stations/<int:station_id>", methods=["GET", "POST"])
@@ -312,7 +398,12 @@ def lab_station(station_id):
     station = _get_station(station_id)
     if request.method == "GET":
         return _station_page(station)
-    values = rules.station_values(request.form)
+    values = rules.station_values(request.form, rules.columns_of(station.lab))
+    # The PC Number and the Property Number are those of its file: they stay as they are.
+    current = rules.slots_of(station)
+    values["name"] = station.name
+    for key in rules.locked_columns(station.lab):
+        values[key] = current[key].property_number if key in current else rules.detail_of(station, key)
     problems, chosen = rules.station_problems(values, station)
     if problems:
         return _station_page(station, values, problems, 400)
@@ -338,139 +429,47 @@ def lab_station(station_id):
 
 
 # ------------------------------------------------------------------ export and import
-LAB_SHEET_COLUMNS = [
-    Column("lab", "Laboratory", width=24), Column("room", "Room / Building", width=24), Column("station", "Station", width=12),
-    *[Column(key, label, width=20) for key, label in rules.SLOTS], Column("condition", "Condition", width=16, info=True),
-]
 PREVIEW_SHOWN = 300
+
+
+def _sheet_columns(headings):
+    """A laboratory's sheet: its stations table's columns (services/laboratories.py export_labs)."""
+    wide = lambda key: 26 if key.startswith(("pn:", "life:")) else (12 if key == "station" else 20)
+    return [Column(key, label, width=wide(key)) for key, label in headings]
+
+
+def _lab_sheet(lab, headings, rows):
+    """A laboratory's sheet: its name and room on top ("Room 202" as it is; "202" as "Room: 202"), then its table."""
+    room = lab.room if (lab.room or "").lower().startswith("room") else f"Room: {lab.room or '—'}"
+    return lab.name, _sheet_columns(headings), rows, [lab.name, room]
 
 
 @records_bp.route("/laboratories/export")
 @lab_custodian_required
 def export_laboratories():
-    rows = rules.export_rows(rules.list_filters(request.args))
-    if len(rows) > sheets.MAX_ROWS:
+    # One Excel file, one sheet per laboratory (named after it), each with its stations table's columns and rows.
+    labs = rules.export_labs(rules.list_filters(request.args))
+    count = sum(len(rows) for _lab, _headings, rows in labs)
+    if count > sheets.MAX_ROWS:
         flash(f"There are more than {sheets.MAX_ROWS:,} rows. Use the search to export fewer laboratories.", "warning")
         return redirect(url_for("records.laboratories"))
-    body = sheets.workbook("Laboratories", LAB_SHEET_COLUMNS, rows)
-    audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"laboratory stations (XLSX), {len(rows)} record(s)")
+    body = sheets.workbook_of([_lab_sheet(lab, headings, rows) for lab, headings, rows in labs]
+                              or [("Laboratories", [], [])])
+    audit.log_event("REPORT_EXPORTED", category="USER",
+                    remarks=f"laboratory stations (XLSX), {len(labs)} laborator{'ies' if len(labs) != 1 else 'y'}, "
+                            f"{count} record(s)")
     db.session.commit()
     return sheets.download(body, "laboratories")
 
 
-def _lab_file_rows(table, mapping, plan):
-    """The rows of the file as they are in it, each with what the import does to it (as in the IT asset import)."""
-    width = len(table["headers"])
-    by_row = {entry["row"]: entry for entry in plan.entries}
-    reasons = {item["row"]: item["reason"] for item in plan.skipped}
-    rows = []
-    for raw in table["rows"][:PREVIEW_SHOWN]:
-        number, cells = raw[0], [_cell_text(cell) for cell in raw[1:width + 1]]
-        cells += [""] * (width - len(cells))
-        entry, changed = by_row.get(number), {}
-        if entry is not None and entry["kind"] == "update":
-            for line in entry["lines"]:
-                if line["key"] in mapping:
-                    changed[mapping[line["key"]]] = line["old"] or "empty"
-        kind = entry["kind"] if entry else ("skip" if number in reasons else "same")
-        note = reasons.get(number) or "; ".join((entry or {}).get("notes", []))
-        rows.append({"row": number, "kind": kind, "cells": cells, "changed": changed, "note": note})
-    return rows
-
-
-def _lab_plan(data):
-    mapping = rules.file_mapping(data["headers"])
-    return mapping, rules.plan_import(data, mapping)
-
-
-@records_bp.route("/laboratories/import", methods=["POST"])
+@records_bp.route("/laboratories/<int:lab_id>/export")
 @lab_custodian_required
-def import_laboratories():
-    """The file chosen with Import File: read it and open its review. Nothing is saved before Confirm Import."""
-    back = redirect(url_for("records.laboratories"))
-    storage = request.files.get("file")
-    if storage is None or not storage.filename:
-        flash("Choose the Excel or CSV file to import.", "error")
-        return back
-    name = Path(storage.filename).name[-200:]
-    body = storage.stream.read(asset_rules.MAX_FILE_BYTES + 1)
-    try:
-        table = asset_rules.read_file(name, body)
-    except asset_rules.ImportError_ as error:
-        flash(str(error), "error")
-        return back
-    except Exception:  # noqa: BLE001
-        current_app.logger.exception("A laboratories file could not be read.")
-        flash("The file could not be read. It may be damaged.", "error")
-        return back
-    token = asset_rules.hold(current_user.id, name, body, table)
-    _, plan = _lab_plan(table)
-    if not plan.errors and not plan.entries:
-        asset_rules.discard(current_user.id, token)
-        flash(f"{name} has no changes. Everything in it is already saved.", "success")
-        return back
-    return redirect(url_for("records.review_laboratory_import", token=token))
-
-
-@records_bp.route("/laboratories/import/<token>")
-@lab_custodian_required
-def review_laboratory_import(token):
-    data = asset_rules.held(current_user.id, token)
-    if data is None:
-        flash("This import was already saved, cancelled or has expired. Choose the file again if it is still needed.", "warning")
-        return redirect(url_for("records.laboratories"))
-    mapping, plan = _lab_plan(data)
-    if not plan.errors and not plan.entries:
-        asset_rules.discard(current_user.id, token)
-        flash(f"{data['file_name']} has no changes. Everything in it is already saved.", "success")
-        return redirect(url_for("records.laboratories"))
-    return _no_store(render_template(
-        "lab_custodian/laboratory_import.html", nav="laboratories", data=data, token=token, plan=plan,
-        digest=plan.digest(), headers=data["headers"], file_rows=_lab_file_rows(data, mapping, plan), shown=PREVIEW_SHOWN,
-    ))
-
-
-@records_bp.route("/laboratories/import/<token>/cancel", methods=["POST"])
-@lab_custodian_required
-def cancel_laboratory_import(token):
-    asset_rules.discard(current_user.id, token)
-    flash("Import cancelled. Nothing was changed.", "info")
-    return redirect(url_for("records.laboratories"))
-
-
-@records_bp.route("/laboratories/import/<token>/confirm", methods=["POST"])
-@lab_custodian_required
-def confirm_laboratory_import(token):
-    data = asset_rules.held(current_user.id, token)
-    if data is None:
-        flash("This import was already saved, cancelled or has expired. Choose the file again if it is still needed.", "warning")
-        return redirect(url_for("records.laboratories"))
-    _, plan = _lab_plan(data)
-    if plan.errors or plan.digest() != request.form.get("digest"):
-        db.session.rollback()
-        flash("The laboratories changed after the preview, so nothing was saved yet. Check the updated preview and confirm again.", "warning")
-        return redirect(url_for("records.review_laboratory_import", token=token))
-    claimed = asset_rules.claim(current_user.id, token)
-    if claimed is None:
-        db.session.rollback()
-        flash("This import was already saved.", "warning")
-        return redirect(url_for("records.laboratories"))
-    _, upload = claimed
-    summary = rules.import_summary(plan)
-    try:
-        rules.apply_import(plan, current_user)
-        audit.log_event(rules.IMPORT_ACTION, category="USER", remarks=f"Imported “{data['file_name']}”: {summary}")
-        db.session.commit()
-    except IntegrityError:
-        db.session.rollback()
-        flash("Someone changed the same laboratories at the same time. Nothing was saved. Import the file again.", "error")
-        return redirect(url_for("records.laboratories"))
-    except Exception:  # noqa: BLE001
-        db.session.rollback()
-        current_app.logger.exception("Unable to import a laboratories file.")
-        flash("Unable to import the file. Nothing was saved. Please try again.", "error")
-        return redirect(url_for("records.laboratories"))
-    finally:
-        upload.unlink(missing_ok=True)
-    flash(f"Import complete: {summary}.", "success")
-    return redirect(url_for("records.laboratories"))
+def export_laboratory(lab_id):
+    """One laboratory as an Excel file: its sheet, as in the export of the list."""
+    lab = _get_lab(lab_id, full=True)
+    headings, rows = rules.export_lab(lab)
+    body = sheets.workbook_of([_lab_sheet(lab, headings, rows)])
+    audit.log_event("REPORT_EXPORTED", category="USER",
+                    remarks=f"laboratory stations (XLSX), {lab.name}, {len(rows)} record(s)")
+    db.session.commit()
+    return sheets.download(body, re.sub(r"[^a-z0-9]+", "-", lab.name.lower()).strip("-") or "laboratory")

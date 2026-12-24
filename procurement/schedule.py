@@ -61,7 +61,7 @@ SORTS = {
 
 # ------------------------------------------------------------------ event documents
 DOCUMENT_FOLDER = "uploads/event_proposals/"
-ALLOWED_DOCUMENT_EXTENSIONS = ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "png", "jpg", "jpeg")
+ALLOWED_DOCUMENT_EXTENSIONS = ("pdf",)  # uploads are PDF only (older files keep being served through MIME_TYPES)
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
 MAX_FILES_PER_UPLOAD = 10
 MAX_DOCUMENTS_PER_EVENT = 50
@@ -490,9 +490,10 @@ def _document_rows(event):
     return rows
 
 
-def _render_details(event, values=None, archived=None, open_edit=False):
+def _render_details(event, values=None, archived=None, open_edit=False, from_proposal=None):
     """archived: what the Archive adds (procurement/archive.py archived_record); the event is then shown read-only.
-    values: a form that came back unsaved. open_edit: opened with the edit form showing (Edit in the list)."""
+    values: a form that came back unsaved. open_edit: opened with the edit form showing (Edit in the list).
+    from_proposal: the proposal whose View event opened this page; Back then returns to that proposal."""
     row = _row(event)  # an archived event keeps its status (Due, Due Soon) as it would be today
     deadline = row["deadline"]
     submitter = db.session.get(User, event.submitted_by) if event.submitted_by else None
@@ -538,14 +539,40 @@ def _render_details(event, values=None, archived=None, open_edit=False):
         max_total=MAX_DOCUMENTS_PER_EVENT,
         proposals=proposal_rules.event_proposals(event.event_id),
         stamp=proposal_rules.format_stamp,
+        from_proposal=from_proposal,
         **_form_context(values or _event_values(event), event.start_date),
     )
+
+
+def proposal_back(event):
+    """Opened from a proposal's View event (?proposal=, and from=update on its Update page): where Back returns,
+    {"url", "label"}, or None.
+    Only one of this event's own proposals counts. An archived proposal is returned to in the Archive, with the
+    Archive list it was opened from (next)."""
+    number = request.args.get("proposal", "")
+    if not number.isdigit():
+        return None
+    proposal = ProcurementProposal.query.filter_by(proposal_id=int(number), event_id=event.event_id).first()
+    if proposal is None or proposal.purged_at is not None:
+        return None
+    if proposal.is_deleted:
+        archive = url_for("procurement.archive")
+        back = request.args.get("next", "")
+        url = url_for("procurement.archived_record", kind="proposals", record_id=proposal.proposal_id,
+                      **({"next": back} if back.startswith(archive + "?") else {}))
+    elif request.args.get("from") == "update":  # opened from the proposal's Update page
+        return {"url": url_for("procurement.edit_proposal", proposal_id=proposal.proposal_id),
+                "label": f"Update PROP NO. {proposal.proposal_code}"}
+    else:
+        url = url_for("procurement.proposal_details", proposal_id=proposal.proposal_id)
+    return {"url": url, "label": f"PROP NO. {proposal.proposal_code}"}
 
 
 @procurement_bp.route("/events/<int:event_id>/details")
 @procurement_officer_required
 def event_details(event_id):
-    return _render_details(_get_event(event_id), open_edit=request.args.get("edit") == "1")
+    event = _get_event(event_id)
+    return _render_details(event, open_edit=request.args.get("edit") == "1", from_proposal=proposal_back(event))
 
 
 # ------------------------------------------------------------------ export of one event (documentation and proof)
@@ -813,7 +840,8 @@ def _number_in_use(number, skip_document_id=None):
 @limiter.limit("60 per hour")  # reading scans is heavy work
 def read_proposal_numbers(event_id):
     """Read the Proposal No. of the chosen files before they are uploaded, for the Procurement Officer to verify
-    (document_upload.js). Nothing is saved; the upload itself is logged."""
+    (document_upload.js). Nothing is saved; the upload itself is logged. A password-protected PDF gives a "locked"
+    result: the file is sent again alone with its password (form: password; never logged or kept)."""
     _get_event(event_id)
     g.audit_logged = True
     files = [f for f in request.files.getlist("documents") if f and f.filename]
@@ -827,7 +855,8 @@ def read_proposal_numbers(event_id):
         except rules.ScheduleError as error:
             results.append({"file_name": shown, "number": "", "status": "missing", "message": str(error)})
             continue
-        result = number_rules.read_number(name, storage.read(MAX_DOCUMENT_BYTES + 1))
+        result = number_rules.read_number(name, storage.read(MAX_DOCUMENT_BYTES + 1),
+                                          password=request.form.get("password") or None)
         if result["number"]:
             in_use = _number_in_use(result["number"])
             if in_use:

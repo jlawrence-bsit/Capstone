@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import text
 
 from services import proposal_number as pn
-from test_proposal_endpoint import client_for
+from clients import client_for, no_access_denied_rows  # noqa: F401 - fixture
 
 W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
 
@@ -63,6 +63,7 @@ HEADER = [("PROPOSAL NO.", ":", "2027-CCSFP-03"), ("PROJECT TITLE", ":", "INSTIT
 BODY = ["DETAILED BUDGETARY REQUIREMENTS",
         [("Particulars", "Qty", "AIP Ref. No."), ("Bond paper", "10", "3000-2-3-06-026-006")],
         "Project No. 2026-0045", "Reference No. REF-77"]
+PDF = make_pdf(["CITY COLLEGE OF SAN FERNANDO", "PROPOSAL NO. : 2099-CCSFP-03", "DETAILED BUDGETARY REQUIREMENTS"])
 
 
 # ------------------------------------------------------------------ reading the number
@@ -215,14 +216,14 @@ def test_numbers_are_read_and_checked_for_duplicates(app, officer, pending_event
             pytest.skip("no proposal in the database")
         used_code = used.proposal_code
     token = _token(officer, pending_event)
-    files = [(io.BytesIO(make_docx(HEADER, BODY)), "a.docx"),
-             (io.BytesIO(make_docx(body=[f"Proposal No. {used_code.lower()}"])), "b.docx"),
-             (io.BytesIO(make_docx(body=BODY)), "c.docx")]
+    files = [(io.BytesIO(PDF), "a.pdf"),
+             (io.BytesIO(make_pdf([f"Proposal No. {used_code.lower()}"])), "b.pdf"),
+             (io.BytesIO(make_pdf(["DETAILED BUDGETARY REQUIREMENTS", "Project No. 2026-0045"])), "c.pdf")]
     response = officer.post(f"{_base(pending_event)}/proposal-numbers", data={"csrf_token": token, "documents": files},
                             content_type="multipart/form-data")
     results = response.get_json()["results"]
     assert [r["status"] for r in results] == ["found", "duplicate", "missing"]
-    assert results[0]["number"] == "2027-CCSFP-03" and used_code in results[1]["message"]
+    assert results[0]["number"] == "2099-CCSFP-03" and used_code in results[1]["message"]
 
     checked = officer.post(f"{_base(pending_event)}/proposal-numbers/check",
                            data={"csrf_token": token, "number": [used_code, "TEST-2099-XYZ-1", "bad number"]}).get_json()
@@ -263,15 +264,15 @@ def rolled_back(app, monkeypatch, tmp_path):
 def test_upload_needs_a_valid_unused_number_for_every_file(app, officer, pending_event, rolled_back):
     token = _token(officer, pending_event)
     url = _base(pending_event)  # Upload Documents
-    doc = make_docx(HEADER, BODY)
+    doc = PDF  # uploads are PDF only
     # No numbers: refused.
-    officer.post(url, data={"csrf_token": token, "documents": [(io.BytesIO(doc), "a.docx")]}, content_type="multipart/form-data")
+    officer.post(url, data={"csrf_token": token, "documents": [(io.BytesIO(doc), "a.pdf")]}, content_type="multipart/form-data")
     assert not [a for a, _ in rolled_back if a == "PROCUREMENT_EVENT_DOCUMENTS_ADDED"]
     # The same number twice: only the first file is uploaded.
-    officer.post(url, data={"csrf_token": token, "documents": [(io.BytesIO(doc), "a.docx"), (io.BytesIO(doc), "b.docx")],
+    officer.post(url, data={"csrf_token": token, "documents": [(io.BytesIO(doc), "a.pdf"), (io.BytesIO(doc), "b.pdf")],
                             "proposal_number": ["TEST-2099-A1", "test-2099-a1"]}, content_type="multipart/form-data")
     added = [r for a, r in rolled_back if a == "PROCUREMENT_EVENT_DOCUMENTS_ADDED"]
-    assert len(added) == 1 and "a.docx (Proposal No. TEST-2099-A1)" in added[0] and "b.docx" not in added[0]
+    assert len(added) == 1 and "a.pdf (Proposal No. TEST-2099-A1)" in added[0] and "b.pdf" not in added[0]
 
 
 def test_submit_makes_each_proposal_no_the_prop_id(app, officer, pending_event, rolled_back, monkeypatch):
@@ -279,9 +280,9 @@ def test_submit_makes_each_proposal_no_the_prop_id(app, officer, pending_event, 
     from database.models import ProcurementEventDocument
     from services import proposals as proposal_rules
     token = _token(officer, pending_event)
-    doc = make_docx(HEADER, BODY)
+    doc = PDF
     officer.post(_base(pending_event), data={"csrf_token": token, "proposal_number": ["TEST-2099-001", "TEST-2099-002"],
-                                             "documents": [(io.BytesIO(doc), "a.docx"), (io.BytesIO(doc), "b.docx")]},
+                                             "documents": [(io.BytesIO(doc), "a.pdf"), (io.BytesIO(doc), "b.pdf")]},
                  content_type="multipart/form-data")
     documents = ProcurementEventDocument.query.filter_by(event_id=pending_event).all()
     assert {"TEST-2099-001", "TEST-2099-002"} <= {d.proposal_number for d in documents}
@@ -309,3 +310,19 @@ def test_submit_makes_each_proposal_no_the_prop_id(app, officer, pending_event, 
     officer.post(f"/procurement-officer/events/{pending_event}/submit", data={"csrf_token": token})
     assert sorted(p.proposal_code for p in created) == numbers
     assert any(a == "PROCUREMENT_EVENT_SUBMITTED" for a, _ in rolled_back)
+
+
+def test_protected_pdf_number_is_read_once_its_password_is_given(officer, pending_event):
+    from proposal_fixtures import encrypt_pdf
+    token = _token(officer, pending_event)
+    data = encrypt_pdf(make_pdf(["CITY COLLEGE OF SAN FERNANDO", "PROPOSAL NO. : 2099-CCSFP-08"]), "pass123")
+    url = f"{_base(pending_event)}/proposal-numbers"
+
+    def send(**form):
+        return officer.post(url, data={"csrf_token": token, "documents": [(io.BytesIO(data), "locked.pdf")], **form},
+                            content_type="multipart/form-data").get_json()["results"][0]
+    locked = send()
+    assert locked["status"] == "locked" and locked["wrong_password"] is False and locked["file_name"] == "locked.pdf"
+    assert send(password="wrong")["wrong_password"] is True
+    found = send(password="pass123")
+    assert found["status"] == "found" and found["number"] == "2099-CCSFP-08"

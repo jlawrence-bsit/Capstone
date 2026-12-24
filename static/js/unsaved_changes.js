@@ -20,7 +20,8 @@
     return JSON.stringify(parts);
   }
   var opened = content();
-  function changed() { return !leaving && (form.hasAttribute("data-changed") || content() !== opened); }
+  // data-leaving: the page sends the form's contents on with another form (they are kept, not lost).
+  function changed() { return !leaving && !form.hasAttribute("data-leaving") && (form.hasAttribute("data-changed") || content() !== opened); }
 
   function ask(event, go) {
     event.preventDefault();

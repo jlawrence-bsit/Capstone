@@ -24,7 +24,7 @@
   var existing = parseInt(form.dataset.existing, 10) || 0;
   var maxTotal = parseInt(form.dataset.maxTotal, 10) || 50;
   var FORMAT = /^[A-Za-z0-9]+(?:[./-][A-Za-z0-9]+)*$/;
-  var queue = [];   // {file, number, status (reading | found | check | missing | duplicate | typed | ok | bad), message}
+  var queue = [];   // {file, number, status (reading | found | check | missing | duplicate | locked | typed | ok | bad), message}
   var busy = false;
 
   function ext(name) { var i = name.lastIndexOf("."); return i < 0 ? "" : name.slice(i + 1).toLowerCase(); }
@@ -75,6 +75,7 @@
     field.classList.toggle("is-invalid", tone === "is-bad");
     field.setAttribute("aria-invalid", tone === "is-bad" ? "true" : "false");
     field.disabled = entry.status === "reading" || busy;
+    row.querySelector("[data-unlock]").hidden = entry.status !== "locked";
     if (document.activeElement !== field) { field.value = entry.number; }
   }
 
@@ -114,7 +115,12 @@
       var note = document.createElement("p"); note.setAttribute("data-number-note", ""); note.id = id + "-note";
       field.setAttribute("aria-describedby", note.id);
       field.addEventListener("input", function () { typed(entry, field.value.trim()); });
-      line.appendChild(label); line.appendChild(field); line.appendChild(note);
+      // A password-protected PDF whose password was not entered: Unlock asks for it again.
+      var open = document.createElement("button"); open.type = "button"; open.className = "schedule-btn doc-number-unlock";
+      open.textContent = "Unlock"; open.hidden = true; open.setAttribute("data-unlock", "");
+      open.setAttribute("aria-label", "Enter the password of " + f.name);
+      open.addEventListener("click", function () { if (!busy) { unlock(entry, false); } });
+      line.appendChild(label); line.appendChild(field); line.appendChild(note); line.appendChild(open);
 
       li.appendChild(top); li.appendChild(line);
       list.appendChild(li);
@@ -149,26 +155,43 @@
     }, 350);
   }
 
-  /* Ask the server for the Proposal No. of newly chosen files. */
-  function read(entries) {
+  function post(entries, password) {
     var body = new FormData();
     entries.forEach(function (entry) { body.append("documents", entry.file, entry.file.name); });
+    if (password !== null) { body.append("password", password); }
     body.append("csrf_token", csrf);
-    fetch(readUrl, { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
+    return fetch(readUrl, { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) {
         if (r.status === 429) { throw new Error("Too many files read in a short time. Type the Proposal Nos."); }
         return r.json().catch(function () { throw new Error("The Proposal Nos. could not be read. Type them."); });
       })
       .then(function (data) {
         if (data.error) { throw new Error(data.error); }
+        return data;
+      });
+  }
+
+  function apply(entry, result) {
+    entry.number = result.number || "";
+    entry.status = result.status || "missing";
+    entry.message = result.message || "";
+  }
+
+  /* Ask the server for the Proposal No. of newly chosen files. A password-protected PDF comes back "locked": its
+     password is asked for (pdf_password.js) and the file is read again with it. */
+  function read(entries) {
+    post(entries, null)
+      .then(function (data) {
         entries.forEach(function (entry, i) {
-          var result = data.results[i] || {};
           if (entry.status !== "reading") { return; }  // typed while it was being read
-          entry.number = result.number || "";
-          entry.status = result.status || "missing";
-          entry.message = result.message || "";
+          apply(entry, data.results[i] || {});
         });
         refresh();
+        return entries.filter(function (e) { return e.status === "locked"; }).reduce(function (chain, entry) {
+          return chain.then(function () { return unlock(entry, false); });
+        }, Promise.resolve());
+      })
+      .then(function () {
         var first = queue.filter(function (e) { return !ready(e); })[0];
         if (first && first.row) { first.row.querySelector("[data-number]").focus(); }
       })
@@ -178,6 +201,29 @@
         });
         refresh();
       });
+  }
+
+  function unlock(entry, wrong) {
+    if (queue.indexOf(entry) < 0) { return Promise.resolve(); }  // removed meanwhile
+    var ask = typeof window.askPdfPassword === "function" ? window.askPdfPassword(entry.file.name, wrong) : Promise.resolve(null);
+    return ask.then(function (password) {
+      if (password === null) {
+        entry.status = "locked";
+        entry.message = "Password-protected: the Proposal No. was not read. Click Unlock to enter the password, or type it.";
+        refresh();
+        return;
+      }
+      entry.status = "reading"; refresh();
+      return post([entry], password).then(function (data) {
+        var result = data.results[0] || {};
+        if (entry.status !== "reading") { return; }
+        if (result.status === "locked") { entry.status = "locked"; refresh(); return unlock(entry, true); }  // incorrect password
+        apply(entry, result);
+        refresh();
+      }).catch(function (error) {
+        if (entry.status === "reading") { entry.status = "missing"; entry.message = error.message || "Type the Proposal No."; refresh(); }
+      });
+    });
   }
 
   function add(files) {

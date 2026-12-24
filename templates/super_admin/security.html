@@ -3,49 +3,107 @@
 
 {% set nav = 'security' %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/activity.css') }}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/activity.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
 {% block title %}Security Monitoring{% endblock %}
 
 {% block content %}
 
-<section class="cards" aria-label="Security summary, last 24 hours">
-    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_FAILED', range='today') }}"><div class="card card-red"><div><small>Failed Sign-ins</small><strong>{{ summary.failed }}</strong><span class="card-note">last 24 hours</span></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_BLOCKED', range='today') }}"><div class="card card-amber"><div><small>Blocked Sign-ins</small><strong>{{ summary.blocked }}</strong><span class="card-note">last 24 hours</span></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='ACCESS_DENIED', range='today') }}"><div class="card card-slate"><div><small>Denied Access</small><strong>{{ summary.denied }}</strong><span class="card-note">last 24 hours</span></div></div></a>
-    <a class="summary-card-link" href="{{ url_for('superadmin.security', action='LOGIN_SUCCESS', range='today') }}"><div class="card card-teal"><div><small>Successful Sign-ins</small><strong>{{ summary.success }}</strong><span class="card-note">last 24 hours</span></div></div></a>
+{% macro stat(url, tone, icon, label, value) %}
+<a class="summary-card-link" href="{{ url }}">
+    <div class="card card-{{ tone }}">
+        <span class="card-icon" aria-hidden="true">{{ m.icon(icon, 18) }}</span>
+        <div><small>{{ label }}</small><strong>{{ '{:,}'.format(value) }}</strong><span class="card-note">Last 24 hours</span></div>
+    </div>
+</a>
+{% endmacro %}
+
+<!-- STATUS: one line on the last 24 hours -->
+<section class="hl-banner is-{{ status.level }}">
+    <span class="hl-banner-icon" aria-hidden="true">{{ m.icon('shield' if status.level == 'ok' else 'alert', 22) }}</span>
+    <div class="hl-banner-body">
+        <h2>{{ status.label }}</h2>
+        <p>{{ status.text }}</p>
+    </div>
+    {% if status.level != 'ok' %}<a class="btn-sm btn-view" href="{{ url_for('superadmin.security', alerts=1) }}">Show Alerts</a>{% endif %}
 </section>
 
-{% if suspicious %}
-<section class="panel">
-    <div class="page-header">
-        <div>
-            <h2>Repeated Failed Sign-ins &middot; Last 24 Hours</h2>
-        </div>
-    </div>
-    <div class="table-wrap">
-        <table class="failed-signins-table card-table">
-            <thead><tr><th>Type</th><th>Source</th><th>Failed attempts</th><th>Latest attempt</th><th>Actions</th></tr></thead>
-            <tbody>
-                {% for kind, source, attempts, latest in suspicious %}
-                    <tr>
-                        <td data-label="Type">{{ kind }}</td>
-                        <td data-label="Source"><strong>{{ source }}</strong></td>
-                        <td data-label="Failed attempts"><span class="pill pill-rejected">{{ attempts }}</span></td>
-                        <td class="nowrap" data-label="Latest attempt">{{ latest|log_datetime }}</td>
-                        <td class="col-actions">{{ m.view_button(url_for('superadmin.security', q=source, action='LOGIN_FAILED'), 'failed sign-ins of ' ~ source) }}</td>
-                    </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+<section class="cards" aria-label="Security summary, last 24 hours">
+    {{ stat(url_for('superadmin.security', action='LOGIN_SUCCESS', range='today'), 'teal', 'check', 'Successful Sign-ins', summary.success) }}
+    {{ stat(url_for('superadmin.security', action='LOGIN_FAILED', range='today'), 'red', 'x', 'Failed Sign-ins', summary.failed) }}
+    {{ stat(url_for('superadmin.security', action='LOGIN_BLOCKED', range='today'), 'amber', 'lock', 'Blocked Sign-ins', summary.blocked) }}
+    {{ stat(url_for('superadmin.security', action='ACCESS_DENIED', range='today'), 'navy', 'shield', 'Denied Access', summary.denied) }}
 </section>
-{% endif %}
+
+<div class="dash-row">
+
+    <!-- SIGN-IN ACTIVITY: one bar per hour -->
+    <section class="panel">
+        <div class="page-header">
+            <div>
+                <h2>Sign-in Activity</h2>
+                <p class="head-sub">Successful and refused sign-ins per hour, last 24 hours</p>
+            </div>
+            <ul class="hl-legend" aria-label="Legend">
+                <li><span class="health-dot is-ok"></span>Successful</li>
+                <li><span class="health-dot is-bad"></span>Failed, blocked or denied</li>
+            </ul>
+        </div>
+        <div class="sec-chart" role="img" aria-label="Sign-ins per hour: {% for b in hourly %}{{ b.label }}, {{ b.ok }} successful, {{ b.problems }} refused{{ '; ' if not loop.last }}{% endfor %}">
+            {% for b in hourly %}
+            <div class="sec-col" title="{{ b.hour.strftime('%b %d, %I:00 %p') }}: {{ b.ok }} successful, {{ b.problems }} refused">
+                <div class="sec-stack {{ 'is-zero' if not (b.ok or b.problems) }}">
+                    {% if b.problems %}<span class="is-bad" style="height: {{ (b.problems / peak * 100)|round(1) }}%"></span>{% endif %}
+                    {% if b.ok %}<span class="is-ok" style="height: {{ (b.ok / peak * 100)|round(1) }}%"></span>{% endif %}
+                </div>
+                <span class="sec-label">{{ b.label if loop.index0 % 4 == 3 or loop.last else '' }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+
+    <!-- REPEATED FAILURES -->
+    <section class="panel">
+        <div class="page-header">
+            <div>
+                <h2>Repeated Failed Sign-ins</h2>
+                <p class="head-sub">Sources with {{ threshold }} or more failed sign-ins in the last 24 hours</p>
+            </div>
+        </div>
+        {% if suspicious %}
+        <div class="table-wrap">
+            <table class="failed-signins-table card-table">
+                <thead><tr><th>Source</th><th>Attempts</th><th>Latest</th><th>Actions</th></tr></thead>
+                <tbody>
+                    {% for kind, source, attempts, latest in suspicious %}
+                        <tr>
+                            <td data-label="Source"><div><strong>{{ source }}</strong><br><span class="muted">{{ kind }}</span></div></td>
+                            <td data-label="Attempts"><span class="pill pill-rejected">{{ attempts }}</span></td>
+                            <td class="nowrap" data-label="Latest">{{ latest|log_datetime }}</td>
+                            <td class="col-actions">{{ m.view_button(url_for('superadmin.security', q=source, action='LOGIN_FAILED'), 'failed sign-ins of ' ~ source) }}</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="dash-empty sec-empty">
+            <span class="dash-empty-icon" aria-hidden="true">{{ m.icon('shield', 22) }}</span>
+            <p class="dash-empty-title">No repeated failures</p>
+            <p class="dash-empty-text">No IP address or account had {{ threshold }} or more failed sign-ins in the last 24 hours.</p>
+        </div>
+        {% endif %}
+    </section>
+
+</div>
 
 <section class="panel">
 
     <div class="page-header">
         <div>
             <h2>Security Events</h2>
+            <p class="head-sub">Every sign-in, sign-out, refused attempt and password change, newest first</p>
         </div>
 
         <div class="page-actions">
@@ -74,10 +132,8 @@
                 {% for entry, actor, target in pagination.items %}
                     <tr>
                         <td class="nowrap" data-label="Time"><div>{{ entry.created_at|log_date }}<br><span class="muted">{{ entry.created_at|log_time }}</span></div></td>
-                        <td data-label="Event"><div>
-                            <strong class="action-name">{{ action_label(entry.action) }}</strong>
-                            {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}
-                        </div></td>
+                        {% set tone, icon = event_tones.get(entry.action, ('info', 'key')) %}
+                        <td data-label="Event"><span class="sec-event is-{{ tone }}">{{ m.icon(icon, 13) }} {{ action_label(entry.action) }}</span></td>
                         <td data-label="Account"><div>
                             {% if actor %}{{ actor.full_name }}<br><span class="muted">{{ actor.email }}</span>
                                 <br>{{ m.user_badge(actor) }}
@@ -85,7 +141,7 @@
                                 <br>{{ m.user_badge(target) }}
                             {% else %}<span class="muted">Not signed in</span>{% endif %}
                         </div></td>
-                        <td class="nowrap" data-label="IP address">{% if entry.ip_address %}<a class="file-link" href="{{ url_for('superadmin.security', q=entry.ip_address) }}" title="Show every event from this address">{{ entry.ip_address }}</a>{% endif %}</td>
+                        <td class="nowrap" data-label="IP address">{% if entry.ip_address %}<a class="file-link sec-ip" href="{{ url_for('superadmin.security', q=entry.ip_address) }}" title="Show every event from this address">{{ entry.ip_address }}</a>{% endif %}</td>
                         <td class="details-cell" data-label="Details">{{ activity_details(entry, target) }}</td>
                     </tr>
                 {% else %}
