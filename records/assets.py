@@ -1,9 +1,9 @@
 """Laboratory Custodian: IT Asset Management.
 
 The inventory list (live search, filters, sorting and pages), the details of one asset with its shelf life and
-change history, editing of the operational fields, the import of official Excel or CSV property records (columns
-matched automatically or by hand, a preview, then Confirm) and the history of every import with its file.
-The rules live in services/it_assets.py. There is no Add or Delete: assets come only from imports and are kept.
+change history, editing of the operational fields, the import of Excel, PDF or CSV property records (a preview
+in the file's own columns, then Confirm) and every import made, each with its own display and file.
+The rules live in services/it_assets.py (the assets) and services/asset_imports.py (the imports). There is no Add or Delete: assets come only from imports and are kept.
 """
 import json
 import uuid
@@ -19,6 +19,7 @@ from werkzeug.utils import secure_filename
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
 from services import activity_text, audit, sheets
+from services import asset_imports as imports
 from services import it_assets as rules
 from services import laboratories as lab_rules
 from services.sheets import Column
@@ -110,6 +111,20 @@ def _get_asset(asset_id):
 @records_bp.route("/it-assets")
 @lab_custodian_required
 def it_assets():
+    """The main page: the newest import, in its own columns. Without one (or with filters, as in older links): all the
+    assets."""
+    latest = None if request.args else imports.latest()
+    if latest is None:
+        return redirect(url_for("records.all_it_assets", **request.args.to_dict()))
+    record, shown = latest
+    return _no_store(render_template(
+        "lab_custodian/it_assets_latest.html", nav="it_assets", record=record, shown=imports.with_edits(record, shown)))
+
+
+@records_bp.route("/it-assets/all")
+@lab_custodian_required
+def all_it_assets():
+    """Every asset of the inventory, from all the imports, with search, filters and sorting."""
     filters = rules.list_filters(request.args)
     on = rules.today()
     pagination = rules.assets_query(filters, on).paginate(
@@ -140,6 +155,27 @@ ASSET_SHEET_COLUMNS = [
 ]
 
 
+@records_bp.route("/it-assets/export-latest")
+@lab_custodian_required
+def export_latest_it_assets():
+    """The main page (the newest import) as an Excel file, in its own columns."""
+    latest = imports.latest()
+    if latest is None:
+        return redirect(url_for("records.export_it_assets"))
+    record, shown = latest[0], imports.with_edits(*latest)
+    if len(shown["rows"]) > sheets.MAX_ROWS:
+        flash(f"The import has more than {sheets.MAX_ROWS:,} rows. Download its file from Import History instead.", "warning")
+        return redirect(url_for("records.it_assets"))
+    columns = [Column(str(n), header, "long" if any(len(r["cells"][n]) > 60 for r in shown["rows"]) else "text",
+                      width=44 if any(len(r["cells"][n]) > 60 for r in shown["rows"]) else 22)
+               for n, header in enumerate(shown["headers"])]
+    rows = [{str(n): cell for n, cell in enumerate(row["cells"])} for row in shown["rows"]]
+    body = sheets.workbook("IT Assets", columns, rows)
+    audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"laboratory IT assets (XLSX), {len(rows)} record(s)")
+    db.session.commit()
+    return sheets.download(body, "it-assets")
+
+
 @records_bp.route("/it-assets/export")
 @lab_custodian_required
 def export_it_assets():
@@ -161,9 +197,12 @@ def export_it_assets():
 
 
 def _back_to_list():
-    """The inventory with the search and filters the user came from (kept in ?back=)."""
+    """The list the user came from (kept in ?back=): all the assets, with their search and filters ("all": none), or
+    the main page."""
     back = request.values.get("back", "")
-    return url_for("records.it_assets") + (("?" + back) if back and not back.startswith(("/", "http")) else "")
+    if not back or back.startswith(("/", "http")):
+        return url_for("records.it_assets")
+    return url_for("records.all_it_assets") + ("" if back == "all" else "?" + back)
 
 
 def _origin():
@@ -183,28 +222,36 @@ def _origin():
 
 def _render_asset(asset, editing=False, values=None, problems=(), status=200):
     origin = _origin()
+    listed = [] if editing else imports.appearances(asset)
+    columns, blank = imports.as_listed(asset)  # Edit has the columns of the asset's newest import; blank there: blank here
     return _no_store((render_template(
         "lab_custodian/it_asset_details.html", nav="laboratories" if origin else "it_assets", asset=asset, editing=editing,
         origin=origin[0] if origin else {}, from_lab=bool(origin),
         back_label=origin[2] if origin else "IT Asset Management",
-        values=values or {f.key: getattr(asset, f.key) or "" for f in rules.EDITABLE}, problems=problems,
-        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.shelf_life(asset), timeline=_timeline(asset),
+        blank=blank,
+        values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
+        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.shelf_life(asset), timeline=_timeline(asset, listed),
+        warranty=imports.warranty(asset, listed), acquired_on=imports.acquired_on(asset),
         lab_record=lab_rules.station_record(asset),
         version=rules.version(asset),
         back_url=origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
-        unsaved=values is not None,
+        from_list=request.values.get("opened") == "list", unsaved=values is not None,
     ), status))
 
 
-def _timeline(asset):
-    """Where the record came from and every change to it, newest first."""
+def _timeline(asset, listed):
+    """Every import that lists the asset, with what it changed, and every change made here, newest first."""
     items = [{"when": entry.created_at, "text": activity_text.describe_entry(entry),
               "who": actor.full_name if actor else "a former user"} for entry, actor in rules.history(asset)]
-    for record, word in ((asset.first_import, "Added from"), (asset.last_import, "Updated from")):
-        if record is not None and not (word == "Updated from" and asset.last_import_id == asset.first_import_id):
-            items.append({"when": record.imported_at, "text": word, "file": record.file_name,
-                          "link": url_for("records.it_asset_import_details", import_id=record.import_id),
-                          "who": record.imported_by_name or "a former user"})
+    for entry in listed:
+        record, row = entry["import"], entry["row"]
+        if record.import_id == asset.first_import_id and (row is None or row["kind"] == "add"):
+            word, lines = "Added from", []
+        else:
+            word, lines = "Listed in", (row or {}).get("lines", [])
+        items.append({"when": record.imported_at, "text": word, "file": f"{imports.reference(record)} ({record.file_name})",
+                      "link": url_for("records.it_asset_import_details", import_id=record.import_id), "lines": lines,
+                      "note": (row or {}).get("note", ""), "who": record.imported_by_name or "a former user"})
     return sorted(items, key=lambda item: item["when"], reverse=True)
 
 
@@ -232,7 +279,7 @@ def edit_it_asset(asset_id):
         flash("This asset was changed by someone else while you were editing. Check the values below and save again.", "warning")
         return _render_asset(_get_asset(asset_id), True, values, (), 409)
     try:
-        changed = rules.apply_edit(asset, values, current_user)
+        changed = rules.apply_edit(asset, values, current_user, imports.as_listed(asset)[1])
         for f, old, new in changed:
             audit.log_event(rules.EDIT_ACTIONS[f.key], category="USER", remarks=rules.edit_remark(asset, f, old, new))
         db.session.commit()
@@ -251,27 +298,22 @@ def edit_it_asset(asset_id):
 
 
 # ------------------------------------------------------------------ importing
-def _import_page(**context):
-    g.audit_logged = True  # choosing and checking a file changes nothing, so it is not audited activity
-    return _no_store(render_template(
-        "lab_custodian/it_asset_import.html", nav="it_assets", fields=rules.FIELDS, shown=PREVIEW_SHOWN, **context))
-
-
 @records_bp.route("/it-assets/import", methods=["GET", "POST"])
 @lab_custodian_required
 def import_it_assets():
-    """The file chosen with Import File: read it and open its review. A refused file goes back to where it was chosen."""
+    """The file chosen with Import File: read it and open its preview. A refused file goes back to where it was chosen."""
     if request.method == "GET":
         return redirect(url_for("records.it_assets"))
     back = redirect(url_for("records.it_asset_imports" if request.form.get("back") == "imports" else "records.it_assets"))
     storage = request.files.get("file")
     if storage is None or not storage.filename:
-        flash("Choose the Excel or CSV file to import.", "error")
+        flash("Choose the Excel, PDF or CSV file to import.", "error")
         return back
     name = Path(storage.filename).name[-200:]
     body = storage.stream.read(rules.MAX_FILE_BYTES + 1)
     try:
-        table = rules.read_file(name, body)
+        table = imports.read_import(name, body)
+        mapping = imports.map_columns(table["headers"], table["rows"])
     except rules.ImportError_ as error:
         flash(str(error), "error")
         return back
@@ -279,21 +321,8 @@ def import_it_assets():
         current_app.logger.exception("An inventory file could not be read.")
         flash("The file could not be read. It may be damaged.", "error")
         return back
-    token = rules.hold(current_user.id, name, body, table)
-    if _nothing_to_import(token):
-        return back
+    token = rules.hold(current_user.id, name, body, table, mapping)
     return redirect(url_for("records.review_it_asset_import", token=token))
-
-
-def _nothing_to_import(token, plan=None):
-    """A file whose records are all saved already: no review page, just the message (and the held file is dropped)."""
-    data = rules.held(current_user.id, token)
-    plan = plan or (rules.plan_import(data, data["mapping"]) if data else None)
-    if plan is None or plan.errors or plan.entries or plan.removed:
-        return False
-    rules.discard(current_user.id, token)
-    flash(f"{data['file_name']} has no changes. Everything in it is already saved.", "success")
-    return True
 
 
 def _held_or_restart(token):
@@ -306,15 +335,15 @@ def _held_or_restart(token):
 @records_bp.route("/it-assets/import/<token>")
 @lab_custodian_required
 def review_it_asset_import(token):
-    """What the file will add and update, before Confirm. Its columns are matched automatically."""
+    """The preview of a file in its own columns, before Confirm. Its sheets and columns are recognized
+    automatically; only the Condition can be edited."""
     data = _held_or_restart(token)
     if data is None:
         return redirect(url_for("records.it_assets"))
-    plan = rules.plan_import(data, data["mapping"])
-    if _nothing_to_import(token, plan):
-        return redirect(url_for("records.it_assets"))
-    return _import_page(data=data, token=token, plan=plan, digest=plan.digest(), headers=data["headers"],
-                        file_rows=_file_rows(data, data["mapping"], plan.entries, plan.skipped))
+    plan = imports.build_plan(data)
+    return _no_store(render_template(
+        "lab_custodian/it_asset_import.html", nav="it_assets", data=data, token=token, plan=plan, digest=plan.digest(),
+        kinds=imports.KINDS, fields=rules.FIELD_BY_KEY, places={at: key for key, at in plan.kept.items()}))
 
 
 @records_bp.route("/it-assets/import/<token>/cancel", methods=["POST"])
@@ -328,16 +357,18 @@ def cancel_it_asset_import(token):
 @records_bp.route("/it-assets/import/<token>/confirm", methods=["POST"])
 @lab_custodian_required
 def confirm_it_asset_import(token):
-    data = rules.held(current_user.id, token)
+    data = _held_or_restart(token)
     if data is None:
-        flash("This import was already saved, cancelled or has expired. Choose the file again if it is still needed.", "warning")
         return redirect(url_for("records.it_assets"))
-
-    plan = rules.plan_import(data, data["mapping"], lock=True)
-    if plan.errors or plan.digest() != request.form.get("digest"):
+    plan = imports.build_plan(data, lock=True)
+    if plan.digest() != request.form.get("digest"):
         db.session.rollback()
-        flash("The inventory changed after the preview, so nothing was saved yet. Check the updated preview and confirm again.", "warning")
+        flash("The inventory changed after the preview, so nothing was saved yet. Check the updated preview, "
+              f"{'type your changes again ' if request.form.get('edits') else ''}and confirm again.", "warning")
         return redirect(url_for("records.review_it_asset_import", token=token))
+    edits = imports.read_edits(request.form.get("edits"), plan)
+    if edits:
+        plan = imports.build_plan(data, lock=True, edits=edits)
     claimed = rules.claim(current_user.id, token)
     if claimed is None:
         db.session.rollback()
@@ -345,14 +376,15 @@ def confirm_it_asset_import(token):
         return redirect(url_for("records.it_asset_imports"))
     _, upload = claimed
 
-    extension = Path(data["file_name"]).suffix.lower()
-    stored = f"{uuid.uuid4().hex}{extension}"
+    stored = f"{uuid.uuid4().hex}{Path(data['file_name']).suffix.lower()}"
     target = rules.import_folder() / stored
     try:
+        again = imports.same_as_last(upload)
         upload.replace(target)
-        record = rules.save_import(plan, data, current_user, stored)
+        record = imports.save(plan, data, current_user, stored)
+        reference = imports.reference(record)
         audit.log_event(rules.IMPORT_ACTION, category="USER",
-                        remarks=f"Imported “{data['file_name']}”: {rules.import_summary(record)} (Import #{record.import_id})")
+                        remarks=f"Imported “{data['file_name']}”: {rules.import_summary(record)} ({reference})")
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -365,8 +397,16 @@ def confirm_it_asset_import(token):
         current_app.logger.exception("Unable to import an inventory file.")
         flash("Unable to import the file. Nothing was saved. Please try again.", "error")
         return redirect(url_for("records.it_assets"))
-    flash(f"Import complete: {rules.import_summary(record)}.", "success")
-    return redirect(url_for("records.it_asset_import_details", import_id=record.import_id))
+    message = f"{data['file_name']} imported, {len(plan.rows):,} row{'' if len(plan.rows) == 1 else 's'}."
+    if again:
+        changed = plan.count("add", "update")
+        message = "File re-imported successfully. " + (
+            f"{changed:,} asset{'' if changed == 1 else 's'} updated." if changed else "No changes detected.")
+    apart = plan.count("check")
+    if apart:
+        message += f" {apart:,} row{' is' if apart == 1 else 's are'} not connected to an asset."
+    flash(message, "success")
+    return redirect(url_for("records.it_assets"))
 
 
 # ------------------------------------------------------------------ import history
@@ -376,7 +416,7 @@ def it_asset_imports():
     pagination = ItAssetImport.query.order_by(ItAssetImport.imported_at.desc(), ItAssetImport.import_id.desc()).paginate(
         page=request.args.get("page", 1, type=int), per_page=IMPORTS_PER_PAGE, error_out=False)
     return _no_store(render_template("lab_custodian/it_asset_imports.html", nav="it_assets", pagination=pagination,
-                                     summary=rules.import_summary, removed_count=lambda r: len(rules.removed_entries(r))))
+                                     reference=imports.reference, removed_count=lambda r: len(rules.removed_entries(r))))
 
 
 def _get_import(import_id):
@@ -386,10 +426,24 @@ def _get_import(import_id):
     return record
 
 
+def _import_display(record, shown):
+    """An import's own display, as it was saved, with today's shelf life of the assets its rows are connected to."""
+    ids, on = {r["asset"] for r in shown["rows"] if r["asset"]}, rules.today()
+    lives = {a.asset_id: rules.shelf_life(a, on) for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
+    return _no_store(render_template(
+        "lab_custodian/it_asset_import_display.html", nav="it_assets", record=record, shown=shown, kinds=imports.KINDS,
+        reference=imports.reference(record), lives=lives,
+        file_kept=(rules.import_folder() / Path(record.stored_name).name).is_file()))
+
+
 @records_bp.route("/it-assets/imports/<int:import_id>")
 @lab_custodian_required
 def it_asset_import_details(import_id):
     record = _get_import(import_id)
+    shown = imports.display(record)
+    if shown is not None:
+        return _import_display(record, shown)
+    # An import made before each kept its own display: its file is read again.
     try:
         report = json.loads(record.report or "{}")
         columns = {rules.renamed_key(k): v for k, v in json.loads(record.column_map or "{}").items()}
@@ -406,7 +460,7 @@ def it_asset_import_details(import_id):
         except Exception:  # noqa: BLE001
             current_app.logger.exception("The kept file of import %s could not be read.", import_id)
     return _no_store(render_template(
-        "lab_custodian/it_asset_import_details.html", nav="it_assets", record=record, fields=rules.FIELDS,
+        "lab_custodian/it_asset_import_details.html", nav="it_assets", record=record, reference=imports.reference(record),
         entries=entries, skipped=skipped, columns=columns, change_columns=_change_columns(entries),
         headers=headers, file_rows=file_rows, file_kept=path.is_file(), shown=PREVIEW_SHOWN, removed=removed,
     ))

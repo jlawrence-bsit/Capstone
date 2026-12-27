@@ -1,0 +1,909 @@
+"""IT Asset imports: every uploaded file gets its own display, and its rows are connected to the same physical assets.
+
+An import (Excel .xlsx or .xls, CSV, or PDF with text or scanned) keeps the file's own columns, order and values. The
+display of an import is saved in it_asset_imports.report (JSON), so files with any columns fit without a database
+change, and one import never touches another's display:
+
+    {"format": 2, "source", "headers", "condition", "condition_added", "rows": [
+        {"row", "cells", "kind", "asset", "number", "serial", "condition",
+         "warranty", "note", "lines"}]}
+
+Asset identity: a row is connected to its asset (it_assets, the master record) by Property Number and Serial Number,
+whatever its columns are called. The file is followed as it is: its Property Number decides, then its Serial Number;
+when they differ from the saved ones the row says so. A row with neither is kept in the import only.
+
+What an import may change on a saved asset: its official record (codes, description, acquisition date and cost, office)
+is only filled in where it is empty, never replaced (except a year taken from the property number, by a real date), so its age, shelf life and warranty go on from where they were.
+Condition, location, accountable person, assigned user and remarks follow the newest import; the old values stay in
+the import's record. A blank cell never empties a saved value.
+
+The Condition (KEPT): a file without the column gets one, after Remarks. When the file has none for a saved asset (no
+column, or a blank cell), the asset's saved one is shown in its place. A different one is shown with the saved one beside
+it, and replaces it only when the import is confirmed. When neither has one it stays blank. It can be edited in the
+preview; what is typed there counts as the file's.
+"""
+import io
+import json
+import re
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, datetime
+from hashlib import sha256
+from pathlib import Path
+
+from flask import current_app
+from sqlalchemy import func, text
+
+from database.connection import db
+from database.models import ItAsset, ItAssetImport
+from services import it_assets as base
+from services import pdf_password
+from services.it_assets import FIELD_BY_KEY, FIELDS, ImportError_, clean_text
+
+FORMAT = 2
+EXTENSIONS = (".xlsx", ".xls", ".csv", ".pdf")
+KEPT = ("condition",)  # shown in every import, with the saved value where the file gives none
+CELL_LONGEST = 4000
+_LIKE_FORMAT = f'{{"format": {FORMAT},%'
+
+KINDS = {  # kind: (pill class, label)
+    "add": ("import-add", "New"),
+    "update": ("import-update", "Updated"),
+    "same": ("import-same", "Matched"),
+    "repeat": ("import-skip", "Repeated"),
+    "check": ("import-skip", "Not connected"),
+}
+
+
+def reference(record):
+    """The import's own reference, e.g. IMP-2026-0007 (from its number, so it is never used twice)."""
+    return f"IMP-{record.imported_at.astimezone(base.MANILA).year}-{record.import_id:04d}"
+
+
+# ------------------------------------------------------------------ reading files
+def read_import(name, body):
+    """The table of an uploaded file, with all its sheets that list assets: {"sheet", "source", "headers", "rows": [[row number, cell, ...]]}."""
+    extension = Path(name).suffix.lower()
+    if extension not in EXTENSIONS:
+        raise ImportError_(f"“{name}” is not an Excel (.xlsx, .xls), PDF or CSV file.")
+    if not body:
+        raise ImportError_(f"“{name}” is empty.")
+    if len(body) > base.MAX_FILE_BYTES:
+        raise ImportError_(f"“{name}” is larger than {base.MAX_FILE_BYTES // (1024 * 1024)} MB.")
+    if extension == ".pdf":
+        grids, source = _pdf_grids(name, body)
+    elif extension == ".csv":
+        grids, source = [base._csv_grid(body, name)], "CSV"
+    elif body.startswith(b"PK"):  # an .xls that is really a newer workbook opens too
+        grids, source = list(base._xlsx_grids(body, name)), "Excel"
+    else:
+        grids, source = _xls_grids(name, body), "Excel"
+    table = _all_sheets(grids)
+    table["source"] = source
+    return table
+
+
+def _all_sheets(grids):
+    """One table of every sheet that lists assets: the main one (it names the most fields), and those with an
+    identifier column or mostly the same columns. Other sheets (notes, summaries) are left out. Columns with the same
+    name are one column; with more than one sheet, a first column says which sheet a row is from."""
+    main = base.table_from_grids(grids, keep_unnamed=True)
+    names = {base._plain(h) for h in main["headers"]}
+    tables, left_out = [], []
+    for sheet, grid in grids:
+        if sheet == main["sheet"]:
+            tables.append(main)
+            continue
+        try:
+            table = base.table_from_grids([(sheet, grid)], keep_unnamed=True)
+        except ImportError_:  # an empty sheet
+            continue
+        own = {base._plain(h) for h in table["headers"]}
+        if len(own & names) * 2 >= len(own) or _lists_assets(table):
+            tables.append(table)
+        else:
+            left_out.append(sheet)
+    if len(tables) == 1:
+        return {**main, "left_out": left_out}
+    headers, places = ["Sheet"], {}
+    for table in tables:
+        seen = {}
+        table["at"] = []
+        for header in table["headers"]:
+            name = base._plain(header) or header
+            seen[name] = seen.get(name, 0) + 1  # a name used twice in a sheet stays two columns
+            key = (name, seen[name])
+            if key not in places:
+                places[key] = len(headers)
+                headers.append(header)
+            table["at"].append(places[key])
+    if len(headers) > base.MAX_COLUMNS or sum(len(t["rows"]) for t in tables) > base.MAX_ROWS:
+        raise ImportError_("The sheets of the file are too large to import together. Save each as its own file.")
+    rows = []
+    for table in tables:
+        for raw in table["rows"]:
+            row = [len(rows) + 2, table["sheet"]] + [""] * (len(headers) - 1)
+            for position, value in zip(table["at"], raw[1:]):
+                row[position + 1] = value
+            rows.append(row)
+    return {"sheet": ", ".join(t["sheet"] for t in tables), "headers": headers, "rows": rows,
+            "left_out": left_out}
+
+
+def _lists_assets(table):
+    """Whether a sheet with other columns than the main one lists assets too: real column names (not a row of notes
+    taken for them), and a Property or Serial Number column that mostly holds numbers or codes."""
+    if any(len(h) > 60 or re.search(r"\d{3,}\s*-\s*\d{2,}", h) for h in table["headers"]):
+        return False
+    known = {s for f in FIELDS if f.key in ("property_number", "old_property_code", "new_property_code") for s in f.synonyms}
+    for position, header in enumerate(table["headers"]):
+        if base._plain(header) in known or _is_serial(header):
+            values = [cell_text(row[position + 1]) for row in table["rows"]]
+            if sum(1 for v in values if re.search(r"\d", v)) * 2 > len(values):
+                return True
+    return False
+
+
+def _xls_grids(name, body):
+    """The sheets of an Excel 97-2003 workbook, as _xlsx_grids gives those of a newer one."""
+    try:
+        import xlrd
+    except ImportError:
+        raise ImportError_("Excel 97-2003 (.xls) files need the xlrd package, which is not installed. "
+                           "Save the file as .xlsx and import it again.") from None
+    try:
+        book = xlrd.open_workbook(file_contents=body, formatting_info=True, logfile=io.StringIO())
+        grids = []
+        for sheet in book.sheets():
+            if sheet.nrows > base.MAX_ROWS + base.HEADER_SEARCH_ROWS + 2000:
+                raise ImportError_(f"The file has more than {base.MAX_ROWS:,} rows. Split it into smaller files.")
+            grid = []
+            for r in range(sheet.nrows):
+                cells = [_xls_cell(xlrd, book, sheet.cell(r, c)) for c in range(min(sheet.ncols, base.MAX_COLUMNS))]
+                while cells and cells[-1] == "":
+                    cells.pop()
+                grid.append(cells)
+            grids.append((sheet.name, grid))
+        return grids
+    except ImportError_:
+        raise
+    except Exception:  # noqa: BLE001 - a damaged or password-protected file can fail in many ways
+        current_app.logger.info("An .xls workbook could not be opened.", exc_info=True)
+        raise ImportError_(f"“{name}” could not be opened. It may be damaged or protected with a password.") from None
+
+
+def _xls_cell(xlrd, book, cell):
+    if cell.ctype in (xlrd.XL_CELL_EMPTY, xlrd.XL_CELL_BLANK, xlrd.XL_CELL_ERROR):
+        return ""
+    if cell.ctype == xlrd.XL_CELL_DATE:
+        try:
+            return base._cell_value(xlrd.xldate_as_datetime(cell.value, book.datemode))
+        except (ValueError, OverflowError):
+            return str(cell.value)
+    if cell.ctype == xlrd.XL_CELL_BOOLEAN:
+        return str(bool(cell.value))
+    number_format = None
+    if cell.ctype == xlrd.XL_CELL_NUMBER and cell.xf_index is not None:
+        found = book.format_map.get(book.xf_list[cell.xf_index].format_key)
+        number_format = found.format_str if found else None
+    return base._cell_value(cell.value, number_format)
+
+
+# ---- PDF
+def _pdf_grids(name, body):
+    """([(name, grid)], source) of a PDF: its ruled tables, else its words lined up under the headings, else its
+    "Label: value" lines. Pages without text are read with OCR. A table that goes on over the pages is one table."""
+    from services import delivery_reading as documents
+    from services import proposal_import as reader
+    if b"%PDF-" not in body[:1024]:
+        raise ImportError_(f"“{name}” is damaged or is not really a PDF file.")
+    if pdf_password.is_protected(body):
+        raise ImportError_(f"“{name}” is protected with a password. Save a copy without the password and import that.")
+    try:
+        import pdfplumber
+        document = pdfplumber.open(io.BytesIO(body))
+        page_count = len(document.pages)
+    except Exception:  # noqa: BLE001 - pdfminer raises many kinds
+        current_app.logger.info("An inventory PDF could not be opened.", exc_info=True)
+        raise ImportError_(f"“{name}” could not be opened. It may be damaged.") from None
+    if page_count > reader.MAX_PAGES:
+        document.close()
+        raise ImportError_(f"The PDF has more than {reader.MAX_PAGES} pages. Split it into smaller files.")
+    tables, lines, scanned = {}, {}, []
+    settings = {"vertical_strategy": "lines", "horizontal_strategy": "lines", "snap_tolerance": 4, "join_tolerance": 4}
+    with document:
+        for number, page in enumerate(document.pages):
+            if len(page.chars) < 20:
+                scanned.append(number)
+                continue
+            found = []
+            for table in page.find_tables(settings):
+                rows = reader._grid_from_boxes([tuple(c) for c in table.cells],
+                                               lambda box, p=page: reader._pdf_cell_text(p, box))
+                found.append(documents._tidy_rows([[_unwrapped(v) for v in row] for _, row in rows]))
+            words = [(w["x0"], w["top"], w["x1"], w["bottom"], w["text"]) for w in page.extract_words()]
+            tables[number], lines[number] = _page_tables(found, words), _word_lines(words)
+    if scanned:
+        for number, (found, words) in _ocr_pages(reader, documents, body, scanned).items():
+            tables[number], lines[number] = _page_tables(found, words), _word_lines(words)
+    grid = _joined([table for number in sorted(tables) for table in tables[number]])
+    if grid is None:
+        grid = _labelled([" ".join(cell[2] for cell in line) for number in sorted(lines) for line in lines[number]])
+    if grid is None:
+        raise ImportError_("No table was found in the PDF. Its table needs a row with the column names."
+                           + (" For a scan, use a straight, clear copy." if scanned else ""))
+    source = "PDF" if not scanned else "Scanned PDF (OCR)" if len(scanned) == page_count else "PDF, partly scanned (OCR)"
+    return [(Path(name).stem[:150], grid)], source
+
+
+def _unwrapped(value):
+    """A code broken over two lines at its dash ("2025-05-" / "030-0301-20") is one code again."""
+    return re.sub(r"(?<=[A-Za-z0-9])-[ \t]*\n[ \t]*(?=[A-Za-z0-9])", "-", value) if isinstance(value, str) else value
+
+
+def _ocr_pages(reader, documents, body, numbers):
+    """{page: (ruled tables, words)} of scanned pages."""
+    try:
+        import pytesseract
+    except ImportError:
+        raise ImportError_("Scanned PDFs need the pytesseract package, which is not installed.") from None
+    command = reader.find_tesseract()
+    if not command:
+        raise ImportError_("This PDF is a scan. Reading it needs Tesseract OCR, which is not installed on this server.")
+    pytesseract.pytesseract.tesseract_cmd = command
+    found = {}
+    try:
+        for number in numbers:
+            [image] = reader._render_pdf(body, [number])
+            image = documents._upright(pytesseract, documents._clearer(documents._large_enough(image)))
+            tables = documents._ruled_tables(pytesseract, [image])
+            words = []
+            if not tables:
+                data = pytesseract.image_to_data(image, config="--psm 6", output_type=pytesseract.Output.DICT)
+                words = [(x, y, x + w, y + h, t.strip()) for x, y, w, h, t, c in zip(
+                    data["left"], data["top"], data["width"], data["height"], data["text"], data["conf"])
+                    if t.strip() and float(c) >= 30]
+            found[number] = (tables, words)
+    except documents.ReadError as error:
+        raise ImportError_(f"The scanned PDF could not be read: {error}") from None
+    return found
+
+
+def _named(cells):
+    """How many cells of a row are known column names."""
+    known = {s for f in FIELDS for s in f.synonyms}
+    return sum(1 for c in cells if isinstance(c, str) and (base._plain(c) in known or _is_serial(c) or _is_warranty(c)))
+
+
+def _page_tables(ruled, words):
+    if any(len(table) > 1 and max(map(len, table)) > 1 for table in ruled):
+        return ruled
+    grid = _grid_from_words(words)
+    return [grid] if grid else ruled
+
+
+def _word_lines(words):
+    """Words (x0, top, x1, bottom, text) as lines of cells [(x0, x1, text)]: a wide gap starts another cell."""
+    lines = []
+    for word in sorted(words, key=lambda w: ((w[1] + w[3]) / 2, w[0])):
+        middle, height = (word[1] + word[3]) / 2, max(word[3] - word[1], 1)
+        if lines and abs(middle - lines[-1]["middle"]) < 0.5 * max(height, lines[-1]["height"]):
+            lines[-1]["words"].append(word)
+        else:
+            lines.append({"middle": middle, "height": height, "words": [word]})
+    result = []
+    for line in lines:
+        cells = []
+        for x0, _, x1, _, value in sorted(line["words"]):
+            if cells and x0 - cells[-1][1] < 0.8 * line["height"]:
+                cells[-1] = (cells[-1][0], x1, f"{cells[-1][2]} {value}")
+            else:
+                cells.append((x0, x1, value))
+        result.append(cells)
+    return result
+
+
+def _grid_from_words(words):
+    """A table without rules: each cell goes under the heading it overlaps or is nearest to. A line with one cell only,
+    not under the first column, is the rest of the cell above it. None when no line names at least two columns."""
+    lines = _word_lines(words)
+    named = [(_named([c[2] for c in line]), -n) for n, line in enumerate(lines[:60])]
+    if not named or max(named)[0] < 2:
+        return None
+    start = -max(named)[1]
+    heads = lines[start]
+    grid = [[c[2] for c in heads]]
+    for line in lines[start + 1:]:
+        row = [""] * len(heads)
+        for x0, x1, value in line:
+            place = max(range(len(heads)), key=lambda n: (min(x1, heads[n][1]) - max(x0, heads[n][0]),
+                                                          -abs((x0 + x1) - (heads[n][0] + heads[n][1]))))
+            row[place] = f"{row[place]} {value}".strip()
+        filled = [n for n, value in enumerate(row) if value]
+        if len(filled) == 1 and filled[0] and len(grid) > 1:
+            grid[-1][filled[0]] = _unwrapped(f"{grid[-1][filled[0]]}\n{row[filled[0]]}")
+        else:
+            grid.append(row)
+    return grid if len(grid) > 1 else None
+
+
+def _joined(tables):
+    """The table that names the most columns, with the tables of the same width that go on from it (their repeated
+    headings left out). None when there is no table."""
+    best = None
+    for index, table in enumerate(tables):
+        found = base._table(table)
+        if found and len(table) > found[0] + 1:
+            score = (_named(table[found[0]]), len(table))
+            if best is None or score > best[0]:
+                best = (score, index, found[0])
+    if best is None or best[0][0] < 1:
+        return None
+    _, index, at = best
+    grid = [row for row in tables[index][at:]]
+    heads = [base._plain(c) for c in grid[0]]
+    for table in tables[index + 1:]:
+        if not table or max(map(len, table)) != max(len(heads), 1):
+            continue
+        grid += [row for row in table if [base._plain(c) for c in row] != heads]
+    return grid
+
+
+def _labelled(lines):
+    """A document with "Label: value" lines and no table: one asset per group of labels. None when it has none."""
+    records, current = [], {}
+    for line in lines:
+        found = re.match(r"\s*([A-Za-z][A-Za-z0-9 ./()#'-]{1,40}?)\s*:\s*(\S.*)$", line)
+        if not found:
+            continue
+        label, value = " ".join(found[1].split()), found[2].strip()
+        if label in current:
+            records.append(current)
+            current = {}
+        current[label] = value
+    if current:
+        records.append(current)
+    headers = list(dict.fromkeys(label for record in records for label in record))
+    if _named(headers) < 2:
+        return None
+    return [headers] + [[record.get(h, "") for h in headers] for record in records]
+
+
+# ------------------------------------------------------------------ which column is which
+_SERIAL_NAMES = {"sn", "srno", "serial", "servicetag"}
+
+
+def _is_serial(header):
+    name = base._plain(header)
+    return "serial" in name or name in _SERIAL_NAMES
+
+
+def _is_warranty(header):
+    name = base._plain(header)
+    return "warranty" in name or "guarantee" in name
+
+
+def map_columns(headers, rows, index=None):
+    """{field key: column position}: the inventory's fields (it_assets.auto_map) plus serial_number and warranty.
+    Identifiers with unusual column names are found by their values."""
+    mapping, names = {}, list(headers)
+    serials = [n for n, h in enumerate(headers) if _is_serial(h)]
+    warranties = [n for n, h in enumerate(headers) if _is_warranty(h)]
+    if serials:
+        mapping["serial_number"] = serials[0]
+    if warranties:
+        mapping["warranty"] = next((n for n in warranties if re.search(r"end|exp|until|valid", headers[n], re.I)), warranties[0])
+    for n in serials + warranties:
+        names[n] = ""
+    names = ["" if re.search(r"condition(ing|er)", base._plain(h)) else h for h in names]  # an air conditioner
+    conditions = [n for n, h in enumerate(names) if re.search(r"condition(?!ing|er)", base._plain(h))]
+    if conditions:  # a Condition column is the condition, even beside a Status column
+        exact = [n for n in conditions if base._plain(names[n]) == "condition"]
+        mapping["condition"] = (exact or conditions)[0]
+        names[mapping["condition"]] = ""
+    for key, position in base.auto_map(names).items():
+        if key != "condition" or _holds_conditions(rows, position):
+            mapping.setdefault(key, position)
+    if "property_number" not in mapping or "serial_number" not in mapping:
+        _by_values(mapping, rows, len(headers), index or Index())
+    return mapping
+
+
+_CONDITION_WORDS = re.compile(r"\b(good|gc|new|fair|poor|bad|ok|okay|excellent|usable|(un|non|not )?-?(serviceable|working|functional|"
+                              r"functioning|operational)|repair|damaged?|broken|defective|condemn(ed)?|obsolete|dispos(al|ed))\b", re.I)
+
+
+def _holds_conditions(rows, position):
+    """Whether a column not named Condition (a Status column) holds conditions, and not e.g. Issued or Returned."""
+    values = [v for v in (cell_text(row[position + 1]) for row in rows if position + 1 < len(row)) if v]
+    return sum(1 for v in values if _CONDITION_WORDS.search(v)) * 2 >= len(values)
+
+
+def _by_values(mapping, rows, width, index):
+    """Find an identifier column by what it holds: most of its values are saved Property or Serial Numbers, or are
+    written like a property number (2025-05-030-0301-20)."""
+    used = set(mapping.values())
+    for key in ("property_number", "serial_number"):
+        if key in mapping:
+            continue
+        best = None
+        for position in range(width):
+            if position in used:
+                continue
+            values = [v for v in (cell_text(row[position + 1]) for row in rows[:500] if position + 1 < len(row)) if v]
+            if not values:
+                continue
+            if key == "property_number":
+                hits = sum(1 for v in values if number_key(v) in index.numbers or number_key(v) in index.codes
+                           or re.fullmatch(r"(19|20)\d\d(-\d{1,5}){2,4}", number_key(v)) and base.year_from_code(number_key(v)))
+            else:
+                hits = sum(1 for v in values if serial_key(v) in index.serials)
+            if hits >= 0.6 * len(values) and (best is None or hits > best[0]):
+                best = (hits, position)
+        if best:
+            mapping[key] = best[1]
+            used.add(best[1])
+
+
+# ------------------------------------------------------------------ asset identity
+def number_key(value):
+    """A Property Number compared without its capitals, spaces and kind of dash."""
+    return re.sub(r"\s+", "", re.sub(r"[‐-―−]", "-", clean_text(value))).lower()
+
+
+def serial_key(value):
+    from services import laboratories
+    return laboratories.plain_serial(re.sub(r"[‐-―−]", "-", clean_text(value)))
+
+
+def serial_in(description):
+    from services import laboratories
+    return laboratories.serial_in(description)
+
+
+class Index:
+    """The identifiers of the saved assets: Property Numbers (and property codes), and Serial Numbers from their
+    descriptions and from the imports already connected to them."""
+
+    def __init__(self):
+        self.names, self.numbers, self.codes = {}, defaultdict(set), defaultdict(set)
+        self.serials, self.of_asset = defaultdict(set), defaultdict(set)
+        A = ItAsset
+        for id_, number, old, new, description in db.session.query(
+                A.asset_id, A.property_number, A.old_property_code, A.new_property_code, A.description):
+            self.names[id_] = number
+            self.numbers[number_key(number)].add(id_)
+            for code in (old, new):
+                if number_key(code):
+                    self.codes[number_key(code)].add(id_)
+            self.add_serial(id_, serial_in(description))
+        for id_, serial in db.session.execute(text(
+                "SELECT DISTINCT r.value->>'asset', r.value->>'serial' FROM it_asset_imports i "
+                "CROSS JOIN LATERAL jsonb_array_elements(i.report::jsonb->'rows') r "
+                "WHERE i.report LIKE :like AND r.value->>'asset' IS NOT NULL AND r.value->>'serial' <> ''"),
+                {"like": _LIKE_FORMAT}):
+            if int(id_) in self.names:
+                self.add_serial(int(id_), serial)
+
+    def add_serial(self, id_, serial):
+        if serial:
+            self.serials[serial].add(id_)
+            self.of_asset[id_].add(serial)
+
+    def find(self, number, serial):
+        """The asset a row is about, as the file says: (its id, a note or ""), ("new", "") or (None, why there is none).
+        The Property Number decides; a number that is not saved yet, but with a saved Serial Number, is that asset."""
+        by_number = self.numbers.get(number) or self.codes.get(number) or set() if number else set()
+        by_serial = self.serials.get(serial) or set() if serial else set()
+        if number and not by_number and not serial:  # a laboratory's file calls its serial numbers Property Number
+            by_serial = self.serials.get(serial_key(number)) or set()
+            if len(by_serial) == 1:
+                return next(iter(by_serial)), ""
+        if len(by_number) > 1:
+            by_number = by_number & by_serial
+            if len(by_number) != 1:
+                return None, "More than one asset has this property code"
+        if by_number:
+            id_ = next(iter(by_number))
+            if serial and id_ not in by_serial and self.of_asset.get(id_):
+                return id_, f"The saved Serial Number is {', '.join(sorted(self.of_asset[id_]))}."
+            return id_, ""
+        if len(by_serial) == 1:
+            id_ = next(iter(by_serial))
+            return id_, f"Known by its Serial Number; the saved Property Number is {self.names[id_]}." if number else ""
+        if number:
+            return "new", ""
+        if by_serial:
+            return None, "More than one asset has this Serial Number"
+        return None, "No Property Number, and no saved asset has this Serial Number" if serial else \
+            "No Property Number or Serial Number"
+
+
+# ------------------------------------------------------------------ the preview: what a file holds and will do
+def cell_text(value):
+    """A stored cell as the file shows it."""
+    value = base.shown_cell(value)
+    if isinstance(value, date):
+        return value.strftime("%m/%d/%Y")
+    return "" if value is None else str(value).replace("\x00", "").strip()
+
+
+@dataclass
+class Plan:
+    headers: list = field(default_factory=list)
+    rows: list = field(default_factory=list)
+    kept: dict = field(default_factory=dict)  # {"condition": the position of its column}
+    added: list = field(default_factory=list)  # those the file has no column for
+
+    def count(self, *kinds):
+        return sum(1 for r in self.rows if r["kind"] in kinds)
+
+    def digest(self):
+        return sha256(json.dumps(self.rows, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def build_plan(data, lock=False, edits=None):
+    """The preview of a held file: its rows, and the asset each is connected to. Nothing is saved. lock: also lock the
+    assets it connects to, for saving. edits: {position of the row: {"condition": text}} typed in the
+    preview, read as if the file had them."""
+    index, mapping = Index(), data["mapping"]
+    width = len(data["headers"])
+    added = [key for key in KEPT if key not in mapping]
+    plan = Plan(headers=list(data["headers"]), added=added, kept={key: mapping[key] for key in KEPT if key in mapping})
+    if "condition" in added:
+        plan.kept["condition"] = mapping["remarks"] + 1 if "remarks" in mapping else width
+    for key in added:
+        plan.headers.insert(plan.kept[key], FIELD_BY_KEY[key].label)
+    used = {}
+    for raw in data["rows"]:
+        plan.rows.append(_match_row(raw, width, mapping, index, used))
+
+    ids = {r["asset"] for r in plan.rows if r["asset"]}
+    query = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).order_by(ItAsset.asset_id)
+    if lock:
+        query = query.with_for_update().populate_existing()
+    saved = {a.asset_id: a for a in (query.all() if ids else [])}
+    after = {}  # {asset: what it has after its row}, for the rows that repeat it
+    for position, row in enumerate(plan.rows):
+        asset = saved.get(row["asset"])
+        values = row.pop("values")
+        for k in added:
+            row["cells"].insert(plan.kept[k], "")
+        own = row["kind"] in ("add", "update")  # the row its asset takes its details from
+        key = row["asset"] or number_key(row["number"])
+        known = after.get(key, {}) if row["kind"] == "repeat" else {k: getattr(asset, k, None) or "" for k in KEPT}
+        values.update(_kept_values(row, plan.kept, known, (edits or {}).get(position, {}) if own else {}))
+        if own:
+            after[key] = {k: values[k][0] or known[k] for k in KEPT}
+            _changes(row, asset, values)
+            if asset is not None and not row["changes"]:
+                row["kind"] = "same"
+    return plan
+
+
+def _kept_values(row, places, known, typed):
+    """{key: (value, problem)} of a row's Condition. Its cell shows the saved one where it gives none, and
+    row["was"] has the saved ones that it would replace. row["carried"]: the keys of those it gives none for,
+    which the preview notes as from the previous record."""
+    values, row["saved"], row["was"], row["carried"] = {}, {}, {}, []
+    for key, at in places.items():
+        value, problem = base._value(FIELD_BY_KEY[key], typed.get(key, row["cells"][at]))
+        held = known.get(key) or ""
+        if value is None and not problem and held:
+            value = held
+            row["carried"].append(key)
+        if value is not None or key in typed:
+            row["cells"][at] = value or ""
+        if held and value and value != held and row["kind"] == "update":
+            row["was"][key] = held
+        row["saved"][key], values[key] = held, (value, problem)
+    row["condition"] = values["condition"][0] or ""
+    return values
+
+
+def read_edits(text, plan):
+    """What was typed in the preview (JSON from its page), for build_plan: only the Condition of its rows."""
+    try:
+        sent = json.loads(text or "{}")
+    except ValueError:
+        return {}
+    return {int(n): {k: v for k, v in typed.items() if k in KEPT and isinstance(v, str)}
+            for n, typed in (sent.items() if isinstance(sent, dict) else ())
+            if n.isdecimal() and int(n) < len(plan.rows) and isinstance(typed, dict)}
+
+
+def _match_row(raw, width, mapping, index, used):
+    """One row: its cells as shown, its identifiers, and the asset they name."""
+    cells, values = [], {}
+    for position in range(width):
+        value = raw[position + 1] if position + 1 < len(raw) else ""
+        cells.append(cell_text(value))
+        for key, at in mapping.items():
+            if at == position and key in FIELD_BY_KEY:
+                values[key] = base._value(FIELD_BY_KEY[key], base._restore(value))
+    at = lambda key: cells[mapping[key]] if key in mapping and mapping[key] < width else ""
+    number = clean_text(at("property_number")) or clean_text(at("new_property_code")) or clean_text(at("old_property_code"))
+    serial = serial_key(at("serial_number")) or serial_in(at("description")) or ""
+    row = {"row": raw[0], "cells": cells, "kind": "check", "asset": None, "number": number,
+           "serial": serial, "warranty": clean_text(at("warranty"), 100), "note": "", "lines": [], "notes": [],
+           "changes": {}, "values": values}
+    if len(number) > 100:
+        row.update(note="The Property Number is longer than 100 characters", number="")
+        return row
+
+    found, note = index.find(number_key(number), serial)
+    if found is None:
+        row["note"] = note
+        return row
+    if found == "new":
+        row["kind"], key = "add", number_key(number)
+    else:
+        row.update(kind="update", asset=found, number=index.names[found])
+        key = found
+        if note:
+            row["notes"].append(note)
+            if serial not in index.of_asset[found]:
+                row["serial"] = ""  # not this asset's own: later files are not matched by it
+    if key in used:
+        row.update(kind="repeat", note=f"Same asset as row {used[key]}; the asset takes its details from that row")
+    else:
+        used[key] = raw[0]
+    return row
+
+
+def _year_from_codes(*codes):
+    return next((year for year in map(base.year_from_code, codes) if year), None)
+
+
+def _changes(row, asset, values):
+    """What the row adds to (or changes on) its asset: row["changes"], and in words row["lines"] and row["notes"]."""
+    changes, lines, kept = {}, [], []
+    for f in FIELDS[1:]:
+        value, problem = values.get(f.key, (None, None))
+        old = getattr(asset, f.key) if asset is not None else None
+        if problem:
+            if f.key == "acquisition_year" and asset is None:
+                changes["acquisition_date_text"] = clean_text(problem.split("”")[0].lstrip("“"), 100)
+            row["notes"].append(f"{problem}; {'the saved value is kept' if old not in (None, '') else 'left empty'}.")
+            continue
+        if value is None or value == old:
+            continue
+        from_code = f.key == "acquisition_year" and asset is not None and old == _year_from_codes(
+            asset.property_number, asset.new_property_code, asset.old_property_code)
+        # (A year that only came from the property number gives way to a real acquisition date.)
+        if f.official and old not in (None, "") and not from_code:
+            # The official record is the asset's history: it is filled in once, and a later file never replaces it.
+            if not (isinstance(value, str) and " ".join(value.lower().split()) == " ".join(str(old).lower().split())):
+                kept.append(f"{f.label} ({base.show(f, old, asset)})")
+            continue
+        changes[f.key] = value
+        lines.append({"label": f.label, "old": None if asset is None else base.show(f, old, asset), "new": base.show(f, value)})
+    if "acquisition_year" not in changes and (asset is None or (asset.acquisition_year is None and not asset.acquisition_date_text)):
+        # No acquisition date: the first four digits of the property number ("2025-05-030-…") are the year.
+        year = _year_from_codes(row["number"], changes.get("new_property_code"), changes.get("old_property_code"))
+        if year and "acquisition_date_text" not in changes:
+            changes["acquisition_year"] = year
+            lines.append({"label": FIELD_BY_KEY["acquisition_year"].label, "old": None if asset is None else "—",
+                          "new": f"{year} (from the property number)"})
+    elif "acquisition_year" in changes and asset is not None and asset.acquisition_date_text:
+        changes["acquisition_date_text"] = None
+    if asset is None and row["serial"] and serial_in(changes.get("description")) is None:
+        # The inventory and the laboratories know an asset's Serial Number from its description.
+        changes["description"] = f"{changes.get('description') or ''} SERIAL NO. {row['serial']}".strip()
+    if kept:
+        row["notes"].append(f"The saved {', '.join(kept)} {'is' if len(kept) == 1 else 'are'} kept.")
+    row["changes"], row["lines"] = base._json_changes(changes), lines
+
+
+# ------------------------------------------------------------------ saving
+def save(plan, data, user, stored_name):
+    """Save a confirmed import: its own display, and what it adds to the assets. The caller commits."""
+    record = ItAssetImport(
+        file_name=data["file_name"][:255], stored_name=stored_name, file_size=data.get("size"),
+        sheet_name=(data.get("sheet") or "")[:150] or None,
+        column_map=json.dumps({key: data["headers"][position] for key, position in data["mapping"].items()}),
+        total_rows=len(plan.rows), added_count=plan.count("add"), updated_count=plan.count("update"),
+        unchanged_count=plan.count("same"), skipped_count=plan.count("check", "repeat"),
+        imported_by=user.id, imported_by_name=user.full_name,
+    )
+    db.session.add(record)
+    db.session.flush()
+    now, added = datetime.now(base.MANILA), {}
+    ids = [r["asset"] for r in plan.rows if r["kind"] in ("update", "same")]
+    saved = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids)).all()} if ids else {}
+    for row in plan.rows:
+        if row["kind"] == "add":
+            asset = ItAsset(property_number=row["number"], first_import_id=record.import_id,
+                            last_import_id=record.import_id, created_at=now, updated_at=now, updated_by=user.id)
+            db.session.add(asset)
+            added[number_key(row["number"])] = asset
+        elif row["kind"] in ("update", "same"):
+            asset = saved[row["asset"]]
+            asset.last_import_id = record.import_id
+            if row["kind"] == "update":
+                asset.updated_at, asset.updated_by = now, user.id
+        else:
+            continue
+        for key, value in row["changes"].items():
+            setattr(asset, key, base._from_json(value))
+    db.session.flush()
+    rows = []
+    for row in plan.rows:
+        asset = row["asset"]
+        if asset is None and row["kind"] in ("add", "repeat"):
+            asset = added[number_key(row["number"])].asset_id
+        rows.append({**{k: row[k] for k in ("row", "cells", "kind", "number", "serial", "condition", "warranty", "lines")},
+                     "asset": asset, "note": " ".join(n for n in (row["note"], *row["notes"]) if n)})
+    record.report = json.dumps({
+        "format": FORMAT, "source": data.get("source"), "headers": plan.headers, "rows": rows,
+        **plan.kept, **{f"{key}_added": key in plan.added for key in KEPT}})
+    return record
+
+
+def same_as_last(path):
+    """Whether a file about to be imported is exactly the newest import's file, whatever its name."""
+    last = ItAssetImport.query.order_by(ItAssetImport.imported_at.desc(), ItAssetImport.import_id.desc()).first()
+    kept = base.import_folder() / Path(last.stored_name).name if last else None
+    try:
+        return bool(kept) and kept.stat().st_size == path.stat().st_size and kept.read_bytes() == path.read_bytes()
+    except OSError:  # its kept file is missing
+        return False
+
+
+def display(record):
+    """The saved display of an import, or None for one made before each import kept its own."""
+    try:
+        report = json.loads(record.report or "{}")
+    except ValueError:
+        return None
+    if report.get("format") != FORMAT:
+        return None
+    remarks = json.loads(record.column_map or "{}").get("remarks")
+    if report.get("condition_added") and remarks in report["headers"]:
+        # An added Condition column is right after Remarks, wherever an earlier import was saved with it.
+        old = report["condition"]
+        for cells in [report["headers"], *(row["cells"] for row in report["rows"])]:
+            condition = cells.pop(old)
+            if cells is report["headers"]:
+                new = cells.index(remarks) + 1
+            cells.insert(new, condition)
+        report["condition"] = new
+    return report
+
+
+def latest():
+    """(record, display) of the newest import, for the main page, or None when no import has its own display yet."""
+    record = ItAssetImport.query.order_by(ItAssetImport.imported_at.desc(), ItAssetImport.import_id.desc()).first()
+    shown = display(record) if record else None
+    return (record, shown) if shown else None
+
+
+def with_edits(record, shown):
+    """The display with the details edited on an asset's page since the import (condition, location, ...) up to date,
+    and a blank Condition filled with the one its asset has. The saved display itself stays as it was imported."""
+    from database.models import AdminActivityLog as Log
+    keys = {action: key for key, action in base.EDIT_ACTIONS.items()}
+    places = {key: shown["headers"].index(name) for key, name in json.loads(record.column_map or "{}").items()
+              if name in shown["headers"]}
+    places.update({key: shown[key] for key in KEPT if key in shown})
+    edited = {}
+    for action, remarks in db.session.query(Log.action, Log.remarks).filter(
+            Log.action.in_(keys), Log.created_at > record.imported_at):
+        if keys[action] in places and (remarks or "").startswith("Property "):
+            edited.setdefault(remarks[len("Property "):].split(" (")[0], set()).add(keys[action])
+    assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_({r["asset"] for r in shown["rows"] if r["asset"]}))}
+    for row in shown["rows"]:
+        asset = assets.get(row["asset"])
+        if asset is None:
+            continue
+        for key in edited.get(asset.property_number, ()):
+            row["cells"][places[key]] = getattr(asset, key) or ""
+        for key in KEPT:
+            if key in places:
+                row["cells"][places[key]] = row["cells"][places[key]] or getattr(asset, key) or ""
+    return shown
+
+
+# ------------------------------------------------------------------ one asset across the imports
+_old_files = {}  # {import id: the Property Numbers in its kept file}: such a file never changes
+
+
+def _in_old_file(record):
+    if record.import_id not in _old_files:
+        numbers = set()
+        try:
+            path = base.import_folder() / Path(record.stored_name).name
+            table = base.read_file(record.file_name, path.read_bytes())
+            columns = json.loads(record.column_map or "{}")
+            position = table["headers"].index(columns["property_number"]) + 1
+            numbers = {number_key(base._restore(r[position])) for r in table["rows"] if position < len(r)}
+        except Exception:  # noqa: BLE001 - a missing or damaged file: only the asset's own links are known
+            current_app.logger.info("The kept file of import %s could not be read.", record.import_id)
+        _old_files[record.import_id] = numbers
+    return _old_files[record.import_id]
+
+
+def appearances(asset):
+    """Every import that lists the asset, oldest first: [{"import": record, "row": its row, or None for an import made
+    before each kept its own display}]."""
+    R = ItAssetImport
+    columns = (R.import_id, R.file_name, R.stored_name, R.column_map, R.imported_at, R.imported_by_name)
+    found = []
+    for record in db.session.query(*columns).filter(func.coalesce(R.report, "").notlike(_LIKE_FORMAT)):
+        if record.import_id in (asset.first_import_id, asset.last_import_id) or \
+                number_key(asset.property_number) in _in_old_file(record):
+            found.append({"import": record, "row": None})
+    rows = {}
+    for import_id, row in db.session.execute(text(
+            "SELECT i.import_id, r.value FROM it_asset_imports i "
+            "CROSS JOIN LATERAL jsonb_array_elements(i.report::jsonb->'rows') r "
+            "WHERE i.report LIKE :like AND r.value->>'asset' = :asset"),
+            {"like": _LIKE_FORMAT, "asset": str(asset.asset_id)}):
+        rows.setdefault(import_id, []).append(row)
+    if rows:
+        for record in db.session.query(*columns).filter(R.import_id.in_(rows)):
+            found += [{"import": record, "row": row} for row in rows[record.import_id]]
+    return sorted(found, key=lambda e: (e["import"].imported_at, e["import"].import_id))
+
+
+def as_listed(asset):
+    """How the newest import listing the asset shows it: (the field keys it has a column for, the editable ones among
+    them that are blank there), or (None, empty) when no import with its own display lists it. Condition is
+    always there, and never counts as blank: the asset's saved one is shown. A detail edited on the asset's page since that import is not blank any more (see with_edits); a blank
+    one keeps its saved value."""
+    from database.models import AdminActivityLog as Log
+    found = db.session.execute(text(
+        "SELECT i.imported_at, i.column_map, i.report::jsonb->'headers', l.cells "
+        "FROM it_asset_imports i CROSS JOIN LATERAL (SELECT jsonb_agg(r.value->'cells') AS cells "
+        "FROM jsonb_array_elements(i.report::jsonb->'rows') r WHERE r.value->>'asset' = :asset) l "
+        "WHERE i.report LIKE :like AND l.cells IS NOT NULL ORDER BY i.imported_at DESC, i.import_id DESC LIMIT 1"),
+        {"like": _LIKE_FORMAT, "asset": str(asset.asset_id)}).first()
+    if found is None:
+        return None, set()
+    imported_at, mapping, headers, rows = found
+    places = {key: headers.index(name) for key, name in json.loads(mapping or "{}").items() if name in headers}
+    blank = {f.key for f in base.EDITABLE if f.key in places and f.key not in KEPT
+             and not any(cells[places[f.key]] for cells in rows)}
+    if blank:
+        edited = {action for (action,) in db.session.query(Log.action).filter(
+            Log.action.in_([base.EDIT_ACTIONS[key] for key in blank]), Log.created_at > imported_at,
+            Log.remarks.startswith(f"Property {asset.property_number} (", autoescape=True))}
+        blank = {key for key in blank if base.EDIT_ACTIONS[key] not in edited}
+    return {*places, *KEPT}, blank
+
+
+def acquired_on(asset):
+    """The asset's acquisition date as the newest import that has it wrote it ("05/01/2025"), when it is a full date of
+    the saved acquisition year; else None (only the year is known)."""
+    for mapping, headers, cells in db.session.execute(text(
+            "SELECT i.column_map, i.report::jsonb->'headers', r.value->'cells' FROM it_asset_imports i "
+            "CROSS JOIN LATERAL jsonb_array_elements(i.report::jsonb->'rows') r "
+            "WHERE i.report LIKE :like AND i.column_map LIKE :dated AND r.value->>'asset' = :asset "
+            "ORDER BY i.imported_at DESC, i.import_id DESC"),
+            {"like": _LIKE_FORMAT, "dated": '%"acquisition_year"%', "asset": str(asset.asset_id)}):
+        name = json.loads(mapping)["acquisition_year"]
+        shown = cells[headers.index(name)] if name in headers else ""
+        found, _ = base.parse_date(shown)
+        if found and found.year == asset.acquisition_year:
+            return shown
+    return None
+
+
+def warranty(asset, listed, on=None):
+    """The asset's warranty from the first import that gave one, so a later file does not restart it:
+    {text, status: active/expired/unknown, detail}, or None."""
+    first = next((e["row"]["warranty"] for e in listed if e["row"] and e["row"].get("warranty")), None)
+    if not first:
+        return None
+    on = on or base.today()
+    until, _ = base.parse_date(first)
+    if until:
+        ended, words = until < on, f"{until:%B} {until.day}, {until.year}"
+    else:
+        years = re.search(r"(\d+)\s*-?\s*(?:years?|yrs?)\b", first, re.I)
+        year = re.fullmatch(r"(?:19|20)\d\d", first)
+        ends = int(first) if year else asset.acquisition_year + int(years[1]) if years and asset.acquisition_year else None
+        if ends is None:
+            return {"text": first, "status": "unknown", "detail": ""}
+        ended, words = ends < on.year, str(ends)
+    return {"text": first, "status": "expired" if ended else "active", "detail": f"{'Ended' if ended else 'Until'} {words}"}

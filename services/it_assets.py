@@ -1,11 +1,8 @@
 """IT Asset Management (Laboratory Custodian): the master inventory of laboratory IT equipment.
 
-Every asset comes from an official property record imported from an Excel (.xlsx) or CSV file; there is no manual
-Add or Delete. Files are imported one after another into the same inventory: each matches assets by Property Number
-(whatever its capitals or spacing), adds the new ones and updates the saved ones (keeping their station; a blank cell
-in one of the file's columns empties that saved value, as the file has it; a column the file does not have changes
-nothing). An asset a file does not list stays as it is. Nothing is saved before the preview is confirmed. Official
-fields stay read-only in the system; only the operational fields can be edited.
+Every asset comes from an imported property record; there is no manual Add or Delete. This is the master record of each
+physical asset; the imports (their files, their own displays and how their rows are connected to these assets) are in
+services/asset_imports.py. Official fields stay read-only in the system; only the operational fields can be edited.
 
 Shelf life (shown on every asset here; counted in the figures and reminders only for the items in a laboratory) is a
 number of years from the Acquisition Date set by the Administrator (System Configuration > IT Asset
@@ -359,12 +356,17 @@ def parse_year(value):
 
 
 def year_from_code(code):
-    """The acquisition year in a property code that starts its year-month-day part with it ("2025-05-030-0056-20" is
-    2025). None when the code has no such part, or the year is in the future."""
-    found = re.search(r"(?<!\d)((?:19|20)\d{2})-(\d{1,2})-(\d{1,3})(?!\d)", code or "")
-    if not found or not 1 <= int(found[2]) <= 12:
-        return None
-    year = int(found[1])
+    """The acquisition year a property number gives: its first four digits ("2025-05-030-0056-20" is 2025), or those of
+    the year-month-day part inside it. None when they are not a year, or the year is in the future."""
+    code = str(code or "").strip()
+    found = re.match(r"(?:19|20)\d{2}", code)
+    if found:
+        year = int(found[0])
+    else:
+        found = re.search(r"(?<!\d)((?:19|20)\d{2})-(\d{1,2})-(\d{1,3})(?!\d)", code)
+        if not found or not 1 <= int(found[2]) <= 12:
+            return None
+        year = int(found[1])
     return year if 1950 <= year <= today().year else None
 
 
@@ -478,7 +480,7 @@ def _header_score(cells):
     return exact * 10 + sum(1 for n in names if n)
 
 
-def _table(grid):
+def _table(grid, keep_unnamed=False):
     """(header row index, headers) of a grid of cells: the row among the first ones that names the most fields.
     Unnamed columns get their letter ("Column F"); empty unnamed columns at the end are left out."""
     best = None
@@ -493,7 +495,8 @@ def _table(grid):
     named = grid[index]
     headers = [clean_text(_restore(named[p])) if p < len(named) and not isinstance(_restore(named[p]), date) else ""
                for p in range(width)]
-    while headers and not headers[-1]:
+    while headers and not headers[-1] and not (keep_unnamed and any(
+            len(r) >= len(headers) and r[len(headers) - 1] not in ("", None) for r in grid[index + 1:])):
         headers.pop()
     return index, [h or f"Column {_letter(p)}" for p, h in enumerate(headers)]
 
@@ -579,9 +582,15 @@ def read_file(name, body):
         raise ImportError_(f"“{name}” is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB.")
 
     grids = list(_xlsx_grids(body, name)) if extension == ".xlsx" else [_csv_grid(body, name)]
+    return table_from_grids(grids)
+
+
+def table_from_grids(grids, keep_unnamed=False):
+    """The table of the sheet whose headings name the most fields. keep_unnamed: a last column without a heading is
+    kept (as "Column F") when it has values."""
     best = None
     for sheet, grid in grids:
-        found = _table(grid)
+        found = _table(grid, keep_unnamed)
         if found is None:
             continue
         header_index, headers = found
@@ -656,104 +665,6 @@ class Plan:
         return hashlib.sha256(body.encode()).hexdigest()
 
 
-def _row_values(row, mapping):
-    """{field key: (value, problem)} of the mapped cells of one row (a blank cell gives (None, None))."""
-    values = {}
-    for key, position in mapping.items():
-        raw = _restore(row[position + 1]) if position + 1 < len(row) else ""
-        values[key] = _value(FIELD_BY_KEY[key], raw)
-    return values
-
-
-def plan_import(table, mapping, lock=False):
-    plan = Plan(total=len(table["rows"]))
-    if "property_number" not in mapping:
-        plan.errors.append("Choose the column that holds the Property Number.")
-        return plan
-
-    numbers = {}
-    for row in table["rows"]:
-        position = mapping["property_number"] + 1
-        number = clean_text(_restore(row[position]) if position < len(row) else "")
-        if number:
-            numbers.setdefault(number.lower(), number)
-    query = ItAsset.query.filter(func.lower(ItAsset.property_number).in_(list(numbers))) if numbers else None
-    if query is not None and lock:
-        query = query.with_for_update()
-    saved = {a.property_number.lower(): a for a in (query.all() if query is not None else [])}
-
-    seen = {}
-    for row in table["rows"]:
-        number_row = row[0]
-        values = _row_values(row, mapping)
-        number, problem = values.get("property_number", (None, None))
-        if not number:
-            plan.skipped.append({"row": number_row, "number": "", "reason": problem or "No Property Number"})
-            continue
-        key = number.lower()
-        if key in seen:
-            plan.skipped.append({"row": number_row, "number": number,
-                                 "reason": f"Same Property Number as row {seen[key]}; only the first row is used"})
-            continue
-        seen[key] = number_row
-        asset = saved.get(key)
-        lines, notes, changes = [], [], {}
-        for f in FIELDS[1:]:
-            if f.key not in values:
-                continue
-            value, problem = values[f.key]
-            if problem:
-                if f.key == "acquisition_year" and (asset is None or (asset.acquisition_year is None)):
-                    text = clean_text(_restore(row[mapping[f.key] + 1]))[:100]
-                    if asset is None or asset.acquisition_date_text != text:
-                        changes["acquisition_date_text"] = text
-                        lines.append({"label": f.label, "old": None if asset is None else show(f, None, asset),
-                                      "new": f"{text} (not a valid year)"})
-                    continue
-                notes.append(f"{problem}; {'the saved value is kept' if asset else 'left empty'}.")
-                continue
-            if value is None:
-                # A blank cell: the record becomes as the file has it, so a saved value is emptied (the Acquisition
-                # Date keeps its own rule below: a blank one is read from the property code).
-                if asset is None or f.key == "acquisition_year" or getattr(asset, f.key) in (None, ""):
-                    continue
-                changes[f.key] = None
-                lines.append({"label": f.label, "old": show(f, getattr(asset, f.key), asset), "new": "— (emptied)"})
-                continue
-            old = getattr(asset, f.key) if asset is not None else None
-            if asset is not None and old == value and not (f.key == "acquisition_year" and asset.acquisition_date_text):
-                continue
-            changes[f.key] = value
-            if f.key == "acquisition_year":
-                changes["acquisition_date_text"] = None
-            lines.append({"label": f.label, "old": None if asset is None else show(f, old, asset), "new": show(f, value)})
-        if values.get("acquisition_year", (None, None)) == (None, None) and "acquisition_year" not in changes \
-                and (asset is None or asset.acquisition_year is None):
-            # No acquisition date in the file: a property code that starts with it ("2025-05-030-…") gives the year.
-            codes = [changes.get(k) or (getattr(asset, k) if asset is not None else None)
-                     for k in ("new_property_code", "old_property_code", "property_number")]
-            found = next((y for y in map(year_from_code, codes) if y), None)
-            if found:
-                f = FIELD_BY_KEY["acquisition_year"]
-                changes["acquisition_year"], changes["acquisition_date_text"] = found, None
-                lines.append({"label": f.label, "old": None if asset is None else show(f, None, asset),
-                              "new": f"{show(f, found)} (from the property code)"})
-        name = (changes.get("description") or (asset.description if asset else None) or "")
-        if asset is None:
-            plan.entries.append({"kind": "add", "row": number_row, "number": number, "name": name, "lines": lines,
-                                 "notes": notes, "changes": _json_changes(changes)})
-        elif changes:
-            plan.entries.append({"kind": "update", "row": number_row, "number": asset.property_number, "name": name,
-                                 "lines": lines, "notes": notes, "changes": _json_changes(changes), "id": asset.asset_id})
-        else:
-            plan.unchanged += 1
-            if notes:
-                plan.skipped.append({"row": number_row, "number": number, "reason": " ".join(notes) + " Nothing else changed."})
-
-    # Files are imported one after another into the same inventory: an asset a file does not list stays as it is.
-    return plan
-
-
 def removed_entries(record):
     """The assets an import removed (its history keeps them), from its report."""
     try:
@@ -780,39 +691,6 @@ def _from_json(value):
     if isinstance(value, dict) and "n" in value:
         return Decimal(value["n"])
     return value
-
-
-def save_import(plan, held, user, stored_name):
-    """Apply a confirmed plan and record the import. The caller commits."""
-    headers = held["headers"]
-    record = ItAssetImport(
-        file_name=held["file_name"][:255], stored_name=stored_name, file_size=held.get("size"),
-        sheet_name=(held.get("sheet") or "")[:150] or None,
-        column_map=json.dumps({key: headers[position] for key, position in held["mapping"].items()}),
-        total_rows=plan.total, added_count=plan.count("add"), updated_count=plan.count("update"),
-        unchanged_count=plan.unchanged, skipped_count=len(plan.skipped),
-        report=json.dumps({"entries": [{k: e[k] for k in ("kind", "row", "number", "name", "lines", "notes")}
-                                       for e in plan.entries], "skipped": plan.skipped,
-                           "removed": [{k: r[k] for k in ("number", "name", "lines", "station")} for r in plan.removed]}),
-        imported_by=user.id, imported_by_name=user.full_name,
-    )
-    db.session.add(record)
-    db.session.flush()
-    now = datetime.now(MANILA)
-    for entry in plan.entries:
-        changes = {renamed_key(k): _from_json(v) for k, v in entry["changes"].items()}
-        if isinstance(changes.get("acquisition_year"), date):
-            changes["acquisition_year"] = changes["acquisition_year"].year
-        if entry["kind"] == "add":
-            asset = ItAsset(property_number=entry["number"], first_import_id=record.import_id,
-                            last_import_id=record.import_id, created_at=now, updated_at=now, updated_by=user.id)
-            db.session.add(asset)
-        else:
-            asset = db.session.get(ItAsset, entry["id"])
-            asset.last_import_id, asset.updated_at, asset.updated_by = record.import_id, now, user.id
-        for key, value in changes.items():
-            setattr(asset, key, value)
-    return record
 
 
 def import_summary(record):
@@ -845,13 +723,13 @@ def _sweep(folder):
             continue
 
 
-def hold(user_id, file_name, body, table):
+def hold(user_id, file_name, body, table, mapping):
     """Keep an uploaded file and its table until the import is confirmed or cancelled. Returns its token."""
     folder = _pending_folder()
     _sweep(folder)
     token = uuid.uuid4().hex
     (folder / f"{token}.upload").write_bytes(body)
-    held = {"user": user_id, "file_name": file_name, "size": len(body), **table, "mapping": auto_map(table["headers"])}
+    held = {"user": user_id, "file_name": file_name, "size": len(body), **table, "mapping": mapping}
     (folder / f"{token}.json").write_text(json.dumps(held), encoding="utf-8")
     return token
 
@@ -919,10 +797,13 @@ def import_folder():
 
 # ------------------------------------------------------------------ editing (operational fields only)
 def edit_values(form):
-    """{field key: text} of the edit form, cleaned, for the operational fields only."""
+    """{field key: text} of the edit form, cleaned, for the operational fields it has (only those of the asset's newest
+    import)."""
     values = {}
     for f in EDITABLE:
-        raw = form.get(f.key, "")
+        if f.key not in form:
+            continue
+        raw = form[f.key]
         values[f.key] = clean_long(raw) if f.kind == "long" else clean_text(raw)
     return values
 
@@ -932,11 +813,14 @@ def edit_problems(values):
             for key, value in values.items() if len(value) > FIELD_BY_KEY[key].max_length]
 
 
-def apply_edit(asset, values, user):
-    """Save the operational fields that changed. Returns [(field, old text, new text)]. The caller logs and commits."""
+def apply_edit(asset, values, user, blank=()):
+    """Save the operational fields that changed; one that is not in `values` keeps its value, and so
+    does one of `blank` (shown blank on the form, as in the newest import) that was left blank.
+    Returns [(field, old text, new text)]. The caller logs and commits."""
     changed = []
     for f in EDITABLE:
-        old, new = getattr(asset, f.key) or "", values.get(f.key, "")
+        old = "" if f.key in blank else getattr(asset, f.key) or ""
+        new = values.get(f.key, old)
         if old != new:
             setattr(asset, f.key, new or None)
             changed.append((f, old, new))

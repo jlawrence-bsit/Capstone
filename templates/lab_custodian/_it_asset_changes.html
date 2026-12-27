@@ -14,7 +14,7 @@
             {% for entry in entries[:shown] %}
             <tr>
                 <td data-label="Property Number"><div class="import-number">
-                    {% if link %}<a class="asset-number" href="{{ url_for('records.it_assets', q=entry.number) }}">{{ entry.number }}</a>{% else %}<strong>{{ entry.number }}</strong>{% endif %}
+                    {% if link %}<a class="asset-number" href="{{ url_for('records.all_it_assets', q=entry.number) }}">{{ entry.number }}</a>{% else %}<strong>{{ entry.number }}</strong>{% endif %}
                     <span class="pill {{ 'import-add' if entry.kind == 'add' else 'import-update' }}">{{ 'New' if entry.kind == 'add' else 'Updated' }}</span>
                 </div></td>
                 {% for label in columns %}

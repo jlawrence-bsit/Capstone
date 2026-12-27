@@ -81,17 +81,18 @@
         queue = [];
     });
 
-    window.setTimeout(function () {
-        fetch(dueUrl, { credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" } })
-            .then(function (response) { return response.ok ? response.json() : null; })
-            .then(function (data) {
-                if (data && data.reminders && data.reminders.length) {
-                    queue = data.reminders.slice();
-                    window.eventRemindersShown = queue.map(function (item) { return item.id; });
-                    total = queue.length;
-                    showNext();
-                }
-            })
-            .catch(function () {});
-    }, 600);
+    // Asked at once. notification_popup.js waits for the answer, so the event reminders come first.
+    window.eventRemindersReady = fetch(dueUrl, {
+        credentials: "same-origin", cache: "no-store", headers: { "Accept": "application/json" }
+    })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (data) {
+            if (data && data.reminders && data.reminders.length) {
+                queue = data.reminders.slice();
+                window.eventRemindersShown = queue.map(function (item) { return item.id; });
+                total = queue.length;
+                showNext();
+            }
+        })
+        .catch(function () {});
 })();

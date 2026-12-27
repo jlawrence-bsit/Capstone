@@ -9,7 +9,7 @@
   justify-content: center;
   width: 38px;
   height: 38px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: #eef2f7;
   color: #4b5a70;
   font-size: .64rem;
@@ -26,7 +26,7 @@
 .fv-badge-lg {
   width: 64px;
   height: 64px;
-  border-radius: 14px;
+  border-radius: 8px;
   font-size: .86rem;
 }
 
@@ -39,7 +39,7 @@ dialog.file-viewer {
   max-height: none;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: 8px;
   overflow: hidden;
   background: #fff;
   box-shadow: 0 24px 70px rgba(15, 23, 42, .3);
@@ -102,7 +102,7 @@ html.file-viewer-open {
   gap: 2px;
   padding: 2px;
   border: 1px solid #dfe6ef;
-  border-radius: 9px;
+  border-radius: 8px;
 }
 
 .fv-zoom[hidden] {
@@ -117,7 +117,7 @@ html.file-viewer-open {
   justify-content: center;
   height: 32px;
   border: 0;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   color: #4b5a70;
   font: inherit;
@@ -269,7 +269,7 @@ html.file-viewer-open {
   gap: 12px;
   padding: 12px 14px;
   border: 1px solid #e3e9f1;
-  border-radius: 10px;
+  border-radius: 8px;
   background: #fff;
 }
 

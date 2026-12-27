@@ -1,9 +1,9 @@
-{#- IT Asset Shelf Life (System Configuration): the Administrator's page
-    (base_template, save_url). The values apply to IT Asset Management and Laboratories at once. -#}
-{% extends base_template|default("admin/base.html") %}
+{#- IT Asset Shelf Life (System Configuration): for the Administrator and the Super
+    Administrator (save_url). The values apply to IT Asset Management and Laboratories at once. -#}
+{% extends base_template %}
 {% import "macros.html" as m %}
 
-{% set nav = nav|default('settings') %}
+{% set nav = 'settings' %}
 {% set sub_nav = 'shelf_life' %}
 
 {% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/shelf_life.css') }}">{% endblock %}

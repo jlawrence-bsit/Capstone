@@ -16,7 +16,7 @@
         {{ m.back_button(url_for('records.it_asset_imports'), 'Import History') }}
         <div class="page-head-text">
             <h2>{{ record.file_name }}</h2>
-            <p>Imported {{ record.imported_at|log_datetime }} by {{ record.imported_by_name or 'a former user' }}</p>
+            <p>{{ reference }} &middot; Imported {{ record.imported_at|log_datetime }} by {{ record.imported_by_name or 'a former user' }}</p>
         </div>
         {% if file_kept %}
         <div class="page-head-actions">

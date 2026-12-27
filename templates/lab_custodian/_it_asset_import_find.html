@@ -1,0 +1,17 @@
+{# Search and status filter of the rows on an import's page (static/lab_custodian/it_asset_import.js).
+   Context: counts ([(kind, how many)]), kinds, total. #}
+{% import "macros.html" as m %}
+<div class="import-find" data-import-find>
+    <div class="filter-search">
+        {{ m.icon('search', 16) }}
+        <input type="search" placeholder="Search this import" autocomplete="off" aria-label="Search the rows of this import" data-find-text>
+    </div>
+    {% if counts %}
+    <div class="import-counts" role="group" aria-label="Show rows by status">
+        <button type="button" class="pill import-filter is-on" data-find-kind="" aria-pressed="true">All {{ '{:,}'.format(total) }}</button>
+        {% for kind, count in counts if count %}
+        <button type="button" class="pill import-filter {{ kinds[kind][0] }}" data-find-kind="{{ kind }}" aria-pressed="false">{{ kinds[kind][1] }} {{ '{:,}'.format(count) }}</button>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>

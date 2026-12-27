@@ -32,6 +32,20 @@ def test_the_years_left_read_as_the_reminder_says_them():
     assert "are beyond their shelf life" in message
 
 
+def test_the_pop_up_says_what_the_assets_are_and_what_to_do(monkeypatch):
+    on = date(2028, 6, 1)
+    said = lambda year, count: (shelf.popup(year, count, on)["heading"], shelf.popup(year, count, on)["body"])
+    assert said(2025, 38) == ("Shelf life ending in 2 years", "These laboratory IT assets are nearing the end of their "
+                              "shelf life. Please assess their condition and plan for replacement or disposal.")
+    assert said(2023, 1) == ("Shelf life ends this year", "This laboratory IT asset reaches the end of its shelf life "
+                             "this year. Please assess its condition and plan for replacement or disposal.")
+    assert said(2021, 2)[0] == "Beyond shelf life" and "are beyond their shelf life" in said(2021, 2)[1]
+    # The details follow, as in the other pop-ups, with the status beside the last one.
+    assert shelf.popup(2025, 38, on)["rows"] == [["Assets affected", "38"], ["Acquired in", "2025"], ["Shelf life", "5 years"],
+                                                 ["Ends in", "2030", "2 years remaining"]]
+    assert shelf.popup(2021, 2, on)["rows"][-1] == ["Ended in", "2026", "Ended 2 years ago"]
+
+
 def test_a_reminder_is_raised_once_per_year_with_2_years_left(app, monkeypatch):
     from database.connection import db
     from database.models import ItAsset, Notification
@@ -67,7 +81,8 @@ def test_a_reminder_is_raised_once_per_year_with_2_years_left(app, monkeypatch):
             monkeypatch.setattr("services.it_assets.today", lambda: on)
             content = notification_popups._shelf_life(mine[0])
             assert content["heading"] == "Shelf life ending in 2 years"
-            assert ["Acquired", str(year)] in content["rows"]
+            assert ["Acquired in", str(year)] in content["rows"]
+            assert content["rows"][-1] == ["Ends in", str(year + 5), "2 years remaining"]
         finally:
             db.session.rollback()
 

@@ -1,0 +1,56 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{# The main page of IT Asset Management: the newest import, in its file's own columns, each row with its asset's View
+   and Edit. Context: records/assets.py (it_assets). #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}IT Asset Management{% endblock %}
+{% block page_heading %}IT Asset Management{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+<section class="schedule-panel asset-panel">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Inventory</h3><p class="import-source">{{ record.file_name }}</p></div>
+        <div class="panel-actions">
+            <a class="schedule-btn" href="{{ url_for('records.it_asset_imports') }}">{{ m.icon('clock', 15) }} Import History</a>
+            <a class="schedule-btn" href="{{ url_for('records.export_latest_it_assets') }}" title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
+            {% set back = "list" %}{% include "lab_custodian/_it_asset_import_button.html" %}
+        </div>
+    </div>
+    <div class="panel-body">
+        {% with total = shown.rows|length, counts = [] %}{% include "lab_custodian/_it_asset_import_find.html" %}{% endwith %}
+        <p class="asset-total">{{ '{:,}'.format(shown.rows|length) }} asset{{ 's' if shown.rows|length != 1 }}</p>
+        <div class="table-wrap" data-hscroll-source>
+            <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows>
+                <thead><tr>{% for header in shown.headers %}<th>{{ header }}</th>{% endfor %}<th class="col-actions">Actions</th></tr></thead>
+                <tbody>
+                    {% for row in shown.rows %}
+                    <tr>
+                        {% for cell in row.cells %}<td data-label="{{ shown.headers[loop.index0] }}" class="{{ 'col-wide' if cell|length > 60 }}"><div>{{ cell }}</div></td>{% endfor %}
+                        <td class="col-actions">
+                            {% if row.asset %}
+                            <div class="row-actions">
+                                {{ m.view_button(url_for('records.it_asset_details', asset_id=row.asset), 'property ' ~ row.number) }}
+                                <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_it_asset', asset_id=row.asset, opened='list') }}" title="Edit" aria-label="Edit property {{ row.number }}">{{ m.icon('edit', 15) }}</a>
+                            </div>
+                            {% else %}<span class="muted" title="{{ row.note }}">Not connected</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+        <p class="empty-line" data-find-none hidden>No rows match.</p>
+    </div>
+</section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_asset_import.js') }}"></script>{% endblock %}

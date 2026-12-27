@@ -1,0 +1,67 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+
+{# One import's own display, as it was saved: the file's columns and values (and its Condition column), each row
+   connected to its asset. Shelf Life is worked out today from the asset itself. Context: records/assets.py. #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/sheet_import.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}{{ reference }} · Import{% endblock %}
+{% block page_heading %}IT Asset Management{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact record-view">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.it_asset_imports'), 'Import History') }}
+        <div class="page-head-text">
+            <h2>{{ reference }}</h2>
+            <p>{{ record.file_name }} &middot; {{ shown.source or 'File' }} &middot; Imported {{ record.imported_at|log_datetime }} by {{ record.imported_by_name or 'a former user' }}</p>
+        </div>
+        {% if file_kept %}
+        <div class="page-head-actions">
+            <a class="schedule-btn" href="{{ url_for('records.it_asset_import_file', import_id=record.import_id) }}" download>{{ m.icon('download', 15) }} Download File</a>
+        </div>
+        {% endif %}
+    </header>
+
+    <section class="schedule-panel import-panel" aria-labelledby="sec-rows">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-rows">Imported Assets</h3></div></div>
+        <div class="panel-body">
+            {% set ns = namespace(counts=[]) %}
+            {% for kind in kinds %}{% set ns.counts = ns.counts + [(kind, shown.rows|selectattr('kind', 'equalto', kind)|list|length)] %}{% endfor %}
+            {% with total = shown.rows|length, counts = ns.counts %}{% include "lab_custodian/_it_asset_import_find.html" %}{% endwith %}
+            <div class="table-wrap" data-hscroll-source>
+                <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows>
+                    <thead><tr><th>Status</th>{% for header in shown.headers %}<th>{{ header }}</th>{% endfor %}<th class="col-derived" title="Today, from the asset's acquisition date">Shelf Life</th></tr></thead>
+                    <tbody>
+                        {% for row in shown.rows %}
+                        {% set pill = kinds[row.kind] %}
+                        {% set life = lives.get(row.asset) %}
+                        <tr data-kind="{{ row.kind }}">
+                            <td data-label="Status"><div class="import-number">
+                                <span class="pill {{ pill[0] }}">{{ pill[1] }}</span>
+                                {% if life %}<a class="asset-number" href="{{ url_for('records.it_asset_details', asset_id=row.asset) }}">View asset</a>{% endif %}
+                                {% if row.note %}<span class="{{ 'import-note' if row.kind in ('check', 'repeat') else 'import-change' }}">{{ row.note }}</span>{% endif %}
+                            </div></td>
+                            {% for cell in row.cells %}
+                            {% set was = (row.original or {}).get(loop.index0|string) %}
+                            <td data-label="{{ shown.headers[loop.index0] }}" class="{{ 'col-wide' if cell|length > 60 }}{{ ' is-changed' if was is not none }}"{% if was is not none %} title="In the file: {{ was or 'empty' }}"{% endif %}><div>{{ cell }}</div></td>
+                            {% endfor %}
+                            <td data-label="Shelf Life" class="col-derived">{% if life %}<span class="pill shelf-pill is-{{ life.status }}" title="{{ life.problem or life.remaining or '' }}">{{ life.label }}</span>{% endif %}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+            <p class="empty-line" data-find-none hidden>No rows match.</p>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_asset_import.js') }}"></script>{% endblock %}

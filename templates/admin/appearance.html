@@ -1,4 +1,4 @@
-{% extends "admin/base.html" %}
+{% extends base_template %}
 {% import "macros.html" as m %}
 
 {% set nav = 'settings' %}
@@ -66,7 +66,7 @@
     <section class="panel identity-panel">
         <div class="page-header"><div><h2>System Name</h2></div></div>
 
-        <form method="post" action="{{ url_for('admin.update_general_settings') }}" id="name-form" data-dirty-form>
+        <form method="post" action="{{ url_for(ns ~ '.update_general_settings') }}" id="name-form" data-dirty-form>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="identity-row">
                 <div class="identity-field">
@@ -89,7 +89,7 @@
                         </div>
                         <div class="browser-bar">
                             <span class="browser-nav">{{ m.icon('back', 14) }}{{ m.icon('arrow', 14) }}{{ m.icon('refresh', 13) }}</span>
-                            <span class="browser-address">{{ m.icon('lock', 12) }}{{ request.host }}/admin/dashboard</span>
+                            <span class="browser-address">{{ m.icon('lock', 12) }}{{ request.host }}{{ url_for(ns ~ '.dashboard') }}</span>
                         </div>
                     </div>
                 </div>
@@ -122,14 +122,14 @@
             {% endfor %}
         </div>
 
-        <form method="post" action="{{ url_for('admin.appearance_settings') }}" id="theme-form" data-dirty-form>
+        <form method="post" action="{{ url_for(ns ~ '.appearance_settings') }}" id="theme-form" data-dirty-form>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {{ color_field('primary_color', 'Primary Color', 'Sidebar, buttons and links', system_theme.primary_color|default('#1010CA')) }}
             {{ color_field('secondary_color', 'Accent Color', 'Highlights and selected items', system_theme.secondary_color|default('#D61616')) }}
         </form>
 
         <div class="form-foot">
-            <form method="post" action="{{ url_for('admin.reset_appearance_settings') }}" class="foot-start"
+            <form method="post" action="{{ url_for(ns ~ '.reset_appearance_settings') }}" class="foot-start"
                   data-confirm="The default colors and system name will be used." data-confirm-title="Restore default appearance?" data-confirm-label="Restore">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn-sm btn-view">Restore Default</button>
@@ -157,15 +157,15 @@
             </div>
             <!-- The real sign-in page, scaled down -->
             <div class="pv-login" data-login-frame>
-                <iframe src="{{ url_for('admin.sign_in_preview') }}" title="Sign-in page preview" sandbox="allow-same-origin" tabindex="-1" scrolling="no" inert></iframe>
+                <iframe src="{{ url_for(ns ~ '.sign_in_preview') }}" title="Sign-in page preview" sandbox="allow-same-origin" tabindex="-1" scrolling="no" inert></iframe>
             </div>
         </div>
     </section>
 
     {{ image_panel('logo', 'System Logo', 'logo_image', logo_url, system_theme.logo_image_path,
-                   url_for('admin.upload_logo'), url_for('admin.reset_logo'), 'The uploaded logo will be removed.', csrf_token()) }}
+                   url_for(ns ~ '.upload_logo'), url_for(ns ~ '.reset_logo'), 'The uploaded logo will be removed.', csrf_token()) }}
     {{ image_panel('background', 'Login Background', 'background_image', background_url, system_theme.background_image_path,
-                   url_for('admin.upload_background'), url_for('admin.reset_background'), 'The uploaded image will be removed.', csrf_token()) }}
+                   url_for(ns ~ '.upload_background'), url_for(ns ~ '.reset_background'), 'The uploaded image will be removed.', csrf_token()) }}
 
 </div>
 {% endblock %}

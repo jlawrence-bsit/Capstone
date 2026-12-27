@@ -1,4 +1,4 @@
-{% extends "admin/base.html" %}
+{% extends base_template %}
 {% import "macros.html" as m %}
 
 {% set nav = 'settings' %}
@@ -20,7 +20,7 @@
         </div>
     </div>
 
-    {% call m.filter_bar(url_for('admin.offices'), 'Filter offices', has_filters, q=filters.q, search='office name') %}
+    {% call m.filter_bar(url_for(ns ~ '.offices'), 'Filter offices', has_filters, q=filters.q, search='office name') %}
         {{ m.select_filter('status', [('', 'All Statuses'), ('active', 'Active'), ('inactive', 'Inactive')], filters.status, 'Filter by Status') }}
     {% endcall %}
 
@@ -34,7 +34,7 @@
                         <td data-label="Order"><div class="office-order">
                             {% if not has_filters and offices|length > 1 %}
                             <button type="button" class="office-grip" {% if o.is_default %}title="The starting office stays first" aria-label="{{ o.office_name }} is the starting office and stays first." data-office-locked="{{ o.office_name }} is the starting office and stays first."{% else %}title="Drag to reorder" aria-label="Reorder {{ o.office_name }}. Use the up and down arrow keys."{% endif %} data-office-grip
-                                    data-url="{{ url_for('admin.move_office', office_id=o.office_id) }}">{{ m.icon('grip', 18) }}</button>
+                                    data-url="{{ url_for(ns ~ '.move_office', office_id=o.office_id) }}">{{ m.icon('grip', 18) }}</button>
                             {% endif %}
                             <span data-office-place>{{ positions[o.office_id] }}</span>
                         </div></td>
@@ -49,8 +49,8 @@
                         <td class="col-actions">
                             <div class="row-actions">
                                 <button type="button" class="btn-sm btn-view btn-icon" title="Edit" aria-label="Edit {{ o.office_name }}" aria-haspopup="dialog" data-office-edit
-                                        data-url="{{ url_for('admin.update_office', office_id=o.office_id) }}" data-name="{{ o.office_name }}" {{ 'data-default' if o.is_default }} {{ 'data-active' if o.is_active }}>{{ m.icon('edit', 15) }}</button>
-                                <form method="post" action="{{ url_for('admin.toggle_office', office_id=o.office_id) }}"
+                                        data-url="{{ url_for(ns ~ '.update_office', office_id=o.office_id) }}" data-name="{{ o.office_name }}" {{ 'data-default' if o.is_default }} {{ 'data-active' if o.is_active }}>{{ m.icon('edit', 15) }}</button>
+                                <form method="post" action="{{ url_for(ns ~ '.toggle_office', office_id=o.office_id) }}"
                                       {% if o.is_active %}data-confirm="&ldquo;{{ o.office_name }}&rdquo; will no longer be available for proposals." data-confirm-title="Deactivate office?" data-confirm-label="Deactivate"{% endif %}>
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <button type="submit" class="btn-sm btn-view office-toggle" {% if o.is_default %}disabled title="New proposals start here, so it stays active"{% endif %}>{{ 'Deactivate' if o.is_active else 'Activate' }}</button>
@@ -59,7 +59,7 @@
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="7" class="empty">{% if has_filters %}No offices match these filters. <a href="{{ url_for('admin.offices') }}">Clear filters</a>.{% else %}No offices are configured.{% endif %}</td></tr>
+                    <tr><td colspan="7" class="empty">{% if has_filters %}No offices match these filters. <a href="{{ url_for(ns ~ '.offices') }}">Clear filters</a>.{% else %}No offices are configured.{% endif %}</td></tr>
                 {% endfor %}
             </tbody>
         </table>
@@ -69,7 +69,7 @@
 
 {# One dialog for Add Office and Edit Office: offices.js fills it. #}
 <dialog class="logout-dialog confirm-dialog office-dialog" id="office-dialog" aria-labelledby="office-dialog-title">
-    <form method="post" action="{{ url_for('admin.create_office') }}" data-add-url="{{ url_for('admin.create_office') }}" class="logout-dialog-content">
+    <form method="post" action="{{ url_for(ns ~ '.create_office') }}" data-add-url="{{ url_for(ns ~ '.create_office') }}" class="logout-dialog-content">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <h3 id="office-dialog-title">Add Office</h3>
         <label class="office-field">
