@@ -349,11 +349,11 @@ dialog.reminder-dialog[open] { animation: rpop-in .18s ease-out; }
   transition: background .15s ease;
 }
 
-.topbar-account.is-link { margin: -6px -8px; padding: 6px 8px; border-radius: 12px; }
+.topbar-account.is-link { margin: -6px -8px; padding: 6px 8px; border-radius: 8px; }
 .topbar-account.is-link:hover { background: #f3f5f9; }
 .topbar-account.is-link:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
 
-.sidebar-admin-profile.is-link { border-radius: 10px; }
+.sidebar-admin-profile.is-link { border-radius: 8px; }
 .sidebar-admin-profile.is-link:hover,
 .sidebar-admin-profile.is-current { background: rgba(255,255,255,.1); }
 .sidebar-admin-profile.is-link:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: 2px; }
@@ -367,7 +367,7 @@ dialog.reminder-dialog.terms-notice.is-reading { width: min(640px, calc(100% - 3
 dialog.terms-notice[open] { display: flex; flex-direction: column; }
 .terms-notice-document {
   flex: 1 1 auto; min-height: 120px; max-height: min(46vh, 420px); overflow-y: auto; margin: 16px 22px 0; padding: 14px 16px;
-  border: 1px solid #eceef2; border-radius: 10px; background: #fff; color: #1f2937; font-size: .84rem; line-height: 1.6;
+  border: 1px solid #eceef2; border-radius: 8px; background: #fff; color: #1f2937; font-size: .84rem; line-height: 1.6;
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .terms-notice-document:focus-visible { outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 40%, transparent); outline-offset: 2px; }
@@ -384,3 +384,19 @@ dialog.terms-notice[open] { display: flex; flex-direction: column; }
 .pdfpw-field input[aria-invalid="true"] { border-color: #dc2626; }
 .pdfpw-error { margin: 0; color: #b91c1c; font-size: .78rem; font-weight: 500; }
 .pdfpw-show { display: inline-flex; align-items: center; gap: 6px; color: #4b5563; font-size: .78rem; cursor: pointer; }
+
+/* Notification pop-ups (new notifications, event reminders, the terms notice): plain text on white, without boxes or
+   lines. The urgency shows only in the icon and the status words; the button has the theme colour. */
+dialog.reminder-dialog:not(.pdf-password-dialog) { border: 0; border-radius: 8px; box-shadow: 0 20px 50px rgba(15, 23, 42, .2); }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-head { align-items: center; gap: 14px; padding: 24px 24px 0; }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-badge { width: 40px; height: 40px; border-radius: 50%; color: var(--rm-ink); }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-eyebrow { margin-bottom: 2px; font-size: .76rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.reminder-dialog:not(.pdf-password-dialog) h3 { font-size: 1.08rem; }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-count { padding: 0; background: none; font-weight: 500; }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-body { margin: 16px 24px 0; font-size: .88rem; line-height: 1.6; }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-details { margin: 14px 24px 0; padding: 0; border: 0; border-radius: 0; background: none; }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-row { padding: 4px 0; border: 0; }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-row dt { font-size: .82rem; font-weight: 400; }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-status { padding: 0; background: none; font-size: .8rem; }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-actions { margin-top: 24px; padding: 0 24px 22px; border: 0; background: none; }
+.reminder-dialog:not(.pdf-password-dialog) .rpop-open { border-color: var(--theme-primary, #000034); background: var(--theme-primary, #000034); }

@@ -2,10 +2,20 @@
 {% import "macros.html" as m %}
 
 {# One asset: the official property information (read-only, from the imported records), its assignment and condition
-   (editable) and its change history (shelf life hidden for now). `editing` shows the operational fields as a form. #}
+   (editable), its shelf life and warranty, and its history. `editing` shows the operational fields as a form. #}
 {% macro fact(key) -%}
-<div class="fact"><dt>{{ fields[key].label }}</dt><dd>{{ show(fields[key], asset[key], asset) }}</dd></div>
+<div class="fact"><dt>{{ fields[key].label }}</dt><dd>{{ '—' if key in blank else show(fields[key], asset[key], asset) }}</dd></div>
 {%- endmacro %}
+
+{% macro history_line(item) %}
+<li>
+    <time datetime="{{ item.when.isoformat() }}">{{ item.when|log_datetime }}</time>
+    <span>{% if item.link %}{{ item.text }} <a href="{{ item.link }}">{{ item.file }}</a>.{% else %}{{ item.text }}{% endif %}
+        {%- for line in item.lines %}<span class="asset-history-line">{{ line.label }}: {% if line.old %}<del>{{ line.old }}</del> &rarr; {% endif %}{{ line.new }}</span>{% endfor %}
+        {%- if item.note %}<span class="asset-history-line muted">{{ item.note }}</span>{% endif %}</span>
+    <span class="muted">by {{ item.who }}</span>
+</li>
+{% endmacro %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
@@ -17,14 +27,13 @@
 
 {% block content %}
 {% set details_url = url_for('records.it_asset_details', asset_id=asset.asset_id, back=back_query or None, **origin) %}
+{# Leaving Edit returns to where it was opened: the list or this asset's page. #}
+{% set leave_url = back_url if from_list else details_url %}
 <div class="schedule-page event-compact record-view asset-page asset-detail">
     <header class="page-head">
-        {% if editing %}{{ m.back_button(details_url, 'Asset Details') }}{% else %}{{ m.back_button(back_url, back_label) }}{% endif %}
+        {% if editing %}{{ m.back_button(leave_url, back_label if from_list else 'Asset Details') }}{% else %}{{ m.back_button(back_url, back_label) }}{% endif %}
         <div class="page-head-text">
             <h2>{{ 'Edit ' if editing }}{{ asset.property_number }}</h2>
-            <p>
-                {{ asset.description|truncate(90) if asset.description else 'No description' }}
-            </p>
         </div>
         {% if not editing %}
         <div class="page-head-actions">
@@ -47,22 +56,23 @@
         </div>
         <div class="panel-body">
             <dl class="fact-grid">
+                <div class="fact fact-wide is-first"><dt>Description</dt><dd class="asset-long">{{ asset.description or '—' }}</dd></div>
                 {{ fact('property_number') }}
-                {{ fact('old_property_code') }}
-                {{ fact('new_property_code') }}
-                {{ fact('acquisition_year') }}
-                {{ fact('acquisition_cost') }}
-                {{ fact('office') }}
-                <div class="fact fact-wide"><dt>Description</dt><dd class="asset-long">{{ asset.description or '—' }}</dd></div>
+                {# A code that is the Property Number itself is not repeated. #}
+                {% for key in ['old_property_code', 'new_property_code'] if asset[key] != asset.property_number and (columns is none or key in columns or asset[key] is not none) %}{{ fact(key) }}{% endfor %}
+                {% if acquired_on %}<div class="fact"><dt>Acquisition Date</dt><dd>{{ acquired_on }}</dd></div>{% else %}{{ fact('acquisition_year') }}{% endif %}
+                {% for key in ['acquisition_cost', 'office'] if columns is none or key in columns or asset[key] is not none %}{{ fact(key) }}{% endfor %}
             </dl>
         </div>
     </section>
     {% if editing %}
-    <!-- ASSIGNMENT AND CONDITION: the fields the Laboratory Custodian can edit -->
+    <!-- ASSIGNMENT AND CONDITION: the fields the Laboratory Custodian can edit, those
+         with a column in the asset's newest import -->
     <form method="post" action="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id) }}" class="schedule-panel event-edit asset-form asset-edit-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-labelledby="sec-assignment">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="version" value="{{ version }}">
         <input type="hidden" name="back" value="{{ back_query }}">
+        {% if from_list %}<input type="hidden" name="opened" value="list">{% endif %}
         {% for key, value in origin.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-assignment">Assignment and Condition</h3></div></div>
         <div class="panel-body asset-fields tile-fields asset-edit-fields station-list">
@@ -70,41 +80,63 @@
                 <span class="fact-label">Condition</span>
                 <input type="text" name="condition" value="{{ values.condition }}" maxlength="100" autocomplete="off">
             </label>
+            {% if columns is none or 'location' in columns %}
             <label class="field fact">
                 <span class="fact-label">Location</span>
                 <input type="text" name="location" value="{{ values.location }}" maxlength="255" autocomplete="off">
             </label>
+            {% endif %}
+            {% if columns is none or 'accountable_person' in columns %}
             <label class="field fact">
                 <span class="fact-label">Accountable Person</span>
                 <input type="text" name="accountable_person" value="{{ values.accountable_person }}" maxlength="255" autocomplete="off">
             </label>
+            {% endif %}
+            {% if columns is none or 'assigned_to' in columns %}
             <label class="field fact">
                 <span class="fact-label">Assigned To</span>
                 <input type="text" name="assigned_to" value="{{ values.assigned_to }}" maxlength="255" autocomplete="off">
             </label>
+            {% endif %}
+            {% if columns is none or 'remarks' in columns %}
             <label class="field fact asset-remarks">
                 <span class="fact-label">Remarks</span>
                 <textarea name="remarks" rows="3" maxlength="4000">{{ values.remarks }}</textarea>
             </label>
+            {% endif %}
         </div>
         <div class="form-actions">
-            <a class="schedule-btn" href="{{ details_url }}">Cancel</a>
+            <a class="schedule-btn" href="{{ leave_url }}">Cancel</a>
             <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">Save Changes</button>
         </div>
     </form>
     {% else %}
-    <section class="schedule-panel" aria-labelledby="sec-assignment">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-assignment">Assignment and Condition</h3></div></div>
+    <!-- CONDITION, SHELF LIFE AND WARRANTY: counted from the asset's own dates, whatever imports list it since -->
+    <section class="schedule-panel" aria-labelledby="sec-life">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-life">Condition and Shelf Life</h3></div></div>
         <div class="panel-body">
             <dl class="fact-grid">
-                <div class="fact"><dt>Condition</dt><dd>{{ asset.condition or '—' }}</dd></div>
-                {{ fact('location') }}
-                {{ fact('accountable_person') }}
-                {{ fact('assigned_to') }}
-                <div class="fact fact-wide"><dt>Remarks</dt><dd class="asset-long">{{ asset.remarks or '—' }}</dd></div>
+                <div class="fact"><dt>Condition</dt><dd>{{ values.condition or '—' }}</dd></div>
+                <div class="fact"><dt>Shelf Life</dt><dd><span class="pill shelf-pill is-{{ life.status }}">{{ life.label }}</span></dd></div>
+                <div class="fact"><dt>Remaining</dt><dd>{{ life.remaining or life.problem or '—' }}{% if life.ends %} ({{ life.ends }}){% endif %}</dd></div>
+                <div class="fact"><dt>Age</dt><dd>{{ life.age or '—' }}</dd></div>
+                {% if warranty %}<div class="fact"><dt>Warranty</dt><dd>{{ warranty.detail or warranty.text }}</dd></div>{% endif %}
             </dl>
         </div>
     </section>
+    {# Only what the asset's newest import has a column for, as on its Edit page. #}
+    {% set assigned = ['location', 'accountable_person', 'assigned_to', 'remarks'] if columns is none else ['location', 'accountable_person', 'assigned_to', 'remarks']|select('in', columns)|list %}
+    {% if assigned %}
+    <section class="schedule-panel" aria-labelledby="sec-assignment">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-assignment">{{ 'Remarks' if assigned == ['remarks'] else 'Assignment and Remarks' if 'remarks' in assigned else 'Assignment' }}</h3></div></div>
+        <div class="panel-body">
+            <dl class="fact-grid">
+                {% for key in assigned if key != 'remarks' %}{{ fact(key) }}{% endfor %}
+                {% if 'remarks' in assigned %}<div class="fact fact-wide{{ ' is-only' if assigned == ['remarks'] }}">{% if assigned != ['remarks'] %}<dt>Remarks</dt>{% endif %}<dd class="asset-long">{{ values.remarks or '—' }}</dd></div>{% endif %}
+            </dl>
+        </div>
+    </section>
+    {% endif %}
     {% endif %}
     {% if lab_record %}
     <!-- LABORATORY: its laboratory record, matched by the serial number in its description (services/laboratories.py
@@ -116,8 +148,8 @@
             <a class="schedule-btn btn-icon" href="{{ url_for('records.lab_station', station_id=rec_station.station_id) }}" title="Edit station" aria-label="Edit station {{ rec_station.name }} of {{ rec_lab.name }}">{{ m.icon('edit', 15) }}</a>
         </div>
         <div class="panel-body">
-            {#- Where it is: the laboratory (its page), room, building and PC; then that PC's record, ending with this
-                item's shelf life (IT Asset Management's rule: from its acquisition year). -#}
+            {#- Where it is: the laboratory (its page), room, building and PC; then that PC's record, ending (on Edit)
+                with this item's shelf life (IT Asset Management's rule: from its acquisition year). -#}
             <div class="lab-place">
                 <span class="lab-place-icon" aria-hidden="true">{{ m.icon('monitor', 18) }}</span>
                 <div>
@@ -127,7 +159,7 @@
             </div>
             <dl class="fact-grid">
                 {% for heading, value in lab_record.rows %}<div class="fact"><dt>{{ heading }}</dt><dd>{{ value or '—' }}</dd></div>{% endfor %}
-                <div class="fact"><dt>Shelf Life</dt><dd title="{{ life.problem or life.note or '' }}">{{ life|lab_life }}</dd></div>
+                {% if editing %}<div class="fact"><dt>Shelf Life</dt><dd title="{{ life.problem or life.note or '' }}">{{ life|lab_life }}</dd></div>{% endif %}
             </dl>
         </div>
     </section>
@@ -139,15 +171,13 @@
             <div class="panel-heading"><h3 id="sec-history">Record History</h3></div>
         </div>
         <div class="panel-body">
-            <ul class="asset-history">
-                {% for item in timeline %}
-                <li>
-                    <time datetime="{{ item.when.isoformat() }}">{{ item.when|log_datetime }}</time>
-                    <span>{% if item.link %}{{ item.text }} <a href="{{ item.link }}">{{ item.file }}</a>.{% else %}{{ item.text }}{% endif %}</span>
-                    <span class="muted">by {{ item.who }}</span>
-                </li>
-                {% endfor %}
-            </ul>
+            <ul class="asset-history">{% for item in timeline[:5] %}{{ history_line(item) }}{% endfor %}</ul>
+            {% if timeline|length > 5 %}
+            <details class="asset-history-more">
+                <summary>Show {{ timeline|length - 5 }} earlier record{{ 's' if timeline|length > 6 }}</summary>
+                <ul class="asset-history">{% for item in timeline[5:] %}{{ history_line(item) }}{% endfor %}</ul>
+            </details>
+            {% endif %}
         </div>
     </section>
     {% endif %}

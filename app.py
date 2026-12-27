@@ -61,6 +61,7 @@ LARGE_UPLOADS = {
     "property.new_delivery": MAX_UPLOAD_REQUEST_BYTES,
     "property.record_acquisition": MAX_UPLOAD_REQUEST_BYTES,
     "property.check_document": MAX_UPLOAD_REQUEST_BYTES,
+    "records.import_it_assets": 11 * 1024 * 1024,  # it_assets.MAX_FILE_BYTES, and the rest of the form
 }
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -855,6 +856,8 @@ def create_app(config_class=Config) -> Flask:
                 or (current_user.position or "").strip() in NOTIFIED_POSITIONS
             ):
                 unread = unread_count(current_user.id)
+                from services import shelf_life_popup_sample  # TEMPORARY
+                unread += shelf_life_popup_sample.unread(current_user)  # TEMPORARY
         except Exception:
             db.session.rollback()
 

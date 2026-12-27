@@ -1,4 +1,4 @@
-{% extends "admin/base.html" %}
+{% extends base_template %}
 {% import "macros.html" as m %}
 
 {% set nav = 'settings' %}
@@ -8,7 +8,7 @@
 {% block title %}Registration Positions{% endblock %}
 
 {% macro count(label, value, name, status=none) %}
-<a href="{{ url_for('admin.users', position=name, status=status) }}" aria-label="{{ value }} {{ label|lower }}, {{ name }}"><strong>{{ value }}</strong><span>{{ label }}</span></a>
+<a href="{{ url_for(ns ~ '.users', position=name, status=status) }}" aria-label="{{ value }} {{ label|lower }}, {{ name }}"><strong>{{ value }}</strong><span>{{ label }}</span></a>
 {% endmacro %}
 
 {% block content %}
@@ -18,7 +18,7 @@
 
     {# One form for every position: change any number of colors, then save once. The color of a position is also the
        main color of the pages of its users, which the small page at the top of each card shows. #}
-    <form method="post" action="{{ url_for('admin.update_positions') }}" data-dirty-form>
+    <form method="post" action="{{ url_for(ns ~ '.update_positions') }}" data-dirty-form>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <div class="position-grid">

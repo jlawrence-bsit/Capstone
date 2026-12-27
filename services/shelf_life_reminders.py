@@ -20,7 +20,7 @@ from services import it_assets, laboratories, notification_service
 TRIGGER = "SHELF_LIFE_ENDING"
 REFERENCE_TYPE = "IT_ASSET_YEAR"  # reference_id: the acquisition year
 POSITION = "Laboratory Custodian"
-FOLLOW_UP = "Please check these items and plan their replacement or disposal before their shelf life ends."
+FOLLOW_UP = "Please assess their condition and plan for replacement or disposal."
 
 
 def custodian_ids():
@@ -79,6 +79,27 @@ def text(year, count, on):
         title = f"Beyond shelf life: {items} acquired in {year}"
         state = f"reached the end of their {life}-year shelf life in {ends} and are beyond their shelf life"
     return title, f"{items} acquired in {year} {state}. {FOLLOW_UP}"
+
+
+def popup(year, count, on):
+    """The pop-up of one acquisition year (services/notification_popups.py), in the layout of the other pop-ups:
+    heading, what to do, and the details with the status beside the last one."""
+    left, life = years_left(year, on), it_assets.shelf_life_years()
+    one = count == 1
+    these, their = ("This laboratory IT asset", "its") if one else ("These laboratory IT assets", "their")
+    if left > 0:
+        heading = f"Shelf life ending in {left} year{'s' if left != 1 else ''}"
+        state = f"{'is' if one else 'are'} nearing the end of {their} shelf life"
+    elif left == 0:
+        heading = "Shelf life ends this year"
+        state = f"{'reaches' if one else 'reach'} the end of {their} shelf life this year"
+    else:
+        heading = "Beyond shelf life"
+        state = f"{'is' if one else 'are'} beyond {their} shelf life"
+    return {"heading": heading, "body": f"{these} {state}. {FOLLOW_UP.replace('their', their)}",
+            "rows": [["Assets affected", f"{count:,}"], ["Acquired in", str(year)],
+                     ["Shelf life", f"{life} year{'s' if life != 1 else ''}"],
+                     ["Ends in" if left >= 0 else "Ended in", str(year + life), left_text(left).replace(" left", " remaining")]]}
 
 
 def key(year):

@@ -1,23 +1,26 @@
-"""System Configuration: general settings and position colors (appearance and terms have their own pages)."""
+"""System Configuration: general settings, position colors, proposal offices and shelf life (appearance is in routes.py).
+
+The Administrator and the Super Administrator share these pages (superadmin/__init__.py _SHARED): links and redirects
+stay in the panel that serves the page (_ep, and `ns` in the templates)."""
 import re
 
 from flask import abort, flash, make_response, redirect, render_template, request, url_for
 from sqlalchemy import func
 
-from auth.authentication import admin_required
+from auth.authentication import staff_required
 from database.connection import db
-from database.models import ProcurementOffice, RegistrationPosition, utcnow
+from database.models import ProcurementOffice, RegistrationPosition, User, utcnow
 from services import positions as position_service
 from services import proposals as proposal_service
 
-from .routes import _log, _registrations, _system_color, admin_bp
+from .routes import _ep, _log, _registrations, _system_color, admin_bp
 
 SYSTEM_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,&'()/-]{1,99}$")
 
 
 # ------------------------------------------------------------------ sign-in page preview
 @admin_bp.route("/settings/appearance/sign-in-preview")
-@admin_required
+@staff_required
 def sign_in_preview():
     """The real sign-in page, shown small inside Appearance & Branding. Only this system may frame it."""
     response = make_response(render_template("login.html", preview=True, email=""))
@@ -27,25 +30,25 @@ def sign_in_preview():
 
 # ------------------------------------------------------------------ system configuration
 @admin_bp.route("/settings")
-@admin_required
+@staff_required
 def settings():
     """System Configuration opens at its first sub-page."""
-    return redirect(url_for("admin.positions"))
+    return redirect(url_for(_ep("positions")))
 
 
 @admin_bp.route("/settings/general", methods=["POST"])
-@admin_required
+@staff_required
 def update_general_settings():
     name = " ".join(request.form.get("system_name", "").split())
 
     if name and not SYSTEM_NAME_PATTERN.match(name):
         flash("The system name must be 2-100 characters and use letters, numbers and basic punctuation only.", "error")
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     settings_row = _system_color()
     if (name or None) == (settings_row.system_name or None):
         flash("No changes to save.", "info")
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     previous = settings_row.system_name or "default"
     settings_row.system_name = name or None
@@ -54,7 +57,7 @@ def update_general_settings():
     db.session.commit()
 
     flash("System name saved." if name else "System name reset to the default.", "success")
-    return redirect(url_for("admin.appearance_settings"))
+    return redirect(url_for(_ep("appearance_settings")))
 
 
 def _current_admin_id():
@@ -73,6 +76,13 @@ def _all_positions():
     )
 
 
+def _counted_accounts():
+    """The accounts counted per position: those of the viewer's own User Management."""
+    if request.blueprint == "superadmin":
+        return User.query.filter(User.account_role.in_(("ADMINISTRATOR", "OPERATIONAL")))
+    return _registrations()
+
+
 def _render_positions(rows, values=None):
     """`values` is {position_id: color} as typed, so that a rejected color can be corrected in place."""
     return render_template(
@@ -80,20 +90,20 @@ def _render_positions(rows, values=None):
         nav="settings",
         positions=rows,
         values=values or {},
-        usage=position_service.usage_by_status(_registrations()),
+        usage=position_service.usage_by_status(_counted_accounts()),
         modules=position_service.MODULES,
         suggested=position_service.SUGGESTED_COLORS,
     )
 
 
 @admin_bp.route("/settings/positions")
-@admin_required
+@staff_required
 def positions():
     return _render_positions(_all_positions())
 
 
 @admin_bp.route("/settings/positions", methods=["POST"])
-@admin_required
+@staff_required
 def update_positions():
     """Save the color of every position at once. Only the ones that changed are checked and logged."""
     rows = _all_positions()
@@ -104,7 +114,7 @@ def update_positions():
     changed = [row for row in rows if values[row.position_id] != row.color.upper()]
     if not changed:
         flash("No changes to save.", "info")
-        return redirect(url_for("admin.positions"))
+        return redirect(url_for(_ep("positions")))
 
     for row in changed:
         others = [(other.name, values[other.position_id]) for other in rows
@@ -121,7 +131,7 @@ def update_positions():
     db.session.commit()
 
     flash("Position color saved." if len(changed) == 1 else "Position colors saved.", "success")
-    return redirect(url_for("admin.positions"))
+    return redirect(url_for(_ep("positions")))
 
 
 # ------------------------------------------------------------------ proposal offices
@@ -135,7 +145,7 @@ def _get_office(office_id):
 
 
 @admin_bp.route("/settings/offices")
-@admin_required
+@staff_required
 def offices():
     filters = {"q": request.args.get("q", "").strip()[:100], "status": request.args.get("status", "")}
     if filters["status"] not in ("active", "inactive"):
@@ -159,7 +169,7 @@ def offices():
 
 
 @admin_bp.route("/settings/offices", methods=["POST"])
-@admin_required
+@staff_required
 def create_office():
     name = proposal_service.normalize_office_name(request.form.get("office_name"))
     problem = proposal_service.office_name_error(name)
@@ -167,7 +177,7 @@ def create_office():
         problem = f"An office named \"{name}\" already exists."
     if problem:
         flash(problem, "error")
-        return redirect(url_for("admin.offices"))
+        return redirect(url_for(_ep("offices")))
 
     next_order = (db.session.query(func.coalesce(func.max(ProcurementOffice.sort_order), 0)).scalar() or 0) + 1
     try:
@@ -177,14 +187,14 @@ def create_office():
     except Exception:  # noqa: BLE001
         db.session.rollback()
         flash("Unable to add the office. Please try again.", "error")
-        return redirect(url_for("admin.offices"))
+        return redirect(url_for(_ep("offices")))
 
     flash(f"Office \"{name}\" added.", "success")
-    return redirect(url_for("admin.offices"))
+    return redirect(url_for(_ep("offices")))
 
 
 @admin_bp.route("/settings/offices/<int:office_id>", methods=["POST"])
-@admin_required
+@staff_required
 def update_office(office_id):
     """Rename an office, or make it the one where new proposals start."""
     office = _get_office(office_id)
@@ -192,7 +202,7 @@ def update_office(office_id):
     make_default = request.form.get("is_default") == "1" and not office.is_default
     if name == office.office_name and not make_default:
         flash("No changes to save.", "info")
-        return redirect(url_for("admin.offices"))
+        return redirect(url_for(_ep("offices")))
     problem = None
     if name != office.office_name:
         problem = proposal_service.office_name_error(name)
@@ -202,7 +212,7 @@ def update_office(office_id):
         problem = "Activate the office before new proposals can start there."
     if problem:
         flash(problem, "error")
-        return redirect(url_for("admin.offices"))
+        return redirect(url_for(_ep("offices")))
 
     previous = office.office_name
     try:
@@ -217,14 +227,14 @@ def update_office(office_id):
     except Exception:  # noqa: BLE001
         db.session.rollback()
         flash("Unable to save the office. Please try again.", "error")
-        return redirect(url_for("admin.offices"))
+        return redirect(url_for(_ep("offices")))
 
     flash(f"New proposals now start in \"{name}\"." if make_default else f"Office renamed to \"{name}\".", "success")
-    return redirect(url_for("admin.offices"))
+    return redirect(url_for(_ep("offices")))
 
 
 @admin_bp.route("/settings/offices/<int:office_id>/move", methods=["POST"])
-@admin_required
+@staff_required
 def move_office(office_id):
     """Change the place of an office in the list people choose from (called by offices.js when a row is dropped)."""
     office = _get_office(office_id)
@@ -239,12 +249,12 @@ def move_office(office_id):
 
 
 @admin_bp.route("/settings/offices/<int:office_id>/status", methods=["POST"])
-@admin_required
+@staff_required
 def toggle_office(office_id):
     office = _get_office(office_id)
     if office.is_active and office.is_default:
         flash(f"\"{office.office_name}\" is where new proposals start, so it cannot be deactivated.", "error")
-        return redirect(url_for("admin.offices"))
+        return redirect(url_for(_ep("offices")))
 
     office.is_active = not office.is_active
     office.updated_at = utcnow()
@@ -256,34 +266,29 @@ def toggle_office(office_id):
         else f"\"{office.office_name}\" deactivated.",
         "success",
     )
-    return redirect(url_for("admin.offices"))
+    return redirect(url_for(_ep("offices")))
 
 
 # ------------------------------------------------------------------ IT asset shelf life
-def shelf_life_page(base_template, save_url, nav):
-    """IT Asset Shelf Life (System Configuration), the Administrator's."""
+@admin_bp.route("/settings/shelf-life", methods=["GET", "POST"])
+@staff_required
+def shelf_life_settings():
     from flask_login import current_user
     from services import shelf_life_settings
 
+    here = url_for(_ep("shelf_life_settings"))
     if request.method == "POST":
         life, remind, errors = shelf_life_settings.read_form(request.form)
         if errors:
             values = {"shelf_life_years": request.form.get("shelf_life_years", ""),
                       "shelf_life_reminder_years": request.form.get("shelf_life_reminder_years", "")}
             flash("Please correct the highlighted fields.", "error")
-            return render_template("admin/shelf_life.html", base_template=base_template, save_url=save_url, nav=nav,
+            return render_template("admin/shelf_life.html", save_url=here,
                                    **shelf_life_settings.page_context(values, errors)), 400
         if shelf_life_settings.save(life, remind, current_user.id):
             flash("Shelf life settings saved. IT Asset Management and Laboratories now use them.", "success")
         else:
             flash("No changes to save.", "info")
-        return redirect(save_url)
+        return redirect(here)
 
-    return render_template("admin/shelf_life.html", base_template=base_template, save_url=save_url, nav=nav,
-                           **shelf_life_settings.page_context())
-
-
-@admin_bp.route("/settings/shelf-life", methods=["GET", "POST"])
-@admin_required
-def shelf_life_settings():
-    return shelf_life_page("admin/base.html", url_for("admin.shelf_life_settings"), "settings")
+    return render_template("admin/shelf_life.html", save_url=here, **shelf_life_settings.page_context())

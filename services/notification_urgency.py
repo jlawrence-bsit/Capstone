@@ -193,6 +193,14 @@ def _shelf_life_ending(item, now):
     today = now.astimezone(MANILA).date()
     if not shelf.is_due(year, today):  # the shelf life setting was lengthened: not due yet
         return _state(GONE, note="Not due yet under the current shelf life setting.")
+    return shelf_life_state(year, now)
+
+
+def shelf_life_state(year, now):
+    """The open reminder of the assets acquired in `year`: its mark follows the years left."""
+    from services import shelf_life_reminders as shelf
+
+    today = now.astimezone(MANILA).date()
     left = shelf.years_left(year, today)
     turn = _manila_midnight(today.replace(year=today.year + 1, month=1, day=1))  # the count changes with the year
     level = "upcoming" if left >= 2 else ("soon" if left == 1 else "urgent")

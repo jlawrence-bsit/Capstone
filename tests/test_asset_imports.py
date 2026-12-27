@@ -1,0 +1,497 @@
+"""IT Asset imports: each file keeps its own display, while its rows are connected to the same physical assets
+(services/asset_imports.py).
+
+The page tests run against the configured database but leave nothing in it: each runs in one transaction that is
+rolled back; kept files go to a temporary folder."""
+
+import io
+import json
+import re
+from datetime import date
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from openpyxl import Workbook
+
+from clients import app, client_for, no_access_denied_rows  # noqa: F401 - fixtures
+from services import asset_imports as imports
+from services import it_assets as rules
+from services.proposal_import import find_tesseract
+
+FILES = Path(__file__).parent / "fixtures" / "assets"
+PDF_ROWS = [["ZZ-2023-0001", "Laptop computer 1", "ZZLAP0001", "CCSFP", "Good"],
+            ["ZZ-2023-0002", "Laptop computer 2", "ZZLAP0002", "CCSFP", "For Repair"],
+            ["ZZ-2023-0003", "Laptop computer 3", "ZZLAP0003", "CCSFP", "Good"],
+            ["ZZ-2023-0004", "Laptop computer 4", "ZZLAP0004", "CCSFP", "For Repair"]]
+
+
+def _xlsx(*sheets):
+    book = Workbook()
+    book.remove(book.active)
+    for n, rows in enumerate(sheets, 1):
+        sheet = book.create_sheet(f"Sheet {n}")
+        for row in rows:
+            sheet.append(row)
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+def _index(*assets):
+    """An Index of (id, Property Number, [serials]) without the database."""
+    index = object.__new__(imports.Index)
+    from collections import defaultdict
+    index.names, index.numbers, index.codes = {}, defaultdict(set), defaultdict(set)
+    index.serials, index.of_asset = defaultdict(set), defaultdict(set)
+    for id_, number, serials in assets:
+        index.names[id_] = number
+        index.numbers[imports.number_key(number)].add(id_)
+        for serial in serials:
+            index.add_serial(id_, serial)
+    return index
+
+
+# ------------------------------------------------------------------ reading
+def _table(app, name):
+    with app.app_context():
+        return imports.read_import(name, (FILES / name).read_bytes())
+
+
+def test_an_xls_file_keeps_its_own_columns_and_values(app):
+    table = _table(app, "assets.xls")
+    assert table["headers"] == ["Asset Tag", "Item Name", "Serial No.", "Date Acquired", "Unit Cost", "Warranty"]
+    assert [imports.cell_text(c) for c in table["rows"][0][1:]] == \
+        ["ZZ-2024-0001", "Printer", "ZZPRN0001", "03/05/2024", "8,500.00", "3 years"]
+
+
+@pytest.mark.parametrize("name", ["assets.pdf", "assets_no_lines.pdf"])  # ruled over two pages; no lines at all
+def test_a_pdf_table_is_read_as_one_table(app, name):
+    table = _table(app, name)
+    assert table["headers"] == ["Property No.", "Description", "Serial Number", "Office", "Condition"]
+    assert [row[1:] for row in table["rows"]] == PDF_ROWS  # the headings repeated on page 2 are not a row
+
+
+@pytest.mark.skipif(not find_tesseract(), reason="Tesseract OCR is not installed")
+def test_a_scanned_pdf_is_read_with_ocr(app):
+    table = _table(app, "assets_scanned.pdf")
+    assert table["source"] == "Scanned PDF (OCR)"
+    assert [row[1:3] for row in table["rows"]] == [row[:2] for row in PDF_ROWS]
+
+
+def test_files_that_cannot_be_read_say_why(app):
+    with app.app_context():
+        for name, body in (("a.docx", b"x"), ("a.pdf", b"not a pdf"), ("a.xls", b"not excel"), ("a.xlsx", b"")):
+            with pytest.raises(rules.ImportError_):
+                imports.read_import(name, body)
+
+
+def test_every_sheet_that_lists_assets_is_read_and_notes_are_not(app):
+    body = _xlsx([["PC #", "Property No.", "Issues"], [1, "A-1", "None"]], [["Property No.", "Issue"], ["B-1", "Fan"]],
+                 [["Notes on rows 222 to 330"], ["COLUMN", "ROWS", "WHAT WAS ENTERED"],
+                  ["NEW PROPERTY CODE", "222-241 (Lab 1)", "2025-05-030-0521-20 to 2025-05-030-0540-20"],
+                  ["ACQUISITION COST", "222-330", "42,500 each"], [117, "Lab 2 PC 9", "TD300KGNNS001225000797"]])
+    with app.app_context():
+        table = imports.read_import("a.xlsx", body)
+    assert table["left_out"] == ["Sheet 3"]
+    assert table["headers"] == ["Sheet", "PC #", "Property No.", "Issues", "Issue"]
+    assert table["rows"] == [[2, "Sheet 1", "1", "A-1", "None", ""], [3, "Sheet 2", "", "B-1", "", "Fan"]]
+
+
+# ------------------------------------------------------------------ columns
+def _map(headers, *rows, index=None):
+    return imports.map_columns(headers, [[n, *r] for n, r in enumerate(rows, 2)], index or _index())
+
+
+def test_identifiers_are_recognized_whatever_the_columns_are_called():
+    assert _map(["Equipment Serial Number", "PAR No.", "Particulars"]) == \
+        {"serial_number": 0, "property_number": 1, "description": 2}
+    found = _map(["Ref", "Code", "X"], ["1", "2025-05-030-0301-20", "SN1234"], ["2", "2025-05-030-0302-20", "SN5678"],
+                 index=_index((1, "A", ["SN1234"]), (2, "B", ["SN5678"])))
+    assert found["property_number"] == 1 and found["serial_number"] == 2  # known by their values
+
+
+def test_the_files_own_condition_column_is_used():
+    assert _map(["Property No.", "Status", "Physical Condition"])["condition"] == 2
+    assert _map(["Property No.", "Status"], ["A-1", "Working"], ["A-2", "For Repair"])["condition"] == 1
+    assert "condition" not in _map(["Property No.", "Status"], ["A-1", "Issued"], ["A-2", "Returned"])
+    assert "condition" not in _map(["Property No.", "Air Conditioner"])
+
+
+# ------------------------------------------------------------------ asset identity
+def test_a_row_is_connected_by_property_number_and_serial_number():
+    index = _index((1, "2025-05-030-0001-20", ["SN0001"]), (2, "2025-05-030-0002-20", ["SN0002"]), (3, "P-3", []))
+    find = lambda number, serial="": index.find(imports.number_key(number), serial)[0]
+    assert find("2025–05–030–0001–20") == 1          # another kind of dash
+    assert find("", "SN0002") == 2                   # the serial number alone
+    assert find("SN0002") == 2                       # a serial number under "Property Number"
+    assert find("P-3", "SN0009") == 3                # its serial number was not known yet
+    assert find("P-9", "SN0009") == "new"
+    assert find("") is None and find("", "SN0009") is None
+    assert find("2025-05-030-0001-20", "SN0002") == 1           # they disagree: the Property Number decides
+    assert find("P-9", "SN0001") == 1                           # another Property Number for a saved item: not a new one
+    assert "SN0001" in index.find("2025-05-030-0001-20", "SN0009")[1]  # and the row says what is saved
+
+
+def test_the_warranty_counts_from_the_first_import_that_gave_it():
+    asset = SimpleNamespace(acquisition_year=2024)
+    listed = [{"row": None}, {"row": {"warranty": "3 years"}}, {"row": {"warranty": "10 years"}}]
+    assert imports.warranty(asset, listed, date(2026, 1, 1))["detail"] == "Until 2027"
+    assert imports.warranty(asset, listed, date(2028, 1, 1))["status"] == "expired"
+    assert imports.warranty(asset, [{"row": {"warranty": "05/30/2025"}}], date(2026, 1, 1))["detail"] == "Ended May 30, 2025"
+    assert imports.warranty(asset, []) is None
+
+
+# ------------------------------------------------------------------ the pages, from file to display
+@pytest.fixture
+def world(app, monkeypatch, tmp_path):
+    """One transaction for a whole test: a commit only releases a savepoint in it, and it is rolled back at the end."""
+    import threading
+    import app as application
+    from sqlalchemy.orm import scoped_session, sessionmaker
+    from database.connection import db
+    from services import audit
+    client = client_for(app, "Laboratory Custodian")
+    pending = tmp_path / "pending"
+    pending.mkdir()
+    monkeypatch.setattr(rules, "import_folder", lambda: tmp_path)
+    monkeypatch.setattr(rules, "_pending_folder", lambda: pending)
+    monkeypatch.setattr(application, "start_background_sender", lambda *args: None)
+    monkeypatch.setattr(audit, "log_event", lambda *args, **kw: None)
+    with app.app_context():
+        connection = db.engine.connect()
+        outer = connection.begin()
+        make = sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
+        usual, here = db.session.session_factory, threading.get_ident()
+        shared = scoped_session(lambda: make() if threading.get_ident() == here else usual())
+        shared()
+        monkeypatch.setattr(db, "session", shared)
+        monkeypatch.setattr(shared, "remove", lambda: None)
+        try:
+            yield client
+        finally:
+            scoped_session.remove(shared)
+            outer.rollback()
+            connection.close()
+
+
+def _token(html):
+    return re.search(r'name="csrf_token" value="([^"]+)"', html)[1]
+
+
+def _upload(client, body, name="zz.xlsx"):
+    csrf = _token(client.get("/my/it-assets/all").get_data(as_text=True))
+    sent = client.post("/my/it-assets/import", data={"csrf_token": csrf, "file": (io.BytesIO(body), name)},
+                       content_type="multipart/form-data")
+    assert sent.status_code == 302 and "/import/" in sent.location, sent.location
+    return sent.location
+
+
+def _confirm(client, url, **sent):
+    html = client.get(url).get_data(as_text=True)
+    done = client.post(url + "/confirm", data={
+        "csrf_token": _token(html), "digest": re.search(r'name="digest" value="(\w+)"', html)[1],
+        **{key: json.dumps(value) for key, value in sent.items()}})
+    assert done.status_code == 302 and done.location == "/my/it-assets", done.location
+    from database.models import ItAssetImport
+    newest = ItAssetImport.query.order_by(ItAssetImport.import_id.desc()).first()
+    return html, SimpleNamespace(location=f"/my/it-assets/imports/{newest.import_id}")
+
+
+def _asset(number):
+    from database.models import ItAsset
+    return ItAsset.query.filter_by(property_number=number).populate_existing().one()
+
+
+FIRST = [["Property No.", "Item", "Serial No.", "Date Acquired", "Cost", "Warranty"],
+         ["ZZ-T-1", "Printer", "ZZSNT0001", "2023", 8500, "5 years"], ["ZZ-T-2", "Scanner", "ZZSNT0002", "2024", 4200, ""]]
+SECOND = [["S/N", "Physical Condition", "Room", "Year Acquired", "Amount", "Custom Field"],
+          ["ZZSNT0001", "For Repair", "Lab 9", "2026", 99, "kept as is"]]
+
+
+def test_each_import_has_its_own_display_and_the_asset_goes_on(world):
+    from database.models import ItAsset, ItAssetImport
+    before = ItAsset.query.count()
+    preview, saved = _confirm(world, _upload(world, _xlsx(FIRST)), edits={"0": {"6": "Good"}, "1": {"1": "Changed"}})
+    assert 'class="col-derived">Condition ' in preview  # the file has no Condition column
+    first = world.get(saved.location).get_data(as_text=True)
+    assert "Date Acquired" in first and "Scanner" in first and "Changed" not in first  # not editable
+    asset = _asset("ZZ-T-1")
+    assert (asset.condition, asset.acquisition_year, float(asset.acquisition_cost)) == (None, 2023, 8500)
+    assert _asset("ZZ-T-2").description == "Scanner SERIAL NO. ZZSNT0002"
+
+    _, again = _confirm(world, _upload(world, _xlsx(SECOND)))
+    second = world.get(again.location).get_data(as_text=True)
+    assert again.location != saved.location
+    assert "Custom Field" in second and "kept as is" in second and "Date Acquired" not in second
+    assert world.get(saved.location).get_data(as_text=True).count("<tr") == first.count("<tr")  # the first one stays
+    assert ItAsset.query.count() == before + 2  # the same printer, not another one
+    asset = _asset("ZZ-T-1")
+    assert (asset.acquisition_year, float(asset.acquisition_cost)) == (2023, 8500)  # its history is not replaced
+    assert (asset.condition, asset.location) == ("For Repair", "Lab 9")
+    page = world.get(f"/my/it-assets/{asset.asset_id}").get_data(as_text=True)
+    refs = [imports.reference(r) for r in ItAssetImport.query.order_by(ItAssetImport.import_id.desc()).limit(2)]
+    assert len(set(refs)) == 2 and all(ref in page for ref in refs) and "Until 2028" in page
+    assert all(ref in world.get("/my/it-assets/imports").get_data(as_text=True) for ref in refs)
+
+
+def test_the_main_page_shows_the_newest_import_with_later_edits(world, monkeypatch):
+    from database.connection import db
+    from database.models import AdminActivityLog
+    from openpyxl import load_workbook
+    _confirm(world, _upload(world, _xlsx(FIRST), "first.xlsx"))
+    _confirm(world, _upload(world, _xlsx(SECOND), "second.xlsx"))
+    page = world.get("/my/it-assets").get_data(as_text=True)
+    assert "second.xlsx" in page and "Custom Field" in page and "Date Acquired" not in page and "Matched" not in page
+    asset = _asset("ZZ-T-1")
+    # Back and Cancel of Edit return to where it was opened: this page, or the asset's page.
+    details = f"/my/it-assets/{asset.asset_id}"
+    assert f"{details}/edit?opened=list" in page
+    leave = lambda url: re.findall(r'class="(?:appearance-back-button|schedule-btn)" href="([^"]+)"(?: aria-label|>Cancel)',
+                                   world.get(url).get_data(as_text=True))
+    assert leave(f"{details}/edit?opened=list") == ["/my/it-assets"] * 2
+    assert leave(f"{details}/edit") == [details] * 2 and leave(details) == ["/my/it-assets"]
+    asset.condition = "Repaired today"
+    db.session.add(AdminActivityLog(action=rules.EDIT_ACTIONS["condition"], category="USER",
+                                    remarks=rules.edit_remark(asset, rules.FIELD_BY_KEY["condition"], "For Repair", "Repaired today")))
+    db.session.commit()
+    assert "Repaired today" in world.get("/my/it-assets").get_data(as_text=True)
+    sheet = load_workbook(io.BytesIO(world.get("/my/it-assets/export-latest").data)).active
+    assert [c.value for c in sheet[1]] == SECOND[0] and sheet["B2"].value == "Repaired today"
+    everything = world.get("/my/it-assets/all?q=ZZ-T-").get_data(as_text=True)
+    assert "ZZ-T-1" in everything and "ZZ-T-2" in everything
+    assert world.get("/my/it-assets?acquired=2025").location == "/my/it-assets/all?acquired=2025"
+
+
+def test_the_same_file_again_is_a_new_import(world):
+    _, one = _confirm(world, _upload(world, _xlsx(FIRST)))
+    _, two = _confirm(world, _upload(world, _xlsx(FIRST)))
+    assert one.location != two.location and "ZZSNT0001" in world.get(two.location).get_data(as_text=True)
+
+
+def test_importing_the_same_file_again_says_so(world):
+    note = lambda: re.search(r"(?:one\.xlsx imported|File re-imported)[^<\"]*", world.get("/my/it-assets").get_data(as_text=True))[0].strip()
+    body = _xlsx([["Property No.", "Condition"], ["ZZ-T-1", "Good"]])
+    _confirm(world, _upload(world, body, "one.xlsx"))
+    assert note() == "one.xlsx imported, 1 row."
+    _confirm(world, _upload(world, body, "one.xlsx"))
+    assert note() == "File re-imported successfully. No changes detected."
+    _confirm(world, _upload(world, body, "one.xlsx"), edits={"0": {"condition": "Fair"}})
+    assert note() == "File re-imported successfully. 1 asset updated."
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Condition"], ["ZZ-T-1", "Fair"]]), "one.xlsx"))
+    assert note() == "one.xlsx imported, 1 row."  # the same name, another file
+
+
+def test_blank_cells_never_empty_a_saved_value(world):
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks", "Condition"], ["ZZ-T-1", "Checked", "Good"]])))
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks", "Condition"], ["ZZ-T-1", None, None]])))
+    assert (_asset("ZZ-T-1").remarks, _asset("ZZ-T-1").condition) == ("Checked", "Good")
+
+
+def _cells(html, label):
+    """{property number: the cell of that column, without tags} of an import table."""
+    table = re.search(r"<table[^>]*data-import-rows.*?</table>", html, re.S)[0]
+    table = re.sub(r'<input[^>]* value="([^"]*)"[^>]*>', r"\1 ", table)  # what is in a field
+    return {re.search(r"ZZ-\w+-\d", row)[0]: " ".join(re.sub(r"<[^>]+>", " ", re.search(
+        rf'data-label="{label}"[^>]*>(.*?)</td>', row, re.S | re.I)[1]).split()) for row in table.split("<tr")[2:]}
+
+
+def _kept(numbers):
+    return [_asset(n).condition for n in numbers]
+
+
+def test_the_condition_is_retrieved_kept_or_replaced_after_review(world):
+    numbers = [f"ZZ-T-{n}" for n in range(1, 6)]
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Serial No.", "Condition"], *(
+        [n, f"ZZSNT000{i}", v] for i, (n, v) in enumerate(zip(numbers, ["Good", None, "Good", None, "Good"]), 1))])))
+    first = ["Good", None, "Good", None, "Good"]
+    assert _kept(numbers) == first
+
+    # No Condition column: one is added, with what is saved. No other column is. Blank and blank stays blank.
+    html, saved = _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", "x"], ["ZZ-T-2", "x"]])))
+    page = world.get(saved.location).get_data(as_text=True)  # the note is only for the preview
+    main = world.get("/my/it-assets").get_data(as_text=True)
+    assert html.count("Added column") == 1 and "Added column" not in page
+    # The preview notes where it comes from; after Confirm it is the asset's condition as any other.
+    assert _cells(html, "Condition") == {"ZZ-T-1": "Good From previous record", "ZZ-T-2": ""}
+    for shown in (html, page, main):
+        assert shown is html or _cells(shown, "Condition") == {"ZZ-T-1": "Good", "ZZ-T-2": ""}
+        assert 'data-label="Remarks"' not in shown
+    assert _kept(numbers) == first
+
+    # Its own column, in another order: blank keeps, a new one fills, a different one is shown for review.
+    rows = [["ZZ-T-1", None, None], ["ZZ-T-2", None, "Fair"], [None, "ZZSNT0003", "For Repair"], ["ZZ-T-4", None, None],
+            ["ZZ-T-5", None, "N/A"], ["ZZ-N-1", None, "New"], ["ZZ-N-2", None, None]]
+    review = _upload(world, _xlsx([["CONDITION", "Property No.", "Serial No."],
+                                   *([v, number, serial] for number, serial, v in rows)]))
+    preview = world.get(review).get_data(as_text=True)
+    assert "Added column" not in preview
+    assert _cells(preview, "CONDITION") == {
+        "ZZ-T-1": "Good From previous record", "ZZ-T-2": "Fair", "ZZ-T-3": "For Repair Previous record: Good", "ZZ-T-4": "",
+        "ZZ-T-5": "Good From previous record",
+        "ZZ-N-1": "New", "ZZ-N-2": ""}
+    assert _kept(numbers) == first  # nothing is replaced before Confirm
+    _confirm(world, review)
+    after = ["Good", "Fair", "For Repair", None, "Good", "New", None]
+    assert _kept(numbers + ["ZZ-N-1", "ZZ-N-2"]) == after
+
+
+def test_an_added_condition_column_comes_after_remarks(world):
+    from database.connection import db
+    from database.models import ItAssetImport
+    heads = lambda url: [re.sub(r"<.*", "", h, flags=re.S).strip() for h in re.findall(
+        r"<th(?: [^>]*)?>(.*?)</th>", world.get(url).get_data(as_text=True), re.S)]
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], ["ZZ-T-1", "Good", "Old"]])))
+    review = _upload(world, _xlsx([["Property No.", "2025 Remarks", "Office"], ["ZZ-T-1", "Checked", "x"]]))
+    order = ["Property No.", "2025 Remarks", "Condition", "Office"]
+    assert heads(review)[1:] == order
+    html, _ = _confirm(world, review)
+    assert _cells(html, "Condition") == {"ZZ-T-1": "Good From previous record"} and _cells(html, "2025 Remarks") == {"ZZ-T-1": "Checked"}
+    assert heads("/my/it-assets")[:-1] == order and (_asset("ZZ-T-1").condition, _asset("ZZ-T-1").remarks) == ("Good", "Checked")
+
+    # An earlier import, saved with the added column at the end or before Remarks, is shown the same way.
+    record = ItAssetImport.query.order_by(ItAssetImport.import_id.desc()).first()
+    for place in (3, 1):
+        report = json.loads(record.report)
+        for cells in (report["headers"], report["rows"][0]["cells"]):
+            cells.insert(place, cells.pop(report["condition"]))
+        report["condition"] = place
+        record.report = json.dumps(report)
+        db.session.commit()
+        page = world.get("/my/it-assets").get_data(as_text=True)
+        assert heads("/my/it-assets")[:-1] == order
+        assert _cells(page, "Condition") == {"ZZ-T-1": "Good"} and _cells(page, "2025 Remarks") == {"ZZ-T-1": "Checked"}
+
+
+def test_only_the_condition_can_be_edited_in_the_preview(world):
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], *([f"ZZ-T-{n}", "Good", "Old"] for n in (1, 2, 3))])))
+    review = _upload(world, _xlsx([["Property No.", "Item", "Condition", "Remarks"], ["ZZ-T-1", "Printer", "Bad", "New"],
+                                   ["ZZ-T-2", "Mouse", "", ""], ["ZZ-T-3", "Cable", "", ""], [None, "No number", "x", "x"]]))
+    html = world.get(review).get_data(as_text=True)
+    assert sorted(re.findall(r'data-edit="(\w+)" data-at="(\d)"', html)) == sorted(
+        (key, str(n)) for key in ("condition",) for n in range(3))  # not a row that has no asset
+    _, saved = _confirm(world, review, edits={
+        "0": {"condition": "", "remarks": "Typed"},   # emptied: the file's new value is refused, the saved one stays
+        "1": {"condition": "Fair", "description": "Changed", "property_number": "ZZ-X-1"},
+        "2": {"remarks": "  ", "condition": 5}, "3": {"condition": "Typed"}, "99": {"condition": "Typed"}, "x": 1})
+    assert _kept(["ZZ-T-1", "ZZ-T-2", "ZZ-T-3"]) == ["Good", "Fair", "Good"]
+    assert [_asset(f"ZZ-T-{n}").remarks for n in (1, 2, 3)] == ["New", "Old", "Old"]  # as in the file; a blank keeps
+    page = world.get(saved.location).get_data(as_text=True)
+    assert "Changed" not in page and "ZZ-X-1" not in page and "data-edit" not in page
+    assert _cells(world.get("/my/it-assets").get_data(as_text=True).replace("No number", "ZZ-NONE-1"), "Condition")["ZZ-T-2"] == "Fair"
+
+
+def test_edit_has_only_the_columns_of_the_newest_import(world):
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Location", "Remarks"], ["ZZ-T-1", "Room 9", "Old"]])))
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", "Checked"]])))
+    url = f"/my/it-assets/{_asset('ZZ-T-1').asset_id}/edit"
+    page = world.get(url).get_data(as_text=True)
+    form = page[page.index("asset-edit-form"):]
+    form = form[:form.index("</form>")]
+    names = [n for n in re.findall(r'<(?:input|textarea)[^>]* name="(\w+)"', form) if n in rules.FIELD_BY_KEY]
+    assert names == ["condition", "remarks"]
+    assert "Old Property Code" not in page
+    version = re.search(r'name="version" value="([^"]*)"', form)[1]
+    data = {"version": version, "condition": "Good", "remarks": ""}
+    token = re.search(r'name="csrf_token" value="([^"]*)"', form)
+    world.post(url, data=data | ({"csrf_token": token[1]} if token else {}))
+    asset = _asset("ZZ-T-1")  # a detail that is not on the form is kept
+    assert (asset.condition, asset.remarks, asset.location) == ("Good", None, "Room 9")
+
+
+def test_the_assets_page_has_what_its_newest_import_has(world):
+    _confirm(world, _upload(world, _xlsx([["Property No.", "New Property Code", "Location", "Date Acquired"],
+                                          ["ZZ-T-1", "ZZ-T-1", "Room 9", "05/30/2023"]])))
+    url = f"/my/it-assets/{_asset('ZZ-T-1').asset_id}"
+    page = lambda: world.get(url).get_data(as_text=True)
+    names = lambda: re.findall(r"<dt>(.*?)</dt>", page())
+    assert "Location" in names() and "New Property Code" not in names()  # it is the Property Number again
+    assert "<dd>05/30/2023</dd>" in page() and "earlier record" not in page()
+    for n in range(5):
+        _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", f"x{n}"]])))
+    assert not {"Location", "Accountable Person", "Assigned To", "Warranty"} & set(names())
+    assert "<dd>05/30/2023</dd>" in page()  # its date goes on when a later file has none
+    assert "Show 1 earlier record<" in page() and page().count("<time datetime") == 6
+
+
+def test_remarks_of_past_files_are_not_carried_over(world):
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", "Past remark"]])))
+    details = f"/my/it-assets/{_asset('ZZ-T-1').asset_id}"
+    pages = lambda: [world.get(url).get_data(as_text=True) for url in ("/my/it-assets", details + "/edit")]
+    view = lambda: world.get(details).get_data(as_text=True).split('id="sec-history"')[0]
+    assert all("Past remark" in page for page in (*pages(), view()))
+
+    # A blank cell: the column and the box are there, empty.
+    html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", None]])))
+    assert _cells(html, "Remarks") == {"ZZ-T-1": ""} and 'name="remarks"' in pages()[1]
+    assert not any("Past remark" in page for page in (*pages(), view()))
+
+    # No Remarks column: none is added, and the asset's pages have no Remarks.
+    html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", "x"]])))
+    assert 'data-label="Remarks"' not in html + pages()[0] and "Past remark" not in html
+    assert 'name="remarks"' not in pages()[1] and 'name="condition"' in pages()[1]
+    assert "Remarks" not in view() and not any("Past remark" in page for page in pages())
+
+
+def test_a_detail_blank_in_the_newest_import_is_blank_on_the_assets_page(world, monkeypatch):
+    from database.connection import db
+    from database.models import AdminActivityLog
+    from services import audit
+    monkeypatch.setattr(audit, "log_event", lambda action, *, category="ADMIN", remarks=None, **kw: db.session.add(
+        AdminActivityLog(action=action, category=category, remarks=remarks)))  # the pages read the edits from the log
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Location", "Condition"], ["ZZ-T-1", "Room-old", "GC"]])))
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Location"], ["ZZ-T-1", None]])))
+    details = f"/my/it-assets/{_asset('ZZ-T-1').asset_id}"
+
+    def save(**new):
+        page = world.get(details + "/edit").get_data(as_text=True)
+        form = {n: re.search(rf'name="{n}" value="([^"]*)"', page[page.index("asset-edit-form"):])[1]
+                for n in ("csrf_token", "version", "condition", "location")}
+        world.post(details + "/edit", data=form | new)
+        return form["condition"], form["location"]
+
+    assert "<dt>Condition</dt><dd>GC</dd>" in world.get(details).get_data(as_text=True)
+    assert save(location="") == ("GC", "") and _asset("ZZ-T-1").location == "Room-old"  # left blank: it is kept
+    assert save(location="Room-old", condition="") == ("GC", "")  # typed again: from now on it is shown
+    assert "Room-old" in world.get("/my/it-assets").get_data(as_text=True) and _asset("ZZ-T-1").condition is None
+    assert save(location="") == ("", "Room-old") and _asset("ZZ-T-1").location is None  # shown and then cleared: erased
+
+
+def test_the_year_is_the_files_date_or_the_first_digits_of_the_property_number(world):
+    head = ["Property No.", "Acquisition Date"]
+    _confirm(world, _upload(world, _xlsx([head, ["2021-ZZ-1", None], ["2021-ZZ-2", "05/30/2023"], ["ZZ-T-3", None]])))
+    years = lambda: [_asset(n).acquisition_year for n in ("2021-ZZ-1", "2021-ZZ-2", "ZZ-T-3")]
+    assert years() == [2021, 2023, None]  # blank: from the number; a value: the value
+    life = rules.shelf_life(_asset("2021-ZZ-2"))
+    assert life["ends"] == 2023 + rules.shelf_life_years()
+    # A real date replaces a year that came from the number; a real one is kept, also when the next file has none.
+    _confirm(world, _upload(world, _xlsx([head, ["2021-ZZ-1", "2022"], ["2021-ZZ-2", None]])))
+    assert years() == [2022, 2023, None]
+    _confirm(world, _upload(world, _xlsx([head, ["2021-ZZ-1", "2024"]])))
+    assert years()[0] == 2022
+
+
+def test_the_file_is_followed_without_asking(world):
+    from database.models import ItAsset
+    _confirm(world, _upload(world, _xlsx(FIRST)))
+    before = ItAsset.query.count()
+    rows = [["Property No.", "Serial No.", "Remarks"], ["ZZ-T-1", "ZZSNT0002", "By number"],
+            ["ZZ-T-9", "ZZSNT0002", "By serial"], [None, None, "Neither"]]
+    html, saved = _confirm(world, _upload(world, _xlsx(rows)))
+    table = re.search(r"<table[^>]*data-import-rows.*?</table>", html, re.S)[0]
+    assert "<select" not in table and "The saved Serial Number is ZZSNT0001" in table
+    assert (_asset("ZZ-T-1").remarks, _asset("ZZ-T-2").remarks) == ("By number", "By serial")
+    assert ItAsset.query.count() == before  # no second record of the same item
+    page = world.get(saved.location).get_data(as_text=True)
+    assert "Neither" in page and "ZZ-T-9" in page and "Not connected" in page
+    _confirm(world, _upload(world, _xlsx([["Serial No.", "Remarks"], ["ZZSNT0002", "Later"]])))
+    assert (_asset("ZZ-T-1").remarks, _asset("ZZ-T-2").remarks) == ("By number", "Later")  # the serial is still its own
+
+
+def test_imports_made_before_still_open(world):
+    from database.models import ItAssetImport
+    old = next((r for r in ItAssetImport.query.order_by(ItAssetImport.import_id) if imports.display(r) is None), None)
+    if old is None:
+        pytest.skip("no import made before each kept its own display")
+    page = world.get(f"/my/it-assets/imports/{old.import_id}")
+    assert page.status_code == 200 and imports.reference(old) in page.get_data(as_text=True)

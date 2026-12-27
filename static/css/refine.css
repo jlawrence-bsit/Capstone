@@ -1,5 +1,5 @@
 /* Site-wide refinement: loaded last by the application shell, so it applies to every role's pages.
-   A plainer, institutional look: a light grey page with white, square-edged panels, thin borders instead of shadows,
+   A plainer, institutional look: a light grey page with white, softly rounded panels, thin borders instead of shadows,
    quieter table headings, and a soft hover on every panel and control. Colours still come from the theme variables,
    and no page layout is changed here. */
 
@@ -10,9 +10,9 @@
   --head-bg: #f6f8fa;
   --ink-strong: #17202c;
   --ink-muted: #5b6778;
-  --radius-sm: 4px;
-  --radius: 6px;
-  --radius-lg: 6px;
+  --radius-sm: 6px;    /* small parts: menu choices, sidebar links */
+  --radius: 8px;       /* buttons, fields, tables and boxes: one subtle corner everywhere */
+  --radius-lg: 8px;    /* panels, cards and dialogs: the same corner */
   --shadow-sm: none;
   --shadow-md: 0 4px 14px rgba(15, 23, 42, .08);
 }
@@ -62,7 +62,7 @@ body.admin-body,
 .sidebar-admin-profile.is-link,
 .sidebar-footer a,
 .sidebar-footer button {
-  border-radius: 4px !important;
+  border-radius: var(--radius) !important;
 }
 
 /* ---- Surfaces ---- */
@@ -77,7 +77,7 @@ body.admin-body,
 .acct-card,
 .profile-card,
 .notification-panel {
-  border-radius: var(--radius) !important;
+  border-radius: var(--radius-lg) !important;
   box-shadow: none !important;
 }
 
@@ -121,7 +121,7 @@ body.admin-body,
 .panel > header {
   background: #ffffff !important;
   border-bottom: 1px solid var(--rule-soft) !important;
-  border-radius: var(--radius) var(--radius) 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
 .panel-header h2,
@@ -135,7 +135,7 @@ body.admin-body,
 
 /* ---- Tables: plain headings, thin rules ---- */
 .table-wrap {
-  border-radius: var(--radius-sm) !important;
+  border-radius: var(--radius) !important;
   box-shadow: none !important;
 }
 
@@ -245,12 +245,12 @@ textarea,
 dialog,
 dialog.reminder-dialog,
 dialog.logout-dialog {
-  border-radius: 8px !important;
+  border-radius: var(--radius-lg) !important;
 }
 
 .rpop-badge,
 .logout-dialog-icon {
-  border-radius: 6px !important;
+  border-radius: var(--radius) !important;
 }
 
 .rpop-details {
@@ -258,7 +258,7 @@ dialog.logout-dialog {
 }
 
 .rpop-actions {
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 /* ---- Pop-up lists and small boxes ---- */
@@ -410,4 +410,266 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
     width: 100%;
     opacity: .5;
   }
+}
+
+/* ==========================================================================
+   One set of sizes for every role's pages. The page stylesheets grew separately and drifted apart; these settle the
+   headings, panels, tables, controls and corners. Record pages (record-view) keep their compact rows, but share the
+   same edges, headings and controls.
+   ========================================================================== */
+:root {
+  --control: 38px;      /* buttons, filters and fields */
+  --control-row: 34px;  /* buttons inside a table row, a list or a compact panel header */
+  --ws-gap: 16px;       /* between panels, and under the page title */
+  --hdr-page-size: 1.25rem;
+}
+
+/* ---- Page title: the same size, and the same distance to the panel under it ---- */
+.page-head {
+  gap: 14px !important;
+  min-height: 42px;
+  margin-bottom: 0 !important;  /* pages space their parts with a gap */
+}
+
+.record-view > .page-head { margin-bottom: 4px !important; }  /* their gap is 12px */
+
+:is(.page-head-text, .config-head, .appearance-heading-content) > h2,
+.record-view .page-head-text > h2 {
+  font-size: var(--hdr-page-size);
+  font-weight: 700;
+  letter-spacing: -.015em;
+}
+
+:is(.page-head-text, .config-head, .appearance-heading-content) > p,
+.record-view .page-head-text > p {
+  margin-top: 2px;
+  font-size: .8125rem;
+}
+
+/* Back: the same quiet frame as the other icon buttons, so the coloured button is always the main action. */
+.appearance-back-button,
+.record-view .page-head .appearance-back-button {
+  width: var(--control);
+  height: var(--control);
+  min-width: var(--control);
+  box-sizing: border-box;
+  border: 1px solid #d6dde7;
+  background: #fff;
+  box-shadow: none;
+}
+
+.appearance-back-chevron {
+  width: 9px;
+  height: 9px;
+  margin-left: 4px;
+  border-color: var(--hdr-ink);
+  border-width: 0 0 2px 2px;
+  border-radius: 0;
+}
+
+.appearance-back-button:hover {
+  border-color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #d6dde7);
+  background: color-mix(in srgb, var(--theme-primary, #000034) 6%, #fff);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, .10);
+  transform: none;
+}
+
+/* ---- Panels: titles and content start at the same edge on every page ---- */
+@media (min-width: 761px) {
+  :root {
+    --hdr-bar-min-height: 58px;
+    --hdr-bar-pad-y: 9px;
+  }
+
+  .record-view {
+    --hdr-bar-min-height: 46px;
+    --hdr-bar-pad-x: 22px;
+    --rec-x: 22px;
+  }
+
+  form.panel { padding: 22px; }
+
+  /* An account's page: its lists start where the titles do. */
+  .reg-group,
+  .control-list li,
+  .check-list li,
+  .decision-foot { padding-inline: var(--hdr-bar-pad-x); }
+}
+
+.panel-heading > p,
+.page-header > div > p { margin-top: 2px !important; }
+
+.dash-col .panel { --hdr-bar-min-height: 58px; }
+
+/* ---- Figures: dark numbers; the colour of a card is its edge and its icon ---- */
+.card strong,
+.cards .card .health-word {
+  color: var(--ink-strong);
+}
+
+.card strong { font-weight: 700; }
+
+/* ---- Tables: rows of the same height ---- */
+@media (min-width: 761px) {
+  .table-wrap table:not(.sheet) > thead > tr > th { padding-block: 11px !important; }
+  .table-wrap table:not(.sheet) > tbody > tr:not(.log-day) > td:not(.empty) { padding-block: 11px !important; }
+
+  .record-view .table-wrap table:not(.sheet) > thead > tr > th { padding-block: 8px !important; }
+  .record-view .table-wrap table:not(.sheet) > tbody > tr:not(.log-day) > td:not(.empty) { padding-block: 7px !important; }
+
+  /* The actions of a record stay side by side. */
+  .imports-table .row-actions { flex-wrap: nowrap; }
+
+  /* Icon buttons in a row are square and all the same size. */
+  :is(table, .notification) :is(.schedule-btn, .view-btn, .btn-sm):is(.btn-icon, .btn-icon-delete, .btn-icon-restore, .view-btn:not(.view-btn-text)) {
+    width: var(--control-row) !important;
+    min-width: var(--control-row) !important;
+    height: var(--control-row);
+    min-height: var(--control-row) !important;
+    padding: 0 !important;
+  }
+
+  .record-view .panel-header .schedule-btn { min-height: var(--control-row); }
+  .record-view .panel-header .schedule-btn.btn-icon.btn-icon.btn-icon { width: var(--control-row); min-width: var(--control-row); }
+
+  /* ---- Filters and fields: as tall as the buttons beside them ---- */
+  .filter-toolbar :is(.smenu-trigger, .range-trigger, .af-trigger, .filter-toggle, .filter-clear),
+  .filter-search input,
+  .import-find .filter-search input {
+    height: var(--control);
+    min-height: var(--control) !important;
+  }
+
+  .filter-search .filter-clear,
+  .filter-search .search-clear { height: 28px; min-height: 28px !important; }
+
+  .sort-field > svg { top: 11px; }
+
+  :is(.field, .user-grid label, .form-group) :is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="file"], [type="hidden"]), select, .smenu-trigger, .range-trigger, .period-trigger),
+  .period-trigger {
+    height: 40px !important;
+    min-height: 40px !important;
+  }
+
+  .record-view .asset-table tbody td { height: 50px; }  /* a record page: just enough for its values */
+}
+
+.form-actions,
+.form-foot { align-items: center; }
+
+.reminder-add { min-height: var(--control); }
+
+/* ---- Corners: one radius for everything inside a panel, and for the menus ---- */
+.af-trigger,
+.filter-toggle,
+.filter-clear,
+.period-trigger,
+.reminder-add,
+.preset:not(.reminder-presets .preset),
+.config-input,
+.color-pair input,
+.shelf-input,
+.shelf-stats,
+.shelf-next,
+.shelf-next-icon,
+.mod-tile,
+.mod-icon,
+.card-icon,
+.reg-cell,
+.service-tile,
+.health-item,
+.fact-grid .fact,
+.tile-fields .fact,
+.slot-card,
+.lab-place-icon,
+.bulk-bar,
+.dropzone,
+.proof-zone,
+.file-entry,
+.empty-panel-icon,
+.acct-menu-icon,
+.browser-view,
+.pv-system,
+.pv-login,
+.cert-preview,
+.office-current,
+.tabs a,
+.ws-tabs a,
+.view-btn,
+.menu > summary,
+.hl-item,
+.reminders,
+.reminders-head,
+.reminder-empty,
+.deadline-box,
+.acq-pick-zone,
+.image-now,
+.bk-history-icon,
+.doc-editor,
+.summary-card-link,
+.hl-banner-icon,
+.hl-channel,
+.hl-icon,
+.bk-step-icon,
+.lab-imported,
+.upload-queue li {
+  border-radius: var(--radius) !important;
+}
+
+.smenu-option,
+.rf-presets button,
+.menu-list :is(a, button) { border-radius: var(--radius-sm) !important; }
+
+.form-actions,
+.form-foot { border-radius: 0 0 var(--radius-lg) var(--radius-lg) !important; }
+
+.panel > :is(.page-header, .panel-heading, .panel-title, .terms-panel-head):first-child,
+.section-card > .section-heading:first-child { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+
+.hl-banner { border-radius: var(--radius-lg) !important; }
+.doc-editor .ql-toolbar { border-radius: var(--radius) var(--radius) 0 0 !important; }
+:is(.notif-page .notif-action, .fv-badge, .office-grip, .doc-editor .ql-toolbar :is(button, .ql-picker-label)) { border-radius: var(--radius) !important; }
+:is(.doc-canvas, .asset-hscroll) { border-radius: 0 0 var(--radius) var(--radius) !important; }
+
+/* ---- Nothing to show: the same quiet message in every list ---- */
+.empty-panel {
+  gap: 6px;
+  padding-block: 28px !important;
+}
+
+.panel > .empty-panel {
+  margin: 14px auto;
+  border: 0;
+  box-shadow: none;
+}
+
+.empty-panel-icon {
+  width: 46px;
+  height: 46px;
+  background: color-mix(in srgb, var(--theme-primary, #000034) 7%, #fff);
+}
+
+.empty-panel-title { font-size: 1rem; }
+.empty-panel-text { font-size: .8125rem; }
+
+/* ---- Phones: nothing squeezed, cut off or outside its card ---- */
+@media (max-width: 640px) {
+  .hl-banner { flex-wrap: wrap; }
+  .hl-banner > div { flex: 1 1 0; min-width: 0; }
+  .hl-banner > :is(a, button, form, .btn-sm) { flex: 1 1 100%; }
+  .hl-banner > form .btn-sm { width: 100%; }
+
+  .form-actions { flex-wrap: wrap; }
+  .form-actions > p { flex: 1 1 100%; margin: 0; }
+  .form-actions .schedule-btn { flex: 1 1 auto; }
+
+  .card-table td :is(strong, a, span) { overflow-wrap: anywhere; }
+  .archive-table.card-table .archive-record > div { min-width: 0; }
+  .archive-table .archive-record .archive-name { overflow-wrap: anywhere; }
+  .acq-section-head .panel-heading { width: 100%; }
+  .acq-section-head .panel-heading > h3 { justify-content: flex-start; text-align: left; }
+
+  /* One icon button stays beside the title. */
+  .page-head-actions:has(> .btn-icon:only-child) { width: auto; margin-left: auto; }
+  .page-head-actions > .btn-icon:only-child { flex: none; }
 }

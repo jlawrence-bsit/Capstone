@@ -1,6 +1,6 @@
 {# Results of the IT Asset Management inventory; reloaded on its own when the search or filters change. #}
 {% import "macros.html" as m %}
-{% set back = request.query_string.decode('latin-1') %}
+{% set back = request.query_string.decode('latin-1') or 'all' %}
 {% if pagination.items %}
 <p class="asset-total">{{ '{:,}'.format(pagination.total) }} asset{{ 's' if pagination.total != 1 }}</p>
 <div class="table-wrap" data-hscroll-source>
@@ -41,7 +41,7 @@
                 <td class="col-actions">
                     <div class="row-actions">
                         {{ m.view_button(url_for('records.it_asset_details', asset_id=asset.asset_id, back=back or None), 'property ' ~ asset.property_number) }}
-                        <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back or None) }}" title="Edit" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }}</a>
+                        <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back or None, opened='list') }}" title="Edit" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }}</a>
                     </div>
                 </td>
             </tr>
@@ -50,9 +50,9 @@
     </table>
 </div>
 <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-{{ m.pager(pagination, 'records.it_assets', 'Pages of assets', sizes=True) }}
+{{ m.pager(pagination, 'records.all_it_assets', 'Pages of assets', sizes=True) }}
 {% elif has_filters %}
-{% call m.empty_state('search', 'No matching assets') %}Try another search or filter, or <a href="{{ url_for('records.it_assets') }}">clear the filters</a>.{% endcall %}
+{% call m.empty_state('search', 'No matching assets') %}Try another search or filter, or <a href="{{ url_for('records.all_it_assets') }}">clear the filters</a>.{% endcall %}
 {% else %}
 {% call m.empty_state('monitor', 'No assets yet') %}{% endcall %}
 {% endif %}

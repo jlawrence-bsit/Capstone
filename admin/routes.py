@@ -1265,7 +1265,7 @@ def activity_export():
 # Appearance settings
 
 @admin_bp.route("/settings/appearance", methods=["GET", "POST"])
-@admin_required
+@staff_required
 def appearance_settings():
     settings = _system_color()
 
@@ -1301,14 +1301,14 @@ def appearance_settings():
             db.session.rollback()
             current_app.logger.exception("Theme color update failed")
             flash("System appearance settings could not be saved.", "error")
-            return redirect(url_for("admin.appearance_settings"))
+            return redirect(url_for(_ep("appearance_settings")))
 
         flash(
             "System appearance settings have been saved.",
             "success",
         )
 
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     return _render_appearance(settings)
 
@@ -1317,7 +1317,7 @@ def appearance_settings():
     "/settings/appearance/background",
     methods=["POST"],
 )
-@admin_required
+@staff_required
 def upload_background():
     settings = _system_color()
     new_file = None
@@ -1329,12 +1329,12 @@ def upload_background():
 
     except ValueError as error:
         flash(str(error), "error")
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     except Exception:
         current_app.logger.exception("Background image upload failed")
         flash("The background image could not be uploaded.", "error")
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     old_path = settings.background_image_path
 
@@ -1364,7 +1364,7 @@ def upload_background():
             "error",
         )
 
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     if old_path and old_path != relative_path:
         try:
@@ -1379,14 +1379,14 @@ def upload_background():
         "success",
     )
 
-    return redirect(url_for("admin.appearance_settings"))
+    return redirect(url_for(_ep("appearance_settings")))
 
 
 @admin_bp.route(
     "/settings/appearance/logo",
     methods=["POST"],
 )
-@admin_required
+@staff_required
 def upload_logo():
     settings = _system_color()
     new_file = None
@@ -1398,12 +1398,12 @@ def upload_logo():
 
     except ValueError as error:
         flash(str(error), "error")
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     except Exception:
         current_app.logger.exception("System logo upload failed")
         flash("The system logo could not be uploaded.", "error")
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     old_path = settings.logo_image_path
 
@@ -1433,7 +1433,7 @@ def upload_logo():
             "error",
         )
 
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     if old_path and old_path != relative_path:
         try:
@@ -1448,14 +1448,14 @@ def upload_logo():
         "success",
     )
 
-    return redirect(url_for("admin.appearance_settings"))
+    return redirect(url_for(_ep("appearance_settings")))
 
 
 @admin_bp.route(
     "/settings/appearance/logo/reset",
     methods=["POST"],
 )
-@admin_required
+@staff_required
 def reset_logo():
     settings = _system_color()
     old_path = settings.logo_image_path
@@ -1465,7 +1465,7 @@ def reset_logo():
             "The default CCSFP logo is already active.",
             "info",
         )
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     try:
         settings.logo_image_path = None
@@ -1490,7 +1490,7 @@ def reset_logo():
             "error",
         )
 
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     try:
         _delete_custom_logo(old_path)
@@ -1504,14 +1504,14 @@ def reset_logo():
         "success",
     )
 
-    return redirect(url_for("admin.appearance_settings"))
+    return redirect(url_for(_ep("appearance_settings")))
 
 
 @admin_bp.route(
     "/settings/appearance/background/reset",
     methods=["POST"],
 )
-@admin_required
+@staff_required
 def reset_background():
     settings = _system_color()
     old_path = settings.background_image_path
@@ -1521,7 +1521,7 @@ def reset_background():
             "The default CCSFP background is already active.",
             "info",
         )
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     try:
         settings.background_image_path = None
@@ -1546,7 +1546,7 @@ def reset_background():
             "error",
         )
 
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     try:
         _delete_custom_background(old_path)
@@ -1560,14 +1560,14 @@ def reset_background():
         "success",
     )
 
-    return redirect(url_for("admin.appearance_settings"))
+    return redirect(url_for(_ep("appearance_settings")))
 
 
 @admin_bp.route(
     "/settings/appearance/reset",
     methods=["POST"],
 )
-@admin_required
+@staff_required
 def reset_appearance_settings():
     settings = _system_color()
 
@@ -1588,14 +1588,14 @@ def reset_appearance_settings():
         db.session.rollback()
         current_app.logger.exception("Theme reset failed")
         flash("System appearance could not be reset.", "error")
-        return redirect(url_for("admin.appearance_settings"))
+        return redirect(url_for(_ep("appearance_settings")))
 
     flash(
         "System appearance has been restored to the default settings.",
         "success",
     )
 
-    return redirect(url_for("admin.appearance_settings"))
+    return redirect(url_for(_ep("appearance_settings")))
 
 
 # The administrator's profile and password now live on the shared My Profile page.

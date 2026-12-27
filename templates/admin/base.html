@@ -1,5 +1,6 @@
 {% extends "layouts/app_shell.html" %}
 {% import "macros.html" as m %}
+{% import "layouts/system_configuration.html" as config %}
 
 {% block title %}Administrator{% endblock %}
 {% block nav_label %}Administrator{% endblock %}
@@ -42,28 +43,7 @@
             </a>
 
             <p class="sidebar-section">System</p>
-            {% set in_settings = nav|default('') == 'settings' %}
-            {% set sub = sub_nav|default('') %}
-            <div class="sidebar-group {{ 'is-open is-current' if in_settings else '' }}" data-nav-group>
-                <button type="button" class="sidebar-link sidebar-group-toggle" aria-expanded="{{ 'true' if in_settings else 'false' }}" aria-controls="nav-settings">
-                    {{ m.icon('settings', 18) }}
-                    <span>System Configuration</span>
-                    <svg class="sidebar-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
-                </button>
-                <div class="sidebar-subnav" id="nav-settings" {{ '' if in_settings else 'hidden' }}>
-                    {% for key, endpoint, label, icon in [
-                        ('positions', 'admin.positions', 'Registration Positions', 'users'),
-                        ('offices', 'admin.offices', 'Proposal Offices', 'building'),
-                        ('shelf_life', 'admin.shelf_life_settings', 'IT Asset Shelf Life', 'monitor'),
-                        ('appearance', 'admin.appearance_settings', 'Appearance & Branding', 'palette'),
-                    ] %}
-                    {% set here = in_settings and sub == key %}
-                    <a href="{{ url_for(endpoint) }}" class="sidebar-sublink {{ 'active' if here else '' }}" {% if here %}aria-current="page"{% endif %}>
-                        {{ m.icon(icon, 16) }}<span>{{ label }}</span>
-                    </a>
-                    {% endfor %}
-                </div>
-            </div>
+            {{ config.menu('admin', nav|default(''), sub_nav|default('')) }}
 
             <p class="sidebar-section">Account</p>
             <a
@@ -93,18 +73,11 @@
         'dashboard': 'Dashboard',
         'users': 'User Management',
         'activity': 'Activity Logs',
-        'settings': 'System Configuration',
         'notifications': 'Notifications',
         'profile': 'My Profile'
     } %}
     {# A sub tab of System Configuration shows its own name. #}
-    {% set sub_title = {
-        'positions': 'Registration Positions',
-        'offices': 'Proposal Offices',
-        'shelf_life': 'IT Asset Shelf Life',
-        'appearance': 'Appearance & Branding'
-    }.get(sub_nav|default('')) if nav|default('') == 'settings' %}
-    {{ sub_title or page_title.get(nav|default(''), 'Administrator') }}
+    {{ config.title(sub_nav|default('')) if nav|default('') == 'settings' else page_title.get(nav|default(''), 'Administrator') }}
 {% endblock %}
 
 {% block account_role %}Administrator{% endblock %}

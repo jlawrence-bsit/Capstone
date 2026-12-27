@@ -455,7 +455,12 @@ def new_notifications():
     after = request.args.get("after", type=int)
     if after is None:  # the first check after signing in: IT assets near the end of their shelf life first
         shelf_life_reminders.check_at_sign_in(current_user)
-    return _no_store(notification_popups.popups(current_user, after))
+    data = notification_popups.popups(current_user, after)
+    from services import shelf_life_popup_sample  # TEMPORARY: samples of the shelf life reminder (this and the 3 lines below)
+    data["unread"] += shelf_life_popup_sample.unread(current_user)  # TEMPORARY
+    if after is None:  # TEMPORARY
+        data["items"] += shelf_life_popup_sample.popups(current_user)  # TEMPORARY
+    return _no_store(data)
 
 
 @account_bp.route("/notifications/<int:notification_id>/seen", methods=["POST"])
@@ -464,6 +469,11 @@ def notification_seen(notification_id):
     """Dismiss or View in a pop-up: the notification is read."""
     _notified_member()
     g.audit_logged = True  # housekeeping, not an activity worth a log entry
+    from services import shelf_life_popup_sample  # TEMPORARY (this and the 4 lines below)
+    sample = shelf_life_popup_sample.find(current_user, notification_id)  # TEMPORARY
+    if sample is not None:  # TEMPORARY
+        notification_view.mark_read(sample, utcnow())  # TEMPORARY
+        return _no_store({"ok": True})  # TEMPORARY
     item = Notification.query.filter_by(
         notification_id=notification_id, recipient_user_id=current_user.id, channel="IN_SYSTEM").first()
     if item is not None and notification_view.mark_read(item, utcnow()):

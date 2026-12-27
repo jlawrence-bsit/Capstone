@@ -1895,8 +1895,9 @@ class DeliveryReceivedRow(db.Model):
 
 
 class ItAssetImport(db.Model):
-    """One imported Excel or CSV file of official property records (IT Asset Management, Laboratory Custodian).
-    The file itself is kept in uploads/it_asset_imports under stored_name."""
+    """One imported Excel, PDF or CSV file of property records (IT Asset Management, Laboratory Custodian), with its own
+    display: report holds its columns and rows as JSON, each row with the asset it is connected to
+    (services/asset_imports.py). The file itself is kept in uploads/it_asset_imports under stored_name."""
 
     __tablename__ = "it_asset_imports"
 

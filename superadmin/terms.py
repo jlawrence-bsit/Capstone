@@ -112,7 +112,7 @@ def terms_settings():
             "Terms and Conditions settings could not be loaded.",
             "error",
         )
-        return redirect(url_for("admin.settings"))
+        return redirect(url_for("superadmin.dashboard"))
 
 
 @superadmin_bp.route(

@@ -74,13 +74,14 @@
       line.appendChild(value);
       part("rows").appendChild(line);
     });
+    part("rows").hidden = !item.rows.length;
   }
 
   function showNext() {
     if (!queue.length) { return; }
     var reminders = window.eventRemindersLeft && window.eventRemindersLeft();
     if (reminders || document.querySelector("dialog[open]") || Date.now() - typedAt < QUIET_MS) {
-      window.setTimeout(showNext, 500);
+      window.setTimeout(showNext, 200);
       return;
     }
     fill(queue[0]);
@@ -128,6 +129,10 @@
         return response.ok && type.indexOf("json") !== -1 ? response.json() : null;  // null: signed out
       })
       .then(function (data) {
+        // The event reminders of this sign-in come first (procurement_officer/reminder_popup.js).
+        return Promise.resolve(window.eventRemindersReady).then(function () { return data; });
+      })
+      .then(function (data) {
         if (!data) { window.clearTimeout(timer); return; }
         badges(data.unread);
         if (last() !== after) { return; }  // answered in another tab meanwhile
@@ -143,5 +148,5 @@
 
   document.addEventListener("input", function () { typedAt = Date.now(); }, true);
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { check(); } });
-  timer = window.setTimeout(check, 1500);
+  check();  // at once: right after signing in, the pop-ups open as soon as the server answers
 })();

@@ -64,7 +64,7 @@ def test_the_page_is_for_the_administrators_only(app):
     from clients import client_for
     custodian = client_for(app, "Laboratory Custodian")
     assert custodian.get("/admin/settings/shelf-life").status_code in (302, 403)
-    assert custodian.get("/super-admin/settings/shelf-life").status_code in (302, 403, 404)  # the Administrator's only
+    assert custodian.get("/super-admin/settings/shelf-life").status_code in (302, 403)
 
 
 def test_the_inventory_by_year_follows_the_settings(app):

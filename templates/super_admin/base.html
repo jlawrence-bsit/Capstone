@@ -1,5 +1,6 @@
 {% extends "layouts/app_shell.html" %}
 {% import "macros.html" as m %}
+{% import "layouts/system_configuration.html" as config %}
 
 {% block title %}Super Administrator{% endblock %}
 {% block nav_label %}Super Administrator{% endblock %}
@@ -61,6 +62,8 @@
             </a>
 
             <p class="sidebar-section">System</p>
+            {{ config.menu('superadmin', nav|default(''), sub_nav|default('')) }}
+
             <a
                 href="{{ url_for('superadmin.maintenance') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'maintenance' else '' }}"
@@ -95,7 +98,8 @@
         'security': 'Security Monitoring',
         'profile': 'My Profile'
     } %}
-    {{ page_title.get(nav|default(''), 'Super Administrator') }}
+    {# A sub tab of System Configuration shows its own name. #}
+    {{ config.title(sub_nav|default('')) if nav|default('') == 'settings' else page_title.get(nav|default(''), 'Super Administrator') }}
 {% endblock %}
 
 {% block account_role %}Super Administrator{% endblock %}

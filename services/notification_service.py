@@ -2,13 +2,15 @@
 from datetime import timezone
 
 from flask import current_app
+from sqlalchemy.orm import joinedload
 
 from database.connection import db
 from database.models import Notification, User, utcnow
 
 
 def _approved_ids(predicate):
-    return [u.id for u in User.query.all() if u.is_approved and predicate(u)]
+    people = User.query.options(joinedload(User.account_status_record)).all()
+    return [u.id for u in people if u.is_approved and predicate(u)]
 
 
 def admin_user_ids():

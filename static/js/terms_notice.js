@@ -92,5 +92,5 @@
   dialog.addEventListener("cancel", function (event) { event.preventDefault(); });
 
   document.addEventListener("visibilitychange", function () { if (!document.hidden) { schedule(0); } });
-  schedule(800);
+  schedule(0);
 })();

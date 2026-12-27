@@ -1,0 +1,31 @@
+{# System Configuration in the sidebar of the Administrator and the Super Administrator (panel: "admin" or "superadmin"). #}
+{% import "macros.html" as m %}
+
+{% set PAGES = [
+    ('positions', 'positions', 'Registration Positions', 'users'),
+    ('offices', 'offices', 'Proposal Offices', 'building'),
+    ('shelf_life', 'shelf_life_settings', 'IT Asset Shelf Life', 'monitor'),
+    ('appearance', 'appearance_settings', 'Appearance & Branding', 'palette'),
+] %}
+
+{% macro menu(panel, nav, sub) %}
+{% set in_settings = nav == 'settings' %}
+            <div class="sidebar-group {{ 'is-open is-current' if in_settings else '' }}" data-nav-group>
+                <button type="button" class="sidebar-link sidebar-group-toggle" aria-expanded="{{ 'true' if in_settings else 'false' }}" aria-controls="nav-settings">
+                    {{ m.icon('settings', 18) }}
+                    <span>System Configuration</span>
+                    <svg class="sidebar-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                </button>
+                <div class="sidebar-subnav" id="nav-settings" {{ '' if in_settings else 'hidden' }}>
+                    {% for key, endpoint, label, icon in PAGES %}
+                    {% set here = in_settings and sub == key %}
+                    <a href="{{ url_for(panel ~ '.' ~ endpoint) }}" class="sidebar-sublink {{ 'active' if here else '' }}" {% if here %}aria-current="page"{% endif %}>
+                        {{ m.icon(icon, 16) }}<span>{{ label }}</span>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+{% endmacro %}
+
+{# The name of the open sub-page, for the top bar. #}
+{% macro title(sub) %}{% for key, endpoint, label, icon in PAGES if key == sub %}{{ label }}{% else %}System Configuration{% endfor %}{% endmacro %}

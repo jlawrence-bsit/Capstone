@@ -26,14 +26,16 @@
             <div class="table-wrap">
                 <table class="event-table schedule-table imports-table card-table">
                     <thead>
-                        <tr><th>Imported</th><th>File</th><th>Imported By</th><th>Added</th><th>Updated</th><th>Unchanged</th><th>Skipped</th><th>Removed</th><th class="col-actions">Actions</th></tr>
+                        <tr><th>Reference</th><th>Imported</th><th>File</th><th>Imported By</th><th>Rows</th><th>Added</th><th>Updated</th><th>Unchanged</th><th>Skipped</th><th>Removed</th><th class="col-actions">Actions</th></tr>
                     </thead>
                     <tbody>
                         {% for record in pagination.items %}
                         <tr>
+                            <td data-label="Reference"><a class="asset-number nowrap" href="{{ url_for('records.it_asset_import_details', import_id=record.import_id) }}">{{ reference(record) }}</a></td>
                             <td data-label="Imported"><div><span class="nowrap">{{ record.imported_at|log_date }}</span><span class="cell-time">{{ record.imported_at|log_time }}</span></div></td>
                             <td data-label="File"><span class="asset-file-name">{{ record.file_name }}</span></td>
                             <td data-label="Imported By">{{ record.imported_by_name or '—' }}</td>
+                            <td data-label="Rows">{{ '{:,}'.format(record.total_rows) }}</td>
                             <td data-label="Added">{{ '{:,}'.format(record.added_count) }}</td>
                             <td data-label="Updated">{{ '{:,}'.format(record.updated_count) }}</td>
                             <td data-label="Unchanged">{{ '{:,}'.format(record.unchanged_count) }}</td>

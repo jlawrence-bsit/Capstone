@@ -11,6 +11,7 @@ from datetime import datetime
 
 from flask import g, has_app_context
 from sqlalchemy import case, false, func, or_
+from sqlalchemy.orm import selectinload
 
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
@@ -348,7 +349,9 @@ def asset_numbers_in_labs():
         return cached
     numbers = {n for (n,) in db.session.query(ItAsset.property_number).filter(ItAsset.station_id.isnot(None))}
     serials = []
-    for lab in Laboratory.query.all():
+    # The stations and their assets in one go each: asked at every Laboratory Custodian sign-in, before the pop-ups.
+    everything = selectinload(Laboratory.stations).selectinload(LabStation.assets)
+    for lab in Laboratory.query.options(everything).all():
         keys = serial_columns(lab)
         if keys:
             serials += [detail_of(station, key) for station in lab.stations for key in keys]
