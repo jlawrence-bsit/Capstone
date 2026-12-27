@@ -15,6 +15,7 @@ from flask import (abort, current_app, flash, g, jsonify, make_response, redirec
 from flask_login import current_user
 from sqlalchemy import func, or_
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 from werkzeug.exceptions import HTTPException
 from werkzeug.utils import secure_filename
 
@@ -218,11 +219,11 @@ def _get_event(event_id):
     return event
 
 
-def _row(event):
+def _row(event, sent=None):
     deadline = rules.submission_deadline(event.start_date, event.proposal_lead_days)
     submitted = event.submission_status == STATUS_SUBMITTED
     due = deadline is not None and not submitted and deadline <= _today()
-    soon = not due and event_reminders.is_due_soon(event, deadline)
+    soon = not due and event_reminders.is_due_soon(event, deadline, sent=sent)
     css, text = rules.deadline_state(deadline, _today(), submitted, soon)
     status = "submitted" if submitted else "due" if due else "due_soon" if soon else "pending"
     return {
@@ -400,14 +401,17 @@ def _list_query(filters):
 def schedule_list():
     """The main page; served by routes.program_activity_schedule."""
     filters = _list_filters()
-    pagination = _list_query(filters).paginate(
+    pagination = _list_query(filters).options(selectinload(ProgramEvent.notification_schedules)).paginate(
         page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
     )
+    sent = event_reminders.sent_before({
+        e.event_id: rules.submission_deadline(e.start_date, e.proposal_lead_days)
+        for e in pagination.items if e.submission_status != STATUS_SUBMITTED})
 
     return render_template(
         "procurement_officer/program_activity_schedule.html",
         nav="program_activity_schedule",
-        rows=[_row(e) for e in pagination.items],
+        rows=[_row(e, sent) for e in pagination.items],
         pagination=pagination,
         filters=filters,
         has_filters=any(filters[k] for k in ("q", "date_from", "date_to", "status")),

@@ -87,9 +87,16 @@
 .hl-item.is-bad .hl-icon { background: #fde3e8; color: #a21e34; }
 .hl-text { min-width: 0; }
 .hl-text strong { display: block; color: var(--ws-ink); font-size: 13.5px; font-weight: 650; }
-.hl-text span { display: block; overflow: hidden; color: var(--ws-soft); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.hl-text span { display: block; color: var(--ws-soft); font-size: 12.5px; line-height: 1.4; }
 .hl-fix { grid-column: 2 / -1; display: inline-flex; align-items: center; gap: 2px; width: max-content; margin-top: 4px; color: #a21e34; font-size: 12.5px; font-weight: 600; text-decoration: none; }
 .hl-fix:hover { text-decoration: underline; }
+.hl-test { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--ws-line); color: var(--ws-soft); font-size: 12.5px; }
+.hl-test-btn { flex: none; padding: 4px 0; border: 0; background: none; color: var(--theme-primary, #000034); font: inherit; font-weight: 650; cursor: pointer; }
+.hl-test-btn:hover { text-decoration: underline; }
+.service-test .field { width: 100%; margin: 14px 0 0; text-align: left; }
+.service-test .service-test-result { margin: 12px 0 0 !important; font-size: 13px; line-height: 1.45; text-align: left; overflow-wrap: anywhere; }
+.service-test-result.is-ok { color: #17603a; }
+.service-test-result.is-bad { color: #a21e34; }
 
 .hl-channels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .hl-channel { padding: 14px; border: 1px solid var(--ws-line); border-radius: 12px; background: #fbfcfe; }
@@ -138,3 +145,47 @@
 .sec-event.is-muted { background: #eef0f3; color: #4b5563; }
 .sec-ip { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
 .hl-banner + .cards { margin-top: 0; }
+
+/* ---------------------------------------------------------------- Controls: a panel each, what it is now and its buttons */
+.ctl-facts { display: grid; margin: 0; font-size: 13px; }
+.ctl-facts > div { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-top: 1px solid #edf1f6; }
+.ctl-facts.is-timeline > div { grid-template-columns: 200px minmax(0, 1fr); }
+.ctl-facts > div:first-child { border-top: 0; }
+.ctl-facts dt { color: var(--ws-soft); }
+.ctl-facts dd { margin: 0; color: var(--ws-ink); font-weight: 600; overflow-wrap: anywhere; }
+.ctl-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.ctl-form .field { flex: 1 1 170px; margin: 0; }
+.ctl-form .btn-sm { flex: none; min-height: 40px; }
+.ctl-more { margin: 12px 0 0; }
+.ctl-dialog .field { width: 100%; margin: 14px 0 0; text-align: left; }
+.ctl-dialog .field :is(input, select, textarea) { width: 100%; }
+.panel .page-actions form, .hl-banner .page-actions form { margin: 0; }
+.failure-actions { display: flex; gap: 14px; margin: 0; }
+#access, #database, #reminders, #errors, #messages, #blocked, #auto-block, #sessions, #automatic { scroll-margin-top: 84px; }
+@media (max-width: 640px) { .ctl-facts > div, .ctl-facts.is-timeline > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.hl-item.is-warn .hl-fix { color: #7a4a00; }
+.failure-list li { flex-wrap: wrap; }
+.failure-list li > div { flex: 1 1 60%; }
+.failure-list .failure-actions { flex: 1 0 100%; margin-top: -6px; }
+.panel .failed-signins-table { width: 100%; min-width: 0; }
+.panel .failed-signins-table :is(th, td) { padding-inline: 8px; white-space: normal; overflow-wrap: anywhere; }
+.panel .failed-signins-table .row-actions { flex-wrap: nowrap; }
+/* Only the choices that apply: no day for daily backups, nothing else while they are off. */
+#automatic .ctl-form:not(:has(option[value="weekly"]:checked)) .field:has(#bk-weekday),
+#automatic .ctl-form:has(#bk-frequency option[value="off"]:checked) .field:has(#bk-hour, #bk-keep),
+#auto-block .ctl-form:has(#auto-attempts option[value="0"]:checked) .field:has(#auto-minutes) { display: none; }
+@media (max-width: 640px) {
+  .hl-banner .page-actions { flex: 1 0 100%; }
+  .backup-file { overflow-wrap: anywhere; white-space: normal; }
+}
+.hl-fix.is-plain { color: var(--theme-primary, #000034); }
+.ctl-form .field.is-wide { flex: 2 1 320px; }
+.ctl-form .field.is-full { flex: 1 0 100%; }
+.ctl-form .field :is(select, input, textarea) { width: 100%; }
+.ctl-text { font-weight: 500 !important; white-space: pre-line; line-height: 1.5; }
+.ctl-table { margin-top: 16px; }
+.ctl-back { display: flex; align-items: center; gap: 12px; }
+.ctl-back h2 { margin: 0; color: var(--ws-ink); font-size: 18px; }
+#lockout .ctl-form:has(#lock-attempts option[value="0"]:checked) .field:has(#lock-minutes),
+.module-panel .ctl-form:has([data-module-state] option[value="open"]:checked) .field.is-wide { display: none; }
+.module-panel, #lockout, #idle, #password, #tables, #connections, #limits { scroll-margin-top: 84px; }

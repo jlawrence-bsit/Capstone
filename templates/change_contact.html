@@ -36,13 +36,13 @@
                    autocomplete="{{ 'email' if is_email else 'tel' }}"
                    maxlength="{{ 255 if is_email else 20 }}"
                    value="{{ value }}"
-                   placeholder="{{ 'name@example.com' if is_email else '0917 123 4567' }}"
+                   placeholder="{{ 'name@example.com' if is_email else '+63 917 123 4567' }}"
                    aria-describedby="new-value-help{% if error %} new-value-error{% endif %}"
                    aria-invalid="{{ 'true' if error else 'false' }}">
         </div>
         {% if error %}<p class="error-text" id="new-value-error" role="alert">{{ error }}</p>{% endif %}
         <p class="help-text" id="new-value-help">
-            {% if is_email %}Use an address you can open now.{% else %}Philippine mobile number, e.g. 0917 123 4567 or +63 917 123 4567.{% endif %}
+            {% if is_email %}Use an address you can open now.{% else %}Philippine mobile number, e.g. +63 917 123 4567.{% endif %}
         </p>
     </div>
 

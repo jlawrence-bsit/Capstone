@@ -4,7 +4,8 @@
      in view). What was answered is remembered per sign-in, so other pages and tabs do not show it again.
    - Dismiss and View mark the notification read, as in the event reminder.
    - It never opens over another dialog or while someone is typing.
-   - The unread numbers on the bell and in the menu follow without a reload. */
+   - The unread numbers on the bell and in the menu follow without a reload, and so does the number of PCs and
+     equipment near the end of their shelf life beside Laboratory Management (Laboratory Custodian). */
 (function () {
   "use strict";
   var dialog = document.getElementById("notice-dialog");
@@ -45,6 +46,27 @@
     document.querySelectorAll(".sidebar a.sidebar-link").forEach(function (link) {
       if (listUrl && link.getAttribute("href") === listUrl) { badge(link, "nav-badge"); }
     });
+  }
+
+  /* The same badge as macros.html shelf_life_badge: {count, text}. */
+  function shelfLife(shelf) {
+    var link = shelf && document.querySelector(".sidebar a[data-shelf-life-link]");
+    if (!link) { return; }
+    var mark = link.querySelector(".nav-badge");
+    if (!shelf.count) { if (mark) { mark.remove(); } return; }
+    if (!mark) {
+      mark = document.createElement("span");
+      mark.className = "nav-badge";
+      link.appendChild(mark);
+    }
+    if (mark.title === shelf.text) { return; }
+    var number = document.createElement("span"), words = document.createElement("span");
+    number.setAttribute("aria-hidden", "true");
+    number.textContent = shelf.count < 100 ? shelf.count : "99+";
+    words.className = "visually-hidden";
+    words.textContent = ", " + shelf.text;
+    mark.title = shelf.text;
+    mark.replaceChildren(number, words);
   }
 
   function fill(item) {
@@ -118,7 +140,7 @@
   function check() {
     window.clearTimeout(timer);
     timer = window.setTimeout(check, POLL_MS);
-    if (document.hidden || busy || queue.length) { return; }
+    if (document.hidden || busy) { return; }
     var after = last();
     busy = true;
     fetch(dialog.getAttribute("data-url") + (after === null ? "" : "?after=" + after), {
@@ -135,7 +157,8 @@
       .then(function (data) {
         if (!data) { window.clearTimeout(timer); return; }
         badges(data.unread);
-        if (last() !== after) { return; }  // answered in another tab meanwhile
+        shelfLife(data.shelf_life);
+        if (queue.length || last() !== after) { return; }  // still being answered, here or in another tab
         var popped = window.eventRemindersShown || [];
         queue = data.items.filter(function (item) { return popped.indexOf(item.id) === -1; });
         total = queue.length;

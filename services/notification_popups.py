@@ -93,7 +93,7 @@ def _shelf_life(item):
     year, count = item.reference_id, shelf.count_of(item.reference_id)
     if not count or not shelf.is_due(year, it_assets.today()):  # gone, or no longer due after a settings change
         return None
-    return {"urgency": "upcoming", "view": "View Laboratories", **shelf.popup(year, count, it_assets.today())}
+    return {"urgency": "upcoming", "view": "View Laboratory Management", **shelf.popup(year, count, it_assets.today())}
 
 
 CONTENT = {"SHELF_LIFE_ENDING": _shelf_life, "DELIVERY_DUE": _delivery_due, "PROPOSAL_NOT_MOVING": _not_moving, "REGISTRATION_READY": _registration, "EVENT_REMINDER": _event_reminder}

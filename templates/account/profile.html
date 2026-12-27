@@ -177,17 +177,18 @@
                     </div>
                     <div class="acct-field">
                         <label for="pw-new">New password</label>
-                        <input id="pw-new" name="new_password" type="password" autocomplete="new-password" minlength="8" required>
+                        <input id="pw-new" name="new_password" type="password" autocomplete="new-password" minlength="{{ password_min }}" required>
                     </div>
                     <div class="acct-field">
                         <label for="pw-confirm">Confirm new password</label>
-                        <input id="pw-confirm" name="confirm_password" type="password" autocomplete="new-password" minlength="8" required>
+                        <input id="pw-confirm" name="confirm_password" type="password" autocomplete="new-password" minlength="{{ password_min }}" required>
                     </div>
                 </div>
                 <ul class="acct-rules" data-password-rules>
-                    <li data-rule="length">At least 8 characters</li>
+                    <li data-rule="length">At least {{ password_min }} characters</li>
                     <li data-rule="letter">Has a letter</li>
                     <li data-rule="number">Has a number</li>
+                    {% if password_symbol %}<li data-rule="symbol">Has a symbol, such as ! or #</li>{% endif %}
                     <li data-rule="match">Both new passwords match</li>
                 </ul>
             </div>
@@ -213,7 +214,7 @@
         <ul class="acct-events">
             {% for e in sign_ins %}
             <li{% if e.action in alert_actions %} class="is-alert"{% endif %}>
-                <span class="acct-event-text"><strong>{{ action_label(e.action) }}</strong><small>{{ activity_details(e) }}</small></span>
+                <span class="acct-event-text"><strong>{{ action_label(e.action) }}</strong><small>{{ m.log_text(activity_details(e)) }}</small></span>
                 <span class="acct-event-ip">{{ e.ip_address or '' }}</span>
                 <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at|log_datetime }}</time>
             </li>

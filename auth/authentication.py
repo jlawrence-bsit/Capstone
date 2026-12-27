@@ -39,11 +39,17 @@ def normalize_email(value):
 
 
 def validate_password(password):
-    if len(password or "") < 8:
-        return "Password must be at least 8 characters."
+    from services import system_controls
+
+    policy = system_controls.get("policy")  # Security Policy (Super Administrator)
+    if len(password or "") < policy["password_length"]:
+        return f"Password must be at least {policy['password_length']} characters."
 
     if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
         return "Password must include both letters and numbers."
+
+    if policy["password_symbol"] and not re.search(r"[^A-Za-z0-9\s]", password):
+        return "Password must include a symbol, for example ! or #."
 
     return None
 
@@ -343,9 +349,13 @@ def load_remembered_user(_request):
     user = db.session.get(User, user_id) if same_browser else None
     record = user.account_status_record if user else None
 
+    from services import system_controls, user_sessions
+
     if (
         not user
         or not user.is_approved
+        or system_controls.session_ended(signed_in_at)
+        or user_sessions.sign_in_ended(user_id, signed_in_at)
         or (record and _changed_after(record.updated_at, signed_in_at))
         or _changed_after(user.password_changed_at, signed_in_at)
     ):

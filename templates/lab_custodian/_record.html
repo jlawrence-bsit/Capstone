@@ -1,0 +1,14 @@
+{# Shared by the pages of one asset (it_asset_details.html) and one station (lab_station.html), so both look the same. #}
+
+{% macro row(label, value) -%}
+<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+{%- endmacro %}
+
+{# The same row on an Edit page: only a box is added around the value (.ad-box: nothing moves). #}
+{% macro edit_row(name, label, value, maxlength=255, required=false, star=false) %}
+<div class="ad-box"><dt><label for="edit-{{ name }}">{{ label }}{% if star %} <span class="form-required">*</span>{% endif %}</label></dt>
+    <dd class="field">
+        {%- if name == 'remarks' %}<textarea id="edit-remarks" name="remarks" rows="{{ (value or '').count('\n') + 1 }}" maxlength="4000">{{ value }}</textarea>
+        {%- else %}<input type="text" id="edit-{{ name }}" name="{{ name }}" value="{{ value }}" maxlength="{{ maxlength }}"{{ ' required' if required }} autocomplete="off">{% endif -%}
+    </dd></div>
+{% endmacro %}

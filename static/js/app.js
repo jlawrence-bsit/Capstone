@@ -233,7 +233,6 @@
         initDialogs(root);
         if (typeof window.enhanceSelectMenus === "function") window.enhanceSelectMenus(root);
         if (typeof window.initDateRanges === "function") window.initDateRanges(root);
-        if (typeof window.initActionFilters === "function") window.initActionFilters(root);
         if (typeof window.initUrgencyScopes === "function") window.initUrgencyScopes(root);
     };
     initToasts(document);
@@ -245,6 +244,10 @@
 
     var menuButton = document.getElementById("menu-btn");
     var sidebar = document.getElementById("sidebar");
+
+    // The page that is open may be further down the menu than what fits.
+    var current = sidebar && sidebar.querySelector(".sidebar-nav [aria-current]");
+    if (current) current.scrollIntoView({ block: "nearest" });
 
     if (!menuButton || !sidebar) return;
 
@@ -268,7 +271,10 @@
         }
     }
 
-    menuButton.addEventListener("click", toggleSidebar);
+    // The button is there on phones only; on wider screens the sidebar is always shown.
+    menuButton.addEventListener("click", function () {
+        if (window.innerWidth <= 800) toggleSidebar();
+    });
 
     sidebar.querySelectorAll("a").forEach(function (link) {
         link.addEventListener("click", function () {
@@ -298,7 +304,7 @@
     });
 
     window.addEventListener("resize", function () {
-        if (window.innerWidth > 800) {
+        if (window.innerWidth > 800 && sidebar.classList.contains("open")) {
             closeSidebar();
         }
     });
@@ -521,7 +527,7 @@
 
     /* =====================================================
        FILTER TOOLBARS  (<form data-autosubmit>)
-       - selects apply instantly, search follows the typing (a pause of one keystroke, so a fast typist sends one request)
+       - selects apply instantly, search follows every letter (createLiveSearch below)
        - controls inside [data-no-autosubmit] wait for their own Apply button
        - empty fields are left out so the address stays short and shareable
        SOFT NAVIGATION
@@ -531,12 +537,89 @@
        are, so nothing blinks or jumps. On any problem it falls back to an ordinary page load.
        ===================================================== */
 
+    /* Search as you type, for every list the server searches (the filter bars below and live_filters.js).
+       - The first letter is sent at once. While an answer is on its way, further letters wait for it, or for a short
+         pause (GAP), so the results keep moving during fast typing and no more than MOST requests run together.
+       - Answers are shown in the order they were asked; one overtaken by a newer answer is dropped.
+       - A search seen a moment ago (letters deleted, the box cleared) is shown at once from memory and checked again.
+       options: url() the address of what is in the box now; blank() the address without a search; get(href, signal) a
+       promise of the HTML; show(html, href); fail(href); busy(on). */
+    window.createLiveSearch = function (options) {
+        var GAP = 150, MOST = 2, FRESH = 60000, KEPT = 30;
+        var flying = [], sent = 0, shown = 0, latest = null, onScreen = null, onAddress = null, waiting = false, timer = null;
+        var kept = new Map();
+
+        function keep(href, html) {
+            kept.delete(href);
+            kept.set(href, { html: html, at: Date.now() });
+            if (kept.size > KEPT) kept.delete(kept.keys().next().value);
+        }
+        function recent(href) {
+            var found = kept.get(href);
+            return found && Date.now() - found.at < FRESH ? found.html : null;
+        }
+        function put(html, href) {
+            if (html === onScreen && href === onAddress) return;   // the same answer again
+            onScreen = html;
+            onAddress = href;
+            options.show(html, href);
+        }
+        // The full list is fetched once in the background, so clearing the box brings it back at once.
+        function readyBlank() {
+            var href = options.blank();
+            if (!href || href === latest || recent(href) !== null) return;
+            keep(href, "");
+            options.get(href).then(function (html) { keep(href, html); }, function () { kept.delete(href); });
+        }
+        function send() {
+            window.clearTimeout(timer);
+            waiting = false;
+            var mine = { number: ++sent, href: latest, controller: new AbortController() };
+            flying.push(mine);
+            options.busy(true);
+
+            function landed() {
+                flying.splice(flying.indexOf(mine), 1);
+                if (waiting) send();
+                else if (!flying.length) { options.busy(false); readyBlank(); }
+            }
+            options.get(mine.href, mine.controller.signal).then(function (html) {
+                if (mine.controller.signal.aborted) return;
+                keep(mine.href, html);
+                if (mine.number > shown) { shown = mine.number; put(html, mine.href); }
+                landed();
+            }).catch(function () {
+                if (mine.controller.signal.aborted) return;
+                if (mine.href === latest) { stop(); options.fail(mine.href); } else landed();
+            });
+        }
+        function stop() {
+            window.clearTimeout(timer);
+            if (flying.length) options.busy(false);
+            flying.forEach(function (one) { one.controller.abort(); });
+            flying = [];
+            waiting = false;
+            latest = onScreen = onAddress = null;
+        }
+        function typed() {
+            var href = options.url();
+            if (href === latest) return;   // e.g. a space at the end
+            latest = href;
+            var known = recent(href);
+            if (known) { shown = sent; put(known, href); }   // answers to older letters no longer matter
+            waiting = true;
+            window.clearTimeout(timer);
+            if (!flying.length) send();
+            else timer = window.setTimeout(function () { if (flying.length < MOST) send(); }, GAP);
+        }
+        return { typed: typed, stop: stop };
+    };
+
     var content = document.querySelector(".content");
     var canSoftLoad = !!(content && window.fetch && window.DOMParser && window.history && history.pushState);
     var request = null;     // the AbortController of the update in progress
     var currentPage = Date.now();   // tells the history entries of the page on screen apart from those of other pages
     var busyTimer = null;
-    var typingTimer = null; // one search pause for every filter bar, so a replaced bar cannot fire late
 
     function filterUrl(form) {
         var url = new URL(form.getAttribute("action") || window.location.pathname, window.location.href);
@@ -546,8 +629,9 @@
             if (!field.name || field.disabled || field.type === "submit" || field.type === "button") return;
             if ((field.type === "checkbox" || field.type === "radio") && !field.checked) return;
             // Leave out empty fields and selects still on their first (default) option.
-            if (field.tagName === "SELECT" ? field.selectedIndex <= 0 : field.value === "") return;
-            params.append(field.name, field.value);
+            var value = field.type === "search" ? field.value.trim() : field.value;
+            if (field.tagName === "SELECT" ? field.selectedIndex <= 0 : value === "") return;
+            params.append(field.name, value);
         });
 
         url.search = params.toString();
@@ -619,108 +703,121 @@
         }
     }
 
-    /* Load `url` and swap the content area. keepForm: the filter form in use (its search box is kept).
+    // The page at `url` as HTML. Signed out, redirected elsewhere or an error page: the browser shows it normally.
+    function getPage(url, signal) {
+        return fetch(url.href, {
+            credentials: "same-origin",
+            headers: { "Accept": "text/html", "X-Soft-Navigation": "1" },
+            signal: signal
+        }).then(function (response) {
+            var landed = new URL(response.url || url.href);
+            var type = response.headers.get("Content-Type") || "";
+            if (!response.ok || landed.pathname !== url.pathname || type.indexOf("text/html") === -1) {
+                throw new Error("fallback");
+            }
+            return response.text();
+        });
+    }
+
+    /* Swap the content area for the one in `html`. keepForm: the filter form in use (its search box is kept).
        mode: "push" (new history entry), "replace" (typing in search) or "none" (back / forward). */
+    function showPage(url, html, options) {
+        var typing = options.mode === "replace" && !!options.keepForm;
+        var doc = new DOMParser().parseFromString(html, "text/html");
+        var next = doc.querySelector(".content");
+        if (!next) throw new Error("fallback");
+
+        var fragment = document.createDocumentFragment();
+        while (next.firstChild) fragment.appendChild(document.adoptNode(next.firstChild));
+
+        // While typing, the filter bar stays exactly as it is (only the search changed, and nothing in
+        // the bar depends on it but "Clear"), so the box keeps its text, focus and caret and the
+        // dropdowns are not rebuilt. Otherwise the bar comes from the server (its conditional filters
+        // follow the other choices) and only the search box is carried over.
+        var keep = options.keepForm, focused = null, caret = null, openedBy = null, keepPair = null;
+        if (keep && content.contains(keep)) {
+            // The dropdown just used keeps the focus, so the keyboard can go on from it.
+            var used = document.activeElement;
+            if (!typing && keep.contains(used) && used.matches(".smenu-trigger")) openedBy = used.getAttribute("aria-label");
+            var forms = Array.prototype.slice.call(content.querySelectorAll("form[data-autosubmit]"));
+            var twin = fragment.querySelectorAll("form[data-autosubmit]")[forms.indexOf(keep)];
+            if (typing && twin) {
+                var clearNow = keep.querySelector("[data-filter-clear]");
+                var clearNew = twin.querySelector("[data-filter-clear]");
+                if (clearNow && clearNew) {
+                    clearNow.hidden = clearNew.hidden;
+                    clearNow.setAttribute("href", clearNew.getAttribute("href"));
+                }
+                if (keep.contains(document.activeElement)) {
+                    focused = document.activeElement;
+                    try { caret = [focused.selectionStart, focused.selectionEnd]; } catch (e) { caret = null; }
+                }
+                // How many records each choice has follows the search.
+                keep.querySelectorAll("select[data-menu][name]").forEach(function (select) {
+                    var fresh = twin.querySelector('select[name="' + select.name + '"]');
+                    if (!fresh) return;
+                    Array.prototype.forEach.call(select.options, function (option) {
+                        var now = Array.prototype.filter.call(fresh.options, function (o) { return o.value === option.value; })[0];
+                        if (option.dataset.count !== undefined) option.dataset.count = now && now.dataset.count || "0";
+                    });
+                    select.dispatchEvent(new Event("menu-sync"));
+                });
+                keepPair = { old: keep, twin: twin };
+                twin = null;   // nothing is moved out of the bar
+            }
+            var search = keep.querySelector("input[type=search][name]");
+            var twinSearch = twin && search
+                ? twin.querySelector('input[type=search][name="' + search.name + '"]') : null;
+            if (twinSearch) {
+                focused = document.activeElement === search ? search : null;
+                caret = focused ? [search.selectionStart, search.selectionEnd] : null;
+                twinSearch.replaceWith(search);
+            }
+        }
+
+        var scrollY = window.pageScrollY();
+        morph(content, fragment, keepPair);
+        // Something around the bar changed shape: the new bar took its place, so put the one in use back.
+        if (keepPair && !keep.isConnected && keepPair.twin.isConnected) keepPair.twin.replaceWith(keep);
+        if (!options.scrollTop) window.pageScrollTo(scrollY);
+
+        // Moving the form detaches it for a moment, which drops focus: give it back where it was.
+        if (focused && focused.isConnected && document.activeElement !== focused) {
+            focused.focus({ preventScroll: true });
+            try { if (caret) focused.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text field */ }
+        }
+
+        if (doc.title) document.title = doc.title;
+        if (options.mode === "push") history.pushState({ soft: true, page: currentPage }, "", url.href);
+        else if (options.mode === "replace") history.replaceState({ soft: true, page: currentPage }, "", url.href);
+
+        window.initPageUI(content);
+        initFilterForms(content);
+        if (openedBy) {
+            var again = content.querySelector('.smenu-trigger[aria-label="' + openedBy + '"]');
+            if (again) again.focus({ preventScroll: true });
+        }
+
+        if (options.scrollTop) {
+            var top = window.pageTopOf(content) - (window.pageScroller() ? 16 : 0);
+            if (window.pageScrollY() > top) window.pageScrollTo(Math.max(0, top));
+        }
+    }
+
+    /* Load `url` and swap the content area (options: showPage). */
     function softLoad(url, options) {
         options = options || {};
         if (!canSoftLoad || !sameScreen(url)) { hardLoad(url); return; }
 
+        liveSearch.stop();
         if (request) request.abort();
         var controller = new AbortController();
         request = controller;
-        var typing = options.mode === "replace" && !!options.keepForm;
-        setBusy(true, typing);
+        setBusy(true);
 
-        fetch(url.href, {
-            credentials: "same-origin",
-            headers: { "Accept": "text/html", "X-Soft-Navigation": "1" },
-            signal: controller.signal
-        })
-            .then(function (response) {
-                var landed = new URL(response.url || url.href);
-                var type = response.headers.get("Content-Type") || "";
-                // Signed out, redirected elsewhere or an error page: let the browser show it normally.
-                if (!response.ok || landed.pathname !== url.pathname || type.indexOf("text/html") === -1) {
-                    throw new Error("fallback");
-                }
-                return response.text();
-            })
+        getPage(url, controller.signal)
             .then(function (html) {
-                if (request !== controller) return;   // a newer update already replaced this one
-
-                var doc = new DOMParser().parseFromString(html, "text/html");
-                var next = doc.querySelector(".content");
-                if (!next) throw new Error("fallback");
-
-                var fragment = document.createDocumentFragment();
-                while (next.firstChild) fragment.appendChild(document.adoptNode(next.firstChild));
-
-                // While typing, the filter bar stays exactly as it is (only the search changed, and nothing in
-                // the bar depends on it but "Clear"), so the box keeps its text, focus and caret and the
-                // dropdowns are not rebuilt. Otherwise the bar comes from the server (its conditional filters
-                // follow the other choices) and only the search box and an open Actions filter are carried over.
-                var keep = options.keepForm, focused = null, caret = null, listAt = null, keepPair = null;
-                if (keep && content.contains(keep)) {
-                    var forms = Array.prototype.slice.call(content.querySelectorAll("form[data-autosubmit]"));
-                    var twin = fragment.querySelectorAll("form[data-autosubmit]")[forms.indexOf(keep)];
-                    if (typing && twin) {
-                        var clearNow = keep.querySelector("[data-filter-clear]");
-                        var clearNew = twin.querySelector("[data-filter-clear]");
-                        if (clearNow && clearNew) {
-                            clearNow.hidden = clearNew.hidden;
-                            clearNow.setAttribute("href", clearNew.getAttribute("href"));
-                        }
-                        if (keep.contains(document.activeElement)) {
-                            focused = document.activeElement;
-                            try { caret = [focused.selectionStart, focused.selectionEnd]; } catch (e) { caret = null; }
-                        }
-                        keepPair = { old: keep, twin: twin };
-                        twin = null;   // nothing is moved out of the bar
-                    }
-                    var search = keep.querySelector("input[type=search][name]");
-                    var twinSearch = twin && search
-                        ? twin.querySelector('input[type=search][name="' + search.name + '"]') : null;
-                    if (twinSearch) {
-                        focused = document.activeElement === search ? search : null;
-                        caret = focused ? [search.selectionStart, search.selectionEnd] : null;
-                        twinSearch.replaceWith(search);
-                    }
-
-                    // An Actions filter that is open stays open, where it was scrolled to, with the box in focus.
-                    var picking = keep.querySelector("[data-action-filter].is-open");
-                    var twinPicking = twin && picking ? twin.querySelector("[data-action-filter]") : null;
-                    if (twinPicking) {
-                        if (picking.contains(document.activeElement)) focused = document.activeElement;
-                        var list = picking.querySelector("[data-af-list]");
-                        listAt = [list, list.scrollTop];
-                        twinPicking.replaceWith(picking);
-                    }
-                }
-
-                var scrollY = window.pageScrollY();
-                morph(content, fragment, keepPair);
-                // Something around the bar changed shape: the new bar took its place, so put the one in use back.
-                if (keepPair && !keep.isConnected && keepPair.twin.isConnected) keepPair.twin.replaceWith(keep);
-                if (!options.scrollTop) window.pageScrollTo(scrollY);
-                if (listAt) listAt[0].scrollTop = listAt[1];
-
-                // Moving the form detaches it for a moment, which drops focus: give it back where it was.
-                if (focused && focused.isConnected && document.activeElement !== focused) {
-                    focused.focus({ preventScroll: true });
-                    try { if (caret) focused.setSelectionRange(caret[0], caret[1]); } catch (e) { /* not a text field */ }
-                }
-
-                if (doc.title) document.title = doc.title;
-                if (options.mode === "push") history.pushState({ soft: true, page: currentPage }, "", url.href);
-                else if (options.mode === "replace") history.replaceState({ soft: true, page: currentPage }, "", url.href);
-
-                window.initPageUI(content);
-                initFilterForms(content);
-
-                if (options.scrollTop) {
-                    var top = window.pageTopOf(content) - (window.pageScroller() ? 16 : 0);
-                    if (window.pageScrollY() > top) window.pageScrollTo(Math.max(0, top));
-                }
+                if (request === controller) showPage(url, html, options);   // otherwise a newer update replaced it
             })
             .catch(function (error) {
                 if (error && error.name === "AbortError") return;
@@ -731,12 +828,26 @@
             });
     }
 
+    // Typing in the search box of a filter bar.
+    var typingIn = null;
+    var liveSearch = window.createLiveSearch({
+        url: function () { return filterUrl(typingIn).href; },
+        blank: function () {
+            var url = filterUrl(typingIn);
+            typingIn.querySelectorAll("input[type=search][name]").forEach(function (box) { url.searchParams.delete(box.name); });
+            return url.href;
+        },
+        get: function (href, signal) { return getPage(new URL(href), signal); },
+        show: function (html, href) { showPage(new URL(href), html, { keepForm: typingIn, mode: "replace" }); },
+        fail: hardLoad,
+        busy: function (on) { setBusy(on, true); }
+    });
+
     function initFilterForms(root) {
         root.querySelectorAll("form[data-autosubmit]:not([data-filter-ready])").forEach(function (form) {
             form.setAttribute("data-filter-ready", "1");
 
             function apply(mode) {
-                window.clearTimeout(typingTimer);
                 softLoad(filterUrl(form), { keepForm: form, mode: mode || "push" });
             }
 
@@ -751,12 +862,11 @@
             form.addEventListener("input", function (event) {
                 if (event.target.type !== "search") return;
 
-                window.clearTimeout(typingTimer);
-                typingTimer = window.setTimeout(function () {
-                    // The search box may have moved into a newer filter bar meanwhile: apply that one.
-                    var current = event.target.form;
-                    if (current) softLoad(filterUrl(current), { keepForm: current, mode: "replace" });
-                }, 120);
+                // The search box may have moved into a newer filter bar meanwhile: that one counts.
+                typingIn = event.target.form;
+                if (!typingIn || !canSoftLoad || !sameScreen(filterUrl(typingIn))) return;
+                if (request) { request.abort(); request = null; setBusy(false); }
+                liveSearch.typed();
             });
 
             // Enter in the search box, or an explicit Apply button.
@@ -787,6 +897,23 @@
         search.form.requestSubmit();
     });
 
+    // Typing counts as activity (idle sign-out in Security Policy): said at most every four minutes.
+    var lastTyped = 0;
+    document.addEventListener("input", function () {
+        if (!document.body.hasAttribute("data-theme-endpoint") || Date.now() - lastTyped < 240000) return;
+        lastTyped = Date.now();
+        fetch("/api/still-here", { credentials: "same-origin" }).catch(function () {});
+    });
+
+    // "clear the search" in the message of a list that finds nothing (macros.html no_match): the same as "Clear".
+    document.addEventListener("click", function (event) {
+        var link = event.target.closest("a[data-clear-search]");
+        var clear = link && document.querySelector("[data-filter-clear], [data-table-clear], [data-search-clear]");
+        if (!clear || event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        clear.click();
+    });
+
     // Rows per page sits beside the page number; the filter bar holds the value, so it goes with every filter.
     document.addEventListener("change", function (event) {
         var size = event.target.closest("select[data-page-size]");
@@ -810,10 +937,9 @@
             var tabs = link.closest(".tabs");
             if (tabs) {
                 // A tab chosen while still typing keeps the newest search text, not the one the tab was drawn with.
-                window.clearTimeout(typingTimer);
-                var search = content.querySelector("form[data-autosubmit] input[type=search][name=q]");
-                if (search) {
-                    if (search.value.trim()) url.searchParams.set("q", search.value); else url.searchParams.delete("q");
+                var box = content.querySelector("form[data-autosubmit] input[type=search][name=q]");
+                if (box) {
+                    if (box.value.trim()) url.searchParams.set("q", box.value.trim()); else url.searchParams.delete("q");
                 }
                 // Show the chosen tab as active straight away, so the indicator never lags behind.
                 tabs.querySelectorAll("a").forEach(function (a) {
@@ -863,7 +989,7 @@
        ===================================================== */
 
     // Loaded by the shell on every page (some only when they have something to show once).
-    var SHELL_SCRIPTS = ["js/app.js", "js/file_viewer.js", "js/select_menu.js", "js/date_range.js", "js/action_filter.js",
+    var SHELL_SCRIPTS = ["js/app.js", "js/file_viewer.js", "js/select_menu.js", "js/date_range.js",
         "js/notification_urgency.js", "js/notification_popup.js", "js/terms_notice.js"];
     // Page scripts that can stay loaded for the next page: they only listen on the document, or act once on opening.
     var KEEPABLE_SCRIPTS = ["js/unsaved.js", "procurement_officer/reminder_popup.js"];
@@ -1048,6 +1174,7 @@
         if (!canSwapTo(url)) { hardOpen(url, options.mode === "none"); return; }
         if (pending && pending.href === url.href) return;        // already on its way
 
+        liveSearch.stop();
         if (request) request.abort();
         var controller = new AbortController();
         request = controller;
@@ -1193,3 +1320,16 @@
     });
   });
 })();
+
+/* The "..." of a long log entry (macros.html log_text): opens the rest of it, and closes it again. */
+document.addEventListener("click", function (event) {
+    var button = event.target.closest && event.target.closest(".log-more");
+    if (!button) return;
+    var rest = button.previousElementSibling, open = rest.hidden;
+    rest.hidden = !open;
+    button.textContent = open ? "Show less" : "\u2026";
+    button.setAttribute("aria-expanded", open ? "true" : "false");
+    ["aria-label", "title"].forEach(function (name) {
+        button.setAttribute(name, open ? "Show less" : "Show the full details");
+    });
+});

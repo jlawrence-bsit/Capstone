@@ -1,21 +1,24 @@
 {% extends "lab_custodian/base.html" %}
 {% import "macros.html" as m %}
+{% from "lab_custodian/_record.html" import row, edit_row %}
 
 {# Add a laboratory, with its stations read from a file (Import: one row a PC, its equipment in the other columns;
    the stations are counted from it and its contents shown; Confirm Import saves them at once), or edit one: its name,
    room and building, and its records (all its stations in its own columns, shown under the file field); a file chosen
-   there is shown in their place and imported into the laboratory on Confirm Import. #}
+   there is shown in their place and imported into the laboratory on Confirm Import. Edit is the laboratory's page
+   (laboratory.html) as it is, with a box around each value that can be changed and Replace beside its file; Add is the same page,
+   empty. #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
 {% endblock %}
 {% block title %}{{ 'Edit ' ~ lab.name if lab else 'Add Laboratory' }}{% endblock %}
-{% block page_heading %}Laboratories{% endblock %}
+{% block page_heading %}Laboratory Management{% endblock %}
 
 {% block content %}
 {% set back_url = url_for('records.laboratory', lab_id=lab.lab_id) if lab else url_for('records.laboratories') %}
-<div class="schedule-page event-compact record-view asset-page">
+<div class="schedule-page event-compact record-view asset-detail{{ ' asset-page' if lab }}">
     <header class="page-head">
         {{ m.back_button(back_url, lab.name if lab else 'Laboratories') }}
         <div class="page-head-text">
@@ -27,51 +30,48 @@
     <div class="notice notice-danger" role="alert">{{ m.icon('alert', 16) }}<span>{{ problems|join(' ') }}</span></div>
     {% endif %}
 
-    <form method="post" enctype="multipart/form-data" class="schedule-panel event-edit asset-form" data-guard-changes{{ ' data-changed' if problems }} aria-labelledby="sec-lab">
+    <form method="post" enctype="multipart/form-data" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if problems }} aria-label="{{ 'Edit ' ~ lab.name if lab else 'Add Laboratory' }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% if lab %}<input type="hidden" name="version" value="{{ version }}">{% endif %}
+    <section class="schedule-panel" aria-labelledby="sec-lab">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-lab">Laboratory</h3></div></div>
-        <div class="panel-body asset-fields lab-fields tile-fields">
-            <label class="field fact">
-                <span class="fact-label">Laboratory Name <span class="form-required">*</span></span>
-                <input type="text" name="name" value="{{ values.name }}" maxlength="150" required autocomplete="off">
-            </label>
-            <label class="field fact">
-                <span class="fact-label">Room</span>
-                <input type="text" name="room" value="{{ values.room }}" maxlength="255" autocomplete="off">
-            </label>
-            <label class="field fact">
-                <span class="fact-label">Building</span>
-                <input type="text" name="building" value="{{ values.building }}" maxlength="255" autocomplete="off">
-            </label>
-            {#- The stations file, as the other uploads of the system: dropped on the zone or chosen with it, then listed
-                below it (laboratory_form.js); the stations are counted from its PC rows. -#}
-            <div class="field fact lab-file-field">
-                <span class="fact-label" id="lab-file-label">Stations File</span>
+        <div class="panel-body">
+            <div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">Laboratory Details</h4>
+            <dl class="ad-rows">
+                {{ edit_row('name', 'Name', values.name, 150, true, star=not lab) }}
+                {{ edit_row('room', 'Room', values.room) }}
+                {{ edit_row('building', 'Building', values.building) }}
+            </dl>
+            </div>
+            {#- The stations file: chosen, or dropped anywhere on this side, then listed in its row (laboratory_form.js); the
+                stations of a new laboratory are counted from its PC rows. -#}
+            <div class="ad-side lab-file-field" data-lab-zone>
+                <h4 class="ad-group">Station Records</h4>
                 <input type="file" name="file" id="lab-file" class="proof-input" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
                        aria-labelledby="lab-file-label" aria-describedby="lab-file-hint" data-lab-file data-max-mb="{{ max_mb }}"
                        data-count-url="{{ url_for('records.count_lab_stations') }}">
-                {% set imported = kept.name if kept else imported %}
-                {% if imported %}
-                {#- The file its records were last imported from, with Replace (it chooses another file). -#}
-                <ul class="upload-queue lab-imported" aria-label="Imported file" data-lab-imported>
-                    <li>
-                        <span class="file-badge">{{ (imported.rsplit('.', 1)[-1] if '.' in imported else 'FILE')|upper|truncate(4, true, '') }}</span>
-                        <span class="file-info"><span class="file-name" title="{{ imported }}">{{ imported }}</span>
-                            {% set count = kept.view.stations if kept else records.rows|length %}
-                            <span class="file-size">{% if kept %}{{ (kept.size / 1024)|round|int or 1 }} KB · {% endif %}{{ count }} station{{ 's' if count != 1 }}</span></span>
-                        <button type="button" class="schedule-btn" data-lab-replace>{{ m.icon('upload', 15) }} Replace</button>
-                    </li>
-                </ul>
-                {% endif %}
-                <label class="dropzone proof-zone" for="lab-file" data-lab-zone{{ ' hidden' if imported }}>
-                    <svg class="dropzone-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
-                    <p class="dropzone-title"><strong>Drag and drop</strong> the stations file here</p>
-                    <p class="dropzone-sub">or <span class="dropzone-link">browse your device</span></p>
-                    <p class="dropzone-hint" id="lab-file-hint">Excel (.xlsx) or CSV &middot; up to {{ max_mb }} MB</p>
-                </label>
-                <ul class="upload-queue" aria-label="Chosen file" data-lab-file-list hidden></ul>
+                <dl class="ad-rows">
+                    <div><dt>Stations</dt><dd{% if not lab %} data-lab-count{% endif %}>{{ lab.stations|length if lab else '—' }}</dd></div>
+                    {#- On Edit, the file its records were last imported from. Replace or Choose File: the chosen one is then listed here. -#}
+                    <div class="lab-file-row"><dt id="lab-file-label">Stations File</dt><dd>
+                        <span class="lab-imported" data-lab-imported>{% if imported %}<span class="file-name">{{ imported.name }}</span>{% endif %}
+                            <button type="button" class="lab-file-act" data-lab-replace>{{ m.icon('upload', 13) }} {{ 'Replace' if imported else 'Choose File' }}</button>
+                            <span class="{{ 'visually-hidden' if imported else 'lab-file-hint' }}" id="lab-file-hint">Excel (.xlsx) or CSV, up to {{ max_mb }} MB</span></span>
+                        <ul class="upload-queue" aria-label="Chosen file" data-lab-file-list hidden></ul>
+                    </dd></div>
+                    {% if lab %}{{ row('Last Updated', lab.updated_at|display_datetime) }}{% endif %}
+                </dl>
                 <small class="field-help is-invalid" role="alert" data-lab-file-error hidden></small>
+            </div>
+            </div>
+        </div>
+    </section>
+    {#- Hidden while it has nothing to show (Add Laboratory, before a file is chosen). -#}
+    <section class="schedule-panel asset-panel lab-stations" aria-labelledby="sec-stations">
+        {% if lab %}{% include "lab_custodian/_lab_stations_head.html" %}
+        {% else %}<div class="panel-header"><div class="panel-heading"><h3 id="sec-stations">Stations</h3></div></div>{% endif %}
+        <div class="panel-body">
                 {#- What the file holds, read as soon as it is chosen (laboratory_form.js): its own columns and rows. -#}
                 <div class="lab-file-preview" data-lab-preview hidden>
                     <div class="table-wrap">
@@ -83,32 +83,13 @@
                     <p class="muted asset-more" data-lab-preview-more hidden></p>
                 </div>
                 {% if lab %}
-                {#- The file it was last imported from, shown as the system reads it (kept), or else its records as they
-                    are now; hidden while a chosen file is shown. -#}
+                {#- Its records as they are now; hidden while a chosen file is shown. -#}
                 <div class="lab-file-preview lab-records" data-lab-current>
-                    {% set table = kept.view if kept else records %}
-                    {% if table.rows %}
-                    {#- The matched Property Number first (none: Unmatched) and, last, the shelf life of its IT asset. -#}
-                    {% set pi = table.property_index %}
-                    <div class="table-wrap">
-                        <table class="event-table schedule-table asset-table lab-preview-table card-table">
-                            <thead><tr>{% for text in table.headers %}<th>{{ text }}</th>{% endfor %}{% if pi is not none %}<th>{{ shown_heading(table.headers[pi], 'Shelf Life') }}</th>{% endif %}</tr></thead>
-                            <tbody>
-                                {% for cells in table.rows %}
-                                <tr>{% for text in cells %}{% if loop.index0 == pi and not text %}<td data-label="{{ table.headers[loop.index0] }}" class="muted">Unmatched</td>{% else %}<td data-label="{{ table.headers[loop.index0] }}">{{ text }}</td>{% endif %}{% endfor %}
-                                    {%- if pi is not none %}{% set life = lives.get(cells[pi]) %}<td data-label="{{ shown_heading(table.headers[pi], 'Shelf Life') }}" class="asset-life-cell"><div class="asset-life">{% if life %}<span>{{ life|lab_life }}</span>{% endif %}</div></td>{% endif %}</tr>
-                                {% endfor %}
-                            </tbody>
-                        </table>
-                    </div>
-                    {% if table.total and table.total > table.rows|length %}<p class="muted asset-more">and {{ '{:,}'.format(table.total - table.rows|length) }} more rows</p>{% endif %}
-                    {% else %}
-                    <p class="muted">No stations yet.</p>
-                    {% endif %}
+                    {% include "lab_custodian/_lab_stations.html" %}
                 </div>
                 {% endif %}
-            </div>
         </div>
+    </section>
         <div class="form-actions">
             <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
             <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving..." data-lab-submit>{{ 'Save Changes' if lab else 'Add Laboratory' }}</button>
@@ -118,4 +99,6 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
-<script src="{{ url_for('static', filename='lab_custodian/laboratory_form.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='lab_custodian/laboratory_form.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endblock %}

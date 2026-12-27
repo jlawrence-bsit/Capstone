@@ -1,0 +1,15 @@
+{# The heading of the stations panel, with the key of the marks its table uses. #}
+{% import "macros.html" as m %}
+        <div class="panel-header">
+            <div class="panel-heading"><h3 id="sec-stations">Stations</h3></div>
+            <div class="panel-actions station-head-actions">
+                {% if marks|reject('equalto', 0)|list or wrong %}
+                <p class="station-key" aria-label="Key">
+                    {% if 1 in marks %}<span><span class="cond-dot is-ok" aria-hidden="true"></span>Serviceable</span>{% endif %}
+                    {% if 2 in marks %}<span><span class="cond-dot is-repair" aria-hidden="true"></span>For repair</span>{% endif %}
+                    {% if 3 in marks %}<span><span class="cond-dot is-bad" aria-hidden="true"></span>Unserviceable</span>{% endif %}
+                    {% if wrong %}<span class="is-wrong">{{ m.icon('alert', 13) }}Wrong kind of item</span>{% endif %}
+                </p>
+                {% endif %}
+            </div>
+        </div>

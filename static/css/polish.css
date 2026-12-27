@@ -222,10 +222,6 @@ select[data-menu]:not(.smenu-native) {
   -webkit-appearance: none;
 }
 
-/* ---- Scrollbars ---- */
-* { scrollbar-width: thin; scrollbar-color: #c5cdd9 transparent; }
-.sidebar { scrollbar-color: rgba(255, 255, 255, .28) transparent; }
-
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {

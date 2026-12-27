@@ -2,30 +2,38 @@
 (function () {
     "use strict";
 
-    var dialog = document.getElementById("suspend-dialog");
-    var open = document.querySelector("[data-suspend-open]");
+    // Looked up on each event: a search replaces the list and its action bar without a page load.
+    function suspendDialog() { return document.getElementById("suspend-dialog"); }
 
-    if (dialog && open) {
-        var reason = dialog.querySelector("textarea");
-        open.addEventListener("click", function () {
-            var count = document.querySelectorAll("input[data-bulk-item]:checked").length;
-            dialog.querySelector("[data-suspend-text]").textContent =
-                (count === 1 ? "The selected account" : "The " + count + " selected accounts") + " will lose access until reactivated.";
-            dialog.showModal();
-            reason.focus();
+    if (suspendDialog()) {
+        document.addEventListener("click", function (event) {
+            var dialog = suspendDialog(), reason = dialog && dialog.querySelector("textarea");
+            if (!dialog) return;
+            if (event.target.closest("[data-suspend-open]")) {
+                var count = document.querySelectorAll("input[data-bulk-item]:checked").length;
+                dialog.querySelector("[data-suspend-text]").textContent =
+                    (count === 1 ? "The selected account" : "The " + count + " selected accounts") + " will lose access until reactivated.";
+                reason.value = "";
+                dialog.showModal();
+                reason.focus();
+            } else if (event.target.closest("[data-suspend-cancel]")) {
+                dialog.close();
+            } else if (event.target.closest("[data-suspend-submit]")) {
+                // This dialog is the confirmation, so the shared one is skipped.
+                var short = reason.value.trim().length < 5;
+                reason.setCustomValidity(short ? "Enter a reason of at least 5 characters." : "");
+                if (short) { event.preventDefault(); reason.reportValidity(); return; }
+                event.target.closest("[data-suspend-submit]").form.setAttribute("data-confirmed", "1");
+            }
         });
-        dialog.querySelector("[data-suspend-cancel]").addEventListener("click", function () { dialog.close(); });
-        // This dialog is the confirmation, so the shared one is skipped.
-        dialog.querySelector("[data-suspend-submit]").addEventListener("click", function (event) {
-            var short = reason.value.trim().length < 5;
-            reason.setCustomValidity(short ? "Enter a reason of at least 5 characters." : "");
-            if (short) { event.preventDefault(); reason.reportValidity(); return; }
-            this.form.setAttribute("data-confirmed", "1");
+        document.addEventListener("input", function (event) {
+            if (event.target.closest("#suspend-dialog textarea")) event.target.setCustomValidity("");
         });
-        reason.addEventListener("input", function () { reason.setCustomValidity(""); });
-        // Keep the text out of "Reactivate", which sends the same form.
-        dialog.addEventListener("close", function () { reason.value = ""; });
-        window.addEventListener("pageshow", function () { if (dialog.open) dialog.close(); });
+        // Keep the text out of "Reactivate", which sends the same form ("close" does not bubble).
+        document.addEventListener("close", function (event) {
+            if (event.target.id === "suspend-dialog") event.target.querySelector("textarea").value = "";
+        }, true);
+        window.addEventListener("pageshow", function () { if (suspendDialog() && suspendDialog().open) suspendDialog().close(); });
     }
 
     document.querySelectorAll("[data-copy]").forEach(function (button) {

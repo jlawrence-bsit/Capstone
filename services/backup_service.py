@@ -60,7 +60,7 @@ def _current_name(table, column):
 def _backup_tables(manifest):
     """{current table name: (manifest entry, table name used inside the archive)}."""
     return {LEGACY_TABLE_NAMES.get(name, name): (meta, name) for name, meta in manifest["tables"].items()}
-NAME_PATTERN = re.compile(r"^ccsfp-backup-\d{8}-\d{6}(?:-(?:manual|pre-restore))?\.zip$")
+NAME_PATTERN = re.compile(r"^ccsfp-backup-\d{8}-\d{6}(?:-(?:manual|pre-restore|auto|uploaded))?\.zip$")
 FILE_ROOTS = (("uploads", "files/uploads/"), ("static_uploads", "files/static_uploads/"))
 _STARTED = time.time()
 
@@ -89,7 +89,8 @@ def _file_roots():
     uploads = Path(current_app.config["UPLOAD_FOLDER"]).resolve()
     static_uploads = (Path(current_app.static_folder) / "uploads").resolve()
     roots = {"files/uploads/": uploads, "files/static_uploads/": static_uploads}
-    for folder in ("event_proposals", "purchase_orders", "delivery_proofs", "it_asset_imports"):
+    for folder in ("event_proposals", "purchase_orders", "delivery_proofs", "it_asset_imports", "delivery_documents",
+                   "laboratory_files"):
         roots[f"files/{folder}/"] = (Path(current_app.root_path) / "uploads" / folder).resolve()
     return roots
 
@@ -209,7 +210,7 @@ def describe(path, manifest=None):
         "filename": path.name,
         "size": stat.st_size,
         "modified_at": datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc),
-        "kind": "pre-restore" if path.stem.endswith("-pre-restore") else "manual",
+        "kind": next((k for k in ("pre-restore", "auto", "uploaded") if path.stem.endswith("-" + k)), "manual"),
         "created_by": None,
         "created_at": None,
         "rows": None,
@@ -221,7 +222,8 @@ def describe(path, manifest=None):
         if manifest is None:
             with zipfile.ZipFile(path) as archive:
                 manifest = json.loads(archive.read("manifest.json"))
-        info["kind"] = manifest.get("kind", "manual")
+        if info["kind"] != "uploaded":
+            info["kind"] = manifest.get("kind", "manual")
         info["created_by"] = manifest.get("created_by")
         info["created_at"] = datetime.fromisoformat(manifest["created_at"])
         info["tables"] = len(manifest["tables"])
@@ -236,6 +238,17 @@ def list_backups():
     items = [describe(p) for p in backup_folder().iterdir() if NAME_PATTERN.match(p.name)]
     items.sort(key=lambda i: i["created_at"] or i["modified_at"], reverse=True)
     return items
+
+
+def compare(path):
+    """[{"table", "saved", "now"}]: the records of every table in the backup and in the database now."""
+    try:
+        with zipfile.ZipFile(path) as archive:
+            saved = {name: meta["rows"] for name, (meta, _) in _backup_tables(json.loads(archive.read("manifest.json"))).items()}
+    except (zipfile.BadZipFile, KeyError, ValueError):
+        raise BackupError("This backup cannot be read.") from None
+    return [{"table": t.name, "saved": saved.get(t.name, 0),
+             "now": db.session.execute(select(func.count()).select_from(t)).scalar()} for t in sorted(db.metadata.sorted_tables, key=lambda t: t.name)]
 
 
 def verify_backup(path):
@@ -502,6 +515,26 @@ def restore_backup(filename, restored_by=None):
     }
 
 
+def store_uploaded(upload):
+    """Keep a backup file downloaded earlier or made on another server, after checking all of it. Nothing is restored."""
+    folder = backup_folder()
+    partial = folder / f"upload-{os.getpid()}-{time.time_ns()}.part"
+    try:
+        upload.save(partial)
+        manifest = verify_backup(partial)
+        try:
+            created = datetime.fromisoformat(manifest["created_at"]).astimezone(timezone.utc)
+        except (KeyError, TypeError, ValueError):
+            raise BackupError("The backup does not say when it was created.") from None
+        name = f"ccsfp-backup-{created:%Y%m%d-%H%M%S}-uploaded.zip"
+        if any((folder / name.replace("-uploaded", suffix)).exists() for suffix in ("-uploaded", "", "-auto", "-pre-restore")):
+            raise BackupError("This backup is already in the list.")
+        os.replace(partial, folder / name)
+        return describe(folder / name, manifest)
+    finally:
+        partial.unlink(missing_ok=True)
+
+
 def delete_backup(filename):
     backup_path(filename).unlink()
 
@@ -544,7 +577,7 @@ def system_information():
     info["backups"] = {
         "count": len(backups),
         "size": sum(b["size"] for b in backups),
-        "latest": next((b for b in backups if b["kind"] == "manual"), backups[0] if backups else None),
+        "latest": next((b for b in backups if b["kind"] != "pre-restore"), backups[0] if backups else None),
         "folder": str(folder),
         "free": shutil.disk_usage(folder).free,
     }

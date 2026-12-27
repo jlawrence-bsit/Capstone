@@ -58,7 +58,7 @@
 </div>
 {{ m.pager(pagination, list_endpoint, 'Pages of delivery records', sizes=True) }}
 {% elif has_filters %}
-{% call m.empty_state('search', 'No matching deliveries') %}Try another search or filter, or <a href="{{ url_for(list_endpoint) }}">clear the filters</a>.{% endcall %}
+{{ m.no_match('deliveries') }}
 {% else %}
 {% call m.empty_state('package-check', 'No delivery records yet') %}{% if can_edit %}Use <a href="{{ url_for('property.new_delivery') }}">New Delivery</a> to upload the first Notice of Delivery.{% else %}Delivery records will appear here.{% endif %}{% endcall %}
 {% endif %}

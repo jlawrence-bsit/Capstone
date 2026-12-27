@@ -6,8 +6,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
 {% endblock %}
-{% block title %}Laboratories{% endblock %}
-{% block page_heading %}Laboratories{% endblock %}
+{% block title %}Laboratory Management{% endblock %}
+{% block page_heading %}Laboratory Management{% endblock %}
 
 {% block content %}
 <div class="schedule-page">
@@ -21,7 +21,8 @@
     </div>
 
     <div class="panel-body">
-        {% call m.filter_bar(url_for('records.laboratories'), 'Filter laboratories', has_filters, q=filters.q, search='laboratory name, room or building', sorts=sorts, sort=filters.sort, results='lab-results') %}{% endcall %}
+        {% call m.filter_bar(url_for('records.laboratories'), 'Filter laboratories', has_filters, q=filters.q, search='laboratory name, room or building', sorts=sorts, sort=filters.sort, results='lab-results') %}
+        {% endcall %}
 
         <div id="lab-results" class="live-results" aria-live="polite">
             {% include "lab_custodian/_laboratory_results.html" %}

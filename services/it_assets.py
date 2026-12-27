@@ -847,21 +847,3 @@ IMPORT_ACTION = "IT_ASSETS_IMPORTED"
 def edit_remark(asset, f, old, new):
     name = clean_text(asset.description or "", 120) or "no description"
     return f"Property {asset.property_number} ({name}): {f.label} changed from “{old}” to “{new}”"
-
-
-DATE_FILLED_ACTION = "IT_ASSET_DATE_FILLED"  # an acquisition date read from the property code of a saved asset
-
-
-def history(asset):
-    """The Activity Log entries about one asset, newest first: (entry, actor)."""
-    from database.models import AdminActivityLog, User
-    prefix = f"Property {asset.property_number} ("
-    escaped = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return (
-        db.session.query(AdminActivityLog, User)
-        .outerjoin(User, User.id == AdminActivityLog.administrator_id)
-        .filter(AdminActivityLog.action.in_([*EDIT_ACTIONS.values(), DATE_FILLED_ACTION]),
-                AdminActivityLog.remarks.like(escaped + "%", escape="\\"))
-        .order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
-        .limit(100).all()
-    )

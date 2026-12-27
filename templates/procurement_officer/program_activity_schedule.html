@@ -76,7 +76,7 @@
             </div>
             {{ m.pager(pagination, 'procurement.program_activity_schedule', 'Pages of events', sizes=True) }}
             {% elif has_filters %}
-            {% call m.empty_state('search', 'No matching events') %}Try another search or filter, or <a href="{{ url_for('procurement.program_activity_schedule') }}">clear the filters</a>.{% endcall %}
+            {{ m.no_match('events') }}
             {% else %}
             {% call m.empty_state('calendar-days', 'No events yet') %}Use <a href="{{ url_for('procurement.create_event') }}">Add Event</a> to schedule the first one.{% endcall %}
             {% endif %}

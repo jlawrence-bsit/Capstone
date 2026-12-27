@@ -214,6 +214,39 @@ def columns_of(lab):
     return found
 
 
+def shown_columns(lab):
+    """[(key, label)] of the columns its pages show and edit: those of the file it was last imported from (another file may
+    have other columns; what stations hold in the columns that it does not have is kept, but not shown), its item columns
+    with an item, and its serial numbers. Without a kept file, all of them. Kept for the rest of the request."""
+    lab_id, columns = getattr(lab, "lab_id", None), columns_of(lab)
+    if lab_id is None or not has_app_context():
+        return columns
+    cache = g.__dict__.setdefault("_lab_file_headings", {})
+    if lab_id not in cache:
+        cache[lab_id] = _file_headings(lab_id)
+    if not cache[lab_id]:
+        return columns
+    here = {match_column(columns, heading) for heading in cache[lab_id]} - {None}
+    if not here:
+        return columns
+    here |= {asset.station_slot for station in lab.stations for asset in station.assets} | set(serial_columns(lab))
+    return [(key, label) for key, label in columns if key in here]
+
+
+def _file_headings(lab_id):
+    """The headings of a laboratory's kept file (lab_file), or [] when there is none or it cannot be read."""
+    from flask import current_app
+    path = lab_file(lab_id)
+    if path is None:
+        return []
+    try:
+        headers = assets.read_file(path.name, path.read_bytes())["headers"]
+    except Exception:  # noqa: BLE001
+        current_app.logger.exception("The kept file of laboratory %s could not be read.", lab_id)
+        return []
+    return [heading for _, heading in file_mapping(headers)["equipment"]]
+
+
 def label_of(lab, key):
     return dict(columns_of(lab)).get(key) or SLOT_LABEL.get(key) or key
 
@@ -247,39 +280,64 @@ _SERIAL_IN_TEXT = re.compile(r"(?:\bserial\s*(?:no\.?|number|num\.?|#)?|\bs/n)\s
 UNMATCHED = "Unmatched"
 
 
-def station_record(asset):
-    """The laboratory record of an IT asset, matched by the serial number in its description (the other way round
-    from match_serials): {lab, station, rows: [(heading, value)]} with its laboratory's columns in order (the serial
-    number column as Serial Number), or None when no station, or more than one, has that serial number."""
-    serial = serial_in(getattr(asset, "description", None))
-    if not serial:
+def station_record(asset, station_id=None, lab_id=None):
+    """The laboratory record of an IT asset: {lab, station, others, fields}, or None when no station has it. A station has
+    it when the asset is put there, or when its serial number column (serial_columns) names the asset, by its serial
+    number or its property number. The same asset can be in more than one laboratory (another file with the same serial
+    numbers was imported): then it is the station `station_id`, or the one in the laboratory `lab_id` (where the page was
+    opened from), or the last updated; `others`: the rest, [(laboratory, station)].
+    `fields`: the laboratory's columns (shown_columns) as (column key, heading, value, whether it can be edited on the
+    asset's page): its text columns, but not the serial number that connects the two records. `rows`: their (heading,
+    value)."""
+    number, serial = getattr(asset, "property_number", None), serial_in(getattr(asset, "description", None))
+    placed = getattr(asset, "station_id", None)
+    if not number and not serial:
         return None
-    found = []
-    for lab in Laboratory.query.all():
+    held = []  # (laboratory, station, its serial numbers)
+    for lab in Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets)).all():
         keys = serial_columns(lab)
-        if not keys:
-            continue
-        for station in lab.stations:
-            if any(plain_serial(detail_of(station, key)) == serial for key in keys):
-                found.append((lab, station, keys))
-    if len(found) != 1:
+        held += [(lab, station, {plain_serial(detail_of(station, key)) for key in keys} - {""}) for station in lab.stations]
+    matched = match_serials({s for _, _, serials in held for s in serials})
+    mine = {s for s, found in matched.items() if found == number} | ({serial} if serial else set())
+    found = [(lab, station) for lab, station, serials in held
+             if serials & mine or (placed is not None and station.station_id == placed)]
+    if not found:
         return None
-    lab, station, keys = found[0]
-    here = slots_of(station)
-    rows = []
-    for key, label in columns_of(lab):
+    found.sort(key=lambda pair: (pair[1].station_id == station_id, pair[0].lab_id == lab_id,
+                                 version(pair[1]), pair[1].station_id), reverse=True)
+    lab, station = found[0]
+    here, keys = slots_of(station), set(serial_columns(lab))
+    editable = text_columns(lab) - locked_columns(lab) - keys
+    fields = []
+    for key, label in shown_columns(lab):
         value = here[key].property_number if key in here else detail_of(station, key)
-        rows.append((tidy_heading("Serial Number" if key in keys else label), value))
-    # What a station is called before its name: "PC #" -> "PC", so the place reads "PC 1".
-    pc = re.sub(r"\s*(#|no\.?|number|num)$", "", station_label(lab), flags=re.I) if station_label(lab) != STATION_LABEL else "PC"
-    return {"lab": lab, "station": station, "pc": tidy_heading(pc) or "PC", "rows": rows}
+        fields.append((key, tidy_heading(shown_heading(label, "Serial Number") if key in keys else label), value, key in editable))
+    return {"lab": lab, "station": station, "others": found[1:], "fields": fields,
+            "rows": [(heading, value) for _, heading, value, _ in fields]}
+
+
+_ABBREVIATIONS = {"CPU", "UPS", "AVR", "RAM", "SSD", "HDD", "LCD", "LED", "USB", "LAN"}
 
 
 def tidy_heading(text):
-    """A heading written in capitals, as a page shows it: "SERIAL NUMBER" -> "Serial Number" ("PC #" stays)."""
+    """A heading written in capitals, as a page shows it: "SERIAL NUMBER" -> "Serial Number" ("PC #" and "CPU" stay)."""
     if not text.isupper():
         return text
-    return " ".join(word if len(word) <= 2 or not word.isalpha() else word.capitalize() for word in text.split())
+    return " ".join(word if len(word) <= 2 or not word.isalpha() or word in _ABBREVIATIONS else word.capitalize() for word in text.split())
+
+
+def record_assets(lab, matched, asset_ids):
+    """{station id: IT asset id} of the stations that are the record of one IT asset: named by its serial number, and
+    with no column that holds items. They are viewed and edited on that asset's pages, as in IT Asset Management; the
+    others (no match, or several items) on the station's own. `matched`: match_serials; `asset_ids`: by Property Number."""
+    if any(key not in text_columns(lab) for key, _ in shown_columns(lab)):
+        return {}
+    found, serials = {}, serial_columns(lab)
+    for station in lab.stations:
+        numbers = {matched.get(plain_serial(detail_of(station, key))) for key in serials} - {None}
+        if len(numbers) == 1 and not station.assets and (asset_id := asset_ids.get(*numbers)):
+            found[station.station_id] = asset_id
+    return found
 
 
 def assets_by_number(numbers):
@@ -307,11 +365,38 @@ def serial_heading(label):
 
 
 def serial_columns(lab):
-    return [key for key, label in columns_of(lab) if serial_heading(label)]
+    """The keys of the columns whose values name IT assets: those headed Property Number or Serial Number; else the first
+    with "serial" in its heading (CPU SERIAL NO.); else the one whose values are those of IT assets, whatever its
+    heading is (ASSET TAG, UNIT ID, ...)."""
+    columns = columns_of(lab)
+    found = [key for key, label in columns if serial_heading(label)]
+    if found:
+        return found
+    text = text_columns(lab)
+    at = _serial_place([(label, [detail_of(s, key) for s in getattr(lab, "stations", None) or []])
+                        for key, label in columns if key in text])
+    return [] if at is None else [[key for key, _ in columns if key in text][at]]
+
+
+def _serial_place(columns):
+    """The position of the serial number column of [(heading, values)] without one headed so, or None."""
+    for at, (label, _) in enumerate(columns):
+        if re.search(r"\bserial\b|\bs/n\b|\bservice tag\b", _plain(label)):
+            return at
+    if not has_app_context():
+        return None
+    cells = [{plain_serial(v) for v in values} - {""} for _, values in columns]
+    matched = match_serials({v for found in cells for v in found if len(v) >= CODE_SHORTEST and re.search(r"\d", v)})
+    best = max(range(len(cells)), key=lambda at: len(cells[at] & set(matched)), default=None)
+    # at least half of its values are known assets: a remark that names one is not a serial number column
+    return best if best is not None and matched and 2 * len(cells[best] & set(matched)) >= len(cells[best]) else None
 
 
 def shown_heading(label, text):
-    """`text` written as the file writes its headings (PROPERTY NUMBER -> SERIAL NUMBER)."""
+    """`text` written as the file writes its headings (PROPERTY NUMBER -> SERIAL NUMBER). A serial number column with a
+    heading of its own (CPU SERIAL NO., ASSET TAG) keeps it."""
+    if text == "Serial Number" and not serial_heading(label):
+        return label
     return text.upper() if label.isupper() else text
 
 
@@ -326,18 +411,56 @@ def serial_in(description):
     return plain_serial(found[1]) if found else None
 
 
-def match_serials(serials):
-    """{plain serial: Property Number} of the serials found in the IT Asset records. A serial in no description, or in
-    more than one, is not in it (its Property Number stays blank: Unmatched)."""
-    wanted = {plain_serial(s) for s in serials if plain_serial(s)}
-    if not wanted:
-        return {}
-    found = {}
-    for number, description in db.session.query(ItAsset.property_number, ItAsset.description).all():
+CODE_SHORTEST = 5  # a shorter code ("12", "N/A") names no asset
+
+
+def _known_codes():
+    """What names each IT asset: [{plain serial number: {Property Numbers}} of the descriptions, the same of the property
+    numbers and codes]. Kept for the rest of the request."""
+    cached = getattr(g, "_asset_codes", None) if has_app_context() else None
+    if cached is not None:
+        return cached
+    serials, codes = {}, {}
+    for number, old, new, description in db.session.query(
+            ItAsset.property_number, ItAsset.old_property_code, ItAsset.new_property_code, ItAsset.description).all():
         serial = serial_in(description)
-        if serial in wanted:
-            found.setdefault(serial, []).append(number)
-    return {serial: numbers[0] for serial, numbers in found.items() if len(set(numbers)) == 1}
+        if serial:
+            serials.setdefault(serial, set()).add(number)
+        for code in {plain_serial(c) for c in (number, old, new)}:
+            if len(code) >= CODE_SHORTEST:
+                codes.setdefault(code, set()).add(number)
+    if has_app_context():
+        g._asset_codes = [serials, codes]
+    return [serials, codes]
+
+
+def _imported_serials():
+    """The same of the Serial Number columns of the IT asset imports, for assets whose description has none."""
+    cached = getattr(g, "_imported_serials", None) if has_app_context() else None
+    if cached is not None:
+        return cached
+    from services import asset_imports
+    names, found = dict(db.session.query(ItAsset.asset_id, ItAsset.property_number).all()), {}
+    for asset_id, serial in asset_imports.report_serials():
+        if asset_id in names:
+            found.setdefault(plain_serial(serial), set()).add(names[asset_id])
+    if has_app_context():
+        g._imported_serials = found
+    return found
+
+
+def match_serials(serials):
+    """{plain serial: Property Number} of the serials found in the IT Asset records: in a description, as a property number
+    or code, or in the Serial Number column of an imported file. A serial of no asset, or of more than one, is not in it
+    (its Property Number stays blank: Unmatched)."""
+    wanted, found = {plain_serial(s) for s in serials} - {""}, {}
+    for known in (*(_known_codes() if wanted else ()), None):
+        left = wanted - set(found)
+        if not left:
+            break
+        known = _imported_serials() if known is None else known
+        found.update({serial: known[serial] for serial in left if serial in known})
+    return {serial: next(iter(numbers)) for serial, numbers in found.items() if len(numbers) == 1}
 
 
 def asset_numbers_in_labs():
@@ -365,25 +488,6 @@ def in_labs():
     """Query condition: the IT asset is in a laboratory (asset_numbers_in_labs)."""
     numbers = asset_numbers_in_labs()
     return ItAsset.property_number.in_(numbers) if numbers else false()
-
-
-def with_property_numbers(view):
-    """A table as the file shows it ({headers, rows, station_index, ...}) with its serial number column read as Serial
-    Number and, as its first column, the Property Number matched from the IT Asset records ("" when unmatched). Adds
-    "property_index" (0, or None without a serial number column)."""
-    index = next((i for i, label in enumerate(view["headers"]) if serial_heading(label)), None)
-    view = dict(view, property_index=None)
-    if index is None:
-        return view
-    label = view["headers"][index]
-    matched = match_serials(row[index] for row in view["rows"] if index < len(row))
-    view["headers"] = ([shown_heading(label, "Property Number")] + view["headers"][:index]
-                       + [shown_heading(label, "Serial Number")] + view["headers"][index + 1:])
-    view["rows"] = [[matched.get(plain_serial(row[index]), "") if index < len(row) else ""] + row for row in view["rows"]]
-    view["property_index"] = 0
-    if view.get("station_index") is not None:
-        view["station_index"] += 1
-    return view
 
 
 def detail_of(station, key):
@@ -595,32 +699,35 @@ def station_problems(values, station):
     return problems, chosen
 
 
-def take_asset(asset, user, note=""):
-    """Take an asset off its station (logged on that station)."""
+def take_asset(asset, user, note="", log=True):
+    """Take an asset off its station (logged on that station; `log=False`: an import, which has its own one entry)."""
     from services import audit
     station, slot = asset.station, asset.station_slot
-    audit.log_event(ASSET_TAKEN, category="USER",
-                    remarks=station_remark(station, f"{asset_label(asset)} removed from {label_of(station.lab, slot)}{note}"))
+    if log:
+        audit.log_event(ASSET_TAKEN, category="USER", remarks=station_remark(
+            station, f"{asset_label(asset)} removed from {label_of(station.lab, slot)}{note}"))
     asset.station_id, asset.station_slot = None, None
     asset.station = None
     touch(station, user)
 
 
-def place_asset(asset, station, slot, user):
-    """Put an asset at a station (it is free by now); logged. Its own fields (Location, Assigned To, ...) stay as
+def place_asset(asset, station, slot, user, log=True):
+    """Put an asset at a station (it is free by now); logged unless imported. Its own fields (Location, Assigned To, ...) stay as
     imported in IT Asset Management: the laboratory never changes them."""
     from services import audit
     asset.station, asset.station_slot = station, slot
-    audit.log_event(ASSET_PLACED, category="USER",
-                    remarks=station_remark(station, f"{label_of(station.lab, slot)} set to {asset_label(asset)}"))
+    if log:
+        audit.log_event(ASSET_PLACED, category="USER",
+                        remarks=station_remark(station, f"{label_of(station.lab, slot)} set to {asset_label(asset)}"))
     asset.updated_at, asset.updated_by = now(), user.id
     touch(station, user)
 
 
-def apply_details(station, values, user, keys=None):
+# ------------------------------------------------------------------ the values of a station (typed in, any text)
+def apply_details(station, values, user, keys=None, log=True):
     """Save the values of the laboratory's text columns that `values` has (a blank one clears it); `keys`: these
     columns instead (an import also keeps what an item column's cell says when it is not a Property Number). Returns
-    the number of changes; each is logged."""
+    the number of changes; each is logged unless `log` is False (an import has its own one entry)."""
     from services import audit
     details, changes = dict(station.details or {}), 0
     keys = set(text_columns(station.lab) if keys is None else keys)
@@ -634,8 +741,9 @@ def apply_details(station, values, user, keys=None):
             details[key] = new
         else:
             details.pop(key, None)
-        audit.log_event(STATION_VALUE, category="USER",
-                        remarks=station_remark(station, f"{label} changed from “{old}” to “{new}”"))
+        if log:
+            audit.log_event(STATION_VALUE, category="USER",
+                            remarks=station_remark(station, f"{label} changed from “{old}” to “{new}”"))
         changes += 1
     if changes:
         station.details = details
@@ -643,18 +751,19 @@ def apply_details(station, values, user, keys=None):
     return changes
 
 
-def apply_station(station, values, chosen, user):
-    """Save the station form. Returns the number of changes. The caller commits."""
+def apply_station(station, values, chosen, user, log=True):
+    """Save the station form. Returns the number of changes, each logged unless `log` is False. The caller commits."""
     from services import audit
     changes = 0
     if station.name != values["name"]:
         old = station.name
         station.name = values["name"]
-        audit.log_event(STATION_RENAMED, category="USER",
-                        remarks=station_remark(station, f"Name changed from “{old}” to “{values['name']}”"))
+        if log:
+            audit.log_event(STATION_RENAMED, category="USER",
+                            remarks=station_remark(station, f"Name changed from “{old}” to “{values['name']}”"))
         touch(station, user)
         changes += 1
-    changes += apply_details(station, values, user)
+    changes += apply_details(station, values, user, log=log)
 
     current = slots_of(station)
     keys = list(dict.fromkeys([key for key, _ in columns_of(station.lab)] + list(current) + list(chosen)))
@@ -662,7 +771,7 @@ def apply_station(station, values, chosen, user):
     for key in keys:
         old, new = current.get(key), chosen.get(key)
         if old is not None and (new is None or new.asset_id != old.asset_id):
-            take_asset(old, user)
+            take_asset(old, user, log=log)
             changes += 1
     db.session.flush()
     for key in keys:
@@ -670,9 +779,9 @@ def apply_station(station, values, chosen, user):
         if new is None or (old is not None and old.asset_id == new.asset_id):
             continue
         if new.station_id is not None:  # at another station: it moves here
-            take_asset(new, user, note=f"; moved to {station.lab.name} {station.name}")
+            take_asset(new, user, note=f"; moved to {station.lab.name} {station.name}", log=log)
             db.session.flush()
-        place_asset(new, station, key, user)
+        place_asset(new, station, key, user, log=log)
         changes += 1
     return changes
 
@@ -702,6 +811,8 @@ _ALIASES = {
     "condition": ("condition", "station condition"),  # worked out from the items (exported, not imported)
 }
 _PLACE_KEYS = ("lab", "room", "building", "station", "condition")
+_STATION_HEADING = re.compile(  # other ways to head it: COMPUTER NO., PC ID, UNIT NUMBER, SEAT, TERMINAL NAME
+    r"(pc|computer|computer unit|work ?station|station|unit|terminal|seat|desktop|client)( (no|num|number|name|id|code))?")
 _NOT_EQUIPMENT = {"no", "no.", "#", "item no", "count"}  # a row number, not a column of the laboratory
 IMPORT_ACTION = "LAB_IMPORTED"
 EXPORT_ROWS_MOST = 5000
@@ -721,6 +832,12 @@ def file_mapping(headers):
             if key not in found and name in {_plain(n) for n in _ALIASES[key]}:
                 found[key] = position
                 break
+    if "station" not in found:  # headed in another way, or only numbered (NO.)
+        names = {position: _plain(header) for position, header in enumerate(headers) if position not in found.values()}
+        found["station"] = next((p for p, name in names.items() if _STATION_HEADING.fullmatch(name)),
+                                next((p for p, name in names.items() if name in ("no", "item no")), None))
+        if found["station"] is None:
+            del found["station"]
     places = set(found.values())
     found["equipment"] = [(position, assets.clean_text(str(header))[:COLUMN_LONGEST])
                           for position, header in enumerate(headers)
@@ -730,7 +847,7 @@ def file_mapping(headers):
 
 def export_labs(filters):
     """The export, one sheet per laboratory: [(laboratory, [(key, heading)], rows)]. Each sheet has the columns of its
-    laboratory's stations table, in that order: the Property Number matched from the IT Asset records (by the serial
+    laboratory's stations table (shown_columns), in that order: the Property Number matched from the IT Asset records (by the serial
     number in its file's "Property Number" column; none: Unmatched), its PC column, its own columns (that one as
     Serial Number), then the shelf life of the matched IT asset. One row per station."""
     return [(lab, *export_lab(lab)) for lab, *_ in labs_query(filters).limit(EXPORT_ROWS_MOST).all()]
@@ -738,7 +855,7 @@ def export_labs(filters):
 
 def export_lab(lab):
     """One laboratory's sheet: ([(key, heading)], rows), as export_labs describes."""
-    columns, serials = columns_of(lab), serial_columns(lab)
+    columns, serials = shown_columns(lab), serial_columns(lab)
     headings = [(f"pn:{key}", shown_heading(label, "Property Number")) for key, label in columns if key in serials]
     headings.append(("station", station_label(lab)))
     headings += [(f"c:{key}", shown_heading(label, "Serial Number") if key in serials else label) for key, label in columns]
@@ -857,9 +974,24 @@ def plan_import(table, mapping, lab=None, new=None):
             return ""
         return assets.clean_text(assets.shown_cell(row[position + 1]))
 
-    # A column of the file holds items when one of its cells is a Property Number of the inventory; else text.
-    item_positions = {position for row in table["rows"] for position, _ in mapping["equipment"]
-                      if cell(row, position).lower() in stock and cell(row, position)}
+    # The limit is on the file's own columns (its empty ones are left out): those a laboratory keeps from its earlier
+    # files are not shown any more, so they never stop another file.
+    filled = sum(1 for position, _ in mapping["equipment"] if any(cell(row, position) for row in table["rows"]))
+    if filled > MOST_COLUMNS:
+        plan.errors.append(f"The file has {filled} columns with details besides the PC Number. A laboratory can show at "
+                           f"most {MOST_COLUMNS}. Remove the columns that are not needed, then import it again.")
+        return plan
+
+    # A column of the file holds items when one of its cells is a Property Number of the inventory (at least half of them,
+    # when its heading is not a usual kind of equipment); else text. The column that says which asset each PC is
+    # (Property Number, Serial Number, ASSET TAG with CPUs, ...) is text too: it names them (serial_columns).
+    item_positions = set()
+    for position, title in mapping["equipment"]:
+        cells = [value for value in (cell(row, position) for row in table["rows"]) if value]
+        held = [stock[value.lower()] for value in cells if value.lower() in stock]
+        if held and not serial_heading(title) and (known_key(title) or (
+                2 * len(held) >= len(cells) and all(slot_for(asset) is None for asset in held))):
+            item_positions.add(position)
 
     for row in table["rows"]:
         number = row[0]
@@ -932,9 +1064,6 @@ def plan_import(table, mapping, lab=None, new=None):
                     continue
                 slot = match_column(columns, heading)
                 if slot is None:  # a new column of this laboratory
-                    if len(columns) >= MOST_COLUMNS:
-                        problems.append(f"Row {number}: {lab_name} would have more than {MOST_COLUMNS} station columns.")
-                        continue
                     holds_items = position in item_positions
                     slot = new_key(heading, {k for k, _ in columns}, usual=holds_items)
                     columns.append((slot, heading))
@@ -989,10 +1118,11 @@ def plan_import(table, mapping, lab=None, new=None):
 
 
 def apply_import(plan, user):
-    """Save a planned import (the caller has checked its digest) and log every change. The caller commits."""
-    from services import audit
+    """Save a planned import. Its changes are not logged one by one: an import is one Activity Log entry, written by
+    the caller, and this returns what to add to it ("" or "; columns added: ...; 2 items moved ..."). The caller commits."""
     labs = {lab.name.lower(): lab for lab in Laboratory.query.all()}
-    created_labs, new_stations = [], {}
+    created_labs, notes = [], []
+    was_at = {}  # {asset id: the station it was at before, or None} of the items this import may move
     built, before = {}, {}  # {lab id: (its columns so far, its text column keys)}; {lab id: its columns before}
     for entry in plan.entries:
         lab = labs.get(entry["lab"].lower())
@@ -1006,8 +1136,7 @@ def apply_import(plan, user):
         else:
             for key in PLACES:
                 if entry.get(key) and (getattr(lab, key) or "") != entry[key]:
-                    audit.log_event(LAB_UPDATED, category="USER", remarks=lab_remark(
-                        lab, f"{FILE_LABEL[key]} changed from “{getattr(lab, key) or ''}” to “{entry[key]}”"))
+                    notes.append(f"{FILE_LABEL[key]} changed from “{getattr(lab, key) or ''}” to “{entry[key]}”")
                     setattr(lab, key, entry[key])
                     touch(lab, user)
         if lab.lab_id not in built:
@@ -1034,30 +1163,32 @@ def apply_import(plan, user):
             station = LabStation(lab=lab, name=entry["station"], position=position, updated_by=user.id, details={})
             db.session.add(station)
             db.session.flush()
-            new_stations.setdefault(lab.lab_id, []).append(station)
         chosen = dict(slots_of(station))
         for slot, asset_id in entry["slots"].items():
-            chosen[slot] = db.session.get(ItAsset, asset_id)
-        apply_station(station, {"name": station.name}, chosen, user)
+            asset = db.session.get(ItAsset, asset_id)
+            for item in (chosen.get(slot), asset):
+                if item is not None:
+                    was_at.setdefault(item.asset_id, item.station_id)
+            chosen[slot] = asset
+        apply_station(station, {"name": station.name}, chosen, user, log=False)
         if entry.get("details"):
-            apply_details(station, entry["details"], user, keys=entry["details"])
+            apply_details(station, entry["details"], user, keys=entry["details"], log=False)
         db.session.flush()
     for lab_id, old in before.items():
         lab = db.session.get(Laboratory, lab_id)
         if lab in created_labs or columns_of(lab) == old:
             continue
-        audit.log_event(LAB_UPDATED, category="USER", remarks=lab_remark(
-            lab, f"Station columns changed from “{columns_text(old)}” to “{columns_text(columns_of(lab))}”"))
+        added = [column for column in columns_of(lab) if column not in old]
+        if added:
+            notes.append(f"columns added: {columns_text(added)}")
         touch(lab, user)
-    for lab in created_labs:
-        count = len(new_stations.pop(lab.lab_id, []))
-        where = f" ({place_text(lab)})" if place_text(lab) else ""
-        audit.log_event(LAB_CREATED, category="USER",
-                        remarks=f"Laboratory {lab.name}{where} added with {count} station{'s' if count != 1 else ''}")
-    for lab_id, added in new_stations.items():
-        lab = db.session.get(Laboratory, lab_id)
-        audit.log_event(STATIONS_ADDED, category="USER",
-                        remarks=lab_remark(lab, f"{len(added)} station{'s' if len(added) != 1 else ''} added ({range_text(added)})"))
+    now_at = {asset_id: db.session.get(ItAsset, asset_id).station_id for asset_id in was_at}
+    moved = sum(1 for i, old in was_at.items() if old is not None and now_at[i] not in (None, old))
+    taken = sum(1 for i, old in was_at.items() if old is not None and now_at[i] is None)
+    for count, what in ((moved, "moved from another station"), (taken, "taken off")):
+        if count:
+            notes.append(f"{count:,} item{'s' if count != 1 else ''} {what}")
+    return "".join(f"; {note}" for note in notes)
 
 
 def import_summary(plan):

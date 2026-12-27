@@ -657,10 +657,12 @@
 
       var password = passwordInput.value;
 
-      if (password.length < 8) {
+      var shortest = passwordInput.minLength > 0 ? passwordInput.minLength : 8;
+
+      if (password.length < shortest) {
         showFieldError(
           passwordInput,
-          "Password must be at least 8 characters."
+          "Password must be at least " + shortest + " characters."
         );
 
         return false;

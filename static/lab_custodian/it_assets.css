@@ -51,12 +51,6 @@ a.asset-number:hover { text-decoration: underline; }
 }
 
 /* Condition and shelf life */
-/* Like the delivery status chips of Procurement: a dot, then the condition as written; coloured by what it means. */
-.pill.asset-condition { display: inline-flex; align-items: center; gap: 6px; background: #eef1f5; color: #526077; white-space: nowrap; }
-.pill.asset-condition::before { content: ""; flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.pill.asset-condition[data-condition="serviceable"] { background: #e6f6ec; color: #157a3d; }
-.pill.asset-condition[data-condition="for repair"] { background: #fdf3e1; color: #8a5300; }
-.pill.asset-condition[data-condition="unserviceable"] { background: #fdecec; color: #b42318; }
 .pill.shelf-pill { white-space: normal; text-align: center; line-height: 1.3; }
 .pill.shelf-pill.is-within { background: #e6f6ec; color: #157a3d; }
 .pill.shelf-pill.is-ending { background: #fdf3e1; color: #8a5300; }
@@ -64,12 +58,6 @@ a.asset-number:hover { text-decoration: underline; }
 .pill.shelf-pill.is-unknown { background: #eef1f5; color: #526077; }
 
 /* ---------------------------------------------------------------- asset details */
-.asset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 18px; margin-bottom: 18px; }
-.asset-grid > .schedule-panel { margin: 0; }
-.asset-grid-single { grid-template-columns: minmax(0, 1fr); }
-.asset-page > .schedule-panel + .schedule-panel, .asset-page > form + .schedule-panel { margin-top: 18px; }
-.official-tag { display: inline-flex; align-items: center; gap: 5px; color: var(--ws-soft, #64748b); font-size: 12px; font-weight: 600; white-space: nowrap; }
-.asset-long { white-space: pre-line; overflow-wrap: anywhere; }
 /* Edit page: the editable fields first, four to a row, Remarks under them, the buttons at the bottom right */
 .asset-form { margin: 0 0 18px; }
 .asset-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 18px; }
@@ -78,12 +66,6 @@ a.asset-number:hover { text-decoration: underline; }
 .asset-fields .smenu-trigger { padding: 0 11px; border-color: #dce1e9; border-radius: 7px; box-shadow: none; font-size: 13px; font-weight: 400; }
 .asset-fields textarea { min-height: 64px; padding: 9px 11px; line-height: 1.45; resize: vertical; }
 @media (max-width: 1100px) { .asset-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.asset-history { margin: 0; padding: 0; list-style: none; }
-.asset-history li { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; gap: 4px 14px; padding: 10px 0; color: #172033; font-size: 13px; line-height: 1.45; }
-.asset-history li + li { border-top: 1px solid #f0f3f7; }
-.asset-history time { color: var(--ws-soft, #64748b); font-size: 12.5px; }
-.asset-history .muted { font-size: 12.5px; white-space: nowrap; }
-.asset-history a { color: var(--theme-primary, #000034); font-weight: 600; }
 
 /* ---------------------------------------------------------------- import */
 .asset-upload { display: inline-flex; margin: 0; }
@@ -98,13 +80,9 @@ a.asset-number:hover { text-decoration: underline; }
 .imports-table td { overflow-wrap: anywhere; }
 .asset-file-name { font-weight: 600; color: #172033; }
 
-@media (max-width: 1100px) {
-  .asset-grid { grid-template-columns: minmax(0, 1fr); }
-}
 @media (max-width: 760px) {
   .skipped-table { table-layout: auto; }
   .asset-fields { grid-template-columns: minmax(0, 1fr); }
-  .asset-history li { grid-template-columns: minmax(0, 1fr); }
 }
 .import-number { display: flex; flex-direction: column; align-items: center; gap: 5px; }
 .import-number strong, .import-number .asset-number { white-space: nowrap; }
@@ -143,7 +121,6 @@ a.asset-number:hover { text-decoration: underline; }
 /* ---------------------------------------------------------------- laboratories */
 .lab-table th, .lab-table td { text-align: center; }
 .lab-table .col-lab { text-align: left; }
-.lab-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .station-table th, .station-table td { min-width: 0; padding-left: 8px; padding-right: 8px; }
 .station-table th { white-space: nowrap; }
 .station-table td { vertical-align: middle; font-size: 12.5px; }
@@ -165,12 +142,6 @@ a.asset-number:hover { text-decoration: underline; }
 .station-table .station-asset:hover, .station-table .station-asset:focus-visible { color: var(--theme-primary, #000034); }
 .station-table .is-wrong-slot .station-asset { color: #b42318; font-weight: 600; }
 .asset-form .panel-subheader { border-top: 1px solid #edf0f4; }
-.station-slots { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.station-slots { align-items: start; }
-/* A station's page: one field under another, and the panel only as wide as they need (narrower screens: their width). */
-.station-form { max-width: 480px; }
-.station-slots.station-list { grid-template-columns: minmax(0, 1fr); }
-.station-slot { min-width: 0; }
 /* The chosen item under a slot's dropdown: its description, and a link to its details. */
 .slot-card { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border: 1px solid #e3e8ef; border-radius: 8px; background: #f8fafc; }
 .slot-card[hidden] { display: none; }
@@ -185,11 +156,7 @@ a.asset-number:hover { text-decoration: underline; }
 .slot-cond[hidden] { display: none; }
 
 .station-empty { margin: 0; font-size: 13px; }
-@media (max-width: 1100px) {
-  .station-slots, .lab-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 @media (max-width: 760px) {
-  .station-slots, .lab-fields { grid-template-columns: minmax(0, 1fr); }
   .lab-table th, .lab-table td { text-align: left; }
 }
 /* Laboratory: equipment not at a station, and the Assign editor */
@@ -200,19 +167,30 @@ a.asset-number:hover { text-decoration: underline; }
 .waiting-link { display: inline-flex; min-width: 28px; justify-content: center; padding: 2px 8px; border-radius: 999px; background: #fff4e5; color: #9a5b00; font-weight: 700; text-decoration: none; }
 .waiting-link:hover, .waiting-link:focus-visible { background: #ffe8c2; }
 
-/* Edit Laboratory: the station columns take the whole row, after the other fields. */
-.lab-fields .lab-columns-field { grid-column: 1 / -1; order: 1; }
-
-/* Add Laboratory: the stations file, in the system's dropzone (event_schedule.css), its input hidden as in the other uploads. */
+/* Add and Edit Laboratory: the stations file, its input hidden as in the other uploads; a file can be dropped on this side. */
 .lab-file-field .proof-input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
-.lab-file-field .proof-zone { cursor: pointer; font-weight: 400; }  /* a <label>: not the bold of field labels */
-.lab-file-field .proof-zone strong { font-weight: 700; }
-.lab-file-field .proof-zone[hidden] { display: none; }
 .lab-file-field .upload-queue { margin-top: 0; }
 .lab-file-field .upload-queue[hidden], .lab-records[hidden] { display: none; }
-.lab-imported .schedule-btn { flex: 0 0 auto; }
-.lab-fields .lab-file-field { position: relative; grid-column: 1 / -1; order: 1; }
-.lab-file-preview { margin-top: 12px; }
+/* Add and Edit Laboratory: the Stations File row as on the laboratory's page, with Replace (or the file just chosen) in it */
+.asset-detail .lab-file-row dd { white-space: normal; }
+.lab-imported { display: flex; align-items: center; gap: 14px; min-height: 21px; }
+.lab-file-field > .ad-rows > div:last-child { padding-bottom: 0; }
+.lab-imported[hidden] { display: none; }
+.lab-file-row .file-name { min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
+.lab-file-hint { color: #64748b; font-size: 12.5px; font-weight: 400; }
+.lab-file-field.is-over { border-radius: 8px; outline: 2px dashed var(--theme-primary, #0f766e); outline-offset: 4px; }
+.lab-file-act { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--theme-primary, #0f766e); font: inherit; font-size: 13px; font-weight: 600; line-height: 21px; cursor: pointer; }
+.lab-file-act:hover { text-decoration: underline; }
+.lab-file-act:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 3px; border-radius: 4px; }
+.lab-file-row .upload-queue { gap: 0; margin: 0; padding: 0; }
+.lab-file-row .upload-queue li { display: flex; align-items: baseline; gap: 10px; min-height: 0; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; line-height: 21px; }
+.lab-file-row .upload-queue .file-badge { display: none; }
+.lab-file-row .upload-queue .file-info { display: flex; flex: 0 1 auto; flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.lab-file-row .upload-queue .file-name { font-size: 14px; line-height: 21px; }
+.lab-file-row .upload-queue .file-remove { width: 24px; height: 21px; min-height: 0; padding: 0; line-height: 1; }
+.asset-edit-form .asset-hscroll { bottom: 63px; }  /* just above Cancel and Save Changes */
+.lab-file-field { position: relative; }
+.lab-stations:not(:has(.lab-file-preview:not([hidden]))) { display: none; }
 /* Every row of the file, down the page (no box of its own to scroll); on a phone each row is a card (card-table). */
 
 /* A laboratory's file shown as it is: a value on one line (a word is never broken); the table scrolls sideways. */
@@ -228,69 +206,73 @@ a.asset-number:hover { text-decoration: underline; }
   box-shadow: 0 -6px 16px -12px rgba(15, 35, 65, .35);
 }
 .import-panel[aria-labelledby="import-review"] .asset-hscroll { bottom: 63px; }  /* its scrollbar: just above them */
-.station-pn { display: flex; gap: 8px; align-items: center; }
-.station-pn input { flex: 1 1 auto; min-width: 0; }
-.station-pn .view-btn { flex: 0 0 auto; width: 42px; height: 42px; }
 .shelf-left { font-size: 11.5px; }
 .station-life { display: flex; align-items: center; gap: 10px; min-height: 42px; font-size: 13px; }
 .asset-life-cell .pill.shelf-pill { white-space: nowrap; }
 
-/* An item's details: its facts as a grid of labelled tiles (label above, value below). */
-.fact-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin: 0; }
-.fact-grid .fact { margin: 0; padding: 11px 14px; border: 1px solid #e9edf3; border-radius: 10px; background: #fafbfd; min-width: 0; }
-.fact-grid .fact-wide { grid-column: 1 / -1; }
-.fact-grid dt { margin: 0 0 5px; color: #6b7789; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.fact-grid dd { margin: 0; color: #172033; font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.fact-grid dd .pill { font-size: 12px; }
-/* Where it is, at the top of its Laboratory section */
-.lab-place { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
-.lab-place-icon { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: #e7f4f2; color: var(--theme-primary, #0f766e); flex: 0 0 auto; }
-.lab-place-name { color: #172033; font-size: 15px; font-weight: 700; text-decoration: none; }
-.lab-place-name:hover { color: var(--theme-primary, #0f766e); text-decoration: underline; }
-.lab-place-sub { margin: 2px 0 0; color: #6b7789; font-size: 13px; }
-
-/* The station and Edit Laboratory pages: each field a tile like an item's details (label above; its value, or its input, below). */
-.tile-fields { gap: 12px; }
-.tile-fields .fact { display: block; margin: 0; padding: 11px 14px; border: 1px solid #e9edf3; border-radius: 10px; background: #fafbfd; min-width: 0; }
-.tile-fields .fact-label { display: block; margin: 0 0 6px !important; color: #6b7789; font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.tile-fields .fact-value { display: block; color: #172033; font-size: 14px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.tile-fields .fact-muted { color: #8a94a6; font-weight: 500; }
-.tile-fields .field.fact input:not([type="hidden"]), .tile-fields .field.fact select { background: #fff; }
-.tile-fields .station-pn { min-height: 0; }
-.tile-fields .station-pn .fact-value { flex: 1 1 auto; min-width: 0; }
-.tile-fields .station-pn .view-btn { width: 34px; height: 34px; }
-.tile-fields .field.fact textarea { background: #fff; }
-/* An item's view and Edit pages: one section under another. */
-.asset-page > .schedule-panel { margin: 0 0 18px; }
-.asset-page .fact-grid { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
-/* Its Edit form: the fields one under another. */
-.asset-page .asset-edit-fields.station-list { grid-template-columns: minmax(0, 1fr); }
-
-/* ---------------------------------------------------------------- an item's view and Edit pages
-   A document, not boxes: each section's values as label-over-value pairs in quiet columns; the Edit form as rows
-   with the label beside its input. */
-.asset-detail .panel-body { padding: 18px 22px 20px; }
-.asset-detail .fact-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 32px; }
-.asset-detail .fact-grid .fact { padding: 0; border: 0; border-radius: 0; background: none; }
-.asset-detail .fact-grid .fact-wide { padding-top: 18px; border-top: 1px solid #eef1f5; }
-.asset-detail .fact-grid dt { margin: 0 0 4px; color: #64748b; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-.asset-detail .fact-grid dd { color: #0f172a; font-size: 14.5px; font-weight: 500; }
-.asset-detail .lab-place { margin: 0 0 18px; padding-bottom: 16px; border-bottom: 1px solid #eef1f5; }
-.asset-detail .lab-place-icon { width: 36px; height: 36px; border-radius: 8px; }
-/* The Edit form */
-.asset-detail .asset-edit-fields.station-list { gap: 0; padding-top: 6px; padding-bottom: 6px; }
-.asset-detail .asset-edit-fields .fact { display: grid; grid-template-columns: 200px minmax(0, 560px); align-items: center; gap: 16px;
-  padding: 14px 0; border: 0; border-bottom: 1px solid #eef1f5; border-radius: 0; background: none; }
-.asset-detail .asset-edit-fields .fact:last-child { border-bottom: 0; }
-.asset-detail .asset-edit-fields .asset-remarks { align-items: start; }
-.asset-detail .asset-edit-fields .asset-remarks .fact-label { padding-top: 10px; }
-.asset-detail .asset-edit-fields .fact-label { margin: 0 !important; color: #334155; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-/* Record History: date, what happened, who */
-.asset-detail .asset-history li { padding: 12px 0; }
-@media (max-width: 1100px) { .asset-detail .fact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* ---------------------------------------------------------------- an asset's view and Edit pages, a station's page, and Add and Edit Laboratory
+   Panels one under another at every window size, each value on its own line; a panel's two groups
+   of fields are beside each other where there is room, and one under the other where there is not. */
+.schedule-page.record-view.asset-detail { width: 100%; max-width: 1480px; margin-inline: auto; gap: 14px; }
+.record-view.asset-detail .panel-body { padding: 14px 24px; }
+.record-view.asset-detail .panel-header { padding-inline: 24px; }
+@media screen and (min-width: 801px) { .admin-main > .content:has(.asset-detail) { padding-top: 20px !important; } .admin-main > .content:has(.asset-detail)::after { flex-basis: 0; margin-top: -14px; } }  /* less empty space around: most records fit without scrolling */
+.asset-detail dl, .asset-detail dd { margin: 0; }
+.asset-detail dt { color: #64748b; font-size: 12.5px; font-weight: 500; line-height: 1.4; }
+.asset-detail dd { color: #0f172a; font-size: 14px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.ad-rows dd { white-space: pre-line; }
+/* Label beside value, one to a line */
+.ad-rows > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: baseline; gap: 20px; padding: 7px 0; border-top: 1px solid #f1f4f8; }
+.ad-rows > div:first-child { padding-top: 0; border-top: 0; }
+.ad-rows:last-child > div:last-child { padding-bottom: 0; }
+/* How much of the shelf life has passed, under its rows */
+.ad-life { margin-top: 12px; color: #157a3d; }
+.ad-life.is-ending { color: #b45309; }
+.ad-life.is-beyond { color: #b42318; }
+.ad-life-bar { height: 6px; overflow: hidden; border-radius: 3px; background: #e9edf3; }
+.ad-life-bar span { display: block; height: 100%; border-radius: 3px; background: currentColor; }
+.ad-life-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; color: #64748b; font-size: 12px; }
+.ad-rows dd a { color: var(--theme-primary, #0f766e); font-weight: 600; text-decoration: none; }
+.ad-rows dd a:hover, .ad-rows dd a:focus-visible { text-decoration: underline; }
+/* A group of fields inside a panel */
+.ad-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ad-side:only-child { grid-column: 1 / -1; }
+.ad-side:first-child:not(:only-child) { padding-right: 32px; }
+.ad-side + .ad-side { padding-left: 32px; border-left: 1px solid #e5ebf3; }
+.asset-detail .ad-group { margin: 0 0 10px; color: #172033; font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+.asset-detail .ad-group-next { margin-top: 18px; }
+.ad-rows.ad-inputs > div { padding: 4px 0; border-top: 0; }
+/* A value being edited: its row as on the view page, with a box drawn around the value (the text does not move) */
+.asset-detail .ad-box dt label { margin: 0; color: inherit; font: inherit; }
+.asset-detail .ad-box dd { display: block; }
+.asset-detail .ad-rows .ad-box dd :is(input, textarea) { display: block; box-sizing: border-box; width: calc(100% + 12px) !important; max-width: none !important; height: 31px !important; min-height: 0 !important; margin: -5px 0 -5px -12px !important; padding: 4px 11px !important; border-radius: 7px; color: #0f172a !important; font-size: 14px !important; font-weight: 500; line-height: 21px !important; }  /* over the size of the system's other inputs */
+.asset-detail .ad-rows .ad-box dd textarea { height: auto !important; min-height: 31px !important; field-sizing: content; resize: none; }
+/* The Edit form: its panels, then one Save for all of them; its inputs in the same list */
+.asset-detail .asset-edit-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin: 0; }
+.asset-detail .asset-edit-form > .schedule-panel { overflow: visible; }  /* an open list may pass the panel's edge */
+.asset-detail .asset-edit-form > .form-actions { padding-inline: 24px; }
+.asset-detail .asset-edit-form > .form-actions { margin: 0; border: 1px solid #e5ebf3; border-radius: 10px; }
+.ad-rows > .ad-edit { align-items: center; }
+.ad-rows > .ad-edit:has(textarea) { align-items: start; }
+.ad-edit:has(textarea) dt { padding-top: 10px; }
+.ad-edit dt label { margin: 0; color: #334155; font-size: 13px; font-weight: 600; }
+.ad-edit dd { white-space: normal; }
+.ad-edit :is(input, textarea) { box-sizing: border-box; width: 100%; }
+.ad-edit textarea { display: block; min-height: 76px; padding: 9px 11px; line-height: 1.45; resize: vertical; }
+/* An item chosen for a station: its card under the list */
+.ad-edit [data-slot] .smenu { display: block; width: 100%; max-width: none; }
+.ad-edit [data-slot] .smenu-trigger { width: 100%; max-width: none; padding-inline: 12px; font-size: 13px; font-weight: 400; }
+.ad-rows > .ad-edit:has(.slot-card:not([hidden]), .field-help) { align-items: start; }
+.ad-edit:has(.slot-card:not([hidden]), .field-help) dt { padding-top: 10px; }
+@media (max-width: 1100px) {
+  .ad-split { grid-template-columns: minmax(0, 1fr); }
+  .ad-side:first-child:not(:only-child) { padding-right: 0; }
+  .ad-side + .ad-side { margin-top: 18px; padding: 16px 0 0; border-top: 1px solid #dfe6ef; border-left: 0; }
+}
 @media (max-width: 640px) {
-  .asset-detail .fact-grid { grid-template-columns: minmax(0, 1fr); }
-  .asset-detail .asset-edit-fields .fact { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .record-view.asset-detail .panel-body { padding: 14px 16px 16px; }
+  .record-view.asset-detail .panel-header, .asset-detail .asset-edit-form > .form-actions { padding-inline: 16px; }
+  .ad-rows > div { grid-template-columns: 120px minmax(0, 1fr); gap: 12px; }
 }
 /* IT asset imports: Updated is green, like New (the procurement imports keep their own colours). */
 .schedule-page .pill.import-update { background: #e6f6ec; color: #157a3d; }
@@ -302,11 +284,6 @@ a.asset-number:hover { text-decoration: underline; }
 /* ---------------------------------------------------------------- an import's preview and display (its own columns) */
 .schedule-page .import-notice { margin: 0 0 14px; }
 .asset-file-table th .col-note { display: block; margin-top: 2px; color: #64748b; font-size: 11px; font-weight: 500; }
-.import-find { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 12px; }
-.import-find .filter-search { flex: 1 1 260px; }
-.pill.import-filter { border: 1px solid transparent; font-family: inherit; cursor: pointer; }
-.pill.import-filter.is-on { border-color: currentColor; }
-.pill.import-filter:focus-visible { outline: 2px solid var(--theme-primary, #0f766e); outline-offset: 2px; }
 .import-source { margin: 3px 0 0; color: var(--ws-soft, #64748b); font-size: 12.5px; overflow-wrap: anywhere; }
 .asset-file-table .row-actions { flex-wrap: nowrap; justify-content: center; }
 @media (min-width: 761px) {
@@ -316,8 +293,6 @@ a.asset-number:hover { text-decoration: underline; }
 .asset-file-table tr[hidden] { display: none; }
 .asset-file-table td.is-changed { background: #fffaeb; }
 .import-change, .import-asset { max-width: 220px; color: #64748b; font-size: 11.5px; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
-.asset-history-line { display: block; margin-top: 3px; color: #475569; font-size: 12.5px; }
-.asset-detail .asset-history .asset-history-line.muted { white-space: normal; }
 @media (max-width: 760px) {
   .import-change, .import-asset { text-align: left; }
 }
@@ -329,10 +304,3 @@ a.asset-number:hover { text-decoration: underline; }
 .asset-file-table input.cell-edit:hover { background: #eef6f5; }
 .asset-file-table input.cell-edit:focus { background: #fff; outline: 2px solid var(--theme-primary, #0f766e); }
 .col-edit { color: #64748b; vertical-align: -1px; }
-/* An asset's page: a panel with only its remarks, and the earlier history */
-.asset-detail .fact-grid .fact-wide.is-only { padding-top: 0; border-top: 0; }
-.asset-history-more { border-top: 1px solid #f0f3f7; }
-.asset-history-more summary { width: max-content; padding: 12px 0 2px; color: var(--theme-primary, #0f766e); font-size: 13px; font-weight: 600; cursor: pointer; }
-.asset-history-more summary:hover { text-decoration: underline; }
-.asset-history-more[open] summary { padding-bottom: 8px; }
-.asset-detail .fact-grid .fact-wide.is-first { padding: 0 0 18px; border-top: 0; border-bottom: 1px solid #eef1f5; }

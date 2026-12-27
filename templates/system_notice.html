@@ -1,0 +1,14 @@
+{% extends "auth_base.html" %}
+{% import "macros.html" as m %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h2>{{ title }}</h2>
+<p class="subtitle">{{ message }}</p>
+{% if retry %}<a class="btn btn-primary" href="{{ request.path if request.method == 'GET' else '/' }}">Try Again</a>{% endif %}
+{% if retry and current_user.is_authenticated %}
+<form method="post" action="{{ url_for('auth.logout') }}" style="margin-top: 12px; text-align: center;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="link-button">Sign out</button>
+</form>
+{% endif %}
+{% endblock %}

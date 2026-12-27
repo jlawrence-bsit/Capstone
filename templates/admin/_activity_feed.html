@@ -1,4 +1,5 @@
 {# Recent Activity on a dashboard: `feed` is a list of (entry, actor, target). #}
+{% import "macros.html" as m %}
 {% if feed %}
 <ul class="activity-list">
     {% for entry, actor, target in feed %}
@@ -9,7 +10,7 @@
                 <span class="muted">by {{ actor.full_name if actor else 'the system' }}</span>
             </div>
             <time datetime="{{ entry.created_at.isoformat() }}" title="{{ entry.created_at|log_datetime }}">{{ entry.created_at|log_when }}</time>
-            <p class="activity-remarks">{{ activity_details(entry, target) }}</p>
+            <p class="activity-remarks">{{ m.log_text(activity_details(entry, target)) }}</p>
         </li>
     {% endfor %}
 </ul>

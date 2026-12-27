@@ -26,7 +26,11 @@
         <h2>{{ status.label }}</h2>
         <p>{{ status.text }}</p>
     </div>
-    {% if status.level != 'ok' %}<a class="btn-sm btn-view" href="{{ url_for('superadmin.security', alerts=1) }}">Show Alerts</a>{% endif %}
+    {% if status.level != 'ok' %}<div class="page-actions"><a class="btn-sm btn-view" href="{{ url_for('superadmin.security', alerts=1) }}">Show Alerts</a>
+        <form method="post" action="{{ url_for('superadmin.mark_security_reviewed') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn-sm btn-main">{{ m.icon('check', 15) }} Mark as Reviewed</button>
+        </form></div>{% endif %}
 </section>
 
 <section class="cards" aria-label="Security summary, last 24 hours">
@@ -76,12 +80,23 @@
             <table class="failed-signins-table card-table">
                 <thead><tr><th>Source</th><th>Attempts</th><th>Latest</th><th>Actions</th></tr></thead>
                 <tbody>
-                    {% for kind, source, attempts, latest in suspicious %}
+                    {% for kind, source, attempts, latest, account in suspicious %}
                         <tr>
                             <td data-label="Source"><div><strong>{{ source }}</strong><br><span class="muted">{{ kind }}</span></div></td>
                             <td data-label="Attempts"><span class="pill pill-rejected">{{ attempts }}</span></td>
                             <td class="nowrap" data-label="Latest">{{ latest|log_datetime }}</td>
-                            <td class="col-actions">{{ m.view_button(url_for('superadmin.security', q=source, action='LOGIN_FAILED'), 'failed sign-ins of ' ~ source) }}</td>
+                            <td class="col-actions"><div class="row-actions">
+                                {{ m.view_button(url_for('superadmin.security', q=source, action='LOGIN_FAILED'), 'failed sign-ins of ' ~ source) }}
+                                {% if kind == 'IP address' and source in blocked_set %}<span class="muted">Blocked</span>
+                                {% elif kind == 'IP address' and can_block(source) %}<button type="button" class="btn-sm btn-view btn-icon" data-open-dialog="block-dialog" data-fill-address="{{ source }}" title="Block this address" aria-label="Block {{ source }}">{{ m.icon('lock', 15) }}</button>
+                                {% elif account and account.is_approved %}
+                                <form method="post" action="{{ url_for('superadmin.change_account_status', user_id=account.id) }}" data-confirm="{{ account.full_name }} cannot sign in until you reactivate the account." data-confirm-title="Suspend account?" data-confirm-label="Suspend">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="action" value="suspend"><input type="hidden" name="reason" value="Repeated failed sign-ins">
+                                    <button type="submit" class="btn-sm btn-view btn-icon" title="Suspend this account" aria-label="Suspend {{ account.full_name }}">{{ m.icon('lock', 15) }}</button>
+                                </form>
+                                {% elif account %}<span class="muted">{{ account.account_status }}</span>{% endif %}
+                            </div></td>
                         </tr>
                     {% endfor %}
                 </tbody>
@@ -97,6 +112,41 @@
     </section>
 
 </div>
+
+<!-- BLOCKED ADDRESSES -->
+<section class="panel" id="blocked">
+    <div class="page-header">
+        <div>
+            <h2>Blocked Addresses</h2>
+            <p class="head-sub">Addresses that cannot open any page of the system</p>
+        </div>
+        <div class="page-actions"><button type="button" class="btn-sm btn-view" data-open-dialog="block-dialog">{{ m.icon('lock', 15) }} Block Address</button></div>
+    </div>
+    {% if blocked %}
+    <div class="table-wrap">
+        <table class="card-table blocked-table">
+            <thead><tr><th>IP address</th><th>Reason</th><th>Blocked</th><th>Until</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for address, entry, at, until in blocked %}
+                <tr>
+                    <td data-label="IP address">{{ address }}</td>
+                    <td data-label="Reason">{{ entry.reason or 'Not stated' }}</td>
+                    <td data-label="Blocked"><div>{{ at|log_datetime }}<br><span class="muted">{{ entry.by }}</span></div></td>
+                    <td data-label="Until">{% if until %}{{ until|log_datetime }}{% else %}No end date{% endif %}</td>
+                    <td class="col-actions"><form method="post" action="{{ url_for('superadmin.unblock_address') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="address" value="{{ address }}">
+                        <button type="submit" class="btn-sm btn-view">Unblock</button>
+                    </form></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="hl-none">{{ m.icon('check', 15) }} No address is blocked.</p>
+    {% endif %}
+</section>
 
 <section class="panel">
 
@@ -120,11 +170,14 @@
     {% call m.filter_bar(url_for('superadmin.security'), 'Filter security events', has_filters, q=filters.q, search='name, email or IP address') %}
         {{ m.select_filter('position', [('', 'All Positions')] + position_options, filters.position, 'Filter by Position') }}
         {{ m.action_filter(action_choices, filters.action, "Event") }}
-        {{ m.toggle_filter('alerts', 'Alerts only', filters.alerts) }}
+        {{ m.select_filter('alerts', [('', 'All Results'), ('1', 'Alerts Only')], filters.alerts, 'Filter by Result') }}
         {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Any Date", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
     {% endcall %}
 
 
+    {% if has_filters and not pagination.items %}
+    {{ m.no_match('security events') }}
+    {% else %}
     <div class="table-wrap">
         <table class="security-log-table card-table">
             <thead><tr><th>Time</th><th>Event</th><th>Account</th><th>IP address</th><th>Details</th></tr></thead>
@@ -141,17 +194,24 @@
                                 <br>{{ m.user_badge(target) }}
                             {% else %}<span class="muted">Not signed in</span>{% endif %}
                         </div></td>
-                        <td class="nowrap" data-label="IP address">{% if entry.ip_address %}<a class="file-link sec-ip" href="{{ url_for('superadmin.security', q=entry.ip_address) }}" title="Show every event from this address">{{ entry.ip_address }}</a>{% endif %}</td>
-                        <td class="details-cell" data-label="Details">{{ activity_details(entry, target) }}</td>
+                        <td class="nowrap" data-label="IP address">{% if entry.ip_address %}<a class="file-link sec-ip" href="{{ url_for('superadmin.security', q=entry.ip_address) }}" title="Show every event from this address">{{ entry.ip_address }}</a>
+                            {% if entry.ip_address in blocked_set %}<br><span class="muted">Blocked</span>
+                            {% elif entry.action in problem_actions and can_block(entry.ip_address) %}<br><button type="button" class="hl-test-btn" data-open-dialog="block-dialog" data-fill-address="{{ entry.ip_address }}">Block</button>{% endif %}{% endif %}</td>
+                        <td class="details-cell" data-label="Details">{{ m.log_text(activity_details(entry, target)) }}</td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="5" class="empty">{% if has_filters %}No security events match these filters. <a href="{{ url_for('superadmin.security') }}">Clear filters</a>.{% else %}No security events have been recorded yet.{% endif %}</td></tr>
+                    <tr><td colspan="5" class="empty">No security events have been recorded yet.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    {% endif %}
 
     {{ m.pager(pagination, 'superadmin.security', 'Security events pagination', sizes=True) }}
 </section>
 
+{% include "super_admin/_block_dialog.html" %}
+
 {% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

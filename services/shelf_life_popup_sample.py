@@ -57,7 +57,7 @@ def status(item):
 def popups(user):
     """As services/notification_popups.py gives the real ones."""
     return [{"id": item.notification_id, "read": item.is_read, "type": "Shelf life reminder (sample)",
-             "urgency": status(item)["urgency"]["level"], "view": "View Laboratories",
+             "urgency": status(item)["urgency"]["level"], "view": "View Laboratory Management",
              "url": url_for("records.laboratories"),
              **shelf.popup(item.reference_id, item.count, it_assets.today())} for item in samples(user)]
 

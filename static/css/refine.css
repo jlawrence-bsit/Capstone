@@ -264,7 +264,6 @@ dialog.logout-dialog {
 /* ---- Pop-up lists and small boxes ---- */
 .menu-list,
 .range-pop,
-.af-pop,
 .empty-panel,
 .cert-preview,
 .position-card,
@@ -277,8 +276,7 @@ dialog.logout-dialog {
 }
 
 .menu-list,
-.range-pop,
-.af-pop {
+.range-pop {
   box-shadow: var(--shadow-md) !important;
 }
 
@@ -350,29 +348,27 @@ body:has(.content.is-updating) .topbar::after {
   to { transform: translateX(250%); }
 }
 
-/* ---- Scrollbars: thin and quiet ---- */
-.table-wrap,
-.content,
-.menu-list,
-.smenu-list,
-dialog {
-  scrollbar-width: thin;
-  scrollbar-color: #c5ced9 transparent;
+/* ---- Scrollbars: one thin, quiet design for the page, the sidebar, tables, menus and dialogs ---- */
+:root { --scroll-thumb: #c5ced9; --scroll-thumb-hover: #98a5b6; }
+.sidebar { --scroll-thumb: rgba(255, 255, 255, .28); --scroll-thumb-hover: rgba(255, 255, 255, .5); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner { background: transparent; }
+::-webkit-scrollbar-button { display: none; }
+::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 10px; background: var(--scroll-thumb) padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); }
+
+/* Browsers without the rules above (Firefox) */
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: var(--scroll-thumb) transparent; }
 }
 
-.table-wrap::-webkit-scrollbar,
-.smenu-list::-webkit-scrollbar,
-.menu-list::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-.table-wrap::-webkit-scrollbar-thumb,
-.smenu-list::-webkit-scrollbar-thumb,
-.menu-list::-webkit-scrollbar-thumb {
-  border: 2px solid transparent;
-  border-radius: 8px;
-  background: #c5ced9 padding-box;
+/* On a wide screen only the content area scrolls. It always keeps the room of its scrollbar, so a short page and a long
+   one have the same width and nothing moves sideways between them. */
+@media screen and (min-width: 801px) {
+  html { scrollbar-gutter: auto; }
+  .admin-main > .content { scrollbar-gutter: stable; }
 }
 
 /* ---- Dialogs open with a short fade ---- */
@@ -533,9 +529,9 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
   .record-view .panel-header .schedule-btn.btn-icon.btn-icon.btn-icon { width: var(--control-row); min-width: var(--control-row); }
 
   /* ---- Filters and fields: as tall as the buttons beside them ---- */
-  .filter-toolbar :is(.smenu-trigger, .range-trigger, .af-trigger, .filter-toggle, .filter-clear),
+  .filter-toolbar :is(.smenu-trigger, .range-trigger, .filter-clear),
   .filter-search input,
-  .import-find .filter-search input {
+  .table-filter .filter-search input {
     height: var(--control);
     min-height: var(--control) !important;
   }
@@ -560,8 +556,6 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
 .reminder-add { min-height: var(--control); }
 
 /* ---- Corners: one radius for everything inside a panel, and for the menus ---- */
-.af-trigger,
-.filter-toggle,
 .filter-clear,
 .period-trigger,
 .reminder-add,
@@ -672,4 +666,230 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
   /* One icon button stays beside the title. */
   .page-head-actions:has(> .btn-icon:only-child) { width: auto; margin-left: auto; }
   .page-head-actions > .btn-icon:only-child { flex: none; }
+}
+
+/* ==========================================================================
+   Sidebar: one set of states (below 801px it slides in as a menu)
+   ========================================================================== */
+.sidebar-link:hover,
+.sidebar-sublink:hover,
+.sidebar-logout button:hover { transform: none !important; }  /* the shade says it: the text stays where it is */
+
+.sidebar :is(.sidebar-link, .sidebar-sublink, .sidebar-logout button):focus-visible {
+  outline: 2px solid rgba(255, 255, 255, .75) !important;
+  outline-offset: -2px;
+}
+
+.sidebar-link .nav-badge { flex: 0 0 auto; }
+
+/* Room for "Laboratory Management" and its number on one line (Laboratory Custodian). */
+:root:has([data-shelf-life-link]) { --sidebar-width: 282px; }
+
+.sidebar-link:active,
+.sidebar-sublink:active { background-color: rgba(255, 255, 255, .18) !important; }
+
+.menu-btn {
+  display: grid;
+  border-radius: var(--radius);
+}
+
+/* The menu button is for phones, where the sidebar slides in; on wider screens the sidebar is always shown. */
+@media (min-width: 801px) {
+  .menu-btn { display: none !important; }
+}
+
+@media print {
+  .menu-btn { display: none; }
+}
+
+/* ==========================================================================
+   Buttons, fields and their states
+   ========================================================================== */
+:root {
+  --line-control: #d5dde8;        /* the edge of every field and plain button */
+  --line-control-hover: #b6c2d3;
+  --danger: #c2334d;
+  --danger-soft: #fff8f9;
+}
+
+/* The plain (secondary) button is the same for every role: dark text in a grey frame. The theme colour is kept for the
+   main action, the eye button and links; red for deleting and the like. */
+:is(.btn-view, .btn-ghost, .btn-outline, .schedule-btn, .menu > summary):not(.btn-danger, .btn-icon, .btn-icon-delete, .btn-main, .schedule-btn-primary, .schedule-btn-danger, .routing-gap-btn) {
+  border-color: var(--line-control);
+  background-color: #fff;
+  color: #2b3a4f;
+}
+
+:is(.btn-view, .btn-ghost, .btn-outline, .schedule-btn, .menu > summary):not(.btn-danger, .btn-icon, .btn-icon-delete, .btn-main, .schedule-btn-primary, .schedule-btn-danger, .routing-gap-btn):not(:disabled):hover {
+  border-color: var(--line-control-hover);
+  background-color: #f8fafc;
+  color: #17202c;
+}
+
+/* The words of a button are never cut off. */
+:is(.form-actions, .form-foot, .page-head-actions, .panel-actions, .hl-banner) :is(.btn-sm, .schedule-btn) {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.content :is(input[type="text"], input[type="search"], input[type="email"], input[type="tel"], input[type="password"],
+  input[type="number"], input[type="date"], input:not([type]), select, textarea):not(.sheet-cell, .shelf-input input, .ad-box, [data-tx-delivered], :focus, .is-invalid, [aria-invalid="true"], .search input) {
+  border-color: var(--line-control);
+}
+
+.content :is(input, select, textarea):not([type="checkbox"], [type="radio"], .sheet-cell, :focus, :disabled, [readonly], .is-invalid, [aria-invalid="true"]):hover {
+  border-color: var(--line-control-hover);
+}
+
+.content :is(input, textarea)::placeholder { color: #8391a3; opacity: 1; }
+
+.content :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="file"], .sheet-cell):disabled {
+  background-color: #f3f5f8;
+  color: #6b7789;
+}
+
+/* A field that needs correcting: the same red edge in every form. */
+.content :is(input, select, textarea):is(.is-invalid, [aria-invalid="true"]):not(.sheet-cell),
+.content :is(.field, .user-field, .form-group) :is(input, select, textarea):user-invalid {
+  border-color: var(--danger) !important;
+  background-color: var(--danger-soft);
+}
+
+.content :is(input, select, textarea):is(.is-invalid, [aria-invalid="true"]):not(.sheet-cell):focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 16%, transparent) !important;
+}
+
+.content input:is([type="checkbox"], [type="radio"]) { accent-color: var(--theme-primary, #000034); }
+
+.user-field .smenu-trigger { height: 40px; min-height: 40px !important; }
+
+/* ==========================================================================
+   Pages: parts that ran into each other
+   ========================================================================== */
+.page-head-text > h2 { overflow-wrap: anywhere; }
+.delivery-progress-text { white-space: nowrap; }
+.users-notice a { flex: none; margin-right: 4px; }
+.hl-checked { display: block; margin: 2px 0 0; white-space: normal; }
+
+/* A service with its state beside it: as many columns as fit, never one over the other. */
+@media (min-width: 641px) {
+  .hl-grid { grid-template-columns: repeat(auto-fill, minmax(min(310px, 100%), 1fr)); }
+}
+
+@media (min-width: 1200px) {
+  .sheet.sheet-view:not(.acq-expected, .acq-compare, .acq-notice-view, .acq-items-flex) { min-width: 1060px; }
+}
+
+/* Tablets and small laptops: a table keeps a readable width and scrolls, with the buttons of each record always in view. */
+@media (min-width: 761px) and (max-width: 1200px) {
+  .table-wrap .users-table { min-width: 900px; }
+  .table-wrap .imports-table { min-width: 1040px; }
+  .table-wrap .imports-table :is(th, td):nth-child(3) { min-width: 180px; }
+  .table-wrap .own-activity-table { min-width: 620px; }
+  .table-wrap .own-activity-table td { white-space: normal; }
+  .table-wrap .own-activity-table td:nth-child(2) * { white-space: normal; }
+  .table-wrap .archive-table { min-width: 740px; }
+  .table-wrap .delivery-table.has-actions { min-width: 740px; }
+
+  .table-wrap table:not(.sheet) tbody td.col-actions,
+  .table-wrap table:not(.sheet):has(tbody td.col-actions) thead th:last-child {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: -1px 0 0 var(--rule-soft);
+  }
+  :where(.table-wrap table:not(.sheet) tbody td.col-actions) { background: #fff; }
+}
+
+@media (max-width: 760px) {
+  /* A record card: the name of a value on the left, everything of the value under each other on the right. */
+  :is(.schedule-panel, .panel) .card-table tbody tr td:not(.col-actions, .empty) { gap: 0 10px; }
+  .card-table tbody tr td:not(.col-actions, .empty)::before { grid-column: 1; grid-row: 1 / span 8; }
+
+  /* Its buttons: the icons are the same size, a button with words takes the rest. */
+  .card-table :is(.row-actions, .archive-actions) > form:has(> .btn-icon:only-of-type) { flex: 0 0 46px; }
+  .card-table :is(.row-actions, .archive-actions) :is(.schedule-btn, .view-btn, .btn-sm).btn-icon.btn-icon.btn-icon { flex: 0 0 46px; width: 46px !important; }
+
+  .archive-table.card-table thead .pick-cell { padding: 4px 2px !important; border: 0 !important; background: none !important; }
+
+  .routing-gap-btn { min-height: 32px; }
+}
+
+/* ==========================================================================
+   Filters: one kind of dropdown on every list (js/select_menu.js)
+   ========================================================================== */
+.filter-toolbar .smenu-list { max-width: min(330px, calc(100vw - 32px)); max-height: min(360px, 56vh); }
+.filter-toolbar .smenu:has(.smenu-find) .smenu-list { min-width: 260px; }
+.smenu.opens-left .smenu-list { right: 0; left: auto; }
+
+.smenu-option[hidden],
+.smenu-none[hidden] { display: none; }
+.smenu-option > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.smenu-option small { flex: none; color: #66758c; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.smenu-option.is-area { font-weight: 600; }
+.smenu-option.is-item { padding-left: 24px !important; color: #3b4a5f; }
+.smenu-option.is-none:not([aria-selected="true"]) { color: #8b98aa; }
+
+/* Stays at the top while the list scrolls. */
+.smenu-find {
+  position: sticky;
+  top: calc(var(--menu-pad, 6px) * -1);
+  z-index: 1;
+  margin: calc(var(--menu-pad, 6px) * -1) calc(var(--menu-pad, 6px) * -1) 4px;
+  padding: 8px;
+  border-bottom: 1px solid var(--rule-soft);
+  background: #fff;
+}
+.smenu-find input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 11px !important;
+  border: 1px solid var(--line-control);
+  background: #fff;
+  color: #172033;
+  font-size: 13px;
+  font-weight: 500;
+}
+.smenu-find input:focus { outline: none; border-color: var(--theme-primary, #000034); }
+.smenu-none { padding: 14px 10px; color: #66758c; font-size: 13px; text-align: center; }
+
+/* The filters made from the columns of an imported file (js/table_filter.js) */
+.table-filter .smenu { max-width: 230px; }
+[data-filter-table] tr[hidden] { display: none !important; }
+.table-filter button.filter-clear { border: 0; background: none; font-family: inherit; cursor: pointer; }
+.table-filter button.filter-clear:hover { background: var(--surface-muted, #f1f5f9); }
+@media (max-width: 640px) {
+  /* A chosen value takes the whole line, so "Property Number: Matched" can be read. */
+  .filter-toolbar.table-filter > .smenu:not(.is-empty) { flex-basis: 100% !important; }
+}
+
+/* A search that finds nothing: the message stands alone, without a frame, in place of the list. */
+.table-wrap[hidden] { display: none !important; }
+:is(.panel, .schedule-panel, .panel-body, .content) .empty-panel:has([data-clear-search]) {
+  max-width: none;
+  margin: 14px auto;
+  padding: 28px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.empty-panel [data-clear-search] { color: var(--theme-primary, #000034); font-weight: 600; text-decoration: none; }
+.empty-panel [data-clear-search]:hover { text-decoration: underline; }
+
+/* The menu list scrolls by itself: the logo above it and the profile and Logout below it stay in place. The scrollbar
+   uses the space beside the links, so they keep their width. A very low screen scrolls as a whole. */
+@media (min-height: 421px) {
+  .sidebar { overflow: hidden; }
+  .sidebar-nav {
+    flex: 1 1 0;
+    min-height: 0;
+    margin: 0 -15px 0 -5px;
+    padding: 3px 5px 10px;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .sidebar-nav > * { flex-shrink: 0; }
 }

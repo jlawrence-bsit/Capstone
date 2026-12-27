@@ -70,7 +70,7 @@
         var check = function () {
             var value = fresh.value;
             var met = {
-                length: value.length >= 8, letter: /[A-Za-z]/.test(value), number: /\d/.test(value),
+                length: value.length >= (fresh.minLength > 0 ? fresh.minLength : 8), symbol: /[^A-Za-z0-9\s]/.test(value), letter: /[A-Za-z]/.test(value), number: /\d/.test(value),
                 match: value !== "" && value === again.value
             };
             rules.querySelectorAll("[data-rule]").forEach(function (item) {

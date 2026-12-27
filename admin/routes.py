@@ -585,7 +585,9 @@ def _rejection_reviews(user_ids):
 @staff_required
 def users():
     filters = _user_filters()
-    pagination = _filtered_users(filters).paginate(
+    pagination = _filtered_users(filters).options(
+        selectinload(User.account_status_record), selectinload(User.authentication_record),
+    ).paginate(
         page=request.args.get("page", 1, type=int),
         per_page=filters["per_page"],
         error_out=False,

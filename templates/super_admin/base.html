@@ -44,12 +44,21 @@
             </a>
 
             <a
-                href="{{ url_for('superadmin.security') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'security' else '' }}"
-                {% if nav|default('') == 'security' %}aria-current="page"{% endif %}
+                href="{{ url_for('superadmin.performance_page') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'performance' else '' }}"
+                {% if nav|default('') == 'performance' %}aria-current="page"{% endif %}
             >
-                {{ m.icon('shield', 18) }}
-                <span>Security Monitoring</span>
+                {{ m.icon('monitor', 18) }}
+                <span>Performance</span>
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.database_page') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'database' else '' }}"
+                {% if nav|default('') == 'database' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('database', 18) }}
+                <span>Database</span>
             </a>
 
             <a
@@ -61,15 +70,61 @@
                 <span>Activity Logs</span>
             </a>
 
+            <p class="sidebar-section">Security</p>
+            <a
+                href="{{ url_for('superadmin.security') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'security' else '' }}"
+                {% if nav|default('') == 'security' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('shield', 18) }}
+                <span>Security Monitoring</span>
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.incident_list') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'incidents' else '' }}"
+                {% if nav|default('') == 'incidents' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('alert', 18) }}
+                <span>Incidents</span>{% if open_incidents %}<span class="nav-badge" aria-label="{{ open_incidents }} not resolved">{{ open_incidents }}</span>{% endif %}
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.sessions') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'sessions' else '' }}"
+                {% if nav|default('') == 'sessions' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('users', 18) }}
+                <span>Active Sessions</span>
+            </a>
+
+            <a
+                href="{{ url_for('superadmin.security_policy') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'policy' else '' }}"
+                {% if nav|default('') == 'policy' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('lock', 18) }}
+                <span>Security Policy</span>
+            </a>
+
             <p class="sidebar-section">System</p>
             {{ config.menu('superadmin', nav|default(''), sub_nav|default('')) }}
+
+            <a
+                href="{{ url_for('superadmin.modules') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'modules' else '' }}"
+                {% if nav|default('') == 'modules' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('sliders', 18) }}
+                <span>Module Access</span>
+            </a>
 
             <a
                 href="{{ url_for('superadmin.maintenance') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'maintenance' else '' }}"
                 {% if nav|default('') == 'maintenance' %}aria-current="page"{% endif %}
             >
-                {{ m.icon('database', 18) }}
+                {{ m.icon('archive', 18) }}
                 <span>Backup &amp; Recovery</span>
             </a>
 
@@ -96,6 +151,12 @@
         'maintenance': 'Backup & Recovery',
         'terms': 'Terms & Conditions',
         'security': 'Security Monitoring',
+        'performance': 'Performance',
+        'database': 'Database',
+        'incidents': 'Incidents',
+        'sessions': 'Active Sessions',
+        'policy': 'Security Policy',
+        'modules': 'Module Access',
         'profile': 'My Profile'
     } %}
     {# A sub tab of System Configuration shows its own name. #}

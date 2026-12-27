@@ -22,6 +22,13 @@
     <section class="schedule-panel">
         <div class="panel-header"><div class="panel-heading"><h3>Imported Files</h3></div></div>
         <div class="panel-body">
+            {% if pagination.items or has_filters %}
+            {% call m.filter_bar(url_for('records.it_asset_imports'), 'Filter imports', has_filters, q=filters.q, search='reference, file name or who imported it') %}
+                {{ m.select_filter('result', [('', 'All Results')] + results.items()|list, filters.result, 'Filter by Result') }}
+                {% if people|length > 1 or filters.by %}{{ m.select_filter('by', [('', 'Imported By')] + people, filters.by, 'Filter by Who Imported') }}{% endif %}
+                {{ m.date_range("from", filters.from, "to", filters.to, "Date Imported") }}
+            {% endcall %}
+            {% endif %}
             {% if pagination.items %}
             <div class="table-wrap">
                 <table class="event-table schedule-table imports-table card-table">
@@ -54,6 +61,8 @@
                 </table>
             </div>
             {{ m.pager(pagination, 'records.it_asset_imports', 'Pages of imports') }}
+            {% elif has_filters %}
+            {{ m.no_match('imports') }}
             {% else %}
             {% call m.empty_state('upload', 'No imports yet') %}{% endcall %}
             {% endif %}

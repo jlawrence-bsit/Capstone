@@ -218,6 +218,12 @@ def send_otp(to, code, minutes):
     )
 
 
+def send_test(to):
+    """A test from System Health, sent the same way as every other text message."""
+    return send_sms(to, "CCSFP: This is a test message from System Health. The SMS service is working. No action is needed.",
+                    purpose="service-test")
+
+
 def notify_user(user, trigger, title, message):
     """Text a user who has a mobile number and record the attempt in notifications. Best effort.
 

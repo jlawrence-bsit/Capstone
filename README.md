@@ -12,7 +12,8 @@ A web application for CCSFP personnel to manage accounts, procurement events, pr
 - **My Profile** for every role: name, email, mobile number and password. Email and mobile changes need the current password and a code sent to the new address or number. Sign-in Activity lists recent sign-ins and can sign out every other device; changing the password does the same. The page adapts to phones, tablets and wide screens.
 
 **Super Administrator** (`/super-admin`)
-- **Dashboard** (system health, users, registrations, security alerts, recent activity), **User Management** (every account: review registrations, add accounts, reset passwords, sign out devices, suspend or reactivate several at once), **System Health** (services, undelivered messages, system information), Security Monitoring, Activity Logs (all categories), **System Configuration** (the same pages and settings as the Administrator's), **Backup & Recovery** (create, check, download, restore) and Terms & Conditions (drafts and immutable published versions).
+- **Dashboard** (system health, users, registrations, security alerts, recent activity), **User Management** (every account: review registrations, add accounts, reset passwords, sign out devices, suspend or reactivate several at once), **System Health** (services with email and SMS tests, maintenance mode, database check and optimize, pausing or running reminders, recent errors, sending failed messages again), **Security Monitoring** (block and unblock IP addresses, automatic blocking, sign out everyone, mark alerts as reviewed), Activity Logs (all categories), **System Configuration** (the same pages and settings as the Administrator's), **Backup & Recovery** (create, check, download, upload, restore, and automatic daily or weekly backups) and Terms & Conditions (drafts and immutable published versions).
+- **Performance** (response times, failed pages, server load; an incident is opened when a limit is reached), **Database** (check, optimize, tables and connections), **Incidents** (opened by the system or by hand, followed until resolved), **Active Sessions** (who is signed in; end one browser or sign everyone out), **Security Policy** (account lockout, automatic blocking, idle sign-out, password rules) and **Module Access** (each module open, view only or closed). Lockout, automatic blocking and idle sign-out are off until turned on. Every backup can be compared with the current records before it is restored.
 
 **Administrator** (`/admin`)
 - Dashboard, User Management (operational users), Activity Logs, Notifications and My Profile.
@@ -150,6 +151,7 @@ The Super Administrator account is created at first start-up from `SUPER_ADMIN_U
 | Command | Purpose |
 |---|---|
 | `flask seed-super-admin` | Create the Super Administrator if it does not exist |
+| `flask system-unlock` | Turn off maintenance mode, unblock every address and account, and open every module, when nobody can sign in to do it |
 | `flask check-db` | Check the database connection and schema |
 | `flask send-procurement-reminders` | Send email reminders, then event SMS reminders |
 | `flask send-event-sms-reminders` | Send event SMS reminders only (e.g. every 15 minutes) |
@@ -169,6 +171,8 @@ To add another SMS gateway, write an `SmsProvider` subclass in `services/sms_ser
 - OTPs are stored as HMAC digests with expiry, resend cooldown, resend cap and attempt limits.
 - Sessions end when an account's status changes.
 - Flask-Limiter uses in-memory storage for development; configure a shared Redis storage URI for production.
+- Maintenance mode, blocked addresses, the security policy, module access, active sessions, incidents, performance figures, the backup schedule and the error list are files in `instance/` (`SYSTEM_STATE_FOLDER`), not in the database: they work while the database is down, and are not part of a backup.
+- Behind a reverse proxy, set it up so the app sees the visitor's own address; otherwise every visitor shares the proxy's address and it must not be blocked.
 - Restoring a backup replaces all data in one transaction after a safety copy, signs everyone out, and requires typing `RESTORE` plus the administrator password.
 
 ## Project structure

@@ -1,8 +1,11 @@
 {% extends "lab_custodian/base.html" %}
 {% import "macros.html" as m %}
+{% from "lab_custodian/_record.html" import row, edit_row %}
 
-{# One station of a laboratory: its name and the IT assets at it (its condition follows theirs), by Property Number. An asset that is at
-   another station moves here when it is saved. Below: every change to the station.
+{# One station of a laboratory that is not the record of one IT asset (services/laboratories.py record_assets): its View
+   page and, with `editing`, its Edit page, laid out like an asset's (it_asset_details.html): what stays as it is on the left
+   (its laboratory, PC Number and its file's numbers), what can be edited on the right (its values and the IT assets at
+   it, by Property Number). An asset that is at another station moves here when it is saved.
    origin: where an item's details page returns to ({"station": id}). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
@@ -10,18 +13,25 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
 {% endblock %}
 {% block title %}{{ station.name }} · {{ lab.name }}{% endblock %}
-{% block page_heading %}Laboratories{% endblock %}
+{% block page_heading %}Laboratory Management{% endblock %}
 
 {% block content %}
 {% set lab_url = url_for('records.laboratory', lab_id=lab.lab_id) %}
-<div class="schedule-page event-compact record-view asset-page">
+{% set view_url = url_for('records.view_lab_station', station_id=station.station_id) %}
+{% set title = ('' if station.name|lower|truncate(2, true, '', 0) == 'pc' else 'PC ') ~ station.name %}
+{# Leaving Edit returns to where it was opened: the laboratory or this station's page. #}
+{% set leave_url = lab_url if from_list or not editing else view_url %}
+<div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
-        {{ m.back_button(lab_url, lab.name) }}
+        {{ m.back_button(leave_url, lab.name if leave_url == lab_url else 'Station Details') }}
         <div class="page-head-text">
-            <h2>Edit {{ station.name }}</h2>
-            <p>{{ lab.name }}{% for part in [lab.room, lab.building]|select %} &middot; {{ part }}{% endfor %}
-                {% if condition %}&middot; <span title="From its items' conditions">{{ condition }}</span>{% endif %}</p>
+            <h2>{{ 'Edit ' if editing }}{{ title }}</h2>
         </div>
+        {% if not editing %}
+        <div class="page-head-actions">
+            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.lab_station', station_id=station.station_id) }}" aria-label="Edit station {{ station.name }}">{{ m.icon('edit', 15) }} Edit</a>
+        </div>
+        {% endif %}
     </header>
 
     {% if problems %}
@@ -30,53 +40,65 @@
     <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>The {% if wrong|length > 1 %}{{ wrong[:-1]|join(', ') }} and {{ wrong[-1] }} have items{% else %}{{ wrong[0] }} has an item{% endif %} of the wrong kind. Choose the right item or None.</span></div>
     {% endif %}
 
-    <form method="post" class="schedule-panel event-edit asset-form station-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-labelledby="sec-station">
+    {% if editing %}
+    <form method="post" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-label="Edit station {{ station.name }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="version" value="{{ version }}">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-station">Station</h3></div></div>
-        {#- One field under another, in the order of the laboratory's table: the Property Number of its IT Asset record
-            (matched by serial number: worked out, not saved; none: Unmatched), PC Number, then its columns. -#}
-        <div class="panel-body asset-fields station-slots station-list tile-fields">
-            {% for key, label in slots if key in locked and key in serial_keys %}
-            {% set number = matched.get(plain_serial(values[key])) %}
-            <div class="fact station-slot">
-                <span class="fact-label">{{ shown_heading(label, 'Property Number') }}</span>
-                <div class="station-pn">
-                    <span class="fact-value{{ ' fact-muted' if not number }}">{{ number or (unmatched if values[key] else '—') }}</span>
-                    {#- View: its IT asset in IT Asset Management (Back returns to this station). -#}
-                    {% if number and asset_ids.get(number) %}{{ m.view_button(url_for('records.it_asset_details', asset_id=asset_ids[number], station=station.station_id), number) }}{% endif %}
-                </div>
+        <input type="hidden" name="name" value="{{ values.name }}">
+        {% for key, label in slots if key in locked %}<input type="hidden" name="{{ key }}" value="{{ values[key] }}">{% endfor %}
+    {% endif %}
+        {% set edited = slots|rejectattr(0, 'in', locked)|list %}
+        {% set has_items = edited|rejectattr(0, 'in', text_keys)|list %}
+    <section class="schedule-panel" aria-labelledby="sec-station">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-station">Laboratory</h3></div></div>
+        <div class="panel-body">
+            <div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">Station Details</h4>
+            <dl class="ad-rows">
+                <div><dt>Name</dt><dd><a href="{{ lab_url }}">{{ lab.name }}</a></dd></div>
+                {% if lab.room %}{{ row('Room', lab.room) }}{% endif %}
+                {% if lab.building %}{{ row('Building', lab.building) }}{% endif %}
+                {{ row('PC Number', values.name) }}
+                {#- The Property Number of its IT Asset record (matched by serial number: worked out, not saved; none:
+                    Unmatched), with its page in IT Asset Management (Back returns to this station). -#}
+                {% for key, label in slots if key in serial_keys %}
+                {% set number = matched.get(plain_serial(values[key])) %}
+                <div><dt>Property Number</dt><dd>
+                    {%- if number and asset_ids.get(number) %}<a href="{{ url_for('records.it_asset_details', asset_id=asset_ids[number], station=station.station_id) }}" title="View this IT asset">{{ number }}</a>
+                    {%- else %}{{ number or (unmatched if values[key] else '—') }}{% endif -%}
+                </dd></div>
+                {% endfor %}
+                {#- Its file's own "Property Number" is read as its Serial Number. -#}
+                {% for key, label in slots if key in locked %}{{ row(tidy_heading(shown_heading(label, 'Serial Number') if key in serial_keys else label), values[key] or '—') }}{% endfor %}
+                {#- The shelf life of its matched IT asset (IT Asset Management's rule). -#}
+                {% for key, label in slots if key in serial_keys %}
+                {% set number = matched.get(plain_serial(values[key])) %}
+                {% set life = lives.get(number) if number else none %}
+                {% if life %}<div><dt>Shelf Life</dt><dd title="{{ life.problem or life.note or '' }}">{{ life|lab_life }}</dd></div>{% endif %}
+                {% endfor %}
+                {% if condition %}<div><dt>Condition</dt><dd title="From its items' conditions">{{ condition }}</dd></div>{% endif %}
+            </dl>
             </div>
-            {% endfor %}
-            <div class="fact station-slot">
-                <span class="fact-label">PC Number</span>
-                <span class="fact-value">{{ values.name }}</span>
-                <input type="hidden" name="name" value="{{ values.name }}">
-            </div>
-            {% for key, label in slots %}
-            {% if key in locked %}
-            {#- Its file's "Property Number" (shown, not edited): read as its Serial Number. -#}
-            {% set serial = key in serial_keys %}
-            <div class="fact station-slot">
-                <span class="fact-label">{{ tidy_heading(shown_heading(label, 'Serial Number') if serial else label) }}</span>
-                <span class="fact-value">{{ values[key] or '—' }}</span>
-                <input type="hidden" name="{{ key }}" value="{{ values[key] }}">
-            </div>
+            {% if edited %}
+            <div class="ad-side">
+            <h4 class="ad-group">{{ 'Station Status' if not has_items else 'Station Items' if has_items|length == edited|length else 'Items and Status' }}</h4>
+            <dl class="ad-rows{{ ' ad-inputs' if editing and has_items }}">
+            {% for key, label in edited %}
+            {% if not editing %}
+                {% set item = current.get(key) %}
+                {% if item %}<div><dt>{{ tidy_heading(label) }}</dt><dd><a href="{{ url_for('records.it_asset_details', asset_id=item.asset_id, **origin) }}" title="{{ item.description or 'No description' }}">{{ item.property_number }}</a></dd></div>
+                {% else %}{{ row(tidy_heading(label), detail_of(station, key) or '—') }}{% endif %}
             {% elif key in text_keys %}
-            {#- A text column of the laboratory's file (CLEAN, ISSUES, ...): what it says for this station. -#}
-            <label class="field fact station-slot">
-                <span class="fact-label">{{ tidy_heading(label) }}</span>
-                <input type="text" name="{{ key }}" value="{{ values[key] }}" maxlength="{{ value_longest }}" autocomplete="off">
-            </label>
+                {#- A text column of the laboratory's file: what it says for this station. -#}
+                {{ edit_row(key, tidy_heading(label), values[key], value_longest) }}
             {% else %}
             {#- Only the items of this slot's kind (services.laboratories.free_assets); an item put here before that rule
                 stays listed and is marked "Not a ...". The card under the dropdown shows the chosen item
                 (static/lab_custodian/it_assets.js keeps it in step with the dropdown). -#}
             {% set picked = (values[key] or '')|lower %}
             {% set sel = namespace(asset=none) %}
-            <div class="field fact station-slot" data-slot>
-                <span class="fact-label">{{ tidy_heading(label) }}</span>
-                <select name="{{ key }}" data-menu aria-label="{{ label }}">
+                <div class="ad-edit"><dt><label for="edit-{{ key }}">{{ tidy_heading(label) }}</label></dt><dd class="field" data-slot>
+                <select id="edit-{{ key }}" name="{{ key }}" data-menu aria-label="{{ label }}">
                     <option value="">None</option>
                     {% for a in choices[key] %}
                     {% if a.property_number|lower == picked %}{% set sel.asset = a %}{% endif %}
@@ -100,28 +122,24 @@
                         <a class="slot-open" data-slot-link href="{{ url_for('records.it_asset_details', asset_id=chosen.asset_id, **origin) if chosen else '#' }}">{{ m.icon('eye', 13) }} View item</a>
                     </div>
                 </div>
-            </div>
+                </dd></div>
             {% endif %}
             {% endfor %}
-            {#- Last: the shelf life of its matched IT asset (IT Asset Management's rule): its classification, then what is left. -#}
-            {% for key, label in slots if key in locked and key in serial_keys %}
-            {% set number = matched.get(plain_serial(values[key])) %}
-            {% set life = lives.get(number) if number else none %}
-            {% if life %}
-            <div class="fact station-slot">
-                <span class="fact-label">Shelf Life</span>
-                <span class="fact-value" title="{{ life.problem or life.note or '' }}">{{ life|lab_life }}</span>
+            </dl>
             </div>
             {% endif %}
-            {% endfor %}
+            </div>
         </div>
+    </section>
+    {% if editing %}
         <div class="form-actions">
-            <a class="schedule-btn" href="{{ lab_url }}">Cancel</a>
+            <a class="schedule-btn" href="{{ leave_url }}">Cancel</a>
             <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">Save Changes</button>
         </div>
     </form>
+    {% endif %}
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
+{% block page_scripts %}{% if editing %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endif %}
 <script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

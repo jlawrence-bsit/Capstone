@@ -1,0 +1,100 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'policy' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
+{% block title %}Security Policy{% endblock %}
+
+{% block content %}
+<!-- ACCOUNT LOCKOUT -->
+<section class="panel" id="lockout">
+    <div class="page-header"><div>
+        <h2>Account Lockout</h2>
+        <p class="head-sub">Locks an account that keeps failing to sign in within 15 minutes, from any address. The Super Administrator is not locked.</p>
+    </div></div>
+    <form method="post" action="{{ url_for('superadmin.update_policy', part='lockout') }}" class="ctl-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="lock-attempts">Lock after</label>
+            <select id="lock-attempts" name="lock_attempts"><option value="0">Off</option>
+                {% for n in lock_attempts %}<option value="{{ n }}" {{ 'selected' if policy.lock_attempts == n }}>{{ n }} failed sign-ins</option>{% endfor %}</select></div>
+        <div class="field"><label for="lock-minutes">For</label>
+            <select id="lock-minutes" name="lock_minutes">{% for n in lock_minutes %}<option value="{{ n }}" {{ 'selected' if policy.lock_minutes == n }}>{{ {60: '1 hour', 1440: '24 hours'}.get(n, n ~ ' minutes') }}</option>{% endfor %}</select></div>
+        <button type="submit" class="btn-sm btn-main">Save</button>
+    </form>
+    {% if locked %}
+    <div class="table-wrap ctl-table">
+        <table class="card-table">
+            <thead><tr><th>Locked account</th><th>Until</th><th>Actions</th></tr></thead>
+            <tbody>{% for email, until in locked %}
+                <tr><td data-label="Locked account">{{ email }}</td><td data-label="Until">{{ until|log_datetime }}</td>
+                    <td class="col-actions"><form method="post" action="{{ url_for('superadmin.unlock_account') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="hidden" name="email" value="{{ email }}"><button type="submit" class="btn-sm btn-view">Unlock</button></form></td></tr>
+            {% endfor %}</tbody>
+        </table>
+    </div>
+    {% else %}<p class="hl-none ctl-more">{{ m.icon('check', 15) }} No account is locked.</p>{% endif %}
+</section>
+
+<!-- AUTOMATIC BLOCKING -->
+<section class="panel" id="auto-block">
+    <div class="page-header">
+        <div>
+            <h2>Automatic Blocking</h2>
+            <p class="head-sub">Blocks an address that keeps failing to sign in within 15 minutes. An address someone signed in from during the last day is not blocked, because a whole campus can share one.</p>
+        </div>
+    </div>
+    <form method="post" action="{{ url_for('superadmin.update_auto_block') }}" class="ctl-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field">
+            <label for="auto-attempts">Block after</label>
+            <select id="auto-attempts" name="attempts">
+                <option value="0">Off</option>
+                {% for n in auto_attempts %}<option value="{{ n }}" {{ 'selected' if auto_block.attempts == n }}>{{ n }} failed sign-ins</option>{% endfor %}
+            </select>
+        </div>
+        <div class="field">
+            <label for="auto-minutes">For</label>
+            <select id="auto-minutes" name="minutes">
+                {% for value, words in durations %}<option value="{{ value }}" {{ 'selected' if auto_block.minutes == value }}>{{ words }}</option>{% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="btn-sm btn-main">Save</button>
+    </form>
+</section>
+
+
+<!-- IDLE SIGN-OUT -->
+<section class="panel" id="idle">
+    <div class="page-header"><div>
+        <h2>Idle Sign-out</h2>
+        <p class="head-sub">Signs out a browser that was left alone, including one that is remembered. Typing in a form counts as activity.</p>
+    </div></div>
+    <form method="post" action="{{ url_for('superadmin.update_policy', part='idle') }}" class="ctl-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="idle-minutes">Sign out after</label>
+            <select id="idle-minutes" name="idle_minutes"><option value="0">Off</option>
+                {% for n in idle_minutes %}<option value="{{ n }}" {{ 'selected' if policy.idle_minutes == n }}>{{ {60: '1 hour', 120: '2 hours'}.get(n, n ~ ' minutes') }}</option>{% endfor %}</select></div>
+        <button type="submit" class="btn-sm btn-main">Save</button>
+    </form>
+</section>
+
+<!-- PASSWORD RULES -->
+<section class="panel" id="password">
+    <div class="page-header"><div>
+        <h2>Password Rules</h2>
+        <p class="head-sub">For new passwords. Existing ones keep working until they are changed. A letter and a number are always needed.</p>
+    </div></div>
+    <form method="post" action="{{ url_for('superadmin.update_policy', part='password') }}" class="ctl-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="password-length">Shortest length</label>
+            <select id="password-length" name="password_length">{% for n in password_lengths %}<option value="{{ n }}" {{ 'selected' if policy.password_length == n }}>{{ n }} characters</option>{% endfor %}</select></div>
+        <div class="field"><label for="password-symbol">Symbol, such as ! or #</label>
+            <select id="password-symbol" name="password_symbol"><option value="0">Not needed</option><option value="1" {{ 'selected' if policy.password_symbol }}>Needed</option></select></div>
+        <button type="submit" class="btn-sm btn-main">Save</button>
+    </form>
+</section>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

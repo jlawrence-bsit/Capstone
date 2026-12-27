@@ -243,6 +243,7 @@
                        name="{{ key }}"
                        type="password"
                        autocomplete="new-password"
+                       minlength="{{ password_min }}"
                        required>
 
                 <button type="button"
@@ -259,7 +260,7 @@
 
             {% if key == 'password' %}
                 <p class="help-text">
-                    At least 8 characters, including letters and numbers.
+                    At least {{ password_min }} characters, including letters{{ ', numbers and a symbol such as ! or #' if password_symbol else ' and numbers' }}.
                 </p>
             {% endif %}
         </div>
