@@ -81,17 +81,13 @@
   font-size: 0.78rem;
 }
 
-/* Two lines at most: Activity Logs has the whole text. */
+/* A very long one is shortened with a "..." button (macros.html log_text). */
 .activity-remarks {
-  display: -webkit-box;
   grid-column: 2 / -1;
   margin: 0;
-  overflow: hidden;
   color: #53647c;
   line-height: 1.45;
   overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
 .activity-list time {

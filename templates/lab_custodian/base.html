@@ -19,9 +19,11 @@
                 href="{{ url_for('records.laboratories') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'laboratories' else '' }}"
                 {% if nav|default('') == 'laboratories' %}aria-current="page"{% endif %}
+                data-shelf-life-link
             >
                 {{ m.icon('building', 18) }}
-                <span>Laboratories</span>
+                <span>Laboratory Management</span>
+                {{ m.shelf_life_badge(shelf_life_attention()) }}
             </a>
 
             {% include "_records_nav.html" %}

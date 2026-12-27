@@ -1,0 +1,68 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'performance' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
+{% block title %}Performance{% endblock %}
+
+{% block content %}
+{% macro ms(value) %}{{ '%.1f s'|format(value / 1000) if value >= 1000 else '%d ms'|format(value) }}{% endmacro %}
+<section class="cards" aria-label="Performance, last 24 hours">
+    {% for label, value, note, tone, icon in [
+        ('Average Response', ms(summary.average), 'Last 24 hours', 'navy', 'clock'),
+        ('Pages Opened', '{:,}'.format(summary.requests), 'Slowest took ' ~ ms(summary.slowest), 'teal', 'activity'),
+        ('Failed Pages', '{:,}'.format(summary.errors), '%.1f%% of all pages'|format(summary.errors * 100 / summary.requests if summary.requests else 0), 'red', 'alert'),
+        ('Server Load', (server.cpu ~ '%') if server.cpu is not none else 'Not available', ('Memory ' ~ server.memory ~ '% of ' ~ server.memory_total|filesize) if server.memory is not none else 'Memory not available', 'amber', 'monitor')] %}
+    <div class="card card-{{ tone }}"><span class="card-icon" aria-hidden="true">{{ m.icon(icon, 18) }}</span>
+        <div><small>{{ label }}</small><strong>{{ value }}</strong><span class="card-note">{{ note }}</span></div></div>
+    {% endfor %}
+</section>
+
+<section class="panel">
+    <div class="page-header">
+        <div><h2>Pages Opened per Hour</h2><p class="head-sub">Last 24 hours</p></div>
+        <ul class="hl-legend" aria-label="Legend"><li><span class="health-dot is-ok"></span>Opened</li><li><span class="health-dot is-bad"></span>Failed</li></ul>
+    </div>
+    <div class="sec-chart" role="img" aria-label="{{ summary.requests }} pages opened in the last 24 hours, {{ summary.errors }} failed">
+        {% for b in bars %}
+        <div class="sec-col" title="{{ b.when|log_datetime }}: {{ b.requests }} opened, {{ b.errors }} failed, {{ ms(b.average) }} on average">
+            <div class="sec-stack {{ 'is-zero' if not b.requests }}">
+                {% if b.errors %}<span class="is-bad" style="height: {{ (b.errors / peak * 100)|round(1) }}%"></span>{% endif %}
+                {% if b.requests - b.errors %}<span class="is-ok" style="height: {{ ((b.requests - b.errors) / peak * 100)|round(1) }}%"></span>{% endif %}
+            </div>
+            <span class="sec-label">{{ b.when|hour_label if loop.index0 % 4 == 3 or loop.last else '' }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+
+<section class="panel">
+    <div class="page-header">
+        <div><h2>Slowest Pages</h2><p class="head-sub">By average time, last 24 hours</p></div>
+        <div class="page-actions"><form method="post" action="{{ url_for('superadmin.update_performance') }}" data-confirm="The figures of the last 7 days are removed. Do this after a fix, to measure it from now." data-confirm-title="Clear the figures?" data-confirm-label="Clear">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="reset"><button type="submit" class="btn-sm btn-view">{{ m.icon('refresh', 15) }} Clear Figures</button></form></div>
+    </div>
+    {% if pages %}
+    <div class="table-wrap"><table class="card-table perf-table">
+        <thead><tr><th>Page</th><th>Average</th><th>Slowest</th><th>Opened</th><th>Failed</th></tr></thead>
+        <tbody>{% for p in pages %}<tr><td data-label="Page">{{ p.page|plain_name }}</td><td data-label="Average">{{ ms(p.average) }}</td><td data-label="Slowest">{{ ms(p.slowest) }}</td><td data-label="Opened">{{ '{:,}'.format(p.n) }}</td><td data-label="Failed">{{ p.e }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p class="hl-none">Figures appear here after a few pages are opened.</p>{% endif %}
+</section>
+
+<section class="panel" id="limits">
+    <div class="page-header"><div><h2>Warning Limits</h2><p class="head-sub">An incident is opened when a limit is reached within one hour (from 20 pages)</p></div></div>
+    <form method="post" action="{{ url_for('superadmin.update_performance') }}" class="ctl-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="error-percent">Failed pages</label>
+            <select id="error-percent" name="error_percent"><option value="0">Off</option>{% for n in error_limits %}<option value="{{ n }}" {{ 'selected' if limits.error_percent == n }}>{{ n }}% or more</option>{% endfor %}</select></div>
+        <div class="field"><label for="slow-seconds">Average response</label>
+            <select id="slow-seconds" name="slow_seconds"><option value="0">Off</option>{% for n in slow_limits %}<option value="{{ n }}" {{ 'selected' if limits.slow_seconds == n }}>{{ n }} seconds or more</option>{% endfor %}</select></div>
+        <button type="submit" class="btn-sm btn-main">Save</button>
+    </form>
+</section>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

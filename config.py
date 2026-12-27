@@ -147,6 +147,8 @@ class Config:
     STATUS_SUSPENDED = STATUS_SUSPENDED
     ACCOUNT_STATUSES = ACCOUNT_STATUSES
 
+    # Maintenance mode, blocked addresses, backup schedule and the error list (services/system_controls.py).
+    SYSTEM_STATE_FOLDER = os.getenv("SYSTEM_STATE_FOLDER") or str(BASE_DIR / "instance")
     BACKUP_FOLDER = os.getenv("BACKUP_FOLDER") or str(BASE_DIR / "backups")  # blank in .env = the default
     BACKUP_RETENTION_WARNING_DAYS = 7
 

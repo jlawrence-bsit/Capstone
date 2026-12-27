@@ -34,7 +34,7 @@
 </div>
 {{ m.pager(pagination, 'records.laboratories', 'Pages of laboratories', sizes=True) }}
 {% elif has_filters %}
-{% call m.empty_state('search', 'No matching laboratories') %}Try another search, or <a href="{{ url_for('records.laboratories') }}">clear the search</a>.{% endcall %}
+{{ m.no_match('laboratories') }}
 {% else %}
 {% call m.empty_state('building', 'No laboratories yet') %}{% endcall %}
 {% endif %}

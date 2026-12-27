@@ -29,8 +29,6 @@ body.admin-body {
   padding: 22px 15px 16px;
   color: #dce6f4;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,.22) transparent;
 }
 
 .sidebar-brand {
@@ -344,7 +342,6 @@ body.admin-body {
   overflow-x: auto;
   overflow-y: visible;
   -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
 }
 
 .table-wrap table {

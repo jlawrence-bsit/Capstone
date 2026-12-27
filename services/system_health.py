@@ -10,8 +10,8 @@ from flask import current_app
 from sqlalchemy import func, text
 
 from database.connection import db
-from database.models import Notification, User, utcnow
-from services import backup_service, email_service, sms_service
+from database.models import AdminActivityLog, Notification, User, utcnow
+from services import activity_text, backup_service, email_service, sms_service, system_controls
 from services.notification_service import as_utc
 
 LEVELS = ("ok", "warn", "bad")
@@ -32,22 +32,39 @@ def _database():
     return _check("database", "Database", "ok", "Online", f"Responded in {max(1, round((time.perf_counter() - started) * 1000))} ms")
 
 
+TEST_ACTIONS = {"SERVICE_TEST_SENT": True, "SERVICE_TEST_FAILED": False}
+
+
+def _tested(check, service):
+    """The check of a service that is set up, with its last test (superadmin/health.py): {"ok", "text"} or None. Being
+    set up does not prove that messages go out, so a failed last test counts as a problem."""
+    last = (AdminActivityLog.query.filter(AdminActivityLog.action.in_(TEST_ACTIONS), AdminActivityLog.remarks == service)
+            .order_by(AdminActivityLog.id.desc()).first())
+    check["testable"], check["test"] = True, None
+    if last is not None:
+        ok = TEST_ACTIONS[last.action]
+        check["test"] = {"ok": ok, "text": f"Last test {'sent' if ok else 'failed'}: {activity_text.short_when(last.created_at)}"}
+        if not ok:
+            check.update(level="warn", state="Test failed")
+    return check
+
+
 def _email():
     if email_service.is_configured():
-        return _check("email", "Email Service", "ok", "Active", "Sends verification codes and account emails")
+        return _tested(_check("email", "Email Service", "ok", "Active", "Sends verification codes and account emails"), "Email")
     return _check("email", "Email Service", "warn", "Not set up", "Verification codes and account emails cannot be sent")
 
 
 def _sms():
     available, reason = sms_service.availability()
     if available:
-        return _check("sms", "SMS Service", "ok", "Active", "Sends mobile codes, event reminders and notifications")
+        return _tested(_check("sms", "SMS Service", "ok", "Active", "Sends mobile codes, event reminders and notifications"), "SMS")
     return _check("sms", "SMS Service", "warn", "Not available", reason.rstrip("."))
 
 
 def _messages():
     failed = Notification.query.filter(
-        Notification.channel.in_(("EMAIL", "SMS")), Notification.delivery_status == "FAILED",
+        Notification.channel.in_(("EMAIL", "SMS")), Notification.delivery_status == "FAILED", Notification.is_deleted.is_(False),
         Notification.created_at >= utcnow() - timedelta(days=FAILED_DAYS),
     ).count()
     if failed:
@@ -58,17 +75,19 @@ def _messages():
 
 def _reminders():
     thread = getattr(current_app, "_event_reminder_thread", None)
+    if system_controls.get("reminders_paused"):
+        return _check("reminders", "Event Reminders", "warn", "Paused", "No reminder is sent until it is resumed")
     if not current_app.config.get("REMINDER_SCHEDULER_ENABLED", True):
         return _check("reminders", "Event Reminders", "warn", "Off", "Turned off in the server configuration")
     if thread is not None and thread.is_alive():
         minutes = max(1, int(current_app.config.get("REMINDER_SCHEDULER_INTERVAL_SECONDS", 300)) // 60)
         return _check("reminders", "Event Reminders", "ok", "Running", f"Checked every {minutes} {'minute' if minutes == 1 else 'minutes'}")
-    return _check("reminders", "Event Reminders", "bad", "Stopped", "Restart the application to resume reminders")
+    return _check("reminders", "Event Reminders", "bad", "Stopped", "Reminders are not being sent")
 
 
 def backup_check(backups=None):
     backups = backup_service.list_backups() if backups is None else backups
-    latest = next((b for b in backups if b["kind"] == "manual" and b["readable"]), None)
+    latest = next((b for b in backups if b["kind"] != "pre-restore" and b["readable"]), None)
     if latest is None:
         return _check("backups", "Backups", "bad", "No backup", "The system cannot be recovered without a backup")
     days = (utcnow() - as_utc(latest["created_at"] or latest["modified_at"])).days
@@ -121,7 +140,8 @@ def delivery_totals():
     counts = {
         (channel, status): total for channel, status, total in
         db.session.query(Notification.channel, Notification.delivery_status, func.count())
-        .filter(Notification.channel.in_(("EMAIL", "SMS")), Notification.created_at >= utcnow() - timedelta(days=DELIVERY_DAYS))
+        .filter(Notification.channel.in_(("EMAIL", "SMS")), Notification.is_deleted.is_(False),
+                Notification.created_at >= utcnow() - timedelta(days=DELIVERY_DAYS))
         .group_by(Notification.channel, Notification.delivery_status)
     }
     return [(name, *(counts.get((channel, status), 0) for status in ("SENT", "PENDING", "FAILED")))
@@ -133,7 +153,7 @@ def recent_failures(limit=5):
     return (
         db.session.query(Notification, User)
         .outerjoin(User, User.id == Notification.recipient_user_id)
-        .filter(Notification.channel.in_(("EMAIL", "SMS")), Notification.delivery_status == "FAILED",
+        .filter(Notification.channel.in_(("EMAIL", "SMS")), Notification.delivery_status == "FAILED", Notification.is_deleted.is_(False),
                 Notification.created_at >= utcnow() - timedelta(days=DELIVERY_DAYS))
         .order_by(Notification.created_at.desc(), Notification.notification_id.desc())
         .limit(limit).all()

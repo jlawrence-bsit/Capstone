@@ -72,7 +72,7 @@
             </div>
             {{ m.pager(pagination, 'procurement.proposal_management', 'Pages of proposals', sizes=True) }}
             {% elif has_filters %}
-            {% call m.empty_state('search', 'No matching proposals') %}Try another search, or <a href="{{ url_for('procurement.proposal_management') }}">clear the filters</a>.{% endcall %}
+            {{ m.no_match('proposals') }}
             {% else %}
             {% call m.empty_state('file-text', 'No proposals yet') %}Submit an event in <a href="{{ url_for('procurement.program_activity_schedule') }}">Program &amp; Activity Schedule</a> and each of its uploaded documents will appear here as a proposal.{% endcall %}
             {% endif %}

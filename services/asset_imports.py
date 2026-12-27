@@ -27,12 +27,12 @@ import json
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, time, timedelta
 from hashlib import sha256
 from pathlib import Path
 
 from flask import current_app
-from sqlalchemy import func, text
+from sqlalchemy import func, or_, text
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport
@@ -58,6 +58,49 @@ KINDS = {  # kind: (pill class, label)
 def reference(record):
     """The import's own reference, e.g. IMP-2026-0007 (from its number, so it is never used twice)."""
     return f"IMP-{record.imported_at.astimezone(base.MANILA).year}-{record.import_id:04d}"
+
+
+# ------------------------------------------------------------------ Import History
+RESULTS = {"added": "Added Assets", "updated": "Updated Assets", "skipped": "Skipped Rows"}
+
+
+def _day(text):
+    try:
+        return date.fromisoformat((text or "").strip())
+    except ValueError:
+        return None
+
+
+def history_filters(args):
+    start, end = _day(args.get("from")), _day(args.get("to"))
+    if start and end and start > end:
+        start, end = end, start
+    result = args.get("result", "")
+    return {"q": args.get("q", "").strip()[:100], "result": result if result in RESULTS else "",
+            "by": args.get("by", "").strip()[:255],
+            "from": start.isoformat() if start else "", "to": end.isoformat() if end else ""}
+
+
+def history_query(filters):
+    I = ItAssetImport
+    query = I.query
+    if filters["q"]:
+        found = [I.file_name.ilike(base.like_pattern(filters["q"])), I.imported_by_name.ilike(base.like_pattern(filters["q"]))]
+        # A reference is made from the import's number (reference() above): IMP-2026-0007, 2026-0007 or 0007.
+        number = re.fullmatch(r"(?:imp-)?(?:\d{4}-)?0*(\d{1,9})", filters["q"], re.IGNORECASE)
+        if number:
+            found.append(I.import_id == int(number.group(1)))
+        query = query.filter(or_(*found))
+    if filters["result"]:
+        query = query.filter(getattr(I, filters["result"] + "_count") > 0)
+    if filters["by"]:
+        query = query.filter(func.lower(I.imported_by_name) == filters["by"].lower())
+    # Whole days in Philippine time.
+    if filters["from"]:
+        query = query.filter(I.imported_at >= datetime.combine(_day(filters["from"]), time.min, base.MANILA))
+    if filters["to"]:
+        query = query.filter(I.imported_at < datetime.combine(_day(filters["to"]) + timedelta(days=1), time.min, base.MANILA))
+    return query
 
 
 # ------------------------------------------------------------------ reading files
@@ -461,6 +504,15 @@ def serial_in(description):
     return laboratories.serial_in(description)
 
 
+def report_serials():
+    """[(asset id, serial number)] of the imports' Serial Number columns, for the rows connected to an asset."""
+    return [(int(id_), serial) for id_, serial in db.session.execute(text(
+        "SELECT DISTINCT r.value->>'asset', r.value->>'serial' FROM it_asset_imports i "
+        "CROSS JOIN LATERAL jsonb_array_elements(i.report::jsonb->'rows') r "
+        "WHERE i.report LIKE :like AND r.value->>'asset' IS NOT NULL AND r.value->>'serial' <> ''"),
+        {"like": _LIKE_FORMAT})]
+
+
 class Index:
     """The identifiers of the saved assets: Property Numbers (and property codes), and Serial Numbers from their
     descriptions and from the imports already connected to them."""
@@ -477,13 +529,9 @@ class Index:
                 if number_key(code):
                     self.codes[number_key(code)].add(id_)
             self.add_serial(id_, serial_in(description))
-        for id_, serial in db.session.execute(text(
-                "SELECT DISTINCT r.value->>'asset', r.value->>'serial' FROM it_asset_imports i "
-                "CROSS JOIN LATERAL jsonb_array_elements(i.report::jsonb->'rows') r "
-                "WHERE i.report LIKE :like AND r.value->>'asset' IS NOT NULL AND r.value->>'serial' <> ''"),
-                {"like": _LIKE_FORMAT}):
-            if int(id_) in self.names:
-                self.add_serial(int(id_), serial)
+        for id_, serial in report_serials():
+            if id_ in self.names:
+                self.add_serial(id_, serial)
 
     def add_serial(self, id_, serial):
         if serial:
@@ -846,22 +894,42 @@ def appearances(asset):
     return sorted(found, key=lambda e: (e["import"].imported_at, e["import"].import_id))
 
 
+def other_columns(mapping, headers, condition, rows):
+    """[(heading, value)] of a file's columns that are no field of the inventory (Brand, Supplier, a Serial Number of its
+    own, ...), in its order, for the rows of one asset. Not its numbering of the rows, nor the warranty (with the shelf
+    life). `condition`: the position of the Condition column, which may have been added."""
+    known = {name for key, name in mapping.items() if key != "serial_number"}
+    found = []
+    for n, heading in enumerate(headers):
+        if n == condition or heading in known or _is_warranty(heading) or base._plain(heading) in ("", "no"):
+            continue
+        value = next((str(cells[n]).strip() for cells in rows if n < len(cells) and str(cells[n] or "").strip()), "")
+        found.append((heading, value))
+    return found
+
+
 def as_listed(asset):
     """How the newest import listing the asset shows it: (the field keys it has a column for, the editable ones among
     them that are blank there), or (None, empty) when no import with its own display lists it. Condition is
     always there, and never counts as blank: the asset's saved one is shown. A detail edited on the asset's page since that import is not blank any more (see with_edits); a blank
     one keeps its saved value."""
+    return listing(asset)[:2]
+
+
+def listing(asset):
+    """as_listed(), and the other columns of that import with the asset's values (other_columns)."""
     from database.models import AdminActivityLog as Log
     found = db.session.execute(text(
-        "SELECT i.imported_at, i.column_map, i.report::jsonb->'headers', l.cells "
+        "SELECT i.imported_at, i.column_map, i.report::jsonb->'headers', i.report::jsonb->'condition', l.cells "
         "FROM it_asset_imports i CROSS JOIN LATERAL (SELECT jsonb_agg(r.value->'cells') AS cells "
         "FROM jsonb_array_elements(i.report::jsonb->'rows') r WHERE r.value->>'asset' = :asset) l "
         "WHERE i.report LIKE :like AND l.cells IS NOT NULL ORDER BY i.imported_at DESC, i.import_id DESC LIMIT 1"),
         {"like": _LIKE_FORMAT, "asset": str(asset.asset_id)}).first()
     if found is None:
-        return None, set()
-    imported_at, mapping, headers, rows = found
-    places = {key: headers.index(name) for key, name in json.loads(mapping or "{}").items() if name in headers}
+        return None, set(), []
+    imported_at, mapping, headers, condition, rows = found
+    mapping = json.loads(mapping or "{}")
+    places = {key: headers.index(name) for key, name in mapping.items() if name in headers}
     blank = {f.key for f in base.EDITABLE if f.key in places and f.key not in KEPT
              and not any(cells[places[f.key]] for cells in rows)}
     if blank:
@@ -869,7 +937,7 @@ def as_listed(asset):
             Log.action.in_([base.EDIT_ACTIONS[key] for key in blank]), Log.created_at > imported_at,
             Log.remarks.startswith(f"Property {asset.property_number} (", autoescape=True))}
         blank = {key for key in blank if base.EDIT_ACTIONS[key] not in edited}
-    return {*places, *KEPT}, blank
+    return {*places, *KEPT}, blank, other_columns(mapping, headers, condition, rows)
 
 
 def acquired_on(asset):

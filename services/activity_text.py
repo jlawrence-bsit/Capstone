@@ -440,6 +440,16 @@ def _changed_text(what, old, new):
 
 
 def _labs_imported(r, _t):
+    one = re.match(r"Imported “(.+?)” (into|as the new laboratory) (.+?): "
+                   r"((?:[\d,]+ (?:new|updated)(?:, )?)+|no changes)(?:; (.+))?$", r or "", re.S)
+    if one:  # into one laboratory: a row is a station
+        counts = [f"{_count(n, 'station')} {'added' if w == 'new' else 'updated'}"
+                  for n, w in re.findall(r"([\d,]+) (new|updated)", one[4])]
+        done = " and ".join(counts) or "no station changed"
+        notes = "".join(f" {note[0].upper() + note[1:]}." for note in (one[5] or "").split("; ") if note)
+        if one[2] == "into":
+            return f"The file {_quote(one[1])} was imported into {_quote(one[3])}: {done}.{notes}"
+        return f"Laboratory {_quote(one[3])} was added from the file {_quote(one[1])}: {done}.{notes}"
     m = re.match(r"Imported “(.+)”: (.+)$", r or "", re.S)
     if not m:
         return None
@@ -458,7 +468,8 @@ def _lab_updated(r, _t):
     m = re.match(r"Laboratory (.+?): (.+?) changed from “(.*)” to “(.*)”$", r or "", re.S)
     if m and m[2] == "Name":
         return f"Laboratory {_quote(m[3])} was renamed {_quote(m[4])}."
-    return m and _changed_text(f"the {m[2].lower()} of laboratory {_quote(m[1])}", m[3], m[4]) + "."
+    text = m and _changed_text(f"the {m[2].lower()} of laboratory {_quote(m[1])}", m[3], m[4]) + "."
+    return text.replace("” was ", "” were ", 1) if m and m[2].endswith("columns") else text
 
 
 def _lab_deleted(r, _t):
@@ -739,6 +750,11 @@ def _backup_file(done):
     return lambda r, _t: r and f"The backup {_quote(r)} was {done}."
 
 
+def _service_test(done):
+    """The remark is only the service tested, "Email" or "SMS": no address or number is kept."""
+    return lambda r, _t: r and f"A test {'email' if r == 'Email' else 'text message'} {done}."
+
+
 def _backup_failed(r, _t):
     for pattern, render in (
         (r"Backup creation failed: (\w+)", lambda m: f"The backup could not be created ({m[1]})."),
@@ -946,8 +962,11 @@ RENDERERS = {
     "BACKUP_DOWNLOADED": _backup_file("downloaded"),
     "BACKUP_VERIFIED": _backup_file("verified and can be restored"),
     "BACKUP_DELETED": _backup_file("deleted"),
+    "BACKUP_UPLOADED": _backup_file("checked and added to the list"),
     "BACKUP_FAILED": _backup_failed,
     "BACKUP_RESTORED": _restored,
+    "SERVICE_TEST_SENT": _service_test("was sent from System Health"),
+    "SERVICE_TEST_FAILED": _service_test("could not be sent from System Health"),
     "PROFILE_UPDATED": _profile_updated,
     "PROFILE_EMAIL_CODE_SENT": _code_sent,
     "PROFILE_PHONE_CODE_SENT": _code_sent,

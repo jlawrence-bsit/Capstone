@@ -20,6 +20,7 @@ from itertools import zip_longest
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import exists, func, or_
+from sqlalchemy.orm import selectinload
 
 from services.search import like_pattern
 from database.connection import db
@@ -168,7 +169,7 @@ def list_context(args):
     filters = list_filters(args)
     on = today()
     return dict(
-        pagination=records_query(filters).paginate(
+        pagination=records_query(filters).options(selectinload(DeliveryRecord.items)).paginate(
             page=args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False),
         filters=filters, has_filters=has_filters(filters),
         attention=attention_counts(), date_presets=date_presets(on), statuses=STATUSES, sorts=SORTS,

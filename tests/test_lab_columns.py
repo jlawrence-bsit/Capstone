@@ -280,7 +280,7 @@ def test_the_pc_number_and_property_number_cannot_be_edited(app, custodian, audi
         station = lab.stations[0]
         sid, name, key = station.station_id, station.name, next(iter(rules.locked_columns(lab)))
         number = rules.detail_of(station, key)
-        other = next((k for k in rules.text_columns(lab) if k != key), None)
+        other = next((k for k, _ in rules.shown_columns(lab) if k in rules.text_columns(lab) and k != key), None)
     page = custodian.get(f"/my/laboratories/stations/{sid}").get_data(as_text=True)
     assert "Station History" not in page
     # Shown as text, not as a field to type in (sent back unchanged; the server keeps them anyway, below).
@@ -318,18 +318,6 @@ def test_the_serial_number_is_read_from_an_it_asset_description():
     assert rules.serial_in("SERIAL NUMBER 2449-MRRM FK1T") == "2449MRRM"  # stops at a space
     assert rules.serial_in("TABLE, WOODEN") is None
     assert rules.plain_serial(" mb520-kgnns 0012 ") == "MB520KGNNS0012"
-
-
-def test_a_files_property_number_is_shown_as_serial_number_with_the_matched_property_number(monkeypatch):
-    monkeypatch.setattr(rules, "match_serials", lambda serials: {"SN-1".replace("-", ""): "2025-05-030-0311-20"})
-    view = {"headers": ["PC #", "PROPERTY NUMBER", "CLEAN"], "rows": [["1", "sn-1", "YES"], ["2", "SN-404", "YES"]],
-            "station_index": 0, "total": 2}
-    shown = rules.with_property_numbers(view)
-    assert shown["headers"] == ["PROPERTY NUMBER", "PC #", "SERIAL NUMBER", "CLEAN"]  # the real one first
-    assert shown["rows"] == [["2025-05-030-0311-20", "1", "sn-1", "YES"], ["", "2", "SN-404", "YES"]]  # "" = Unmatched
-    assert shown["property_index"] == 0 and shown["station_index"] == 1
-    assert view["headers"] == ["PC #", "PROPERTY NUMBER", "CLEAN"]  # the file's own view is not changed
-    assert rules.with_property_numbers({"headers": ["PC #", "CLEAN"], "rows": []})["property_index"] is None
 
 
 def test_serial_numbers_are_matched_with_the_it_asset_records(app):
@@ -387,7 +375,7 @@ def test_an_it_assets_page_shows_its_laboratory_record(app):
                 for station in lab.stations:
                     number = matched.get(rules.plain_serial(rules.detail_of(station, key)))
                     if number in found:
-                        record = rules.station_record(found[number])
+                        record = rules.station_record(found[number], station.station_id)
                         assert record and record["station"].station_id == station.station_id
                         assert ("SERIAL NUMBER", rules.detail_of(station, key)) in record["rows"] or \
                                ("Serial Number", rules.detail_of(station, key)) in record["rows"]

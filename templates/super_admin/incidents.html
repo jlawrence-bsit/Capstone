@@ -1,0 +1,69 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'incidents' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
+{% block title %}Incidents{% endblock %}
+
+{% block content %}
+<section class="cards" aria-label="Incidents by status">
+    {% for key, tone, icon in [('open', 'red', 'alert'), ('investigating', 'amber', 'search'), ('resolved', 'teal', 'check')] %}
+    <a class="summary-card-link" href="{{ url_for('superadmin.incident_list', status=key) }}"><div class="card card-{{ tone }}">
+        <span class="card-icon" aria-hidden="true">{{ m.icon(icon, 18) }}</span>
+        <div><small>{{ statuses[key] }}</small><strong>{{ counts[key] }}</strong></div></div></a>
+    {% endfor %}
+</section>
+<section class="panel">
+    <div class="page-header">
+        <div>
+            <h2>Incidents</h2>
+            <p class="head-sub">Problems to follow until they are resolved. The system opens one for repeated failed sign-ins, failed backups and slow or failing pages.</p>
+        </div>
+        <div class="page-actions"><button type="button" class="btn-sm btn-main" data-open-dialog="incident-dialog">{{ m.icon('plus', 15) }} New Incident</button></div>
+    </div>
+    {% call m.filter_bar(url_for('superadmin.incident_list'), 'Filter incidents', q or status or severity, q=q, search='title or details') %}
+        {{ m.select_filter('status', [('', 'All Statuses'), ('active', 'Not Resolved')] + statuses.items()|list, status, 'Filter by Status') }}
+        {{ m.select_filter('severity', [('', 'All Severities')] + severities.items()|list, severity, 'Filter by Severity') }}
+    {% endcall %}
+    {% if items %}
+    <div class="table-wrap">
+        <table class="card-table incidents-table">
+            <thead><tr><th>No.</th><th>Incident</th><th>Severity</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for i in items %}
+                <tr>
+                    <td data-label="No.">{{ i.id }}</td>
+                    <td data-label="Incident"><div>{{ i.title }}{% if i.times > 1 %}<br><span class="muted">Happened {{ i.times }} times</span>{% endif %}</div></td>
+                    <td data-label="Severity">{{ severities[i.severity] }}</td>
+                    <td data-label="Status">{{ statuses[i.status] }}</td>
+                    <td data-label="Updated">{{ i.updated|log_datetime }}</td>
+                    <td class="col-actions">{{ m.view_button(url_for('superadmin.incident_details', incident_id=i.id), 'incident ' ~ i.id) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if total > items|length %}<p class="head-sub ctl-more">Showing {{ items|length }} of {{ total }}. Search or filter to see the others.</p>{% endif %}
+    {% elif q or status or severity %}{{ m.no_match('incidents') }}
+    {% else %}<p class="hl-none">{{ m.icon('check', 15) }} No incident has been recorded.</p>{% endif %}
+</section>
+
+<dialog class="logout-dialog confirm-dialog ctl-dialog" id="incident-dialog" aria-labelledby="incident-title">
+    <form method="post" action="{{ url_for('superadmin.create_incident') }}" class="logout-dialog-content">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h3 id="incident-title">New incident</h3>
+        <div class="field"><label for="in-title">Title</label><input id="in-title" name="title" type="text" minlength="5" maxlength="160" autocomplete="off" required></div>
+        <div class="field"><label for="in-severity">Severity</label>
+            <select id="in-severity" name="severity">{% for value, words in severities.items() %}<option value="{{ value }}" {{ 'selected' if value == 'medium' }}>{{ words }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="in-details">What happened</label><textarea id="in-details" name="details" rows="4" maxlength="2000"></textarea></div>
+        <div class="logout-dialog-actions">
+            <button type="button" class="logout-cancel" data-close-dialog>Cancel</button>
+            <button type="submit" class="logout-confirm" data-loading-text="Creating...">Create</button>
+        </div>
+    </form>
+</dialog>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

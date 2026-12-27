@@ -46,6 +46,22 @@ def test_the_pop_up_says_what_the_assets_are_and_what_to_do(monkeypatch):
     assert shelf.popup(2021, 2, on)["rows"][-1] == ["Ended in", "2026", "Ended 2 years ago"]
 
 
+def test_the_sidebar_counts_the_equipment_the_reminders_are_about(monkeypatch):
+    due = {2021: 3, 2022: 1, 2023: 4, 2025: 1200}
+    monkeypatch.setattr("services.it_assets.today", lambda: date(2028, 6, 1))
+    monkeypatch.setattr(shelf, "years_due", lambda on: due)
+    monkeypatch.setattr(shelf, "_attention", {"count": None, "text": ""})
+    # Ending in 2 years (2025) and this year (2023) are near the end; 2021 and 2022 are past it.
+    assert shelf.attention() == {"count": 1208, "text": "PCs and equipment: 1,204 near the end of their shelf life, "
+                                                        "4 beyond shelf life"}
+    # A page shows the last count; the check for new notifications counts again.
+    due = {2023: 1}
+    assert shelf.attention()["count"] == 1208
+    assert shelf.attention(fresh=True) == {"count": 1, "text": "PCs and equipment: 1 near the end of its shelf life"}
+    due = {}
+    assert shelf.attention(fresh=True) == shelf.attention() == {"count": 0, "text": ""}
+
+
 def test_a_reminder_is_raised_once_per_year_with_2_years_left(app, monkeypatch):
     from database.connection import db
     from database.models import ItAsset, Notification

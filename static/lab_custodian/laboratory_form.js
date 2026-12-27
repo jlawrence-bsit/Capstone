@@ -1,6 +1,6 @@
-/* Add and Edit Laboratory (templates/lab_custodian/laboratory_form.html): the stations file, chosen or dropped on the dropzone
-   as in the system's other uploads. The chosen file is read at once (records.count_lab_stations reads it and keeps
-   nothing): it is listed in place of the dropzone (badge, name, size, its number of stations, × to remove it) with its
+/* Add and Edit Laboratory (templates/lab_custodian/laboratory_form.html): the stations file, chosen or dropped on its side
+   of the panel. The chosen file is read at once (records.count_lab_stations reads it and keeps
+   nothing): it is listed in the Stations File row (name, size, its number of stations, × to remove it) with its
    rows under it, and the button becomes Confirm Import: the laboratory is saved with its stations at once. On Edit
    the laboratory's own records are shown under the field until a file is chosen. */
 (function () {
@@ -16,9 +16,10 @@
     var body = document.querySelector("[data-lab-preview-body]");
     var more = document.querySelector("[data-lab-preview-more]");
     var current = document.querySelector("[data-lab-current]");
-    var imported = document.querySelector("[data-lab-imported]");  // Edit: the file last imported, with Replace
+    var imported = document.querySelector("[data-lab-imported]");  // the file last imported (Edit), with Replace or Choose File
     var replace = document.querySelector("[data-lab-replace]");
-    if (replace) replace.addEventListener("click", function () { input.click(); });
+    var count = document.querySelector("[data-lab-count]");  // Add: the number of stations of the chosen file
+    replace.addEventListener("click", function () { input.click(); });
     var maxBytes = (parseInt(input.getAttribute("data-max-mb"), 10) || 10) * 1024 * 1024;
     var label = submit.textContent;
     var asked = 0, stations = "";
@@ -38,13 +39,13 @@
         return "";
     }
 
-    /* The chosen file in place of the dropzone, as the other upload fields list theirs. */
+    /* The chosen file in the Stations File row. */
     function show() {
         var file = input.files && input.files[0];
         list.innerHTML = "";
         list.hidden = !file;
-        zone.hidden = !!file || !!imported;
-        if (imported) imported.hidden = !!file;
+        imported.hidden = !!file;
+        if (count) count.textContent = file && /^\d/.test(stations) ? parseInt(stations, 10) : "—";
         submit.textContent = file ? "Confirm Import" : label;
         if (current) current.hidden = !!file;
         submit.setAttribute("data-loading-text", file ? "Importing..." : "Saving...");
@@ -57,7 +58,7 @@
         li.querySelector(".file-size").textContent = size(file.size) + (stations ? " · " + stations : "");
         var remove = li.querySelector(".file-remove");
         remove.setAttribute("aria-label", "Remove " + file.name);
-        remove.addEventListener("click", function () { input.value = ""; chosen(); (replace || zone).focus(); });
+        remove.addEventListener("click", function () { input.value = ""; chosen(); replace.focus(); });
         list.appendChild(li);
     }
 

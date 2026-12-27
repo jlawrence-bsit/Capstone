@@ -54,7 +54,7 @@
                             <strong class="action-name">{{ action_label(entry.action) }}</strong>
                             {% if entry.action in alert_actions %}<br><span class="pill pill-rejected">Alert</span>{% endif %}</div>
                         </td>
-                        <td class="details-cell" data-label="Details">{{ activity_details(entry, target) }}</td>
+                        <td class="details-cell" data-label="Details">{{ m.log_text(activity_details(entry, target)) }}</td>
                     </tr>
                 {% endfor %}
             </tbody>
@@ -63,7 +63,7 @@
 
     {{ m.pager(pagination, ns ~ '.activity', 'Pages of entries', sizes=True) }}
     {% elif has_filters %}
-    {% call m.empty_state('search', 'No matching activity') %}Try another search, or <a href="{{ url_for(ns ~ '.activity') }}">clear the filters</a>.{% endcall %}
+    {{ m.no_match('activity') }}
     {% else %}
     {% call m.empty_state('clipboard-list', 'No activity yet') %}What you do in the system is listed here.{% endcall %}
     {% endif %}

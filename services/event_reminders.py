@@ -30,6 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from database.connection import db
 from database.models import ProcurementEventNotificationSchedule, ProgramEvent, Notification, User, utcnow
 from services import event_schedule as rules
+from services import system_controls
 from services import notification_service, proposal_reminders, sms_service
 
 MANILA = ZoneInfo("Asia/Manila")
@@ -72,14 +73,27 @@ def _sent_pattern(event_id, deadline):
     return f"EVENTSMS:{event_id}:-%:{deadline.isoformat()}:%"
 
 
-def is_due_soon(event, deadline, now=None):
-    """True while a reminder before the deadline has been triggered or sent and the deadline day has not come."""
+def sent_before(deadlines):
+    """Of {event_id: deadline}, the ids of the events a reminder was already sent for (one query for a whole list)."""
+    patterns = [_sent_pattern(event_id, deadline) for event_id, deadline in deadlines.items() if deadline is not None]
+    if not patterns:
+        return set()
+    keys = db.session.query(Notification.deduplication_key).filter(
+        or_(*(Notification.deduplication_key.like(pattern) for pattern in patterns)))
+    return {int(key.split(":")[1]) for (key,) in keys}
+
+
+def is_due_soon(event, deadline, now=None, sent=None):
+    """True while a reminder before the deadline has been triggered or sent and the deadline day has not come.
+    sent: sent_before() of the whole list, when there is one."""
     now = now or datetime.now(timezone.utc)
     if deadline is None or event.submission_status == "SUBMITTED" or deadline <= now.astimezone(MANILA).date():
         return False
     last = last_reminder_day(now)
     if any(s.days_offset < 0 and rules.reminder_date(deadline, s.days_offset) <= last for s in event.notification_schedules):
         return True
+    if sent is not None:
+        return event.event_id in sent
     return db.session.query(exists().where(
         Notification.deduplication_key.like(_sent_pattern(event.event_id, deadline)))).scalar()
 
@@ -271,6 +285,16 @@ def start_background_sender(app):
         _start_sender_thread(app)
 
 
+def restart_background_sender(app):
+    """Start the sender again when its thread has stopped (System Health); a running one is left alone."""
+    if not app.config.get("REMINDER_SCHEDULER_ENABLED", True):
+        return
+    with _SENDER_LOCK:
+        thread = getattr(app, "_event_reminder_thread", None)
+        if thread is None or not thread.is_alive():
+            _start_sender_thread(app)
+
+
 def _start_sender_thread(app):
     interval = max(60, int(app.config.get("REMINDER_SCHEDULER_INTERVAL_SECONDS", 300)))
     stop = threading.Event()
@@ -281,6 +305,8 @@ def _start_sender_thread(app):
             delay = interval
             with app.app_context():
                 try:
+                    if system_controls.get("reminders_paused") or system_controls.get("maintenance"):
+                        continue
                     stats = process_event_sms_reminders()
                     if stats.get("sent") or stats.get("failed") or any(stats.get("notifications", {}).values()):
                         app.logger.info("Event reminders: %s", stats)

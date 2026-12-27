@@ -13,7 +13,7 @@ FALLBACK_COLOR = "#475569"
 
 # The modules each position works in, as named in its sidebar (shown in Registration Positions).
 MODULES = {
-    "Laboratory Custodian": ("IT Asset Management", "Laboratories", "Notifications", "Activity Logs", "Archive"),
+    "Laboratory Custodian": ("IT Asset Management", "Laboratory Management", "Notifications", "Activity Logs", "Archive"),
     "Supply and Property Officer": ("Delivery and Acquisition", "Property and MOOE", "Common-Use Supplies"),
     "Procurement Officer": ("Program & Activity Schedule", "Proposal Management"),
 }

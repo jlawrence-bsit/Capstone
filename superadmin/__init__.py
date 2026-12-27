@@ -1,6 +1,7 @@
 """Super Administrator panel (system developers).
 
-Modules: Dashboard, User Management, System Health, Security Monitoring, Activity Logs, System Configuration,
+Modules: Dashboard, User Management, System Health, Performance, Database, Activity Logs, Security Monitoring, Incidents,
+Active Sessions, Security Policy, Module Access, System Configuration,
 Backup & Recovery, Terms & Conditions. Every route in this blueprint is protected by the guard below, so a new route
 cannot be left unprotected by mistake.
 """
@@ -25,7 +26,7 @@ def _no_cache(response):
     return response
 
 
-from . import routes, users, terms, maintenance, security, health  # noqa: E402,F401
+from . import routes, users, terms, maintenance, security, health, access, operations  # noqa: E402,F401
 from admin import configuration as _configuration, routes as _admin_routes  # noqa: E402
 
 # User-management views are shared with the Administrator panel. They scope their data by the

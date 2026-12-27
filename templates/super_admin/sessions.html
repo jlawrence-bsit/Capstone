@@ -1,0 +1,66 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'sessions' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
+{% block title %}Active Sessions{% endblock %}
+
+{% block content %}
+<section class="panel">
+    <div class="page-header">
+        <div>
+            <h2>Active Sessions</h2>
+            <p class="head-sub">{{ people }} {{ 'person' if people == 1 else 'people' }} signed in on {{ total }} {{ 'browser' if total == 1 else 'browsers' }}</p>
+        </div>
+    </div>
+    {% call m.filter_bar(url_for('superadmin.sessions'), 'Search sessions', q, q=q, search='name, email, device or IP address') %}{% endcall %}
+    {% if not sessions %}{{ m.no_match('sessions') }}{% else %}
+    <div class="table-wrap">
+        <table class="card-table sessions-table">
+            <thead><tr><th>User</th><th>Device</th><th>IP address</th><th>Signed in</th><th>Last active</th><th>Actions</th></tr></thead>
+            <tbody>
+                {% for s in sessions %}
+                <tr>
+                    <td data-label="User"><div>{{ s.user.full_name }}<br><span class="muted">{{ s.user.position }}</span></div></td>
+                    <td data-label="Device">{{ s.device }}</td>
+                    <td data-label="IP address">{{ s.address }}</td>
+                    <td data-label="Signed in">{{ s.signed_in|log_datetime }}</td>
+                    <td data-label="Last active">{{ s.seen|log_datetime }}</td>
+                    <td class="col-actions">{% if s.own %}<span class="muted">This browser</span>{% else %}
+                        <form method="post" action="{{ url_for('superadmin.end_session') }}" data-confirm="{{ s.user.full_name }} is signed out of {{ s.device }}. Work not saved there is lost." data-confirm-title="End session?" data-confirm-label="End Session">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="sid" value="{{ s.sid }}">
+                            <button type="submit" class="btn-sm btn-view">End Session</button>
+                        </form>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</section>
+
+<!-- SESSIONS -->
+<section class="panel" id="sessions">
+    <div class="page-header">
+        <div>
+            <h2>Sign Out Everyone</h2>
+            <p class="head-sub">If an account or device may be compromised, sign everyone out. Each person has to sign in again; you stay signed in.</p>
+        </div>
+        <div class="page-actions">
+            <form method="post" action="{{ url_for('superadmin.sign_out_everyone') }}" data-confirm="Every user is signed out on every device, and work they have not saved is lost." data-confirm-title="Sign out everyone?" data-confirm-label="Sign Out Everyone" data-confirm-tone="warning">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn-sm btn-view">{{ m.icon('logout', 15) }} Sign Out Everyone</button>
+            </form>
+        </div>
+    </div>
+    <dl class="ctl-facts">
+        <div><dt>Last used</dt><dd>{{ signed_out|log_datetime if signed_out else 'Never' }}</dd></div>
+        <div><dt>Idle sign-out</dt><dd>{{ 'After ' ~ idle ~ ' minutes' if idle else 'Off' }} (<a href="{{ url_for('superadmin.security_policy') }}#idle">Security Policy</a>)</dd></div>
+    </dl>
+</section>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

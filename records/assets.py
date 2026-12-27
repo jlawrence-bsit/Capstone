@@ -18,7 +18,7 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services import activity_text, audit, sheets
+from services import audit, sheets
 from services import asset_imports as imports
 from services import it_assets as rules
 from services import laboratories as lab_rules
@@ -207,11 +207,15 @@ def _back_to_list():
 
 def _origin():
     """The laboratory or station page the asset was opened from (kept in ?lab= or ?station=), so Back returns there:
-    ({"lab": id} or {"station": id} or {}, back url, back label), or None when it was opened from the inventory."""
+    ({"lab": id} or {"station": id} or both, back url, back label), or None when it was opened from the inventory. Both:
+    opened from the laboratory's page at that station, so Back returns to the laboratory."""
     station_id = request.values.get("station", type=int)
     station = db.session.get(LabStation, station_id) if station_id else None
+    if station is not None and request.values.get("lab", type=int) == station.lab_id:
+        return ({"lab": station.lab_id, "station": station.station_id},
+                url_for("records.laboratory", lab_id=station.lab_id), station.lab.name)
     if station is not None:
-        return ({"station": station.station_id}, url_for("records.lab_station", station_id=station.station_id),
+        return ({"station": station.station_id}, url_for("records.view_lab_station", station_id=station.station_id),
                 station.name)
     lab_id = request.values.get("lab", type=int)
     lab = db.session.get(Laboratory, lab_id) if lab_id else None
@@ -220,39 +224,26 @@ def _origin():
     return None
 
 
-def _render_asset(asset, editing=False, values=None, problems=(), status=200):
+def _render_asset(asset, editing=False, values=None, problems=(), status=200, lab_values=None):
     origin = _origin()
-    listed = [] if editing else imports.appearances(asset)
-    columns, blank = imports.as_listed(asset)  # Edit has the columns of the asset's newest import; blank there: blank here
+    lab_record = lab_rules.station_record(asset, request.form.get("station_id", type=int) or request.values.get("station", type=int),
+                                          request.values.get("lab", type=int))
+    columns, blank, others = imports.listing(asset)  # Edit has the columns of the asset's newest import; blank there: blank here
     return _no_store((render_template(
         "lab_custodian/it_asset_details.html", nav="laboratories" if origin else "it_assets", asset=asset, editing=editing,
         origin=origin[0] if origin else {}, from_lab=bool(origin),
         back_label=origin[2] if origin else "IT Asset Management",
-        blank=blank,
+        blank=blank, others=others,
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
-        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.shelf_life(asset), timeline=_timeline(asset, listed),
-        warranty=imports.warranty(asset, listed), acquired_on=imports.acquired_on(asset),
-        lab_record=lab_rules.station_record(asset),
+        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.shelf_life(asset),
+        warranty=imports.warranty(asset, imports.appearances(asset)), acquired_on=imports.acquired_on(asset),
+        lab_record=lab_record, lab_values=lab_values or {},
+        station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,
+        this_year=rules.today().year,
         version=rules.version(asset),
         back_url=origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
-        from_list=request.values.get("opened") == "list", unsaved=values is not None,
+        from_list=request.values.get("opened") == "list", unsaved=values is not None or lab_values is not None,
     ), status))
-
-
-def _timeline(asset, listed):
-    """Every import that lists the asset, with what it changed, and every change made here, newest first."""
-    items = [{"when": entry.created_at, "text": activity_text.describe_entry(entry),
-              "who": actor.full_name if actor else "a former user"} for entry, actor in rules.history(asset)]
-    for entry in listed:
-        record, row = entry["import"], entry["row"]
-        if record.import_id == asset.first_import_id and (row is None or row["kind"] == "add"):
-            word, lines = "Added from", []
-        else:
-            word, lines = "Listed in", (row or {}).get("lines", [])
-        items.append({"when": record.imported_at, "text": word, "file": f"{imports.reference(record)} ({record.file_name})",
-                      "link": url_for("records.it_asset_import_details", import_id=record.import_id), "lines": lines,
-                      "note": (row or {}).get("note", ""), "who": record.imported_by_name or "a former user"})
-    return sorted(items, key=lambda item: item["when"], reverse=True)
 
 
 @records_bp.route("/it-assets/<int:asset_id>")
@@ -264,30 +255,51 @@ def it_asset_details(asset_id):
 @records_bp.route("/it-assets/<int:asset_id>/edit", methods=["GET", "POST"])
 @lab_custodian_required
 def edit_it_asset(asset_id):
+    """Edit an asset and, with the same Save, the values of its laboratory record: both are saved, or neither."""
     asset = _get_asset(asset_id)
     if request.method == "GET":
         return _render_asset(asset, editing=True)
 
     values = rules.edit_values(request.form)
+    record = lab_rules.station_record(asset, request.form.get("station_id", type=int)) if request.form.get("station_id") else None
+    fields = [(key, heading, old) for key, heading, old, editable in record["fields"] if editable] if record else []
+    lab_values = {key: rules.clean_text(request.form[f"detail:{key}"]) for key, _, _ in fields
+                  if f"detail:{key}" in request.form}
     problems = rules.edit_problems(values)
+    if record:
+        problems += [f"{heading} can have at most {lab_rules.VALUE_LONGEST} characters." for key, heading, _ in fields
+                             if len(lab_values.get(key, "")) > lab_rules.VALUE_LONGEST]
     if problems:
-        return _render_asset(asset, True, values, problems, 400)
+        return _render_asset(asset, True, values, problems, 400, lab_values)
 
     asset = db.session.query(ItAsset).filter_by(asset_id=asset_id).with_for_update().one()
-    if request.form.get("version") != rules.version(asset):
+    station = None
+    if request.form.get("station_id"):
+        station = db.session.query(LabStation).filter_by(
+            station_id=request.form.get("station_id", type=int)).with_for_update().populate_existing().first()
+    # Also refused: its laboratory record is gone, or is now another station.
+    moved = request.form.get("station_id") and (
+        station is None or record is None or record["station"].station_id != station.station_id
+        or request.form.get("station_version") != lab_rules.version(station))
+    if request.form.get("version") != rules.version(asset) or moved:
         db.session.rollback()
         flash("This asset was changed by someone else while you were editing. Check the values below and save again.", "warning")
-        return _render_asset(_get_asset(asset_id), True, values, (), 409)
+        return _render_asset(_get_asset(asset_id), True, values, (), 409, lab_values)
     try:
         changed = rules.apply_edit(asset, values, current_user, imports.as_listed(asset)[1])
         for f, old, new in changed:
             audit.log_event(rules.EDIT_ACTIONS[f.key], category="USER", remarks=rules.edit_remark(asset, f, old, new))
+        if station is not None:
+            # A value left as it was is not a change, even when it is written in a way cleaning would alter.
+            new_values = {key: lab_values[key] for key, _, old in fields
+                          if key in lab_values and rules.clean_text(lab_values[key]) != rules.clean_text(old)}
+            changed += [None] * lab_rules.apply_details(station, new_values, current_user, keys=new_values)
         db.session.commit()
     except Exception:  # noqa: BLE001
         db.session.rollback()
         current_app.logger.exception("Unable to update IT asset %s.", asset_id)
         flash("Unable to save the changes. Nothing was changed. Please try again.", "error")
-        return _render_asset(_get_asset(asset_id), True, values, (), 500)
+        return _render_asset(_get_asset(asset_id), True, values, (), 500, lab_values)
     if not changed:
         flash("No changes to save.", "info")
     else:
@@ -413,9 +425,12 @@ def confirm_it_asset_import(token):
 @records_bp.route("/it-assets/imports")
 @lab_custodian_required
 def it_asset_imports():
-    pagination = ItAssetImport.query.order_by(ItAssetImport.imported_at.desc(), ItAssetImport.import_id.desc()).paginate(
+    filters = imports.history_filters(request.args)
+    pagination = imports.history_query(filters).order_by(ItAssetImport.imported_at.desc(), ItAssetImport.import_id.desc()).paginate(
         page=request.args.get("page", 1, type=int), per_page=IMPORTS_PER_PAGE, error_out=False)
     return _no_store(render_template("lab_custodian/it_asset_imports.html", nav="it_assets", pagination=pagination,
+                                     filters=filters, has_filters=any(filters.values()), results=imports.RESULTS,
+                                     people=rules.distinct_values(ItAssetImport.imported_by_name),
                                      reference=imports.reference, removed_count=lambda r: len(rules.removed_entries(r))))
 
 

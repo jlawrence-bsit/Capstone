@@ -4,12 +4,12 @@ from datetime import timedelta
 from flask import abort, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import func
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, selectinload
 
 from auth.authentication import super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, Notification, User, utcnow
-from services import audit, module_stats, system_health
+from services import audit, incidents, module_access, module_stats, system_controls, system_health
 from services import activity_text
 from services import notification_urgency, notification_view
 
@@ -21,6 +21,9 @@ from . import superadmin_bp
 def dashboard():
     counts = _counts()
     since = utcnow() - timedelta(hours=24)
+    reviewed = system_controls.moment(system_controls.get("reviewed_at"))
+    if reviewed:  # "Mark as Reviewed" in Security Monitoring
+        since = max(since, reviewed)
 
     security = dict(
         db.session.query(AdminActivityLog.action, func.count())
@@ -43,6 +46,16 @@ def dashboard():
 
     checks = system_health.checks()
     alerts = []
+    if system_controls.get("maintenance"):
+        alerts.append({"level": "warn", "text": "Maintenance mode is on: only you can use the system",
+                       "url": url_for("superadmin.health") + "#access", "cta": "Open"})
+    waiting = [row for row in incidents.find("active") if row["severity"] in ("critical", "high")]
+    if waiting:
+        alerts.append({"level": "alert", "text": f"{len(waiting)} serious {'incident is' if len(waiting) == 1 else 'incidents are'} not resolved",
+                       "url": url_for("superadmin.incident_list", status="active"), "cta": "Open"})
+    limited = [module_access.MODULES[key][0] for key in system_controls.get("modules")]
+    if limited:
+        alerts.append({"level": "warn", "text": f"Limited by you: {', '.join(limited)}", "url": url_for("superadmin.modules"), "cta": "Open"})
     if counts["requests"]:
         alerts.append({"level": "action", "text": f"{counts['requests']} {'registration is' if counts['requests'] == 1 else 'registrations are'} ready for review",
                        "url": url_for("superadmin.users", status="Pending", verification="ready"), "cta": "Review"})
@@ -240,7 +253,9 @@ def users():
     from types import SimpleNamespace
 
     filters = _user_filters()
-    pagination = _filtered(filters).paginate(
+    pagination = _filtered(filters).options(
+        selectinload(User.account_status_record), selectinload(User.authentication_record),
+    ).paginate(
         page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
     )
 

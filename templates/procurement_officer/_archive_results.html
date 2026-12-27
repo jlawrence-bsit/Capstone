@@ -83,7 +83,7 @@
 </div>
 {{ m.pager(pagination, ns ~ '.archive', 'Pages of records', sizes=True) }}
 {% elif has_filters %}
-{% call m.empty_state('search', 'No matching records') %}Try another search or filter, or <a href="{{ url_for(ns ~ '.archive') }}">clear the filters</a>.{% endcall %}
+{{ m.no_match('records') }}
 {% else %}
 {% call m.empty_state('archive', 'The Archive is empty') %}{{ empty_text|default('Deleted notifications appear here.') }}{% endcall %}
 {% endif %}

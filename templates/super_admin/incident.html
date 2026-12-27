@@ -1,0 +1,55 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'incidents' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
+{% block title %}Incident {{ item.id }}{% endblock %}
+
+{% block content %}
+<div class="ctl-back">{{ m.back_button(url_for('superadmin.incident_list'), 'Incidents') }}<h2>Incident {{ item.id }}</h2></div>
+
+<section class="panel">
+    <div class="page-header">
+        <div><h2>{{ item.title }}</h2><p class="head-sub">Reported by {{ item.source }}</p></div>
+        {% if address %}<div class="page-actions">
+            <a class="btn-sm btn-view" href="{{ url_for('superadmin.security', q=address) }}">See Its Events</a>
+            {% if can_block %}<button type="button" class="btn-sm btn-view" data-open-dialog="block-dialog" data-fill-address="{{ address }}" data-fill-reason="Incident {{ item.id }}">{{ m.icon('lock', 15) }} Block Address</button>{% endif %}
+        </div>{% endif %}
+    </div>
+    <dl class="ctl-facts">
+        <div><dt>Status</dt><dd>{{ statuses[item.status] }}</dd></div>
+        <div><dt>Severity</dt><dd>{{ severities[item.severity] }}</dd></div>
+        {% if address %}<div><dt>IP address</dt><dd>{{ address }}{{ ' (blocked)' if is_blocked }}</dd></div>{% endif %}
+        <div><dt>First seen</dt><dd>{{ item.created|log_datetime }}</dd></div>
+        {% if item.times > 1 %}<div><dt>Happened</dt><dd>{{ item.times }} times</dd></div>{% endif %}
+        {% if item.resolved %}<div><dt>Resolved</dt><dd>{{ item.resolved|log_datetime }}</dd></div>{% endif %}
+        <div><dt>What happened</dt><dd class="ctl-text">{{ item.details or 'Not stated' }}</dd></div>
+    </dl>
+</section>
+
+<section class="panel">
+    <div class="page-header"><div><h2>Update Incident</h2><p class="head-sub">A note is needed to resolve it, so the solution can be found again</p></div></div>
+    <form method="post" action="{{ url_for('superadmin.update_incident', incident_id=item.id) }}" class="ctl-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="up-status">Status</label>
+            <select id="up-status" name="status">{% for value, words in statuses.items() %}<option value="{{ value }}" {{ 'selected' if value == item.status }}>{{ words }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="up-severity">Severity</label>
+            <select id="up-severity" name="severity">{% for value, words in severities.items() %}<option value="{{ value }}" {{ 'selected' if value == item.severity }}>{{ words }}</option>{% endfor %}</select></div>
+        <div class="field is-full"><label for="up-note">Note</label><textarea id="up-note" name="note" rows="3" maxlength="2000" placeholder="What you found or did"></textarea></div>
+        <button type="submit" class="btn-sm btn-main">Save Update</button>
+    </form>
+</section>
+
+<section class="panel">
+    <div class="page-header"><div><h2>Timeline</h2><p class="head-sub">Every update, newest first</p></div></div>
+    <dl class="ctl-facts is-timeline">
+        {% for n in notes|reverse %}<div><dt>{{ n.when|log_datetime }}<br>{{ n.by }}</dt><dd class="ctl-text">{{ n.text }}</dd></div>{% endfor %}
+        <div><dt>{{ item.created|log_datetime }}<br>{{ item.source }}</dt><dd>Incident opened.</dd></div>
+    </dl>
+</section>
+{% include "super_admin/_block_dialog.html" %}
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

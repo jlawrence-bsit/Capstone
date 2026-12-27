@@ -406,19 +406,18 @@ def test_the_assets_page_has_what_its_newest_import_has(world):
     page = lambda: world.get(url).get_data(as_text=True)
     names = lambda: re.findall(r"<dt>(.*?)</dt>", page())
     assert "Location" in names() and "New Property Code" not in names()  # it is the Property Number again
-    assert "<dd>05/30/2023</dd>" in page() and "earlier record" not in page()
+    assert "<dd>05/30/2023</dd>" in page() and "Record History" not in page()
     for n in range(5):
         _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", f"x{n}"]])))
     assert not {"Location", "Accountable Person", "Assigned To", "Warranty"} & set(names())
     assert "<dd>05/30/2023</dd>" in page()  # its date goes on when a later file has none
-    assert "Show 1 earlier record<" in page() and page().count("<time datetime") == 6
 
 
 def test_remarks_of_past_files_are_not_carried_over(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", "Past remark"]])))
     details = f"/my/it-assets/{_asset('ZZ-T-1').asset_id}"
     pages = lambda: [world.get(url).get_data(as_text=True) for url in ("/my/it-assets", details + "/edit")]
-    view = lambda: world.get(details).get_data(as_text=True).split('id="sec-history"')[0]
+    view = lambda: world.get(details).get_data(as_text=True)
     assert all("Past remark" in page for page in (*pages(), view()))
 
     # A blank cell: the column and the box are there, empty.
@@ -450,7 +449,7 @@ def test_a_detail_blank_in_the_newest_import_is_blank_on_the_assets_page(world, 
         world.post(details + "/edit", data=form | new)
         return form["condition"], form["location"]
 
-    assert "<dt>Condition</dt><dd>GC</dd>" in world.get(details).get_data(as_text=True)
+    assert re.search(r"<dt>Condition</dt><dd>GC</dd>", world.get(details).get_data(as_text=True))
     assert save(location="") == ("GC", "") and _asset("ZZ-T-1").location == "Room-old"  # left blank: it is kept
     assert save(location="Room-old", condition="") == ("GC", "")  # typed again: from now on it is shown
     assert "Room-old" in world.get("/my/it-assets").get_data(as_text=True) and _asset("ZZ-T-1").condition is None

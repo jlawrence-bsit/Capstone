@@ -237,17 +237,31 @@
 </form>
 {%- endmacro %}
 
-{# A filter dropdown: options are (value, text), or just the text; the first one, with an empty value, shows everything. #}
-{% macro select_filter(name, options, selected, label) -%}
-<select data-menu name="{{ name }}" aria-label="{{ label }}">
-    {% for option in options %}{% set value, text = (option, option) if option is string else option %}<option value="{{ value }}" {{ 'selected' if value|string|lower == (selected or '')|string|lower }}>{{ text }}</option>{% endfor %}
-</select>
+{# The filter bar of a table whose rows are all on the page and whose columns come from an imported file: a search box, and
+   a dropdown for each column that can be filtered (a date column: the date_range calendar, copied from the template),
+   made by static/js/table_filter.js from the table marked data-filter-table. looks_in: what it looks through, for screen readers. #}
+{% macro table_filter(looks_in) -%}
+<div class="filter-toolbar table-filter" data-table-filter role="search" aria-label="Filter {{ looks_in }}">
+    <div class="filter-search">
+        {{ icon('search', 16) }}
+        <input type="search" placeholder="Search" maxlength="100" autocomplete="off" aria-label="Search {{ looks_in }}">
+    </div>
+    <button type="button" class="filter-clear" data-table-clear title="Clear search and filters" hidden>{{ icon('close', 14) }}Clear</button>
+    <template data-table-dates>{{ date_range('', '', '', '', 'Date') }}</template>
+</div>
 {%- endmacro %}
 
-{# A filter that is only on or off, e.g. "Alerts only". #}
-{% macro toggle_filter(name, text, on) -%}
-<label class="filter-toggle"><input type="checkbox" name="{{ name }}" value="1"{{ ' checked' if on }}><span>{{ text }}</span></label>
+{# A filter dropdown (static/js/select_menu.js): one choice at a time, applied at once. options are (value, text),
+   (value, text, records) or just the text; the first one, with an empty value, shows everything. A filter with nothing
+   to choose from is left out. #}
+{% macro select_filter(name, options, selected, label) -%}
+{% if options|length > 1 or selected %}
+<select data-menu name="{{ name }}" aria-label="{{ label }}">
+    {% for option in options %}{% set value, text = (option, option) if option is string else (option[0], option[1]) %}<option value="{{ value }}"{% if option is not string and option|length > 2 %} data-count="{{ option[2] }}"{% endif %} {{ 'selected' if value|string|lower == (selected or '')|string|lower }}>{{ text }}</option>{% endfor %}
+</select>
+{% endif %}
 {%- endmacro %}
+
 
 {# An empty list: {% call m.empty_state('search', 'No matching events') %}text{% endcall %} #}
 {% macro empty_state(icon_name, title) -%}
@@ -256,6 +270,14 @@
     <h4 class="empty-panel-title">{{ title }}</h4>
     <p class="empty-panel-text">{{ caller() }}</p>
 </div>
+{%- endmacro %}
+
+{# A search or a filter that finds nothing: the same message on every list. what: "laboratories" (No matching laboratories).
+   searched: whether a search is in use; without it, the address says so. The link does what "Clear" of the filter bar
+   does (static/js/app.js). #}
+{% macro no_match(what, searched=None) -%}
+{%- set by_search = (request.args.get('q') or '')|trim if searched is none else searched -%}
+{% call empty_state('search', 'No matching ' ~ what) %}Try another {{ 'search' if by_search else 'filter' }}, or <a href="{{ request.path }}" data-clear-search>clear the {{ 'search' if by_search else 'filters' }}</a>.{% endcall %}
 {%- endmacro %}
 
 {# "Dec 12, 2026 08:48 PM" as the date with the time underneath. #}
@@ -298,53 +320,24 @@
 </div>
 {%- endmacro %}
 
-{# Actions filter of the activity logs (static/js/action_filter.js): the actions by area, one or more at a time.
-   areas: services.audit.action_choices. The choice is sent as one field, action=CODE,CODE. #}
+{# Actions filter of the activity logs: a dropdown like the others. An area ("Sign-in") shows all of its actions; the
+   actions of that area are under it. areas: services.audit.action_choices. A choice is sent as action=CODE,CODE. #}
 {% macro action_filter(areas, value, noun="Action") -%}
-{%- set all = "All " ~ noun ~ "s" -%}
-{%- set ns = namespace(picked=[], label="") -%}
+{%- set chosen = (value or '').split(',')|reject('equalto', '')|sort|list -%}
+{%- set ns = namespace(options=[], found=not chosen) -%}
 {%- for area in areas -%}
-    {%- set on = area.actions|selectattr("checked")|list -%}
-    {%- set ns.picked = ns.picked + on -%}
-    {%- if on|length == area.actions|length and on|length > 1 -%}{%- set ns.label = area.name -%}{%- endif -%}
+    {%- set grouped = areas|length > 1 and area.actions|length > 1 -%}
+    {%- if grouped -%}{%- set _ = ns.options.append((area.actions|map(attribute='value')|join(','), area.name, area.count, 'area')) -%}{%- endif -%}
+    {%- for a in area.actions -%}{%- set _ = ns.options.append((a.value, a.label, a.count, 'item' if grouped else 'area' if areas|length > 1 else '')) -%}{%- endfor -%}
 {%- endfor -%}
-{#- The same text the script shows: one action by its name, a whole area by its name, otherwise how many. -#}
-{%- for area in areas if area.name == ns.label and area.actions|length != ns.picked|length -%}{%- set ns.label = "" -%}{%- endfor -%}
-{%- if ns.picked|length == 1 -%}{%- set ns.label = ns.picked[0].label -%}
-{%- elif ns.picked and not ns.label -%}{%- set ns.label = ns.picked|length ~ " " ~ noun|lower ~ "s" -%}{%- endif -%}
-<div class="action-filter{{ ' has-value' if ns.label }}" data-action-filter data-all="{{ all }}" data-noun="{{ noun|lower }}">
-    <input type="hidden" name="action" value="{{ value }}" data-af-value>
-    <button type="button" class="af-trigger" aria-haspopup="dialog" aria-expanded="false" title="{{ ns.label }}">
-        <span class="af-label" data-af-label>{{ ns.label or all }}</span>{{ icon('chevron', 16) }}
-    </button>
-    <button type="button" class="range-clear" data-af-clear title="Clear {{ noun|lower }}s" aria-label="Clear {{ noun|lower }}s"{{ ' hidden' if not ns.label }}>{{ icon('x', 13) }}</button>
-    <div class="af-pop" role="dialog" aria-label="{{ noun }}s" hidden>
-        <div class="af-list" data-af-list>
-            {% for area in areas %}
-            {%- set on = area.actions|selectattr("checked")|list|length -%}
-            {%- set alone = areas|length == 1 or area.actions|length == 1 -%}
-            {%- set open = areas|length == 1 or (not alone and 0 < on < area.actions|length) %}
-            <div class="af-area{{ ' is-open' if open }}{{ ' is-alone' if alone }}" role="group" aria-label="{{ area.name }}">
-                {% if not alone %}
-                <div class="af-head">
-                    <label class="{{ 'is-none' if not area.count }}"><input type="checkbox" data-af-area><span>{{ area.name }}</span><small>{{ '{:,}'.format(area.count) }}</small></label>
-                    <button type="button" data-af-more aria-expanded="{{ 'true' if open else 'false' }}" aria-label="Show {{ area.name }}">{{ icon('chevron', 16) }}</button>
-                </div>
-                {% endif %}
-                <div class="af-items">
-                {% for a in area.actions %}
-                <label class="af-item{{ ' is-none' if not a.count }}"><input type="checkbox" value="{{ a.value }}"{{ ' checked' if a.checked }}><span>{{ a.label }}</span><small>{{ '{:,}'.format(a.count) }}</small></label>
-                {% endfor %}
-                </div>
-            </div>
-            {% else %}<p class="af-empty">No {{ noun|lower }}s yet</p>{% endfor %}
-        </div>
-        <div class="af-foot">
-            <button type="button" data-af-reset{{ ' disabled' if not ns.label }}>Clear</button>
-            <button type="button" class="af-done" data-af-done>Done</button>
-        </div>
-    </div>
-</div>
+{%- set picked = namespace(value='') -%}
+{%- for o in ns.options if not ns.found and o[0].split(',')|sort|list == chosen -%}{%- set ns.found = True -%}{%- set picked.value = o[0] -%}{%- endfor -%}
+<select data-menu name="action" aria-label="Filter by {{ noun }}">
+    <option value="">All {{ noun }}s</option>
+    {#- A link can ask for several actions at once (e.g. the backup history's "View All"). -#}
+    {% if not ns.found %}<option value="{{ value }}" selected>Selected {{ noun|lower }}s</option>{% endif %}
+    {% for v, text, count, level in ns.options %}<option value="{{ v }}" data-count="{{ count }}"{% if level %} data-level="{{ level }}"{% endif %}{{ ' selected' if v == picked.value and picked.value }}>{{ text }}</option>{% endfor %}
+</select>
 {%- endmacro %}
 
 {# Red sidebar badge: items due today plus overdue ones, still open. counts is {"today", "overdue", "total"}
@@ -371,6 +364,14 @@
 {%- if count -%}
 {%- set text = count ~ (' proposals need' if count != 1 else ' proposal needs') ~ ' follow-up' -%}
 <span class="nav-badge" title="{{ text }}"><span aria-hidden="true">{{ count if count < 100 else '99+' }}</span><span class="visually-hidden">, {{ text }}</span></span>
+{%- endif -%}
+{%- endmacro %}
+
+{# PCs and equipment near the end of their shelf life or beyond it (services.shelf_life_reminders.attention).
+   static/js/notification_popup.js keeps it up to date. #}
+{% macro shelf_life_badge(shelf) -%}
+{%- if shelf.count -%}
+<span class="nav-badge" title="{{ shelf.text }}"><span aria-hidden="true">{{ shelf.count if shelf.count < 100 else '99+' }}</span><span class="visually-hidden">, {{ shelf.text }}</span></span>
 {%- endif -%}
 {%- endmacro %}
 
@@ -494,4 +495,11 @@ href="{{ url }}" target="_blank" rel="noopener" aria-haspopup="dialog" data-file
 {%- else -%}
 <a class="view-btn btn-icon" href="{{ url }}" title="{{ title }}" aria-label="{{ title }}{{ ' ' ~ label if label }}"{% if new_tab %} target="_blank" rel="noopener"{% endif %}>{{ icon('eye', 15) }}</a>
 {%- endif -%}
+{%- endmacro %}
+
+{# The words of a log entry: a long one (over 280 characters) shows its start, and a "..." button that opens the rest (static/js/app.js). #}
+{% macro log_text(text) -%}
+{%- set text = text|string -%}
+{%- set start = text|truncate(150, False, '', 130) -%}
+{{ start }}{% if start|length < text|length %}<span class="log-rest" hidden>{{ text[start|length:] }}</span> <button type="button" class="log-more" aria-expanded="false" aria-label="Show the full details" title="Show the full details">&hellip;</button>{% endif %}
 {%- endmacro %}

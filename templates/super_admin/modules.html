@@ -1,0 +1,34 @@
+{% extends "super_admin/base.html" %}
+{% import "macros.html" as m %}
+
+{% set nav = 'modules' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
+{% block title %}Module Access{% endblock %}
+
+{% block content %}
+{% for item in items %}
+<section class="panel module-panel" id="{{ item.key }}">
+    <div class="page-header">
+        <div>
+            <h2>{{ item.name }}</h2>
+            <p class="head-sub">Used by: {{ item.users }}{% if item.at %} &middot; Changed {{ item.at|log_datetime }} by {{ item.by }}{% endif %}</p>
+        </div>
+        <span class="health-pill is-{{ {'open': 'ok', 'view': 'warn', 'closed': 'bad'}[item.state] }}">{{ states[item.state] }}</span>
+    </div>
+    <form method="post" action="{{ url_for('superadmin.update_module', module=item.key) }}" class="ctl-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="state-{{ item.key }}">Access</label>
+            <select id="state-{{ item.key }}" name="state" data-module-state>
+                {% for value, words in states.items() if not (item.key == 'registration' and value == 'view') %}<option value="{{ value }}" {{ 'selected' if item.state == value }}>{{ {'open': 'Open', 'view': 'View only: nothing can be saved', 'closed': 'Closed: pages do not open'}[value] }}</option>{% endfor %}
+            </select></div>
+        <div class="field is-wide"><label for="message-{{ item.key }}">Message to its users (optional)</label>
+            <input id="message-{{ item.key }}" name="message" type="text" maxlength="200" value="{{ item.message }}" autocomplete="off" placeholder="Inventory count until Friday."></div>
+        <button type="submit" class="btn-sm btn-main">Save</button>
+    </form>
+</section>
+{% endfor %}
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

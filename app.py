@@ -5,13 +5,15 @@ Run locally: flask run (or) python app.py
 """
 
 import os
+import re
 import logging
+import time
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 import click
-from flask import Flask, jsonify, render_template, request, session
-from flask_login import LoginManager, current_user, login_required
+from flask import Flask, flash, g, jsonify, redirect, render_template, request, session, url_for
+from flask_login import LoginManager, current_user, login_required, logout_user
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import make_url
@@ -21,7 +23,7 @@ from account import account_bp
 from admin import admin_bp
 from superadmin import superadmin_bp
 from auth import auth_bp
-from auth.authentication import ensure_super_admin
+from auth.authentication import clear_remember_cookie, ensure_super_admin, home_for
 from auth.temp_accounts import ensure_temp_accounts  # TEMPORARY: remove before deployment
 from config import DEFAULT_SYSTEM_NAME, Config
 from database.connection import db, migrate
@@ -39,6 +41,7 @@ from services.audit import record_event, register_request_audit
 from services.formatting import duration, filesize
 from services import activity_text, date_filters, listing
 from services import notification_popups
+from services import auto_backup, error_log, module_access, performance, system_controls, user_sessions
 from services.notification_service import as_utc, unread_count
 from services.event_reminders import process_event_sms_reminders, start_background_sender
 from services import positions as positions_service
@@ -61,6 +64,7 @@ LARGE_UPLOADS = {
     "property.new_delivery": MAX_UPLOAD_REQUEST_BYTES,
     "property.record_acquisition": MAX_UPLOAD_REQUEST_BYTES,
     "property.check_document": MAX_UPLOAD_REQUEST_BYTES,
+    "superadmin.upload_backup": 512 * 1024 * 1024,
     "records.import_it_assets": 11 * 1024 * 1024,  # it_assets.MAX_FILE_BYTES, and the rest of the form
 }
 login_manager = LoginManager()
@@ -667,6 +671,7 @@ def create_app(config_class=Config) -> Flask:
     app.config.from_object(config_class)
 
     logging.basicConfig(level=logging.INFO)
+    error_log.install(app)
 
     secret = app.config.get("SECRET_KEY") or ""
 
@@ -702,6 +707,83 @@ def create_app(config_class=Config) -> Flask:
             request.max_content_length = limit
             request.max_form_parts = 2000  # a full delivery form: 100 items and 100 deliveries
 
+    @app.before_request
+    def _start_timer():
+        g.started = time.perf_counter()
+
+    @app.after_request
+    def _measure(response):
+        if request.endpoint and request.endpoint != "static" and request.endpoint not in user_sessions.BACKGROUND and "started" in g:
+            performance.record(str(request.url_rule), (time.perf_counter() - g.started) * 1000, response.status_code >= 500)
+        return response
+
+    @app.before_request
+    def _check_session():
+        """Active Sessions: this browser may have been signed out from there, or left alone for too long."""
+        if request.endpoint in (None, "static", "auth.logout") or not current_user.is_authenticated:
+            return None
+        try:
+            why = user_sessions.check(current_user.id)
+        except Exception:  # noqa: BLE001 - the list of sessions must not keep people out
+            app.logger.exception("The session could not be checked")
+            return None
+        if why is None:
+            return None
+        logout_user()
+        session.clear()
+        clear_remember_cookie()
+        flash("You were signed out because there was no activity for a while." if why == "idle" else
+              "Your session was ended by the administrator. Please sign in again.", "warning")
+        if request.endpoint in user_sessions.BACKGROUND:  # the reason waits for the sign-in page
+            return jsonify(signed_out=True), 401
+        return redirect(url_for("auth.login"))
+
+    @app.before_request
+    def _system_access():
+        """Blocked addresses and maintenance mode (services/system_controls.py). A signed-in Super Administrator always
+        gets through, so neither can lock out the person who controls them."""
+        if request.endpoint == "static":
+            return None
+        blocked = system_controls.is_blocked(request.remote_addr)
+        closed = system_controls.get("maintenance")
+        if not blocked and not closed or current_user.is_authenticated and current_user.is_super_admin:
+            return None
+        if blocked:
+            return render_template("system_notice.html", title="Access blocked", message=(
+                "Access from your network has been blocked for security reasons. "
+                "Please contact the system administrator.")), 403
+        if request.endpoint in ("auth.login", "auth.logout", "system_theme_api"):
+            return None
+        page = render_template("system_notice.html", title="System under maintenance", retry=True, message=(
+            closed.get("message") or "The system is temporarily unavailable. Please try again later."))
+        return page, 503, {"Retry-After": "300", "Cache-Control": "no-store"}
+
+    @app.before_request
+    def _module_access():
+        """Module Access: a part of the system can be closed, or shown without saving anything."""
+        module = module_access.module_of(request.path, (getattr(current_user, "position", "") or "").strip())
+        if module is None or current_user.is_authenticated and current_user.is_super_admin:
+            return None
+        state, message = module_access.state(module)
+        name = module_access.MODULES[module][0]
+        if state == module_access.CLOSED:
+            return render_template("system_notice.html", title=f"{name} is closed", retry=True, message=(
+                message or "This part of the system is not available right now. Please try again later.")), 503, {"Cache-Control": "no-store"}
+        if state == module_access.VIEW:
+            g.module_notice = f"{name} is view only right now. " + (message or "Changes cannot be saved.")
+            if request.method not in ("GET", "HEAD", "OPTIONS"):
+                if request.headers.get("Sec-Fetch-Dest", "document") != "document":
+                    return jsonify(ok=False, error=g.module_notice, message=g.module_notice), 423
+                flash("Nothing was saved. " + g.module_notice, "warning")
+                return redirect(home_for(current_user) if current_user.is_authenticated else url_for("auth.login"))
+        return None
+
+    @app.get("/api/still-here")
+    @login_required
+    def still_here():
+        """Asked while someone is typing in a form, so a long entry does not count as being away."""
+        return jsonify(ok=True)
+
     db.init_app(app)
     migrate.init_app(app, db)
     csrf.init_app(app)
@@ -715,6 +797,7 @@ def create_app(config_class=Config) -> Flask:
     def _start_event_reminder_sender():
         # Started by the first web request (not at import) so CLI commands such as "flask db upgrade" never run it.
         start_background_sender(app)
+        auto_backup.start(app)
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
@@ -745,6 +828,9 @@ def create_app(config_class=Config) -> Flask:
         record = user.account_status_record
         signed_in_at = session.get("signed_in_at")
 
+        if system_controls.session_ended(signed_in_at):  # "Sign Out Everyone"
+            return None
+
         if record and record.updated_at and signed_in_at:
             if as_utc(record.updated_at).timestamp() > signed_in_at + 1:
                 return None
@@ -755,6 +841,25 @@ def create_app(config_class=Config) -> Flask:
                 return None
 
         return user
+
+    @app.template_filter("plain_name")
+    def plain_name(value):
+        """"it_assets" as "IT assets", and "/my/laboratories/<int:id>/edit" as "Laboratories / Record / Edit"."""
+        if value.startswith("/"):
+            parts = [re.sub(r"<.*>", "record", part) for part in value.strip("/").split("/") if part != "my"]
+            return " / ".join(plain_name(part.replace("-", "_")) for part in parts) or "Home"
+        words = " ".join({"it": "IT", "aip": "AIP", "po": "PO", "otp": "OTP", "api": "API"}.get(word, word) for word in value.split("_"))
+        return words[:1].upper() + words[1:]
+
+    @app.template_filter("hour_label")
+    def hour_label(value):
+        """5 PM, in Philippine time."""
+        return value.astimezone(MANILA_TZ).strftime("%I %p").lstrip("0")
+
+    @app.context_processor
+    def inject_password_rules():
+        policy = system_controls.get("policy")
+        return {"password_min": policy["password_length"], "password_symbol": policy["password_symbol"]}
 
     @app.context_processor
     def inject_system_theme():
@@ -974,6 +1079,14 @@ def create_app(config_class=Config) -> Flask:
         """Create the Super Administrator from SUPER_ADMIN_* if none exists (idempotent)."""
         ensure_super_admin(app)
         click.echo("Super Administrator check complete.")
+
+    @app.cli.command("system-unlock")
+    def system_unlock_command():
+        """Turn off maintenance mode, open every module and unlock addresses and accounts, when nobody can sign in to do it."""
+        system_controls.put("maintenance", None)
+        for key in ("blocked", "locked", "modules"):
+            system_controls.put(key, {})
+        click.echo("Maintenance mode is off, every module is open, and no address or account is locked.")
 
     @app.cli.command("check-db")
     def check_db_command():

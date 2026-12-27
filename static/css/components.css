@@ -519,21 +519,9 @@ button.is-loading {
 .filter-toolbar .smenu-list { min-width: 100%; width: max-content; max-width: 280px; }
 .filter-toolbar .smenu-option { padding: 8px 10px; font-size: .82rem; }
 
-/* A filter in use is tinted, like the date and the actions filters below. */
-.filter-toolbar > .smenu:not(.is-empty) .smenu-trigger,
-.filter-toggle:has(:checked) { border-color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #d5dde8); background: color-mix(in srgb, var(--theme-primary, #000034) 5%, #fff); color: #172033; }
+/* A filter in use is tinted, like the date filter below. */
+.filter-toolbar > .smenu:not(.is-empty) .smenu-trigger { border-color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #d5dde8); background: color-mix(in srgb, var(--theme-primary, #000034) 5%, #fff); color: #172033; }
 .filter-toolbar > .smenu:not(.is-empty) .smenu-chevron { color: var(--theme-primary, #000034); }
-
-/* A filter that is only on or off. */
-.filter-toggle {
-  display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 40px; margin: 0; padding: 0 12px;
-  border: 1px solid #d5dde8; border-radius: 9px; background: #fff; color: #7b8798; font-size: .82rem; font-weight: 600; white-space: nowrap; cursor: pointer;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
-}
-.filter-toggle:hover { border-color: #b6c2d3; }
-.filter-toggle input { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--theme-primary, #000034); cursor: pointer; }
-.filter-toggle:has(:focus-visible) { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
-.filter-toggle input:focus-visible { outline: none; }
 
 /* Clear: only while a filter is in use. It takes its width from the search box, so nothing else moves. */
 .filter-clear {
@@ -650,47 +638,6 @@ button.rf-title:hover { background: #eef2f7; }
 .range-clear[hidden] { display: none; }
 .range-filter button:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 1px; }
 
-/* Actions filter of the activity logs (static/js/action_filter.js): the button, and the actions by area. */
-.action-filter { position: relative; flex: 0 1 auto; min-width: 0; }
-.af-trigger {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; width: 100%; min-width: 130px; max-width: 250px; height: 40px;
-  padding: 0 8px 0 12px; border: 1px solid #d5dde8; border-radius: 9px; background: #fff; color: #172033;
-  font: inherit; font-size: .82rem; font-weight: 600; cursor: pointer; box-shadow: 0 1px 2px rgba(15, 23, 42, .04);
-}
-.af-trigger:hover { border-color: #b6c2d3; }
-.af-trigger:focus-visible, .af-trigger[aria-expanded=true] { outline: none; border-color: var(--theme-primary, #000034); box-shadow: 0 0 0 3px color-mix(in srgb, var(--theme-primary, #000034) 16%, transparent); }
-.af-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.action-filter:not(.has-value) .af-label { color: #7b8798; font-weight: 500; }
-.af-trigger svg { flex: none; color: #7b8798; }
-.action-filter.has-value .af-trigger { padding-right: 36px; border-color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #d5dde8); background: color-mix(in srgb, var(--theme-primary, #000034) 5%, #fff); }
-.action-filter.has-value .af-trigger svg { display: none; } /* the × takes the place of the arrow */
-.af-pop { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; box-sizing: border-box; width: min(340px, calc(100vw - 16px)); max-height: min(480px, 70vh); border: 1px solid #dbe3ee; border-radius: 12px; background: #fff; box-shadow: 0 16px 36px rgba(15, 23, 42, .14); overflow: hidden; }
-.af-pop [hidden], .af-pop[hidden] { display: none; }
-.af-list { flex: 1 1 auto; min-height: 0; padding: 8px; overflow-y: auto; overscroll-behavior: contain; }
-.af-pop label { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; min-height: 36px; box-sizing: border-box; margin: 0; padding: 5px 8px; border-radius: 8px; color: #263449; font-size: 13px; font-weight: 500; line-height: 1.35; cursor: pointer; }
-.af-pop label > span { flex: 1; min-width: 0; text-align: left; }
-.af-pop label:hover { background: #f1f4f8; }
-.af-head { display: flex; align-items: center; gap: 2px; }
-.af-head label, .af-area.is-alone:not(.is-open) .af-item { color: #172033; font-weight: 600; }
-.af-head button { display: grid; flex: none; place-items: center; width: 32px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #66758c; cursor: pointer; }
-.af-head button:hover { background: #eef2f7; color: #172033; }
-.af-head button svg { transition: transform .15s; }
-.af-area.is-open .af-head button svg { transform: rotate(180deg); }
-.af-area:not(.is-open, .is-alone) .af-items { display: none; }
-.af-area:not(.is-alone) .af-items { margin: 0 34px 6px 15px; padding-left: 9px; border-left: 1px solid #dfe6ef; }
-.af-area.is-alone:not(.is-open) .af-items { padding-right: 34px; }
-.af-pop small { flex: none; color: #66758c; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.af-pop .is-none:not(:has(:checked)) span, .af-pop .is-none small { color: #8b98aa; }
-.af-pop input[type=checkbox] { flex: none; width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--theme-primary, #000034); cursor: pointer; }
-.af-pop input[type=checkbox]:focus-visible, .af-head button:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
-.af-empty { margin: 0; padding: 22px 8px 14px; color: #66758c; font-size: 13px; text-align: center; }
-.af-foot { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 10px; border-top: 1px solid #e9eef5; }
-.af-foot button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--theme-primary, #000034); font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer; }
-.af-foot button:hover:not(:disabled) { background: #eef2f7; }
-.af-foot button:disabled { opacity: .4; cursor: default; }
-.af-foot button.af-done { background: var(--theme-primary, #000034); color: #fff; }
-.af-foot button.af-done:hover { background: color-mix(in srgb, var(--theme-primary, #000034) 86%, #000); }
-.af-foot button:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 1px; }
 
 /* Single date field in forms (date_field() macro): the same calendar, with a trigger sized like the other inputs. */
 .range-field.date-field { flex: none; width: 100%; } /* not the filter bar sizing (narrow-screen rule below) */
@@ -715,9 +662,7 @@ button.rf-title:hover { background: #eef2f7; }
 @media (max-width: 680px) {
   .filter-search { flex-basis: 100%; }
   /* Two controls per row, growing to fill it. */
-  .af-trigger { max-width: none; }
-  .af-pop label { min-height: 40px; }
-  .filter-toolbar .smenu, .range-field, .action-filter { flex: 1 1 130px; max-width: none; min-width: 0; }
+  .filter-toolbar .smenu, .range-field { flex: 1 1 130px; max-width: none; min-width: 0; }
   .filter-search { min-width: 0; }
   .range-pop { right: 0; max-height: 72vh; overflow: auto; }
   .range-month { width: 100%; }
@@ -820,3 +765,10 @@ button.rf-title:hover { background: #eef2f7; }
 .pager-size .smenu-trigger { gap: 8px; min-height: 34px; padding: 0 8px 0 12px; border-color: #dce1e9; border-radius: 8px; color: #3b4a5f; font-size: 13px; }
 .pager-size .smenu-list { right: 0; left: auto; }
 .pager-size .smenu-option { padding: 7px 10px; font-size: 13px; }
+
+/* ---------- The "..." of a long log entry (macros.html: log_text) ---------- */
+/* Plain text, like the words before it. */
+.log-more, .log-more:hover { display: inline; min-width: 0; min-height: 0; margin: 0; padding: 0 3px; border: 0; background: none; box-shadow: none; color: inherit; font: inherit; line-height: inherit; cursor: pointer; }
+.log-more:hover { text-decoration: underline; }
+.log-more:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
+@media print { .log-rest[hidden] { display: inline !important; } .log-more { display: none; } }

@@ -1,42 +1,9 @@
-/* An import's preview and its saved display: search and status filter of the rows; in the preview, the Condition
-   is typed in place and sent with Confirm. */
+/* An import's preview: the Condition is typed in place and sent with Confirm. (Its filters: static/js/table_filter.js.) */
 (function () {
     "use strict";
 
     var table = document.querySelector("[data-import-rows]");
     if (!table) return;
-    var rows = Array.prototype.slice.call(table.tBodies[0].rows);
-
-    // ---------------------------------------------------------------- search and status
-    var find = document.querySelector("[data-import-find]");
-    if (find) {
-        var text = find.querySelector("[data-find-text]"), kind = "", none = document.querySelector("[data-find-none]");
-        var contents = function (row) {
-            var typed = row.querySelector("[data-edit]");
-            return (row.textContent + " " + (typed ? typed.value : "")).toLowerCase();
-        };
-        var filter = function () {
-            var wanted = text.value.trim().toLowerCase(), seen = 0;
-            rows.forEach(function (row) {
-                var show = (!kind || row.dataset.kind === kind) && (!wanted || contents(row).indexOf(wanted) !== -1);
-                row.hidden = !show;
-                if (show) seen += 1;
-            });
-            none.hidden = seen > 0;
-        };
-        text.addEventListener("input", filter);
-        text.addEventListener("keydown", function (event) { if (event.key === "Enter") event.preventDefault(); });
-        find.addEventListener("click", function (event) {
-            var button = event.target.closest("[data-find-kind]");
-            if (!button) return;
-            kind = button.dataset.findKind;
-            find.querySelectorAll("[data-find-kind]").forEach(function (other) {
-                other.classList.toggle("is-on", other === button);
-                other.setAttribute("aria-pressed", String(other === button));
-            });
-            filter();
-        });
-    }
 
     // ---------------------------------------------------------------- the Condition (the preview only)
     var sent = document.querySelector("[data-import-edits]");

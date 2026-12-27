@@ -1,0 +1,80 @@
+{# The stations of a laboratory: the same table on its page (laboratory.html) and its Edit page (laboratory_form.html).
+   Needs records/laboratories.py _stations_context. #}
+{% import "macros.html" as m %}
+{#- The shelf life of a matched IT asset (IT Asset Management's rule): its classification, then what is left. -#}
+{% macro shelf(life) -%}
+{%- if life -%}<span>{{ life|lab_life }}</span>{%- endif -%}
+{%- endmacro %}
+
+            {% if lab.stations %}
+            {{ m.table_filter('the stations') }}
+            <p class="asset-total" data-find-count data-only-filtered data-noun="station" aria-live="polite" hidden></p>
+            <div class="table-wrap" data-hscroll-source>
+                <table class="event-table schedule-table asset-table station-table card-table" data-filter-table data-filter-skip="all">
+                    <thead>
+                        <tr>
+                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Property Number') }}</th>{% endfor %}
+                            <th class="col-station">{{ station_label }}</th>
+                            {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number') }}</th>{% else %}<th>{{ label }}</th>{% endif %}{% endfor %}
+                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Shelf Life') }}</th>{% endfor %}
+                            <th class="col-actions station-actions">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for station in lab.stations %}
+                        {% set here = slots_of(station) %}
+                        <tr>
+                            {#- First: the Property Number matched by serial number from the IT Asset records. -#}
+                            {% for key, label in slots if key in serial_keys %}
+                            {% set number = matched.get(plain_serial(detail_of(station, key))) %}
+                            <td data-label="{{ shown_heading(label, 'Property Number') }}"{% if not number %} class="muted"{% endif %}>{{ number or ('Unmatched' if detail_of(station, key) else '') }}</td>
+                            {% endfor %}
+                            <td data-label="{{ station_label }}" class="col-code col-station"><span class="asset-number">{{ station.name }}</span></td>
+                            {% for key, label in slots %}
+                            {% set asset = here.get(key) %}
+                            {% if asset %}
+                            {% set bad = not fits(asset, key) %}
+                            {#- The item's own condition (IT Asset Management) as a dot: green Serviceable (GC, ...), amber For
+                                Repair, red Unserviceable. Pointing at the cell shows the description and condition. -#}
+                            {% set state = item_state(asset.condition) %}
+                            <td data-label="{{ label }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}" data-desc-tip
+                                data-tip="{{ ('Not a ' ~ label ~ ' · ') if bad }}{{ asset.description or 'No description' }}{{ (' · Condition: ' ~ asset.condition) if asset.condition }}">
+                                <a class="station-asset" href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id) }}">
+                                    {%- if bad %}{{ m.icon('alert', 13) }}<span class="visually-hidden">Not a {{ label }}: </span>{% endif -%}
+                                    {%- if state %}<span class="cond-dot is-{{ ('ok', 'repair', 'bad')[state - 1] }}" aria-hidden="true"></span><span class="visually-hidden">{{ asset.condition }}: </span>{% endif -%}
+                                    {{ asset.property_number }}</a>
+                            </td>
+                            {% elif key == 'mouse' and here.get('keyboard') and is_set(here.get('keyboard')) %}
+                            <td data-label="{{ label }}" class="muted" title="Part of the keyboard and mouse set {{ here.get('keyboard').property_number }}">(in set)</td>
+                            {% elif key in serial_keys %}
+                            <td data-label="{{ shown_heading(label, 'Serial Number') }}" class="station-text">{{ detail_of(station, key) }}</td>
+                            {% else %}
+                            <td data-label="{{ label }}" class="station-text">{{ detail_of(station, key) }}</td>
+                            {% endif %}
+                            {% endfor %}
+                            {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Shelf Life') }}" class="asset-life-cell"><div class="asset-life">{{ shelf(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}
+                            <td class="col-actions">
+                                <div class="row-actions">
+                                    {#- The record of an IT asset opens that asset's View and Edit pages, as in IT Asset Management. -#}
+                                    {% set asset_id = record_assets.get(station.station_id) %}
+                                    {% if asset_id %}
+                                    {% set view_url = url_for('records.it_asset_details', asset_id=asset_id, lab=lab.lab_id, station=station.station_id) %}
+                                    {% set edit_url = url_for('records.edit_it_asset', asset_id=asset_id, lab=lab.lab_id, station=station.station_id, opened='list') %}
+                                    {% else %}
+                                    {% set view_url = url_for('records.view_lab_station', station_id=station.station_id) %}
+                                    {% set edit_url = url_for('records.lab_station', station_id=station.station_id, opened='list') %}
+                                    {% endif %}
+                                    {{ m.view_button(view_url, 'station ' ~ station.name) }}
+                                    <a class="schedule-btn btn-icon" href="{{ edit_url }}" title="Edit" aria-label="Edit station {{ station.name }}">{{ m.icon('edit', 15) }}</a>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+            <div data-find-none hidden>{{ m.no_match('stations', searched=True) }}</div>
+            {% else %}
+            {% call m.empty_state('monitor', 'No stations yet') %}{% endcall %}
+            {% endif %}

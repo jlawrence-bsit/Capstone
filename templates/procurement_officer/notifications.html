@@ -92,7 +92,7 @@
         {{ m.pager(pagination, ns ~ '.notifications', 'Pages of notifications') }}
 
     {% elif q %}
-        {% call m.empty_state('search', 'No notifications found') %}No {{ state ~ ' ' if state }}notifications match &ldquo;{{ q }}&rdquo;. Try another title, ID or keyword.{% endcall %}
+        {{ m.no_match('notifications') }}
 
     {% elif state == 'unread' %}
         {% call m.empty_state('check', 'You are all caught up') %}There are no unread notifications.{% endcall %}

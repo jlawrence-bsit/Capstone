@@ -52,7 +52,7 @@
 <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
 {{ m.pager(pagination, 'records.all_it_assets', 'Pages of assets', sizes=True) }}
 {% elif has_filters %}
-{% call m.empty_state('search', 'No matching assets') %}Try another search or filter, or <a href="{{ url_for('records.all_it_assets') }}">clear the filters</a>.{% endcall %}
+{{ m.no_match('assets') }}
 {% else %}
 {% call m.empty_state('monitor', 'No assets yet') %}{% endcall %}
 {% endif %}

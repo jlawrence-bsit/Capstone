@@ -9,7 +9,7 @@ from auth.authentication import clear_remember_cookie, super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, User
 from extensions import limiter
-from services import audit, backup_service, reports, system_health
+from services import audit, auto_backup, backup_service, reports, system_controls, system_health
 from services.backup_service import BackupError
 from services.notification_service import as_utc, safe_notify_admins
 from services.positions import ensure_default_positions
@@ -26,21 +26,25 @@ from admin.routes import (
 from . import superadmin_bp
 
 RESTORE_PHRASE = "RESTORE"
+KEEP_CHOICES = (3, 7, 14, 30)  # automatic backups kept
 BACKUPS_PER_PAGE = 10
 # Backup History: an icon and a colour for each kind of entry
 HISTORY_TONES = {
     "BACKUP_CREATED": ("ok", "database"), "BACKUP_VERIFIED": ("ok", "check"),
     "BACKUP_DOWNLOADED": ("info", "download"), "BACKUP_RESTORED": ("warn", "restore"),
+    "BACKUP_UPLOADED": ("ok", "upload"), "BACKUP_SCHEDULE_UPDATED": ("info", "clock"),
     "BACKUP_DELETED": ("muted", "trash"), "BACKUP_FAILED": ("bad", "alert"),
 }
-SYSTEM_ACTIONS = ("BACKUP_CREATED", "BACKUP_DOWNLOADED", "BACKUP_VERIFIED", "BACKUP_DELETED", "BACKUP_RESTORED", "BACKUP_FAILED")
+SYSTEM_ACTIONS = ("BACKUP_CREATED", "BACKUP_DOWNLOADED", "BACKUP_VERIFIED", "BACKUP_DELETED", "BACKUP_RESTORED", "BACKUP_FAILED",
+                  "BACKUP_UPLOADED", "BACKUP_SCHEDULE_UPDATED")
+KINDS = {"manual": "Manual backup", "auto": "Automatic backup", "uploaded": "Uploaded backup", "pre-restore": "Safety copy"}
 
 
 def _backup_filters():
     kind = request.args.get("kind", "").strip()
     date_range, date_from, date_to = _range_filters(request.args)
     return {
-        "kind": kind if kind in ("manual", "pre-restore") else "",
+        "kind": kind if kind in KINDS else "",
         "range": date_range,
         "date_from": date_from,
         "date_to": date_to,
@@ -81,6 +85,7 @@ def maintenance():
         .all()
     )
     filters = _backup_filters()
+    schedule = system_controls.get("auto_backup")
     backups = backup_service.list_backups()
 
     return render_template(
@@ -99,6 +104,10 @@ def maintenance():
         restore_phrase=RESTORE_PHRASE,
         warn_days=current_app.config["BACKUP_RETENTION_WARNING_DAYS"],
         history_tones=HISTORY_TONES,
+        kinds=KINDS,
+        auto_total=sum(1 for b in backups if b["kind"] == "auto"),
+        schedule=schedule, next_backup=auto_backup.next_run(schedule), weekdays=auto_backup.WEEKDAYS,
+        keep_choices=KEEP_CHOICES,
         system_actions=SYSTEM_ACTIONS,
     )
 
@@ -123,6 +132,48 @@ def create_backup():
     return redirect(url_for("superadmin.maintenance"))
 
 
+@superadmin_bp.route("/maintenance/schedule", methods=["POST"])
+@super_admin_required
+def update_backup_schedule():
+    form = request.form
+    frequency, weekday = form.get("frequency"), form.get("weekday", type=int)
+    hour, keep = form.get("hour", type=int), form.get("keep", type=int)
+    if frequency not in auto_backup.FREQUENCIES or weekday not in range(7) or hour not in range(24) or keep not in KEEP_CHOICES:
+        flash("Choose one of the listed values.", "error")
+        return redirect(url_for("superadmin.maintenance") + "#automatic")
+
+    system_controls.change("auto_backup", frequency=frequency, weekday=weekday, hour=hour, keep=keep,
+                           set_at=system_controls.now().isoformat())
+    at = f"{hour % 12 or 12}:00 {'AM' if hour < 12 else 'PM'}"
+    words = {"off": "Automatic backups were turned off", "daily": f"Automatic backups were set to every day at {at}",
+             "weekly": f"Automatic backups were set to every {auto_backup.WEEKDAYS[weekday]} at {at}"}[frequency]
+    words += "" if frequency == "off" else f", keeping the latest {keep}"
+    _log("BACKUP_SCHEDULE_UPDATED", None, words, category="SYSTEM")
+    db.session.commit()
+    flash(f"{words}.", "success")
+    return redirect(url_for("superadmin.maintenance") + "#automatic")
+
+
+@superadmin_bp.route("/maintenance/backups/upload", methods=["POST"])
+@super_admin_required
+@limiter.limit("20 per hour")
+def upload_backup():
+    """Add a backup file kept elsewhere to the list. It is checked completely first; nothing is restored."""
+    upload = request.files.get("file")
+    if upload is None or not upload.filename:
+        flash("Choose a backup file first.", "error")
+        return redirect(url_for("superadmin.maintenance"))
+    try:
+        item = backup_service.store_uploaded(upload)
+    except BackupError as exc:
+        flash(f"The file was not added: {exc}", "error")
+        return redirect(url_for("superadmin.maintenance"))
+    _log("BACKUP_UPLOADED", None, item["filename"], category="SYSTEM")
+    db.session.commit()
+    flash("The backup is complete and was added to the list. Nothing was restored.", "success")
+    return redirect(url_for("superadmin.maintenance"))
+
+
 @superadmin_bp.route("/maintenance/backups/<filename>/download")
 @super_admin_required
 def download_backup(filename):
@@ -136,6 +187,20 @@ def download_backup(filename):
     response = send_file(path, as_attachment=True, download_name=filename, mimetype="application/zip")
     response.headers["Cache-Control"] = "no-store"
     return response
+
+
+@superadmin_bp.route("/maintenance/backups/<filename>")
+@super_admin_required
+def backup_details(filename):
+    """What a backup holds next to what the system holds now: what restoring it would bring back or remove."""
+    try:
+        path = backup_service.backup_path(filename)
+        rows = backup_service.compare(path)
+    except BackupError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("superadmin.maintenance"))
+    return render_template("super_admin/backup.html", nav="maintenance", item=backup_service.describe(path), kinds=KINDS,
+                           rows=[r for r in rows if r["saved"] or r["now"]], changed=[r for r in rows if r["saved"] != r["now"]])
 
 
 @superadmin_bp.route("/maintenance/backups/<filename>/verify", methods=["POST"])
@@ -187,6 +252,11 @@ def restore_backup(filename):
         return redirect(url_for("superadmin.maintenance"))
 
     admin_email = current_user.email
+    # Nobody else can save anything while the data is being replaced.
+    was_closed = system_controls.get("maintenance")
+    if not was_closed:
+        system_controls.put("maintenance", {"message": "A backup is being restored. Please try again in a few minutes.",
+                                            "by": current_user.full_name, "at": system_controls.now().isoformat()})
     try:
         result = backup_service.restore_backup(filename, restored_by=admin_email)
     except BackupError as exc:
@@ -198,8 +268,11 @@ def restore_backup(filename):
         db.session.rollback()
         current_app.logger.exception("Restore failed")
         audit.record_event("BACKUP_FAILED", category="SYSTEM", remarks=f"Recovery failed ({filename}): {exc.__class__.__name__}")
-        flash("Recovery failed and the database was left unchanged. See the application log for details.", "error")
+        flash("Recovery failed and the database was left unchanged. See Recent Errors in System Health.", "error")
         return redirect(url_for("superadmin.maintenance"))
+    finally:
+        if not was_closed:
+            system_controls.put("maintenance", None)
 
     # The restored database replaces every account, so end this session and record the event in the restored data.
     logout_user()
@@ -230,7 +303,7 @@ def maintenance_export():
     filters = _backup_filters()
     items = _filtered_backups(filters)[: reports.MAX_ROWS]
     rows = [[
-        item["filename"], "Safety copy before recovery" if item["kind"] == "pre-restore" else "Manual backup",
+        item["filename"], KINDS.get(item["kind"], "Manual backup"),
         item["created_at"] or item["modified_at"], item["created_by"] or "", round(item["size"] / 1024, 1),
         item["tables"] if item["tables"] is not None else "", item["rows"] if item["rows"] is not None else "",
         item["files"] if item["files"] is not None else "", "Yes" if item["readable"] else "No",

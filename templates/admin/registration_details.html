@@ -214,7 +214,7 @@
                     <tr>
                         <td class="nowrap" data-label="Time">{{ e.created_at|display_datetime }}</td>
                         <td data-label="Event"><span class="reg-chip reg-chip-{{ 'bad' if e.action in alert_actions else ('ok' if e.action == 'LOGIN_SUCCESS' else 'off') }}">{{ action_label(e.action) }}</span></td>
-                        <td data-label="Details">{{ activity_details(e, e.target_user) }}</td>
+                        <td data-label="Details">{{ m.log_text(activity_details(e, e.target_user)) }}</td>
                         <td class="nowrap" data-label="IP address">{{ e.ip_address or '—' }}</td>
                     </tr>
                 {% endfor %}
@@ -244,7 +244,7 @@
                             <span class="reg-activity-by">
                                 by {{ ('the applicant' if log.administrator and log.administrator.id == user.id else log.administrator.full_name) if log.administrator else 'the system' }}
                             </span>
-                            <p>{{ activity_details(log, log.target_user) }}</p>
+                            <p>{{ m.log_text(activity_details(log, log.target_user)) }}</p>
                         </div>
                         <time datetime="{{ log.created_at.isoformat() }}">{{ log.created_at|display_datetime }}</time>
                     </li>

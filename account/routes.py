@@ -456,6 +456,8 @@ def new_notifications():
     if after is None:  # the first check after signing in: IT assets near the end of their shelf life first
         shelf_life_reminders.check_at_sign_in(current_user)
     data = notification_popups.popups(current_user, after)
+    if shelf_life_reminders.is_custodian(current_user):  # the number beside Laboratory Management
+        data["shelf_life"] = shelf_life_reminders.attention(fresh=True)
     from services import shelf_life_popup_sample  # TEMPORARY: samples of the shelf life reminder (this and the 3 lines below)
     data["unread"] += shelf_life_popup_sample.unread(current_user)  # TEMPORARY
     if after is None:  # TEMPORARY

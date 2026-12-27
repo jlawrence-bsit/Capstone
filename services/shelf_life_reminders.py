@@ -11,6 +11,7 @@ sign-in while it still applies (services.notification_popups.STANDING), until it
 notification is deleted. Safe to run often: the deduplication key is unique. Run with the event reminders
 (services/event_reminders.py) and at the Laboratory Custodian's sign-in (account/routes.py new_notifications).
 """
+from flask import current_app
 from sqlalchemy import func
 
 from database.connection import db
@@ -50,10 +51,40 @@ def left_text(left):
 def years_due(on):
     """{acquisition year: number of assets} of the years with reminder_years() years left or less."""
     last = on.year - it_assets.shelf_life_years() + it_assets.reminder_years()
+    # Which assets are in a laboratory takes longer to find out: only when an asset is old enough.
+    if ItAsset.query.filter(ItAsset.acquisition_year <= last).first() is None:
+        return {}
     rows = (db.session.query(ItAsset.acquisition_year, func.count(ItAsset.asset_id))
             .filter(ItAsset.acquisition_year.isnot(None), ItAsset.acquisition_year <= last, laboratories.in_labs())
             .group_by(ItAsset.acquisition_year).all())
     return {year: count for year, count in rows if count}
+
+
+_attention = {"count": None, "text": ""}  # the last count, for the pages (attention)
+
+
+def attention(fresh=False):
+    """The number beside Laboratory Management in the Laboratory Custodian's sidebar: the PCs and equipment the
+    reminders are about, {"count", "text" (in words)}. Matching the assets to the laboratories takes a moment, so a
+    page shows the last count and the check for new notifications, which follows every page at once and then every half
+    minute (static/js/notification_popup.js), counts again (fresh) and corrects it."""
+    if not fresh and _attention["count"] is not None:
+        return dict(_attention)
+    on, near, beyond = it_assets.today(), 0, 0
+    try:
+        for year, count in years_due(on).items():
+            if years_left(year, on) < 0:
+                beyond += count
+            else:
+                near += count
+    except Exception:  # noqa: BLE001 - a sidebar count must never stop a page from loading
+        db.session.rollback()
+        current_app.logger.exception("The IT assets near the end of their shelf life could not be counted")
+        return {"count": _attention["count"] or 0, "text": _attention["text"]}
+    parts = [f"{near:,} near the end of {'its' if near == 1 else 'their'} shelf life"] if near else []
+    parts += [f"{beyond:,} beyond shelf life"] if beyond else []
+    _attention.update(count=near + beyond, text="PCs and equipment: " + ", ".join(parts) if parts else "")
+    return dict(_attention)
 
 
 def is_due(year, on):
@@ -137,6 +168,5 @@ def check_at_sign_in(user):
         create_notifications()
     except Exception:  # noqa: BLE001 - a failed check must not break the page
         db.session.rollback()
-        from flask import current_app
         current_app.logger.exception("Could not check the shelf life of the IT assets")
 

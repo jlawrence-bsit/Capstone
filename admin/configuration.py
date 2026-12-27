@@ -286,7 +286,7 @@ def shelf_life_settings():
             return render_template("admin/shelf_life.html", save_url=here,
                                    **shelf_life_settings.page_context(values, errors)), 400
         if shelf_life_settings.save(life, remind, current_user.id):
-            flash("Shelf life settings saved. IT Asset Management and Laboratories now use them.", "success")
+            flash("Shelf life settings saved. IT Asset Management and Laboratory Management now use them.", "success")
         else:
             flash("No changes to save.", "info")
         return redirect(here)

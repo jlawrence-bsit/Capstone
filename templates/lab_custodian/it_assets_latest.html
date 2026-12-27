@@ -23,10 +23,10 @@
         </div>
     </div>
     <div class="panel-body">
-        {% with total = shown.rows|length, counts = [] %}{% include "lab_custodian/_it_asset_import_find.html" %}{% endwith %}
-        <p class="asset-total">{{ '{:,}'.format(shown.rows|length) }} asset{{ 's' if shown.rows|length != 1 }}</p>
+        {{ m.table_filter('the assets of this list') }}
+        <p class="asset-total" data-find-count data-noun="asset" aria-live="polite">{{ '{:,}'.format(shown.rows|length) }} asset{{ 's' if shown.rows|length != 1 }}</p>
         <div class="table-wrap" data-hscroll-source>
-            <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows>
+            <table class="event-table asset-changes-table asset-file-table card-table" data-filter-table data-filter-skip="condition">
                 <thead><tr>{% for header in shown.headers %}<th>{{ header }}</th>{% endfor %}<th class="col-actions">Actions</th></tr></thead>
                 <tbody>
                     {% for row in shown.rows %}
@@ -46,11 +46,11 @@
             </table>
         </div>
         <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-        <p class="empty-line" data-find-none hidden>No rows match.</p>
+        <div data-find-none hidden>{{ m.no_match('assets', searched=True) }}</div>
     </div>
 </section>
 </div>
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
-<script src="{{ url_for('static', filename='lab_custodian/it_asset_import.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endblock %}

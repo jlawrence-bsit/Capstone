@@ -4,28 +4,25 @@
 {# One laboratory: its stations, in the laboratory's own columns (slots: the usual System Unit, Monitor, ... or those of
    its imported file). An item column shows the IT asset at each station (by Property Number, pointing at one shows its
    description); a text column (CLEAN, ISSUES, ...) or a cell of the file that is not a Property Number shows what the
-   file says (detail_of). Each station's condition is worked out from its items' conditions. #}
+   file says (detail_of). Each station's condition is worked out from its items' conditions. Laid out like an asset's page
+   (it_asset_details.html): the laboratory in two groups of fields, then its stations in a panel as wide as the page. #}
+{% macro row(label, value) -%}
+<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+{%- endmacro %}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
 {% endblock %}
-{% block title %}{{ lab.name }} · Laboratories{% endblock %}
-{% block page_heading %}Laboratories{% endblock %}
-
-{#- The shelf life of a matched IT asset (IT Asset Management's rule): its classification, then what is left. -#}
-{% macro shelf(life) -%}
-{%- if life -%}<span>{{ life|lab_life }}</span>{%- endif -%}
-{%- endmacro %}
+{% block title %}{{ lab.name }} · Laboratory Management{% endblock %}
+{% block page_heading %}Laboratory Management{% endblock %}
 
 {% block content %}
-<div class="schedule-page event-compact record-view asset-page">
+<div class="schedule-page event-compact record-view asset-page asset-detail">
     <header class="page-head">
         {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
         <div class="page-head-text">
             <h2>{{ lab.name }}</h2>
-            {% set place = [lab.room, lab.building]|select|join(' · ') %}
-            {% if place %}<p>{{ place }}</p>{% endif %}
         </div>
         <div class="page-head-actions">
             <a class="schedule-btn" href="{{ url_for('records.export_laboratory', lab_id=lab.lab_id) }}" title="Download {{ lab.name }} and its stations as an Excel file">{{ m.icon('download', 15) }} Export</a>
@@ -42,119 +39,35 @@
     {% if wrong %}
     <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>{% if wrong|length == 1 %}Station {{ wrong[0] }} has{% else %}{{ wrong|length }} stations have{% endif %} an item of the wrong kind, marked in red. Edit the station to choose the right item.</span></div>
     {% endif %}
-    <section class="schedule-panel asset-panel" aria-labelledby="sec-stations">
-        <div class="panel-header">
-            <div class="panel-heading"><h3 id="sec-stations">Stations{% if lab.stations %} <span class="reference-count">{{ lab.stations|length }}</span>{% endif %}</h3></div>
-            <div class="panel-actions station-head-actions">
-                {% if marks|reject('equalto', 0)|list or wrong %}
-                <p class="station-key" aria-label="Key">
-                    {% if 1 in marks %}<span><span class="cond-dot is-ok" aria-hidden="true"></span>Serviceable</span>{% endif %}
-                    {% if 2 in marks %}<span><span class="cond-dot is-repair" aria-hidden="true"></span>For repair</span>{% endif %}
-                    {% if 3 in marks %}<span><span class="cond-dot is-bad" aria-hidden="true"></span>Unserviceable</span>{% endif %}
-                    {% if wrong %}<span class="is-wrong">{{ m.icon('alert', 13) }}Wrong kind of item</span>{% endif %}
-                </p>
-                {% endif %}
-            </div>
-        </div>
+    <section class="schedule-panel" aria-labelledby="sec-laboratory">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div></div>
         <div class="panel-body">
-            {% if kept %}
-            {#- The file its stations were imported from, as the system reads it (records/laboratories.py _kept_file),
-                then Actions: Edit opens the station of each row. -#}
-            {% set view = kept.view %}
-            <div class="table-wrap" data-hscroll-source>
-                <table class="event-table schedule-table asset-table lab-preview-table card-table">
-                    <thead><tr>{% for text in view.headers %}<th>{{ text }}</th>{% endfor %}{% if view.property_index is not none %}<th>{{ shown_heading(view.headers[view.property_index], 'Shelf Life') }}</th>{% endif %}<th class="col-actions station-actions">Actions</th></tr></thead>
-                    <tbody>
-                        {% for cells in view.rows %}
-                        {% set name = cells[view.station_index] if view.station_index is not none else '' %}
-                        {% set sid = station_ids.get(name|lower) if name else none %}
-                        <tr>
-                            {% for text in cells %}
-                            {#- The Property Number matched by serial number from the IT Asset records (none: Unmatched). -#}
-                            {% if loop.index0 == view.property_index and not text %}<td data-label="{{ view.headers[loop.index0] }}" class="muted">Unmatched</td>
-                            {% else %}<td data-label="{{ view.headers[loop.index0] }}">{{ text }}</td>{% endif %}
-                            {% endfor %}
-                            {#- Last: the shelf life of its matched IT asset. -#}
-                            {% if view.property_index is not none %}<td data-label="{{ shown_heading(view.headers[view.property_index], 'Shelf Life') }}" class="asset-life-cell"><div class="asset-life">{{ shelf(lives.get(cells[view.property_index])) }}</div></td>{% endif %}
-                            {#- View: the IT asset of its matched Property Number (IT Asset Management; Back returns here). -#}
-                            {% set aid = asset_ids.get(cells[view.property_index]) if view.property_index is not none else none %}
-                            <td class="col-actions">
-                                <div class="row-actions">
-                                    {% if aid %}{{ m.view_button(url_for('records.it_asset_details', asset_id=aid, lab=lab.lab_id), cells[view.property_index]) }}{% endif %}
-                                    {% if sid %}<a class="schedule-btn btn-icon" href="{{ url_for('records.lab_station', station_id=sid) }}" title="Edit" aria-label="Edit station {{ name }}">{{ m.icon('edit', 15) }}</a>{% endif %}
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% if view.total > view.rows|length %}<p class="muted asset-more">and {{ '{:,}'.format(view.total - view.rows|length) }} more rows</p>{% endif %}
-            <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-            {% elif lab.stations %}
-            <div class="table-wrap" data-hscroll-source>
-                <table class="event-table schedule-table asset-table station-table card-table">
-                    <thead>
-                        <tr>
-                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Property Number') }}</th>{% endfor %}
-                            <th class="col-station">{{ station_label }}</th>
-                            {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number') }}</th>{% else %}<th>{{ label }}</th>{% endif %}{% endfor %}
-                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Shelf Life') }}</th>{% endfor %}
-                            <th class="col-actions station-actions">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for station in lab.stations %}
-                        {% set here = slots_of(station) %}
-                        <tr>
-                            {#- First: the Property Number matched by serial number from the IT Asset records. -#}
-                            {% for key, label in slots if key in serial_keys %}
-                            {% set number = matched.get(plain_serial(detail_of(station, key))) %}
-                            <td data-label="{{ shown_heading(label, 'Property Number') }}"{% if not number %} class="muted"{% endif %}>{{ number or ('Unmatched' if detail_of(station, key) else '') }}</td>
-                            {% endfor %}
-                            <td data-label="{{ station_label }}" class="col-code col-station"><span class="asset-number">{{ station.name }}</span></td>
-                            {% for key, label in slots %}
-                            {% set asset = here.get(key) %}
-                            {% if asset %}
-                            {% set bad = not fits(asset, key) %}
-                            {#- The item's own condition (IT Asset Management) as a dot: green Serviceable (GC, ...), amber For
-                                Repair, red Unserviceable. Pointing at the cell shows the description and condition. -#}
-                            {% set state = item_state(asset.condition) %}
-                            <td data-label="{{ label }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}" data-desc-tip
-                                data-tip="{{ ('Not a ' ~ label ~ ' · ') if bad }}{{ asset.description or 'No description' }}{{ (' · Condition: ' ~ asset.condition) if asset.condition }}">
-                                <a class="station-asset" href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id) }}">
-                                    {%- if bad %}{{ m.icon('alert', 13) }}<span class="visually-hidden">Not a {{ label }}: </span>{% endif -%}
-                                    {%- if state %}<span class="cond-dot is-{{ ('ok', 'repair', 'bad')[state - 1] }}" aria-hidden="true"></span><span class="visually-hidden">{{ asset.condition }}: </span>{% endif -%}
-                                    {{ asset.property_number }}</a>
-                            </td>
-                            {% elif key == 'mouse' and here.get('keyboard') and is_set(here.get('keyboard')) %}
-                            <td data-label="{{ label }}" class="muted" title="Part of the keyboard and mouse set {{ here.get('keyboard').property_number }}">(in set)</td>
-                            {% elif key in serial_keys %}
-                            <td data-label="{{ shown_heading(label, 'Serial Number') }}" class="station-text">{{ detail_of(station, key) }}</td>
-                            {% else %}
-                            <td data-label="{{ label }}" class="station-text">{{ detail_of(station, key) }}</td>
-                            {% endif %}
-                            {% endfor %}
-                            {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Shelf Life') }}" class="asset-life-cell"><div class="asset-life">{{ shelf(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}
-                            <td class="col-actions">
-                                <div class="row-actions">
-                                    {% for key in serial_keys %}{% set number = matched.get(plain_serial(detail_of(station, key))) %}{% if number and asset_ids.get(number) %}{{ m.view_button(url_for('records.it_asset_details', asset_id=asset_ids[number], lab=lab.lab_id), number) }}{% endif %}{% endfor %}
-                                    <a class="schedule-btn btn-icon" href="{{ url_for('records.lab_station', station_id=station.station_id) }}" title="Edit" aria-label="Edit station {{ station.name }}">{{ m.icon('edit', 15) }}</a>
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-            {% else %}
-            {% call m.empty_state('monitor', 'No stations yet') %}{% endcall %}
-            {% endif %}
+            <div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">Laboratory Details</h4>
+            <dl class="ad-rows">
+                {{ row('Name', lab.name) }}
+                {% if lab.room %}{{ row('Room', lab.room) }}{% endif %}
+                {% if lab.building %}{{ row('Building', lab.building) }}{% endif %}
+            </dl>
+            </div><div class="ad-side">
+            <h4 class="ad-group">Station Records</h4>
+            <dl class="ad-rows">
+                {{ row('Stations', lab.stations|length) }}
+                {% if imported %}{{ row('Stations File', imported.name) }}{% endif %}
+                {{ row('Last Updated', lab.updated_at|display_datetime) }}
+            </dl>
+            </div></div>
+        </div>
+    </section>
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-stations">
+        {% include "lab_custodian/_lab_stations_head.html" %}
+        <div class="panel-body">
+            {% include "lab_custodian/_lab_stations.html" %}
         </div>
     </section>
 
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endblock %}

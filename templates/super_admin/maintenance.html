@@ -36,10 +36,10 @@
         <span class="card-icon" aria-hidden="true">{{ m.icon('clock', 18) }}</span>
         <div><small>Latest Backup</small><strong class="health-word">{{ status.state }}</strong><span class="card-note">{{ status.detail }}</span></div>
     </div>
-    <a class="summary-card-link" href="{{ url_for('superadmin.maintenance', kind='manual') }}">
+    <a class="summary-card-link" href="{{ url_for('superadmin.maintenance') }}">
         <div class="card card-navy">
             <span class="card-icon" aria-hidden="true">{{ m.icon('database', 18) }}</span>
-            <div><small>Manual Backups</small><strong>{{ manual_total }}</strong><span class="card-note">Created by a super administrator</span></div>
+            <div><small>Backups</small><strong>{{ manual_total }}</strong><span class="card-note">{{ auto_total }} automatic &middot; {{ manual_total - auto_total }} by a super administrator</span></div>
         </div>
     </a>
     <a class="summary-card-link" href="{{ url_for('superadmin.maintenance', kind='pre-restore') }}">
@@ -52,6 +52,29 @@
         <span class="card-icon" aria-hidden="true">{{ m.icon('archive', 18) }}</span>
         <div><small>Storage Used</small><strong class="health-word">{{ info.backups.size|filesize }}</strong><span class="card-note">{{ info.backups.free|filesize }} free on the server</span></div>
     </div>
+</section>
+
+<!-- AUTOMATIC BACKUPS -->
+<section class="panel" id="automatic">
+    <div class="page-header">
+        <div>
+            <h2>Automatic Backups</h2>
+            <p class="head-sub">{% if next_backup %}Next backup: {{ next_backup|log_datetime }}{% else %}Off. Choose how often a backup is made without you.{% endif %}</p>
+        </div>
+    </div>
+    <form method="post" action="{{ url_for('superadmin.update_backup_schedule') }}" class="ctl-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="field"><label for="bk-frequency">How often</label>
+            <select id="bk-frequency" name="frequency">{% for value, words in [('off', 'Off'), ('daily', 'Every day'), ('weekly', 'Every week')] %}<option value="{{ value }}" {{ 'selected' if schedule.frequency == value }}>{{ words }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="bk-weekday">Day (weekly)</label>
+            <select id="bk-weekday" name="weekday">{% for day in weekdays %}<option value="{{ loop.index0 }}" {{ 'selected' if schedule.weekday == loop.index0 }}>{{ day }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="bk-hour">Time</label>
+            <select id="bk-hour" name="hour">{% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if schedule.hour == h }}>{{ (h % 12) or 12 }}:00 {{ 'AM' if h < 12 else 'PM' }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="bk-keep">Keep</label>
+            <select id="bk-keep" name="keep">{% for n in keep_choices %}<option value="{{ n }}" {{ 'selected' if schedule.keep == n }}>Latest {{ n }}</option>{% endfor %}</select></div>
+        <button type="submit" class="btn-sm btn-main">Save</button>
+    </form>
+    <p class="head-sub ctl-more">Backups are kept on this server. Download one regularly and keep it somewhere else, in case the server itself is lost.</p>
 </section>
 
 <!-- BACKUPS -->
@@ -71,6 +94,8 @@
                 </div>
             </details>
 
+            <button type="button" class="btn-sm btn-view" data-open-dialog="upload-dialog">{{ m.icon('upload', 16) }} Upload Backup</button>
+
             <form method="post" action="{{ url_for('superadmin.create_backup') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn-sm btn-main" data-loading-text="Creating backup...">
@@ -81,10 +106,13 @@
     </div>
 
     {% call m.filter_bar(url_for('superadmin.maintenance'), 'Filter backups', has_filters) %}
-        {{ m.select_filter('kind', [('', 'All Backups'), ('manual', 'Manual Backups'), ('pre-restore', 'Safety Copies')], filters.kind, 'Filter by Type') }}
+        {{ m.select_filter('kind', [('', 'All Backups'), ('manual', 'Manual Backups'), ('auto', 'Automatic Backups'), ('uploaded', 'Uploaded Backups'), ('pre-restore', 'Safety Copies')], filters.kind, 'Filter by Type') }}
         {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Date Created", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
     {% endcall %}
 
+    {% if has_filters and not pagination.items %}
+    {{ m.no_match('backups') }}
+    {% else %}
     <div class="table-wrap">
         <table class="backups-table card-table">
             <thead>
@@ -100,7 +128,7 @@
                 {% for b in pagination.items %}
                     <tr>
                         <td data-label="Backup"><div>
-                            <span class="backup-kind is-{{ 'safety' if b.kind == 'pre-restore' else 'manual' }}">{{ m.icon('shield' if b.kind == 'pre-restore' else 'database', 13) }} {{ 'Safety copy' if b.kind == 'pre-restore' else 'Manual backup' }}</span>
+                            <span class="backup-kind is-{{ 'safety' if b.kind == 'pre-restore' else 'manual' }}">{{ m.icon('shield' if b.kind == 'pre-restore' else 'database', 13) }} {{ kinds.get(b.kind, 'Manual backup') }}</span>
                             <span class="backup-file" title="{{ b.filename }}">{{ b.filename }}</span>
                             {% if not b.readable %}<span class="pill pill-rejected">Unreadable</span>{% endif %}
                         </div></td>
@@ -122,6 +150,7 @@
                                 <a class="btn-sm btn-view btn-icon" href="{{ url_for('superadmin.download_backup', filename=b.filename) }}" title="Download" aria-label="Download {{ b.filename }}">{{ m.icon('download', 15) }}</a>
 
                                 {% if b.readable %}
+                                    {{ m.view_button(url_for('superadmin.backup_details', filename=b.filename), b.filename, title='Compare with the system now') }}
                                     <form method="post" action="{{ url_for('superadmin.verify_backup', filename=b.filename) }}">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <button type="submit" class="btn-sm btn-view btn-icon" title="Check that this backup is complete" aria-label="Check {{ b.filename }}">{{ m.icon('check', 15) }}</button>
@@ -143,17 +172,17 @@
                     </tr>
                 {% else %}
                     <tr><td colspan="5" class="empty">
-                        {% if has_filters %}No backups match these filters. <a href="{{ url_for('superadmin.maintenance') }}">Clear filters</a>.
-                        {% else %}<div class="dash-empty">
+                        <div class="dash-empty">
                             <span class="dash-empty-icon is-warn" aria-hidden="true">{{ m.icon('database', 20) }}</span>
                             <p class="dash-empty-title">No backups yet</p>
                             <p class="dash-empty-text">Select Create Backup to save a copy of all records and uploaded files.</p>
-                        </div>{% endif %}
+                        </div>
                     </td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    {% endif %}
 
     {{ m.pager(pagination, 'superadmin.maintenance', 'Backups pagination') }}
 </section>
@@ -178,7 +207,7 @@
                         <span class="bk-history-icon" aria-hidden="true">{{ m.icon(icon, 15) }}</span>
                         <div>
                             <strong>{{ action_label(e.action) }}</strong>
-                            <p>{{ activity_details(e) }}</p>
+                            <p>{{ m.log_text(activity_details(e)) }}</p>
                         </div>
                         <time datetime="{{ e.created_at.isoformat() }}">{{ e.created_at|log_datetime }}</time>
                     </li>
@@ -221,6 +250,22 @@
 </div>
 
 <!-- RESTORE DIALOG -->
+<dialog class="logout-dialog confirm-dialog ctl-dialog" id="upload-dialog" aria-labelledby="upload-title">
+    <form method="post" action="{{ url_for('superadmin.upload_backup') }}" enctype="multipart/form-data" class="logout-dialog-content">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h3 id="upload-title">Upload backup</h3>
+        <p>Add a backup you downloaded earlier, or from another server. The file is checked first and nothing is restored.</p>
+        <div class="field">
+            <label for="upload-file">Backup file (.zip)</label>
+            <input id="upload-file" name="file" type="file" accept=".zip" required>
+        </div>
+        <div class="logout-dialog-actions">
+            <button type="button" class="logout-cancel" data-close-dialog>Cancel</button>
+            <button type="submit" class="logout-confirm" data-loading-text="Checking...">Upload</button>
+        </div>
+    </form>
+</dialog>
+
 <dialog class="logout-dialog restore-dialog" id="restore-dialog" aria-labelledby="restore-title">
     <form method="post" id="restore-form" class="logout-dialog-content">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -256,5 +301,6 @@
 {% endblock %}
 
 {% block page_scripts %}
+<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>
 <script src="{{ url_for('static', filename='super_admin/maintenance.js') }}" data-phrase="{{ restore_phrase }}"></script>
 {% endblock %}

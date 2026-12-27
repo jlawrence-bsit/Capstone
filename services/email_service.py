@@ -15,6 +15,7 @@ class EmailResult:
     message: str
     configured: bool = True
     email_id: str | None = None
+    detail: str = ""  # what the email service answered to a failed request; for the Super Administrator only
 
 
 def is_configured():
@@ -65,11 +66,12 @@ def _send_email(to_email, subject, html):
             email_id
         )
 
-    except Exception:
+    except Exception as exc:
         log.exception("Resend email delivery failed.")
         return EmailResult(
             False,
-            "Email delivery failed. Check the server configuration."
+            "Email delivery failed. Check the server configuration.",
+            detail=" ".join(str(exc).split())[:300],
         )
 
 
@@ -278,3 +280,8 @@ def send_contact_change_otp(user, to_email, code):
 def send_account_notice(user, to_email, subject, message):
     """A plain account-change notice (what changed, and what to do if it was not you)."""
     return _send(to_email, subject, "emails/account_notice.html", user=user, message=message)
+
+
+def send_test_email(to_email):
+    """A test from System Health, sent the same way as every other email."""
+    return _send(to_email, "CCSFP test email", "emails/service_test.html")

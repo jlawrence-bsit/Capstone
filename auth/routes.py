@@ -11,6 +11,7 @@ from flask_login import current_user, login_required, logout_user
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
+from services import system_controls, user_sessions
 from services.audit import record_event
 from services.notification_service import safe_notify_admins, safe_notify_super_admins
 from services.positions import active_position_names
@@ -176,6 +177,13 @@ def login():
                 elif password_error:
                     pass  # known email, empty password: only the password field is flagged
 
+                elif not user.is_super_admin and system_controls.is_locked(email):
+                    record_event("LOGIN_BLOCKED", category="SECURITY", actor_id=user.id, target_id=user.id,
+                                 remarks="Sign-in refused: the account is locked after repeated failed sign-ins")
+                    minutes = max(1, round((system_controls.lock_end(email) - system_controls.now()).total_seconds() / 60))
+                    general_error = (f"Too many failed sign-ins. This account is locked for {minutes} more "
+                                     f"{'minute' if minutes == 1 else 'minutes'}.")
+
                 elif not user.check_password(password):
                     password_error = "Invalid password."
                     record_failed_login(email, user)
@@ -262,6 +270,8 @@ def login():
 @login_required
 def logout():
     record_event("LOGOUT", category="SECURITY", actor_id=current_user.id, target_id=current_user.id)
+    if session.get("sid"):  # a copy of the cookie cannot be used after signing out
+        user_sessions.end(session["sid"], "Signed out")
     logout_user()
     session.clear()
     clear_remember_cookie()

@@ -9,6 +9,7 @@
    - The month name opens the twelve months of the year; "Whole month" takes the month on screen.
    - Keys: arrows move by day and week, Page Up / Page Down by month, Enter picks, Escape closes.
    - data-max: the last day that can be picked (records of the past end today).
+   - data-open: a day of the month shown first when no dates are chosen (otherwise this month).
 
    Date field of a form (initSingle): one month and one day. */
 (function () {
@@ -242,7 +243,7 @@
 
     function open() {
       var c = chosen();
-      show(c[1] || c[0] || today);
+      show(c[1] || c[0] || root.getAttribute("data-open") || today);
       pending = ""; months = false; typed = null; edge = "from";
       frame(); render(); pop.hidden = false; trigger.setAttribute("aria-expanded", "true"); place();
       focusOn('[data-day="' + cursor + '"]');

@@ -18,7 +18,7 @@ from sqlalchemy.orm import selectinload
 
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
-from services import audit, sheets
+from services import audit, sheets, shelf_life_reminders
 from services import it_assets as asset_rules
 from services import laboratories as rules
 from services.sheets import Column
@@ -58,7 +58,16 @@ def _saved(what):
         return False
 
 
+
+
+@records_bp.app_context_processor
+def _sidebar_counts():
+    # A function, not a number: only the Laboratory Custodian's sidebar asks for it.
+    return {"shelf_life_attention": shelf_life_reminders.attention}
+
+
 # ------------------------------------------------------------------ the list
+
 @records_bp.route("/laboratories")
 @lab_custodian_required
 def laboratories():
@@ -71,21 +80,6 @@ def laboratories():
         nav="laboratories", pagination=pagination, filters=filters, has_filters=bool(filters["q"]), sorts=rules.SORTS))
     response.headers["Vary"] = "X-Requested-With"
     return response
-
-
-def _lab_records(lab):
-    """All of a laboratory's stations in its own columns: what each holds (an item's Property Number, or the text)."""
-    if lab is None:
-        return None
-    columns = rules.columns_of(lab)
-    rows = []
-    for station in lab.stations:
-        here = rules.slots_of(station)
-        rows.append([station.name] + [here[key].property_number if key in here else rules.detail_of(station, key)
-                                      for key, _ in columns])
-    # its serial numbers (its file's "Property Number") read as such, with the matched Property Number first
-    return rules.with_property_numbers({"headers": [rules.station_label(lab)] + [label for _, label in columns],
-                                        "rows": rows, "station_index": 0})
 
 
 def _file_view(table):
@@ -103,37 +97,45 @@ def _file_view(table):
             "rows": [[row[i] for i in kept] for row in every[:PREVIEW_SHOWN]], "total": len(every)}
 
 
-def _kept_file(lab):
-    """The file a laboratory was last imported from, read again to be shown as it is: {name, size, view}, or None."""
-    path = rules.lab_file(lab.lab_id) if lab is not None else None
+def _imported_file(lab):
+    """The file a laboratory was last imported from: {name, size}, or None. (Its pages show the saved records, which can
+    be edited after the import; the kept file says which columns they have, services/laboratories.py shown_columns.)"""
+    if lab is None:
+        return None
+    path, name = rules.lab_file(lab.lab_id), rules.imported_file(lab)
     if path is None:
-        return None
-    name = rules.imported_file(lab) or f"{lab.name}{path.suffix}"
-    try:
-        body = path.read_bytes()
-        return {"name": name, "size": len(body), "view": _file_view(asset_rules.read_file(name, body))}
-    except Exception:  # noqa: BLE001
-        current_app.logger.exception("The kept file of laboratory %s could not be read.", lab.lab_id)
-        return None
+        return {"name": name, "size": 0} if name else None
+    return {"name": name or f"{lab.name}{path.suffix}", "size": path.stat().st_size}
 
 
-def _shown_file(lab):
-    """The kept file of a laboratory as shown: its serial numbers read as such, the matched Property Number first."""
-    kept = _kept_file(lab)
-    if kept:
-        kept["view"] = rules.with_property_numbers(kept["view"])
-    return kept
+def _stations_context(lab):
+    """What the stations table of a laboratory needs (templates/lab_custodian/_lab_stations.html)."""
+    columns = rules.shown_columns(lab)
+    items = rules.item_columns(lab)
+    # Serial numbers (its file's "Property Number") matched with the IT Asset records: their Property Numbers.
+    serials = rules.serial_columns(lab)
+    matched = rules.match_serials(rules.detail_of(s, key) for s in lab.stations for key in serials) if serials else {}
+    # The IT asset of each matched Property Number: its View button and its shelf life.
+    found = rules.assets_by_number(set(matched.values()))
+    asset_ids = {number: asset.asset_id for number, asset in found.items()}
+    lives = {number: asset_rules.shelf_life(asset) for number, asset in found.items()}
+    # Stations with an item of the wrong kind in a slot (put there before only computer equipment was allowed).
+    wrong = [s.name for s in lab.stations if any(not rules.fits(a, k) for k, a in rules.slots_of(s).items())]
+    # Which marks the stations table uses, for its key: 2 For Repair, 3 Unserviceable.
+    marks = {rules.item_state(a.condition) for s in lab.stations for a in s.assets}
+    return dict(
+        slots=columns, slots_of=rules.slots_of,
+        item_slots=items, detail_of=rules.detail_of, station_label=rules.station_label(lab),
+        serial_keys=serials, matched=matched, record_assets=rules.record_assets(lab, matched, asset_ids), lives=lives, shown_heading=rules.shown_heading, plain_serial=rules.plain_serial,
+        item_state=rules.item_state,
+        is_set=rules.is_set, slot_label=dict(columns), fits=rules.fits, wrong=wrong, marks=marks,
+    )
 
 
 def _lab_form(lab=None, values=None, problems=(), status=200):
-    kept, records = _shown_file(lab), _lab_records(lab)
-    table = kept["view"] if kept else records
-    # the shelf life of each matched IT asset (its Property Number is the table's first column)
-    numbers = [row[0] for row in table["rows"]] if table and table.get("property_index") == 0 else []
-    lives = {number: asset_rules.shelf_life(asset) for number, asset in rules.assets_by_number(numbers).items()}
     return _no_store((render_template(
-        "lab_custodian/laboratory_form.html", nav="laboratories", lab=lab, problems=problems, records=records,
-        imported=rules.imported_file(lab) if lab else None, kept=kept, lives=lives, shown_heading=rules.shown_heading,
+        "lab_custodian/laboratory_form.html", nav="laboratories", lab=lab, problems=problems,
+        imported=_imported_file(lab), **(_stations_context(lab) if lab else {}),
         values=values or ({"name": lab.name, "room": lab.room or "", "building": lab.building or "",
                            "columns": rules.columns_text(rules.columns_of(lab))}
                           if lab else {"name": "", "room": "", "building": "", "columns": rules.columns_text(rules.SLOTS)}),
@@ -186,9 +188,9 @@ def add_laboratory():
             db.session.rollback()
             return _lab_form(None, values, _plan_problems(plan), 400)
         try:
-            rules.apply_import(plan, current_user)
-            audit.log_event(rules.IMPORT_ACTION, category="USER",
-                            remarks=f"Imported “{name}” as the new laboratory {values['name']}: {rules.import_summary(plan)}")
+            notes = rules.apply_import(plan, current_user)  # one import, one log entry
+            audit.log_event(rules.IMPORT_ACTION, category="USER", remarks=f"Imported “{name}” as the new laboratory "
+                            f"{values['name']}: {rules.import_summary(plan)}{notes}")
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
@@ -275,9 +277,9 @@ def edit_laboratory(lab_id):
             return _lab_form(_get_lab(lab_id, full=True), values, _plan_problems(plan), 400)
         if plan.entries:
             summary = rules.import_summary(plan)
-            rules.apply_import(plan, current_user)
+            notes = rules.apply_import(plan, current_user)  # one import, one log entry
             audit.log_event(rules.IMPORT_ACTION, category="USER",
-                            remarks=f"Imported “{name}” into {lab.name}: {summary}")
+                            remarks=f"Imported “{name}” into {lab.name}: {summary}{notes}")
             changed.append("stations")
     if changed:
         rules.touch(lab, current_user)
@@ -325,32 +327,8 @@ def _free_equipment(station_ids, what):
 @lab_custodian_required
 def laboratory(lab_id):
     lab = _get_lab(lab_id, full=True)
-    columns = rules.columns_of(lab)
-    items = rules.item_columns(lab)
-    # Serial numbers (its file's "Property Number") matched with the IT Asset records: their Property Numbers.
-    kept = _kept_file(lab)
-    if kept:
-        kept["view"] = rules.with_property_numbers(kept["view"])
-    serials = rules.serial_columns(lab)
-    matched = rules.match_serials(rules.detail_of(s, key) for s in lab.stations for key in serials) if serials and not kept else {}
-    # The IT asset of each matched Property Number: its View button and its shelf life.
-    numbers = set(matched.values()) | ({row[0] for row in kept["view"]["rows"] if row and row[0]}
-                                       if kept and kept["view"].get("property_index") == 0 else set())
-    found = rules.assets_by_number(numbers)
-    asset_ids = {number: asset.asset_id for number, asset in found.items()}
-    lives = {number: asset_rules.shelf_life(asset) for number, asset in found.items()}
-    # Stations with an item of the wrong kind in a slot (put there before only computer equipment was allowed).
-    wrong = [s.name for s in lab.stations if any(not rules.fits(a, k) for k, a in rules.slots_of(s).items())]
-    # Which marks the stations table uses, for its key: 2 For Repair, 3 Unserviceable.
-    marks = {rules.item_state(a.condition) for s in lab.stations for a in s.assets}
-    return _no_store(render_template(
-        "lab_custodian/laboratory.html", nav="laboratories", lab=lab, slots=columns, slots_of=rules.slots_of,
-        item_slots=items, detail_of=rules.detail_of, station_label=rules.station_label(lab), kept=kept,
-        serial_keys=serials, matched=matched, asset_ids=asset_ids, lives=lives, shown_heading=rules.shown_heading, plain_serial=rules.plain_serial,
-        station_ids={s.name.lower(): s.station_id for s in lab.stations},
-        item_state=rules.item_state,
-        is_set=rules.is_set, slot_label=dict(columns), fits=rules.fits, wrong=wrong, marks=marks,
-    ))
+    return _no_store(render_template("lab_custodian/laboratory.html", nav="laboratories", lab=lab,
+                                     imported=_imported_file(lab), **_stations_context(lab)))
 
 
 @records_bp.route("/laboratories/stations/<int:station_id>/delete", methods=["POST"])
@@ -369,12 +347,17 @@ def delete_lab_station(station_id):
 
 
 # ------------------------------------------------------------------ one station
-def _station_page(station, values=None, problems=(), status=200):
+def _station_page(station, values=None, problems=(), status=200, editing=True):
+    """One station, on its View or Edit page."""
+    unsaved = values is not None
     current = rules.slots_of(station)
-    columns = rules.columns_of(station.lab)
+    columns = rules.shown_columns(station.lab)
     text = rules.text_columns(station.lab)
     matched = rules.match_serials(rules.detail_of(station, key) for key in rules.serial_columns(station.lab))
     found = rules.assets_by_number(matched.values())
+    values = values or {"name": station.name,
+                        **{key: rules.detail_of(station, key) if key in text
+                           else current[key].property_number if key in current else "" for key, _ in columns}}
     return _no_store((render_template(
         "lab_custodian/lab_station.html", nav="laboratories", station=station, lab=station.lab, slots=columns,
         text_keys=text, locked=rules.locked_columns(station.lab), detail_of=rules.detail_of,
@@ -383,13 +366,18 @@ def _station_page(station, values=None, problems=(), status=200):
         lives={number: asset_rules.shelf_life(asset) for number, asset in found.items()},
         plain_serial=rules.plain_serial, unmatched=rules.UNMATCHED, value_longest=rules.VALUE_LONGEST,
         origin={"station": station.station_id},
-        values=values or {"name": station.name,
-                          **{key: rules.detail_of(station, key) if key in text
-                             else current[key].property_number if key in current else "" for key, _ in columns}},
-        current=current, problems=problems, unsaved=values is not None, version=rules.version(station),
-        condition=rules.station_condition(station), choices=rules.free_assets(station),
+        values=values,
+        current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
+        condition=rules.station_condition(station), choices=rules.free_assets(station) if editing else {},
+        editing=editing, from_list=request.values.get("opened") == "list",
         fits=rules.fits, wrong=[label for key, label in columns if key in current and not rules.fits(current[key], key)],
     ), status))
+
+
+@records_bp.route("/laboratories/stations/<int:station_id>/view")
+@lab_custodian_required
+def view_lab_station(station_id):
+    return _station_page(_get_station(station_id), editing=False)
 
 
 @records_bp.route("/laboratories/stations/<int:station_id>", methods=["GET", "POST"])
@@ -398,7 +386,7 @@ def lab_station(station_id):
     station = _get_station(station_id)
     if request.method == "GET":
         return _station_page(station)
-    values = rules.station_values(request.form, rules.columns_of(station.lab))
+    values = rules.station_values(request.form, rules.shown_columns(station.lab))
     # The PC Number and the Property Number are those of its file: they stay as they are.
     current = rules.slots_of(station)
     values["name"] = station.name
@@ -425,7 +413,7 @@ def lab_station(station_id):
         flash("Unable to save the changes. Nothing was changed. Please try again.", "error")
         return _station_page(_get_station(station_id), values, (), 500)
     flash(f"{station.name} updated." if changes else "No changes to save.", "success" if changes else "info")
-    return redirect(url_for("records.laboratory", lab_id=station.lab_id))
+    return redirect(url_for("records.view_lab_station", station_id=station.station_id))
 
 
 # ------------------------------------------------------------------ export and import

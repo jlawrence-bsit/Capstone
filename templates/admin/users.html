@@ -51,7 +51,7 @@
 
     <!-- FILTERS -->
     {% set status_options = [('', 'All Statuses')] %}
-    {% for s in status_choices %}{% set _ = status_options.append((s, s ~ ' (' ~ counts[s|lower] ~ ')')) %}{% endfor %}
+    {% for s in status_choices %}{% set _ = status_options.append((s, s, counts[s|lower])) %}{% endfor %}
     {% call m.filter_bar(url_for(ns ~ '.users'), 'Filter users', has_filters, q=filters.q, search='name, User ID, email or mobile', sorts=sorts, sort=filters.sort) %}
         {{ m.select_filter('position', [('', 'All Positions')] + position_options|map(attribute='name')|list, filters.position, 'Filter by Position') }}
         {{ m.select_filter('status', status_options, filters.status, 'Filter by Status') }}
@@ -64,6 +64,9 @@
 
 
     <!-- TABLE: the same columns for the Administrator and the Super Administrator -->
+    {% if has_filters and not pagination.items %}
+    {{ m.no_match('users') }}
+    {% else %}
     <div class="table-wrap">
         <table class="users-table card-table {{ 'has-pick' if manages }}">
             <thead>
@@ -94,14 +97,12 @@
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="{{ 8 if manages else 7 }}" class="empty">
-                        {% if has_filters %}No users match these filters. <a href="{{ url_for(ns ~ '.users') }}">Clear all filters</a>.
-                        {% else %}No users yet. New registrations appear here.{% endif %}
-                    </td></tr>
+                    <tr><td colspan="{{ 8 if manages else 7 }}" class="empty">No users yet. New registrations appear here.</td></tr>
                 {% endfor %}
             </tbody>
         </table>
     </div>
+    {% endif %}
 
     {# Below the table, so that ticking an account never moves the rows; it stays in view while scrolling. #}
     {% if manages and pagination.items|selectattr('account_status', 'in', selectable)|list %}
