@@ -265,9 +265,9 @@ dialog.logout-dialog { width: min(380px, calc(100% - 32px)); }
 .topbar-notification .topbar-bell svg { width: 20px; height: 20px; }
 
 /* Reminder and notification pop-ups. The accent takes the colour of the notification's urgency mark
-   (static/css/notifications.css): amber "upcoming" (Due Soon), orange "soon" (Due, Needs follow-up, Review pending),
-   red "urgent" (Due today, Expected today, Overdue delivery). The sign-in event reminder says "today" (red) and
-   "overdue" (orange, like its "Due" mark). A notification with no mark uses the theme colour. */
+   (static/css/notifications.css): amber "upcoming" (Due Soon), orange "soon" (Review pending),
+   red "urgent" (Due today, Overdue, Needs follow-up, Expected today); the sign-in event reminder says "today" and
+   "overdue" (red). A notification with no mark uses the theme colour. */
 dialog.reminder-dialog {
   --rm-accent: #f59e0b; --rm-soft: #fef3c7; --rm-ink: #b45309; --rm-button: #d97706;
   width: min(440px, calc(100% - 32px)); max-width: 440px; padding: 0;
@@ -275,8 +275,8 @@ dialog.reminder-dialog {
   background: #fff; color: #1f2937; font-family: "Inter", sans-serif;
   box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 18px 48px rgba(15, 23, 42, .18);
 }
-dialog.reminder-dialog:is([data-urgency="urgent"], [data-urgency="today"]) { --rm-accent: #dc2626; --rm-button: #dc2626; --rm-soft: #fef2f2; --rm-ink: #b91c1c; }
-dialog.reminder-dialog:is([data-urgency="soon"], [data-urgency="overdue"]) { --rm-accent: #ea580c; --rm-button: #ea580c; --rm-soft: #fff7ed; --rm-ink: #c2410c; }
+dialog.reminder-dialog:is([data-urgency="urgent"], [data-urgency="today"], [data-urgency="overdue"]) { --rm-accent: #dc2626; --rm-button: #dc2626; --rm-soft: #fef2f2; --rm-ink: #b91c1c; }
+dialog.reminder-dialog[data-urgency="soon"] { --rm-accent: #ea580c; --rm-button: #ea580c; --rm-soft: #fff7ed; --rm-ink: #c2410c; }
 dialog.reminder-dialog[data-urgency="none"] {
   --rm-accent: var(--theme-primary, #000034);
   --rm-soft: color-mix(in srgb, var(--theme-primary, #000034) 8%, #fff);

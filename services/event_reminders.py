@@ -397,6 +397,14 @@ def process_event_sms_reminders(now=None):
         current_app.logger.exception("Could not create the shelf life reminders of the IT assets")
 
     try:
+        from services import maintenance_reminders
+
+        maintenance_reminders.create_notifications(now.astimezone(MANILA).date())
+    except Exception:  # noqa: BLE001 - the SMS run below must still happen
+        db.session.rollback()
+        current_app.logger.exception("Could not create the maintenance notifications of the IT assets")
+
+    try:
         from services import delivery_reminders
 
         delivery_reminders.create_notifications(now)

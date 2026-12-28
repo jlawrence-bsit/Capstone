@@ -36,9 +36,9 @@ def test_the_pop_up_says_what_the_assets_are_and_what_to_do(monkeypatch):
     on = date(2028, 6, 1)
     said = lambda year, count: (shelf.popup(year, count, on)["heading"], shelf.popup(year, count, on)["body"])
     assert said(2025, 38) == ("Shelf life ending in 2 years", "These laboratory IT assets are nearing the end of their "
-                              "shelf life. Please assess their condition and plan for replacement or disposal.")
+                              "shelf life. Assessment of their condition is required for replacement or disposal.")
     assert said(2023, 1) == ("Shelf life ends this year", "This laboratory IT asset reaches the end of its shelf life "
-                             "this year. Please assess its condition and plan for replacement or disposal.")
+                             "this year. Assessment of its condition is required for replacement or disposal.")
     assert said(2021, 2)[0] == "Beyond shelf life" and "are beyond their shelf life" in said(2021, 2)[1]
     # The details follow, as in the other pop-ups, with the status beside the last one.
     assert shelf.popup(2025, 38, on)["rows"] == [["Assets affected", "38"], ["Acquired in", "2025"], ["Shelf life", "5 years"],

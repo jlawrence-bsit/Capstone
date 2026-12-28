@@ -19,7 +19,6 @@
         {{ m.back_button(url_for('property.delivery_acquisition'), 'Delivery and Acquisition') }}
         <div class="page-head-text">
             <h2>New Delivery</h2>
-            <p>Upload the Notice of Delivery and the expected items list.</p>
         </div>
     </header>
     {{ acq.steps(['Upload documents', 'Review and correct', 'Delivery record'], 1) }}
@@ -33,8 +32,8 @@
         <section class="delivery-section" aria-labelledby="sec-docs">
             <div class="panel-header"><div class="panel-heading"><h3 id="sec-docs">Documents</h3></div></div>
             <div class="panel-body acq-drop-grid">
-                {{ acq.dropzone('notice_files', 'Notice of Delivery', about='The delivery slip with the P.R., P.O. and A.I.R. numbers.') }}
-                {{ acq.dropzone('list_files', 'Expected Items List', required=False, about='The items, quantities and units to expect.') }}
+                {{ acq.dropzone('notice_files', 'Notice of Delivery') }}
+                {{ acq.dropzone('list_files', 'Expected Items List', required=False) }}
             </div>
         </section>
         <div class="form-actions">

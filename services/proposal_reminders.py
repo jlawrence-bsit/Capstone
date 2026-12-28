@@ -23,7 +23,7 @@ STALL_WORKING_DAYS = 2
 FINISHED_STATUSES = ("ACCEPTED", "REJECTED")
 TRIGGER = "PROPOSAL_NOT_MOVING"
 REFERENCE_TYPE = "PROPOSAL"
-FOLLOW_UP = "Please follow up with the office and update the proposal's current office once it has been forwarded."
+FOLLOW_UP = "Follow-up with the office is required."
 
 
 def working_days_since(start, today):

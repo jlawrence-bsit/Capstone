@@ -90,7 +90,7 @@
                                 {% if kind == 'IP address' and source in blocked_set %}<span class="muted">Blocked</span>
                                 {% elif kind == 'IP address' and can_block(source) %}<button type="button" class="btn-sm btn-view btn-icon" data-open-dialog="block-dialog" data-fill-address="{{ source }}" title="Block this address" aria-label="Block {{ source }}">{{ m.icon('lock', 15) }}</button>
                                 {% elif account and account.is_approved %}
-                                <form method="post" action="{{ url_for('superadmin.change_account_status', user_id=account.id) }}" data-confirm="{{ account.full_name }} cannot sign in until you reactivate the account." data-confirm-title="Suspend account?" data-confirm-label="Suspend">
+                                <form method="post" action="{{ url_for('superadmin.change_account_status', user_id=account.id) }}" data-confirm="{{ account.full_name }} will not be able to sign in until the account is reactivated." data-confirm-title="Suspend account?" data-confirm-label="Suspend">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                     <input type="hidden" name="action" value="suspend"><input type="hidden" name="reason" value="Repeated failed sign-ins">
                                     <button type="submit" class="btn-sm btn-view btn-icon" title="Suspend this account" aria-label="Suspend {{ account.full_name }}">{{ m.icon('lock', 15) }}</button>
@@ -118,7 +118,6 @@
     <div class="page-header">
         <div>
             <h2>Blocked Addresses</h2>
-            <p class="head-sub">Addresses that cannot open any page of the system</p>
         </div>
         <div class="page-actions"><button type="button" class="btn-sm btn-view" data-open-dialog="block-dialog">{{ m.icon('lock', 15) }} Block Address</button></div>
     </div>
@@ -153,7 +152,7 @@
     <div class="page-header">
         <div>
             <h2>Security Events</h2>
-            <p class="head-sub">Every sign-in, sign-out, refused attempt and password change, newest first</p>
+            <p class="head-sub">Newest first</p>
         </div>
 
         <div class="page-actions">
@@ -168,9 +167,9 @@
     </div>
 
     {% call m.filter_bar(url_for('superadmin.security'), 'Filter security events', has_filters, q=filters.q, search='name, email or IP address') %}
-        {{ m.select_filter('position', [('', 'All Positions')] + position_options, filters.position, 'Filter by Position') }}
-        {{ m.action_filter(action_choices, filters.action, "Event") }}
-        {{ m.select_filter('alerts', [('', 'All Results'), ('1', 'Alerts Only')], filters.alerts, 'Filter by Result') }}
+        {{ m.select_filter('position', options.position, filters.position, 'Filter by Position') }}
+        {{ m.action_filter(options.action, filters.action, "Event") }}
+        {{ m.select_filter('alerts', options.alerts, filters.alerts, 'Filter by Result') }}
         {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Any Date", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
     {% endcall %}
 

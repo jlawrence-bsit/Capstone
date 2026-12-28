@@ -1,0 +1,73 @@
+{% extends "lab_custodian/base.html" %}
+{% import "macros.html" as m %}
+{% from "lab_custodian/_record.html" import row %}
+
+{# The IT assets of one shelf life reminder: where each is, to assess it and to replace it or take it out of its laboratory.
+   The reminder is completed once none is left here. The red mark is on the first panel only. #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/maintenance.css') }}">
+{% endblock %}
+{% block title %}Assets Acquired in {{ year }} · Laboratory Management{% endblock %}
+{% block page_heading %}Laboratory Management{% endblock %}
+
+{% block content %}
+{% set marked = items and due %}
+<div class="schedule-page event-compact record-view asset-page asset-detail">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
+        <div class="page-head-text"><h2>Assets Acquired in {{ year }}</h2></div>
+    </header>
+    <section class="schedule-panel{{ (' is-due-today' if left <= 0 else ' is-due-soon') if marked }}" aria-labelledby="sec-life">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-life">Shelf Life</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <dl class="ad-rows">
+                {{ row('Acquired', year) }}
+                {{ row('Shelf Life', life ~ ' year' ~ ('s' if life != 1)) }}
+            </dl>
+        </div><div class="ad-side">
+            <dl class="ad-rows">
+                <div><dt>{{ 'Ends' if left >= 0 else 'Ended' }}</dt><dd>{{ year + life }}{% if marked and left <= 0 %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ left_text }}</span>{% else %} ({{ left_text|lower }}){% endif %}</dd></div>
+                {{ row('Items in Laboratories', '{:,}'.format(items|length)) }}
+            </dl>
+        </div></div></div>
+    </section>
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-items">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">Items</h3></div></div>
+        <div class="panel-body">
+            {% if items %}
+            {{ m.table_filter('the items') }}
+            <div class="table-wrap">
+                <table class="event-table schedule-table mt-table card-table" data-filter-table>
+                    <thead><tr><th class="mt-item" data-no-filter>Item</th><th>Laboratory</th><th data-no-filter>Station</th><th>Condition</th><th class="col-actions" data-no-filter>Actions</th></tr></thead>
+                    <tbody>{% for asset in items %}
+                        {% set lab, station, is_record = places.get(asset.property_number, [(none, none, false)])[0] %}
+                        <tr>
+                            <td data-label="Item" class="mt-item"><div><strong>{{ asset.property_number }}</strong> <span class="mt-desc" data-desc-tip>{{ asset.description or 'No description' }}</span></div></td>
+                            <td data-label="Laboratory">{{ lab.name if lab else '—' }}</td>
+                            <td data-label="Station">{{ station.name if station else '—' }}</td>
+                            <td data-label="Condition">{{ asset.condition or '—' }}</td>
+                            <td class="col-actions"><div class="row-actions">
+                                {{ m.view_button(url_for('records.it_asset_details', asset_id=asset.asset_id), 'property ' ~ asset.property_number) }}
+                                {% if station %}
+                                {#- A station that is the record of one asset changes with its laboratory's file; the others on their own page. -#}
+                                <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_laboratory', lab_id=lab.lab_id) if is_record else url_for('records.lab_station', station_id=station.station_id) }}" title="{{ 'Edit laboratory' if is_record else 'Edit station' }}" aria-label="Edit {{ lab.name if is_record else 'station ' ~ station.name }}">{{ m.icon('edit', 15) }}</a>
+                                {% endif %}
+                            </div></td>
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div data-find-none hidden>{% call m.empty_state('search', 'No matching items') %}Try another search or filter.{% endcall %}</div>
+            {% else %}
+            {% call m.empty_state('check', 'No items left') %}No IT asset acquired in {{ year }} is in a laboratory.{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/table_filter.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

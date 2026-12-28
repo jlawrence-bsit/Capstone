@@ -28,9 +28,9 @@
 
     {% if plan and plan.errors %}
     <section class="schedule-panel import-panel" aria-labelledby="import-errors">
-        <div class="panel-header"><div class="panel-heading"><h3 id="import-errors">Fix These First <span class="reference-count">{{ plan.errors|length }}</span></h3></div></div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="import-errors">Import Errors <span class="reference-count">{{ plan.errors|length }}</span></h3></div></div>
         <div class="panel-body">
-            <div class="notice notice-danger">{{ m.icon('alert', 16) }}<span>Nothing was imported. Correct these in <strong>{{ file_name }}</strong>, save it and import it again.</span></div>
+            <div class="notice notice-danger">{{ m.icon('alert', 16) }}<span>No records were imported. The following must be corrected in <strong>{{ file_name }}</strong>.</span></div>
             <ul class="import-errors">
                 {% for error in plan.errors[:errors_shown] %}<li>{{ error }}</li>{% endfor %}
                 {% if plan.errors|length > errors_shown %}<li class="muted">and {{ plan.errors|length - errors_shown }} more</li>{% endif %}
@@ -38,7 +38,7 @@
         </div>
     </section>
     {% elif plan and not ready %}
-    <div class="notice import-notice">{{ m.icon('check', 16) }}<span><strong>{{ file_name }}</strong> has no changes. Everything in it is already saved.</span></div>
+    <div class="notice import-notice">{{ m.icon('check', 16) }}<span><strong>{{ file_name }}</strong> contains no changes.</span></div>
     {% endif %}
 
     {% if ready %}

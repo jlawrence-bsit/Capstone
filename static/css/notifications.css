@@ -209,6 +209,9 @@
 }
 
 .notif-action:hover { filter: brightness(1.08); }
+.notif-action[hidden] { display: none; }
+.notif-action.is-secondary { border: 1px solid #d5dde8; background: #fff; color: var(--theme-primary, #000034); }
+.notif-action.is-secondary:hover { background: #f5f8fb; filter: none; }
 
 .notif-action:focus-visible {
   outline: none;
@@ -278,16 +281,21 @@
 .notification.has-urgency-red, .notification.has-urgency-red.is-unread { background: #fdeeee; }
 .notification.has-urgency-red:hover, .notification.has-urgency-red.is-unread:hover { background: #fbe3e3; }
 .notification.has-urgency-orange,
-.task.is-notification.has-urgency-orange { box-shadow: inset 3px 0 0 #ea580c; }
+.task.is-notification.has-urgency-orange { box-shadow: inset 4px 0 0 #ea580c; }
+.notification.has-urgency-orange, .notification.has-urgency-orange.is-unread { background: #fff7ed; }
+.notification.has-urgency-orange:hover, .notification.has-urgency-orange.is-unread:hover { background: #ffeedb; }
 .notification.has-urgency-amber,
 .task.is-notification.has-urgency-amber { box-shadow: inset 4px 0 0 #f59e0b; }
 .notification.has-urgency-amber, .notification.has-urgency-amber.is-unread { background: #fffbeb; }
 .notification.has-urgency-amber:hover, .notification.has-urgency-amber.is-unread:hover { background: #fef5d6; }
 .task.is-notification.has-urgency { margin-left: -10px; padding-left: 10px; } /* edge in the margin; content stays aligned */
 
-.notif-page.has-urgency-red .notif-panel { border-left: 4px solid #dc2626; }
-.notif-page.has-urgency-orange .notif-panel { border-left: 4px solid #ea580c; }
-.notif-page.has-urgency-amber .notif-panel { border-left: 4px solid #f59e0b; }
+.notif-page.has-urgency-red { --edge: #dc2626; }
+.notif-page.has-urgency-orange { --edge: #ea580c; }
+.notif-page.has-urgency-amber { --edge: #f59e0b; }
+.notif-page.has-urgency .notif-panel { position: relative; border-left-color: var(--edge); }
+/* Drawn over the panel, so its text does not move when the mark comes or goes. */
+.notif-page.has-urgency .notif-panel::before { content: ""; position: absolute; inset: 0 auto 0 0; z-index: 1; box-sizing: border-box; width: 12px; border-left: 3px solid var(--edge); border-radius: inherit; pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .urgency-red .urgency-dot { animation: none; }

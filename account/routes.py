@@ -16,7 +16,7 @@ from auth.authentication import (
 from database.connection import db
 from database.models import AdminActivityLog, Notification, TermsAndConditionsVersion, User, utcnow
 from extensions import limiter
-from services import audit, email_service, notification_popups, notification_view, shelf_life_reminders, sms_service, terms_notice
+from services import audit, email_service, maintenance_reminders, notification_popups, notification_view, shelf_life_reminders, sms_service, terms_notice
 
 from . import account_bp
 
@@ -416,7 +416,7 @@ def change_password():
     _try(email_service.send_password_changed_email, current_user)
     _text(current_user.phone_number, "CCSFP: Your account password was changed.")
     if first_time:
-        flash("Your new password is saved. Welcome!", "success")
+        flash("Your new password has been saved.", "success")
         return redirect(home_for(current_user))
     flash("Your password has been changed. Other devices were signed out.", "success")
     return _here("password")
@@ -453,15 +453,12 @@ def new_notifications():
     """New notifications for the pop-ups on every page (static/js/notification_popup.js)."""
     _notified_member()
     after = request.args.get("after", type=int)
-    if after is None:  # the first check after signing in: IT assets near the end of their shelf life first
+    if after is None:  # the first check after signing in: IT assets near the end of their shelf life or due for maintenance first
         shelf_life_reminders.check_at_sign_in(current_user)
+        maintenance_reminders.check_at_sign_in(current_user)
     data = notification_popups.popups(current_user, after)
     if shelf_life_reminders.is_custodian(current_user):  # the number beside Laboratory Management
         data["shelf_life"] = shelf_life_reminders.attention(fresh=True)
-    from services import shelf_life_popup_sample  # TEMPORARY: samples of the shelf life reminder (this and the 3 lines below)
-    data["unread"] += shelf_life_popup_sample.unread(current_user)  # TEMPORARY
-    if after is None:  # TEMPORARY
-        data["items"] += shelf_life_popup_sample.popups(current_user)  # TEMPORARY
     return _no_store(data)
 
 
@@ -471,11 +468,6 @@ def notification_seen(notification_id):
     """Dismiss or View in a pop-up: the notification is read."""
     _notified_member()
     g.audit_logged = True  # housekeeping, not an activity worth a log entry
-    from services import shelf_life_popup_sample  # TEMPORARY (this and the 4 lines below)
-    sample = shelf_life_popup_sample.find(current_user, notification_id)  # TEMPORARY
-    if sample is not None:  # TEMPORARY
-        notification_view.mark_read(sample, utcnow())  # TEMPORARY
-        return _no_store({"ok": True})  # TEMPORARY
     item = Notification.query.filter_by(
         notification_id=notification_id, recipient_user_id=current_user.id, channel="IN_SYSTEM").first()
     if item is not None and notification_view.mark_read(item, utcnow()):

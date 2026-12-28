@@ -46,6 +46,7 @@
                     <dt>Action</dt>
                     <dd data-action-note>{{ status.action_note or 'Action required' }}</dd>
                 </div>
+                {% if status.action == 'resolved' and status.action_note %}<div><dt>Result</dt><dd>{{ status.action_note }}</dd></div>{% endif %}
                 <div>
                     <dt>Urgency</dt>
                     <dd><span data-urgency-slot>{{ m.urgency_tag(urgency) }}</span>{#- No mark: "Completed" once the concern is done, otherwise "Not urgent". -#}
@@ -64,7 +65,9 @@
         {% if not archived or (rel and rel.url) %}
         <footer class="notif-panel-foot">
             {% if rel and rel.url %}
-            <a class="notif-action" href="{{ rel.url }}">{{ m.icon(rel.icon or 'arrow', 15) }}<span>{{ rel.action }}</span></a>
+            {% set solve = rel.solve if status.action == 'open' and not archived %}
+            {% if solve %}<a class="notif-action" href="{{ solve.url }}" data-solve>{{ m.icon(solve.icon, 15) }}<span>{{ solve.action }}</span></a>{% endif %}
+            <a class="notif-action{{ ' is-secondary' if solve }}" href="{{ rel.url }}">{{ m.icon(rel.icon or 'arrow', 15) }}<span>{{ rel.action }}</span></a>
             {% endif %}
             {% if read_url %}
             <div class="notif-foot-actions">

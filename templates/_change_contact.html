@@ -10,8 +10,8 @@
                            autocomplete="{{ 'email' if channel == 'email' else 'tel' }}"
                            placeholder="{{ 'name@example.com' if channel == 'email' else '+63 917 123 4567' }}">
                 </div>
-                <p class="help-text">The new {{ 'address' if channel == 'email' else 'number' }} will need to be verified again.</p>
+                <p class="help-text">The new {{ 'address' if channel == 'email' else 'number' }} requires verification.</p>
             </div>
-            <button class="btn btn-primary" type="submit">Update and send a new code</button>
+            <button class="btn btn-primary" type="submit">Update and Send Code</button>
         </form>
     </details>

@@ -28,8 +28,8 @@
     </div>
 
     {% call m.filter_bar(url_for('superadmin.activity'), 'Filter activity', has_filters, q=filters.q, search='name, email or details') %}
-        {{ m.select_filter('position', [('', 'All Positions')] + position_options, filters.position, 'Filter by Position') }}
-        {{ m.action_filter(action_choices, filters.action) }}
+        {{ m.select_filter('position', options.position, filters.position, 'Filter by Position') }}
+        {{ m.action_filter(options.action, filters.action) }}
         {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Any Date", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
     {% endcall %}
 

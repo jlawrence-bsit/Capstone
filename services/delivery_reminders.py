@@ -15,7 +15,7 @@ from services import delivery, notification_service
 
 TRIGGER = "DELIVERY_DUE"
 REFERENCE_TYPE = "DELIVERY"
-FOLLOW_UP = "Please follow up with the supplier and record the delivery in Delivery and Acquisition once it is received."
+FOLLOW_UP = "Follow-up with the supplier is required."
 PROPERTY_POSITION = "Supply and Property Officer"
 
 

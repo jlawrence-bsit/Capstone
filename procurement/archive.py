@@ -83,7 +83,8 @@ def archive():
         stamp=proposal_rules.format_short,
         route_kinds={record_type: kind for kind, record_type in KINDS.items()},
         homes=HOMES,
-        type_options=[('', 'All Types'), ('events', 'Events'), ('proposals', 'Proposals'), ('notifications', 'Notifications')],
+        options={"type": archive_service.type_options(current_user, filters, KINDS, {
+            "events": "Events", "proposals": "Proposals", "notifications": "Notifications"})},
         empty_text="Deleted events, proposals and notifications appear here.",
     )
     # The filters reload only the results (fetch); a normal visit or a reload gets the whole page.

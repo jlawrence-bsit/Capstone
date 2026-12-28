@@ -50,6 +50,7 @@ def _saved(what):
     """Commit, or roll back and say so. Returns True when saved."""
     try:
         db.session.commit()
+        shelf_life_reminders.refresh(current_user)
         return True
     except Exception:  # noqa: BLE001
         db.session.rollback()
@@ -77,9 +78,25 @@ def laboratories():
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _no_store(render_template(
         "lab_custodian/_laboratory_results.html" if partial else "lab_custodian/laboratories.html",
-        nav="laboratories", pagination=pagination, filters=filters, has_filters=bool(filters["q"]), sorts=rules.SORTS))
+        nav="laboratories", pagination=pagination, filters=filters, sorts=rules.SORTS,
+        has_filters=any(filters[k] for k in ("q", "building", "state")), options=rules.filter_options(filters)))
     response.headers["Vary"] = "X-Requested-With"
     return response
+
+
+@records_bp.route("/laboratories/shelf-life/<int:year>")
+@lab_custodian_required
+def shelf_life_items(year):
+    """What a shelf life reminder is about: the IT assets of one acquisition year that are in a laboratory, and where."""
+    if not 1900 <= year <= 2100:
+        abort(404)
+    items = ItAsset.query.filter(ItAsset.acquisition_year == year, rules.in_labs()).order_by(func.lower(ItAsset.property_number)).all()
+    on = asset_rules.today()
+    left = shelf_life_reminders.years_left(year, on)
+    return _no_store(render_template(
+        "lab_custodian/shelf_life_items.html", nav="laboratories", year=year, items=items, left=left,
+        left_text=shelf_life_reminders.left_text(left), life=asset_rules.shelf_life_years(), due=shelf_life_reminders.is_due(year, on),
+        places=rules.places([a.property_number for a in items]) if items else {}))
 
 
 def _file_view(table):
@@ -407,6 +424,7 @@ def lab_station(station_id):
     try:
         changes = rules.apply_station(station, values, chosen, current_user)
         db.session.commit()
+        shelf_life_reminders.refresh(current_user)
     except Exception:  # noqa: BLE001
         db.session.rollback()
         current_app.logger.exception("Unable to update station %s.", station_id)
@@ -439,7 +457,7 @@ def export_laboratories():
     labs = rules.export_labs(rules.list_filters(request.args))
     count = sum(len(rows) for _lab, _headings, rows in labs)
     if count > sheets.MAX_ROWS:
-        flash(f"There are more than {sheets.MAX_ROWS:,} rows. Use the search to export fewer laboratories.", "warning")
+        flash(f"There are more than {sheets.MAX_ROWS:,} rows. Use the search or filters to export fewer laboratories.", "warning")
         return redirect(url_for("records.laboratories"))
     body = sheets.workbook_of([_lab_sheet(lab, headings, rows) for lab, headings, rows in labs]
                               or [("Laboratories", [], [])])

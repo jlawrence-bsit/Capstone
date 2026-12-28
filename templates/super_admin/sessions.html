@@ -15,7 +15,9 @@
             <p class="head-sub">{{ people }} {{ 'person' if people == 1 else 'people' }} signed in on {{ total }} {{ 'browser' if total == 1 else 'browsers' }}</p>
         </div>
     </div>
-    {% call m.filter_bar(url_for('superadmin.sessions'), 'Search sessions', q, q=q, search='name, email, device or IP address') %}{% endcall %}
+    {% call m.filter_bar(url_for('superadmin.sessions'), 'Filter sessions', q or position, q=q, search='name, email, device or IP address') %}
+        {{ m.select_filter('position', options.position, position, 'Filter by Position') }}
+    {% endcall %}
     {% if not sessions %}{{ m.no_match('sessions') }}{% else %}
     <div class="table-wrap">
         <table class="card-table sessions-table">
@@ -29,7 +31,7 @@
                     <td data-label="Signed in">{{ s.signed_in|log_datetime }}</td>
                     <td data-label="Last active">{{ s.seen|log_datetime }}</td>
                     <td class="col-actions">{% if s.own %}<span class="muted">This browser</span>{% else %}
-                        <form method="post" action="{{ url_for('superadmin.end_session') }}" data-confirm="{{ s.user.full_name }} is signed out of {{ s.device }}. Work not saved there is lost." data-confirm-title="End session?" data-confirm-label="End Session">
+                        <form method="post" action="{{ url_for('superadmin.end_session') }}" data-confirm="{{ s.user.full_name }} will be signed out of {{ s.device }}. Unsaved work will be lost." data-confirm-title="End session?" data-confirm-label="End Session">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="sid" value="{{ s.sid }}">
                             <button type="submit" class="btn-sm btn-view">End Session</button>
@@ -47,10 +49,10 @@
     <div class="page-header">
         <div>
             <h2>Sign Out Everyone</h2>
-            <p class="head-sub">If an account or device may be compromised, sign everyone out. Each person has to sign in again; you stay signed in.</p>
+            <p class="head-sub">Ends all sessions except the current one.</p>
         </div>
         <div class="page-actions">
-            <form method="post" action="{{ url_for('superadmin.sign_out_everyone') }}" data-confirm="Every user is signed out on every device, and work they have not saved is lost." data-confirm-title="Sign out everyone?" data-confirm-label="Sign Out Everyone" data-confirm-tone="warning">
+            <form method="post" action="{{ url_for('superadmin.sign_out_everyone') }}" data-confirm="All other users will be signed out on every device. Unsaved work will be lost." data-confirm-title="Sign out everyone?" data-confirm-label="Sign Out Everyone" data-confirm-tone="warning">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn-sm btn-view">{{ m.icon('logout', 15) }} Sign Out Everyone</button>
             </form>

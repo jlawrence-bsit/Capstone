@@ -57,6 +57,10 @@ table :is(th, td) .row-form {
 .own-activity-table th:nth-child(1) { width: 17.7%; }  /* Time */
 .own-activity-table th:nth-child(2) { width: 22.6%; }  /* Action */
 .own-activity-table th:nth-child(3) { width: 59.7%; }  /* Details */
+.own-activity-table.is-shared th:nth-child(1) { width: 15%; }
+.own-activity-table.is-shared th:nth-child(2) { width: 18%; }  /* Performed By */
+.own-activity-table.is-shared th:nth-child(3) { width: 20%; }  /* Action */
+.own-activity-table.is-shared th:nth-child(4) { width: 47%; }  /* Details */
 
 /* Event schedule. Automatic layout: a column still grows when its content needs more. */
 .event-list-table th:nth-child(1) { width: 14.8%; }  /* Event ID */

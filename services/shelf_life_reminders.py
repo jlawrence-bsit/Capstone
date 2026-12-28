@@ -21,7 +21,7 @@ from services import it_assets, laboratories, notification_service
 TRIGGER = "SHELF_LIFE_ENDING"
 REFERENCE_TYPE = "IT_ASSET_YEAR"  # reference_id: the acquisition year
 POSITION = "Laboratory Custodian"
-FOLLOW_UP = "Please assess their condition and plan for replacement or disposal."
+FOLLOW_UP = "Assessment of their condition is required for replacement or disposal."
 
 
 def custodian_ids():
@@ -162,10 +162,17 @@ def create_notifications(on=None):
 
 def check_at_sign_in(user):
     """The Laboratory Custodian's first look at the pop-ups after signing in: bring the reminders up to date first."""
+    refresh(user)
+
+
+def refresh(user):
+    """The reminders and the sidebar's number follow what was just saved in Laboratory Management."""
     if not is_custodian(user):
         return
     try:
+        laboratories.forget_numbers()
         create_notifications()
+        attention(fresh=True)
     except Exception:  # noqa: BLE001 - a failed check must not break the page
         db.session.rollback()
         current_app.logger.exception("Could not check the shelf life of the IT assets")

@@ -110,7 +110,7 @@ def _clean(value):
 def _pick(lines, scanned):
     found = candidates(lines)
     if not found:
-        return _missing("No Proposal No. was found in the document. Type it.")
+        return _missing("No Proposal No. was found in the document. Manual entry is required.")
     distinct = list(dict.fromkeys(found))
     first = distinct[0]
     if len({v.upper() for v in distinct}) > 1:
@@ -119,7 +119,7 @@ def _pick(lines, scanned):
                 "message": f"The document shows more than one Proposal No. (also {others}). Check it."}
     if scanned:
         return {"number": first, "status": "check",
-                "message": "Read from a scan: check letters and digits that look alike (O and 0, I and 1, S and 5)."}
+                "message": "Read from a scan. Similar characters may be misread (O and 0, I and 1, S and 5)."}
     return {"number": first, "status": "found", "message": "Read from the document."}
 
 

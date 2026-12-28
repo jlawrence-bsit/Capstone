@@ -304,3 +304,6 @@ a.asset-number:hover { text-decoration: underline; }
 .asset-file-table input.cell-edit:hover { background: #eef6f5; }
 .asset-file-table input.cell-edit:focus { background: #fff; outline: 2px solid var(--theme-primary, #0f766e); }
 .col-edit { color: #64748b; vertical-align: -1px; }
+
+/* "3 days overdue" beside the date in the rows of a panel (Asset Maintenance, and the asset's own page). */
+.ad-rows dd .due-today-tag { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; white-space: nowrap; }

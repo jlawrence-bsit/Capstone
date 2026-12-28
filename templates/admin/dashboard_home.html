@@ -35,7 +35,6 @@
             <div class="page-header">
                 <div>
                     <h2>Registrations to Review {% if counts.review %}<span class="count-badge">{{ counts.review }}</span>{% endif %}</h2>
-                    <p class="head-sub">Applicants who finished verification and wait for approval</p>
                 </div>
                 <a class="btn-sm btn-view" href="{{ url_for('admin.users', status='Pending') }}">View All</a>
             </div>
@@ -71,9 +70,8 @@
             {% else %}
                 <div class="dash-empty">
                     <span class="dash-empty-icon" aria-hidden="true">{{ m.icon('check', 22) }}</span>
-                    <p class="dash-empty-title">All caught up</p>
-                    <p class="dash-empty-text">No registrations are waiting for review. New ones appear here once the applicant
-                        finishes verification{% if counts.incomplete %}; {{ counts.incomplete }} {{ 'is' if counts.incomplete == 1 else 'are' }} still verifying{% endif %}.</p>
+                    <p class="dash-empty-title">No pending registrations</p>
+                    <p class="dash-empty-text">{% if counts.incomplete %}{{ counts.incomplete }} registration{{ '' if counts.incomplete == 1 else 's' }} pending verification by the applicant{% else %}All registrations have been reviewed{% endif %}.</p>
                 </div>
             {% endif %}
         </section>
@@ -123,7 +121,6 @@
             <div class="page-header">
                 <div>
                     <h2>Active Accounts by Position</h2>
-                    <p class="head-sub">Approved accounts in each registration position</p>
                 </div>
                 <a class="btn-sm btn-view" href="{{ url_for('admin.users', status='Approved') }}">View All</a>
             </div>
@@ -145,7 +142,6 @@
             <div class="page-header">
                 <div>
                     <h2>System Status</h2>
-                    <p class="head-sub">Services and configuration in use</p>
                 </div>
             </div>
 
@@ -169,7 +165,6 @@
             <div class="page-header">
                 <div>
                     <h2>Recent Activity</h2>
-                    <p class="head-sub">The latest actions recorded across the system</p>
                 </div>
                 <a class="btn-sm btn-view" href="{{ url_for('admin.activity') }}">View All</a>
             </div>

@@ -23,11 +23,9 @@
         </div>
 
         <div class="panel-body">
-            {% set office_options = [('', 'All Offices')] %}
-            {% for o in offices %}{% set _ = office_options.append((o.office_id, o.office_name ~ ('' if o.is_active else ' (inactive)'))) %}{% endfor %}
-            {% call m.filter_bar(url_for('procurement.proposal_management'), 'Filter proposals', has_filters, q=filters.q, search='PROP NO., Event ID, proposal name or event title', sorts=sorts, sort=filters.sort) %}
-                {{ m.select_filter('office', office_options, filters.office, 'Filter by Office') }}
-                {{ m.select_filter('status', [('', 'All Proposals')] + status_filters.items()|list, filters.status, 'Filter by Status') }}
+            {% call m.filter_bar(url_for('procurement.proposal_management'), 'Filter proposals', has_filters, q=filters.q, search='PROP NO., Event ID, proposal name, event title or office', sorts=sorts, sort=filters.sort) %}
+                {{ m.select_filter('office', options.office, filters.office, 'Filter by Office') }}
+                {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
                 {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Last Update") }}
             {% endcall %}
 

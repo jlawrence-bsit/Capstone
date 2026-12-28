@@ -117,7 +117,7 @@
             </div>
 
             <p class="help-text" id="phone-help">
-                Philippine mobile number. We will send a verification code to it.
+                Philippine mobile number. A verification code will be sent to it.
             </p>
 
             {% if errors.get('phone') %}
@@ -260,7 +260,7 @@
 
             {% if key == 'password' %}
                 <p class="help-text">
-                    At least {{ password_min }} characters, including letters{{ ', numbers and a symbol such as ! or #' if password_symbol else ' and numbers' }}.
+                    At least {{ password_min }} characters, with letters{{ ', numbers and a symbol (! or #)' if password_symbol else ' and numbers' }}.
                 </p>
             {% endif %}
         </div>
@@ -291,7 +291,7 @@
                 {% if terms_was_accepted %}
                 Terms accepted.
                 {% elif terms_was_read %}
-                You have read the Terms and Conditions. Check the box to agree.
+                Terms and Conditions read. Agreement is required to register.
                 {% endif %}
             </p>
         </div>

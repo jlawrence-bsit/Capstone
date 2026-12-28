@@ -19,7 +19,7 @@
             {% set late = is_overdue(record) %}
             <tr class="{{ 'is-due-today' if due or late }}">
                 <td data-label="Delivery ID"><span class="delivery-id">{{ record.delivery_code }}</span></td>
-                <td data-label="Reference">{{ record.reference or '—' }}</td>
+                <td data-label="Reference">{{ record.reference or record.category or '—' }}</td>
                 <td data-label="Expected"><div>
                     <span class="nowrap">{{ record.expected_date.strftime('%b %d, %Y') if record.expected_date else '—' }}</span>
                     {% if late %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Overdue</span>
@@ -62,3 +62,4 @@
 {% else %}
 {% call m.empty_state('package-check', 'No delivery records yet') %}{% if can_edit %}Use <a href="{{ url_for('property.new_delivery') }}">New Delivery</a> to upload the first Notice of Delivery.{% else %}Delivery records will appear here.{% endif %}{% endcall %}
 {% endif %}
+{{ m.filter_counts(options) }}

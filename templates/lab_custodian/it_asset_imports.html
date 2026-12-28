@@ -24,8 +24,8 @@
         <div class="panel-body">
             {% if pagination.items or has_filters %}
             {% call m.filter_bar(url_for('records.it_asset_imports'), 'Filter imports', has_filters, q=filters.q, search='reference, file name or who imported it') %}
-                {{ m.select_filter('result', [('', 'All Results')] + results.items()|list, filters.result, 'Filter by Result') }}
-                {% if people|length > 1 or filters.by %}{{ m.select_filter('by', [('', 'Imported By')] + people, filters.by, 'Filter by Who Imported') }}{% endif %}
+                {{ m.select_filter('result', options.result, filters.result, 'Filter by Result') }}
+                {% if options.by|length > 2 or filters.by %}{{ m.select_filter('by', options.by, filters.by, 'Filter by Who Imported') }}{% endif %}
                 {{ m.date_range("from", filters.from, "to", filters.to, "Date Imported") }}
             {% endcall %}
             {% endif %}

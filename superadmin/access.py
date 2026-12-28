@@ -1,10 +1,13 @@
 """Who can use the system and how: Active Sessions, Security Policy and Module Access (Super Administrator)."""
+from collections import Counter
+
 from flask import render_template, request, session
 from flask_login import current_user
 
 from auth.authentication import super_admin_required
 from database.models import User
 from services import module_access, system_controls, user_sessions
+from services.filtering import found
 from services.notification_service import as_utc
 
 from . import superadmin_bp
@@ -39,11 +42,15 @@ def _sessions():
 @super_admin_required
 def sessions():
     everyone, q = _sessions(), request.args.get("q", "").strip()[:100]
+    position = request.args.get("position", "").strip()[:100]
     words = q.lower().split()
-    shown = [s for s in everyone if all(w in " ".join((
+    matching = [s for s in everyone if all(w in " ".join((
         s["user"].full_name, s["user"].email, s["user"].position or "", s["device"], s["address"] or "")).lower() for w in words)]
+    counted = {s["user"].position or "": 0 for s in everyone} | Counter(s["user"].position or "" for s in matching)
     return render_template(
-        "super_admin/sessions.html", nav="sessions", sessions=shown, q=q, total=len(everyone),
+        "super_admin/sessions.html", nav="sessions", q=q, position=position,
+        sessions=[s for s in matching if not position or (s["user"].position or "").lower() == position.lower()],
+        options={"position": found("All Positions", counted, position)}, total=len(everyone),
         people=len({s["user"].id for s in everyone}), signed_out=moment(system_controls.get("sessions_from")),
         idle=system_controls.get("policy")["idle_minutes"])
 
@@ -57,7 +64,7 @@ def end_session():
     user_id = user_sessions.end(sid, current_user.full_name)
     if user_id is None:
         return done("sessions", "That session has already ended.", level="warning")
-    return done("sessions", "The session was ended. That browser has to sign in again.", "SESSION_ENDED",
+    return done("sessions", "The session was ended. ", "SESSION_ENDED",
                 "One signed-in browser of the account was signed out", category="SECURITY", target_id=user_id)
 
 

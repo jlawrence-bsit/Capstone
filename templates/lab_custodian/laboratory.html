@@ -37,7 +37,7 @@
     </header>
 
     {% if wrong %}
-    <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>{% if wrong|length == 1 %}Station {{ wrong[0] }} has{% else %}{{ wrong|length }} stations have{% endif %} an item of the wrong kind, marked in red. Edit the station to choose the right item.</span></div>
+    <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>{% if wrong|length == 1 %}Station {{ wrong[0] }} has{% else %}{{ wrong|length }} stations have{% endif %} an item of an incorrect type, marked in red.</span></div>
     {% endif %}
     <section class="schedule-panel" aria-labelledby="sec-laboratory">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div></div>

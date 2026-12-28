@@ -32,13 +32,15 @@ from hashlib import sha256
 from pathlib import Path
 
 from flask import current_app
-from sqlalchemy import func, or_, text
+from sqlalchemy import false, func, text
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport
 from services import it_assets as base
 from services import pdf_password
+from services.filtering import count, equals, found, listed
 from services.it_assets import FIELD_BY_KEY, FIELDS, ImportError_, clean_text
+from services.search import matches
 
 FORMAT = 2
 EXTENSIONS = (".xlsx", ".xls", ".csv", ".pdf")
@@ -81,26 +83,39 @@ def history_filters(args):
             "from": start.isoformat() if start else "", "to": end.isoformat() if end else ""}
 
 
-def history_query(filters):
-    I = ItAssetImport
-    query = I.query
+def _by_reference(_like, word):
+    """A reference is made from the import's number (reference() above): IMP-2026-0007, 2026-0007 or 0007."""
+    number = re.fullmatch(r"(?:imp-)?(?:\d{4}-)?0*(\d{1,9})", word, re.IGNORECASE)
+    return ItAssetImport.import_id == int(number.group(1)) if number else false()
+
+
+def _history_conditions(filters):
+    """The filters in use: {name: query condition}."""
+    I, used = ItAssetImport, {}
     if filters["q"]:
-        found = [I.file_name.ilike(base.like_pattern(filters["q"])), I.imported_by_name.ilike(base.like_pattern(filters["q"]))]
-        # A reference is made from the import's number (reference() above): IMP-2026-0007, 2026-0007 or 0007.
-        number = re.fullmatch(r"(?:imp-)?(?:\d{4}-)?0*(\d{1,9})", filters["q"], re.IGNORECASE)
-        if number:
-            found.append(I.import_id == int(number.group(1)))
-        query = query.filter(or_(*found))
+        used["q"] = matches(filters["q"], I.file_name, I.imported_by_name, _by_reference)
     if filters["result"]:
-        query = query.filter(getattr(I, filters["result"] + "_count") > 0)
+        used["result"] = getattr(I, filters["result"] + "_count") > 0
     if filters["by"]:
-        query = query.filter(func.lower(I.imported_by_name) == filters["by"].lower())
+        used["by"] = equals(I.imported_by_name, filters["by"])
     # Whole days in Philippine time.
     if filters["from"]:
-        query = query.filter(I.imported_at >= datetime.combine(_day(filters["from"]), time.min, base.MANILA))
+        used["from"] = I.imported_at >= datetime.combine(_day(filters["from"]), time.min, base.MANILA)
     if filters["to"]:
-        query = query.filter(I.imported_at < datetime.combine(_day(filters["to"]) + timedelta(days=1), time.min, base.MANILA))
-    return query
+        used["to"] = I.imported_at < datetime.combine(_day(filters["to"]) + timedelta(days=1), time.min, base.MANILA)
+    return used
+
+
+def history_query(filters):
+    return ItAssetImport.query.filter(*_history_conditions(filters).values())
+
+
+def history_options(filters):
+    """The choices of the dropdowns, with the imports each one has."""
+    I = ItAssetImport
+    n = count(I.query.select_from(I), _history_conditions(filters),
+              {"result": {key: getattr(I, key + "_count") > 0 for key in RESULTS}, "by": I.imported_by_name})
+    return {"result": listed("All Results", RESULTS, n["result"]), "by": found("Imported By", n["by"], filters["by"])}
 
 
 # ------------------------------------------------------------------ reading files

@@ -1,0 +1,72 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "macros.html" as m %}
+{% from "lab_custodian/_maintenance.html" import problems_notice %}
+
+{# A schedule and the items that need it, saved together. Every IT asset is listed; the search and filters work on the page. #}
+{% block content %}
+{% set heading = 'Edit Maintenance' if schedule_id else 'Add Maintenance' %}
+{% set back_url = url_for('records.maintenance_details', schedule_id=schedule_id) if schedule_id else url_for('records.maintenance') %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(back_url, 'Maintenance' if schedule_id else 'Asset Maintenance') }}
+        <div class="page-head-text"><h2>{{ heading }}</h2></div>
+    </header>
+    {{ problems_notice(problems) }}
+    <form method="post" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if problems }} aria-label="{{ heading }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <section class="schedule-panel" aria-labelledby="sec-schedule">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-schedule">Schedule</h3></div></div>
+            <div class="panel-body mt-form">
+                <div class="field"><label for="ms-name">Name <span class="form-required">*</span></label><input type="text" id="ms-name" name="name" value="{{ values.name }}" maxlength="150" required autocomplete="off" placeholder="Desktop computers"></div>
+                <div class="field"><label for="ms-months">Interval (Months) <span class="form-required">*</span></label><input type="number" id="ms-months" name="months" value="{{ values.months }}" min="1" max="{{ rules.MAX_MONTHS }}" step="1" inputmode="numeric" required placeholder="3">
+                    </div>
+                <div class="field"><label id="due-label">Next Due{{ ' of Added Items' if schedule_id }}</label>{{ m.date_field('next_due', values.next_due, 'due-label', placeholder='Set automatically') }}
+                    <small class="field-help">By default, counted from the latest maintenance or from today.</small></div>
+                <div class="field is-wide"><label for="ms-tasks">Work to Do</label><textarea id="ms-tasks" name="tasks" rows="4" maxlength="4000" placeholder="One task per line">{{ values.tasks }}</textarea>
+                    <small class="field-help">Used as the default Work Done of each record.</small></div>
+            </div>
+        </section>
+        <section class="schedule-panel" aria-labelledby="sec-items">
+            <input type="hidden" name="had" value="{{ had|join(',') }}">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">Items</h3></div>
+                {% if items %}<p class="mt-about" data-pick-count role="status">{{ chosen|length }} selected</p>{% endif %}</div>
+            <div class="panel-body">
+                {% if items %}
+                {% set found = namespace(place=false) %}{% for asset, _, _, _ in items if asset.location %}{% set found.place = true %}{% endfor %}{% set located = found.place %}
+                {{ m.table_filter('the items') }}
+                <div class="table-wrap mt-pick">
+                    <table class="event-table schedule-table mt-table card-table" data-filter-table data-pick-table>
+                        <thead><tr>
+                            <th class="pick-cell" data-no-filter><input type="checkbox" data-pick-all aria-label="Select every item shown"></th>
+                            <th class="mt-item" data-no-filter>Item</th>{% if located %}<th>Location</th>{% endif %}<th>Condition</th><th>Current Schedule</th><th data-no-filter>Last Maintenance</th>
+                        </tr></thead>
+                        <tbody>{% for asset, item, current, last in items %}
+                            <tr>
+                                <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}"{{ ' checked' if asset.asset_id in chosen }} aria-label="Select property {{ asset.property_number }}"></td>
+                                <td data-label="Item" class="mt-item"><div><strong>{{ asset.property_number }}</strong> <span class="mt-desc" data-desc-tip>{{ asset.description or 'No description' }}</span></div></td>
+                                {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
+                                <td data-label="Condition">{{ asset.condition or '—' }}</td>
+                                <td data-label="Current Schedule">{{ current.name if current else '—' }}</td>
+                                <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>
+                            </tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div data-find-none hidden>{% call m.empty_state('search', 'No matching items') %}Try another search or filter.{% endcall %}</div>
+                {% else %}
+                {% call m.empty_state('monitor', 'No assets yet') %}Import the property records in IT Asset Management first.{% endcall %}
+                {% endif %}
+            </div>
+        </section>
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">{{ 'Save Changes' if schedule_id else 'Save Maintenance' }}</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
+<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>
+<script src="{{ url_for('static', filename='lab_custodian/maintenance_pick.js') }}" defer></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

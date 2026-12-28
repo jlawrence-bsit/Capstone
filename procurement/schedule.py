@@ -22,7 +22,8 @@ from werkzeug.utils import secure_filename
 from auth.authentication import procurement_officer_required
 from extensions import limiter
 from services.formatting import filesize
-from services.search import like_pattern
+from services.filtering import count, listed
+from services.search import like_pattern, matches
 from database.connection import db
 from database.models import (
     AdminActivityLog,
@@ -51,6 +52,7 @@ STATUS_SUBMITTED = "SUBMITTED"
 # or past, "Due Soon" once one of its reminders before the deadline has been triggered or sent
 # (event_reminders.is_due_soon), otherwise "Pending".
 EVENT_STATUSES = {"pending": "Pending", "due_soon": "Due Soon", "due": "Due", "submitted": "Submitted"}
+STATUS_FILTERS = {"overdue": "Overdue", "today": "Due Today", "due_soon": "Due Soon", "pending": "Pending", "submitted": "Submitted"}
 
 SORTS = {
     "deadline_asc": "Deadline: soonest",
@@ -332,6 +334,7 @@ def _date_presets():
         ("next_30", "Next 30 days", None, today.isoformat(), (today + timedelta(days=29)).isoformat()),
         ("this_month", "This month", None, first.isoformat(), last.isoformat()),
         ("next_month", "Next month", None, nxt_first.isoformat(), nxt_last.isoformat()),
+        ("this_year", "This year", None, date(today.year, 1, 1).isoformat(), date(today.year, 12, 31).isoformat()),
     ]
 
 
@@ -353,39 +356,57 @@ def _list_filters():
         "q": args.get("q", "").strip()[:100],
         "date_from": date_from.isoformat() if date_from else "",
         "date_to": date_to.isoformat() if date_to else "",
-        "status": status if status in EVENT_STATUSES else "",
+        "status": status if status in STATUS_FILTERS or status == "due" else "",
         "sort": sort if sort in SORTS else "deadline_asc",
         "per_page": listing.page_size(args),
     }
 
 
-def _list_query(filters):
+def _deadline():
     E = ProgramEvent
-    query = E.query.filter(E.is_deleted.is_(False))
+    return E.start_date - E.proposal_lead_days  # date - integer = date; NULL when no lead time is set
 
-    if filters["q"]:
-        like = like_pattern(filters['q'])
-        # Event IDs look like EVT-2026-0007; "0007" or "2026" also match.
-        query = query.filter(or_(E.event_title.ilike(like), E.event_code.ilike(like)))
 
+def _status_conditions():
+    """Every choice of the Status filter, with the rules of the status shown on each row (_row). "due" (today or
+    overdue) is only in older links."""
+    E, deadline, today = ProgramEvent, _deadline(), _today()
+    waiting = E.submission_status != STATUS_SUBMITTED
+    return {
+        "overdue": waiting & (deadline < today), "today": waiting & (deadline == today), "due": waiting & (deadline <= today),
+        "due_soon": event_reminders.due_soon_clause(),
+        "pending": waiting & or_(deadline.is_(None), deadline > today) & ~event_reminders.due_soon_clause(),
+        "submitted": E.submission_status == STATUS_SUBMITTED,
+    }
+
+
+def _conditions(filters):
+    """The filters in use: {name: query condition}."""
+    E, used = ProgramEvent, {}
+    if filters["q"]:  # Event IDs look like EVT-2026-0007; "0007" or "2026" also match.
+        used["q"] = matches(filters["q"], E.event_title, E.event_code)
     # An event matches when any of its days falls inside the chosen range.
     if filters["date_from"]:
-        query = query.filter(E.end_date >= date.fromisoformat(filters["date_from"]))
+        used["from"] = E.end_date >= date.fromisoformat(filters["date_from"])
     if filters["date_to"]:
-        query = query.filter(E.start_date <= date.fromisoformat(filters["date_to"]))
+        used["to"] = E.start_date <= date.fromisoformat(filters["date_to"])
+    if filters["status"]:
+        used["status"] = _status_conditions()[filters["status"]]
+    return used
 
-    deadline = E.start_date - E.proposal_lead_days  # date - integer = date; NULL when no lead time is set
 
-    # Same rules as the status shown on each row (_row).
-    if filters["status"] == "submitted":
-        query = query.filter(E.submission_status == STATUS_SUBMITTED)
-    elif filters["status"] == "due":
-        query = query.filter(E.submission_status != STATUS_SUBMITTED, deadline <= _today())
-    elif filters["status"] == "due_soon":
-        query = query.filter(event_reminders.due_soon_clause())
-    elif filters["status"] == "pending":
-        query = query.filter(E.submission_status != STATUS_SUBMITTED, or_(deadline.is_(None), deadline > _today()),
-                             ~event_reminders.due_soon_clause())
+def _filter_options(filters):
+    """The choices of the list's dropdowns, with the events each one has."""
+    labels = {**({"due": "Due"} if filters["status"] == "due" else {}), **STATUS_FILTERS}
+    states = _status_conditions()
+    base = ProgramEvent.query.select_from(ProgramEvent).filter(ProgramEvent.is_deleted.is_(False))
+    n = count(base, _conditions(filters), {"status": {key: states[key] for key in labels}})
+    return {"status": listed("All Statuses", labels, n["status"])}
+
+
+def _list_query(filters):
+    E, deadline = ProgramEvent, _deadline()
+    query = E.query.filter(E.is_deleted.is_(False), *_conditions(filters).values())
 
     order = {
         "deadline_asc": (deadline.asc().nullslast(), E.start_date.asc()),
@@ -416,6 +437,7 @@ def schedule_list():
         filters=filters,
         has_filters=any(filters[k] for k in ("q", "date_from", "date_to", "status")),
         date_presets=_date_presets(),
+        options=_filter_options(filters),
         sorts=SORTS,
     )
 

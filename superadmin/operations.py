@@ -1,5 +1,6 @@
 """Watching and handling the system: Incidents, Performance and Database (Super Administrator)."""
 import re
+from collections import Counter
 
 from flask import abort, current_app, render_template, request
 from flask_login import current_user
@@ -9,6 +10,7 @@ from database.connection import db
 from extensions import limiter
 from services import database_care, incidents, performance, system_controls
 from services.backup_service import system_information
+from services.filtering import listed
 
 from . import superadmin_bp
 from .common import done, moment
@@ -34,8 +36,15 @@ def incident_list():
     status = status if status in incidents.STATUSES or status == "active" else ""
     severity = severity if severity in incidents.SEVERITIES else ""
     q = request.args.get("q", "").strip()[:100]
-    found = [_incident(r) for r in incidents.find(status, severity, q)]
-    return render_template("super_admin/incidents.html", nav="incidents", items=found[:200], total=len(found), counts=incidents.counts(),
+    matching = [_incident(r) for r in incidents.find(q=q)]
+    fits = lambda item, chosen: not chosen or item["status"] == chosen or chosen == "active" and item["status"] != "resolved"  # noqa: E731
+    found = [i for i in matching if fits(i, status) and severity in ("", i["severity"])]
+    choices = {"active": "Not Resolved", **incidents.STATUSES}
+    options = {
+        "status": listed("All Statuses", choices, {
+            key: sum(fits(i, key) for i in matching if severity in ("", i["severity"])) for key in choices}),
+        "severity": listed("All Severities", incidents.SEVERITIES, Counter(i["severity"] for i in matching if fits(i, status)))}
+    return render_template("super_admin/incidents.html", nav="incidents", items=found[:200], total=len(found), counts=incidents.counts(), options=options,
                            status=status, severity=severity, q=q, statuses=incidents.STATUSES, severities=incidents.SEVERITIES)
 
 
@@ -76,7 +85,7 @@ def update_incident(incident_id):
     if status not in incidents.STATUSES or severity not in incidents.SEVERITIES:
         return done("incident_details", "Choose one of the listed values.", level="error", incident_id=incident_id)
     if status == "resolved" and row["status"] != "resolved" and len(note) < 5:
-        return done("incident_details", "Write how it was resolved (at least 5 characters).", level="error", incident_id=incident_id)
+        return done("incident_details", "A resolution note of at least 5 characters is required.", level="error", incident_id=incident_id)
     if not incidents.update(incident_id, status, severity, note, current_user.full_name):
         return done("incident_details", "Nothing was changed.", level="warning", incident_id=incident_id)
     return done("incident_details", "The incident was updated.", "INCIDENT_UPDATED",
@@ -100,7 +109,7 @@ def performance_page():
 def update_performance():
     if request.form.get("action") == "reset":
         performance.reset()
-        return done("performance_page", "The figures were cleared and start again now.", "PERFORMANCE_UPDATED", "The performance figures were cleared")
+        return done("performance_page", "The figures were cleared.", "PERFORMANCE_UPDATED", "The performance figures were cleared")
     errors, slow = request.form.get("error_percent", type=int), request.form.get("slow_seconds", type=int)
     if errors not in (0,) + ERROR_LIMITS or slow not in (0,) + SLOW_LIMITS:
         return done("performance_page", "Choose one of the listed values.", level="error")

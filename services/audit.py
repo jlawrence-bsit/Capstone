@@ -163,6 +163,14 @@ ACTION_LABELS = {
     "IT_ASSET_ASSIGNEE_UPDATED": "Assigned user changed",
     "IT_ASSET_REMARKS_UPDATED": "Asset remarks updated",
     "IT_ASSET_DATE_FILLED": "Acquisition date filled in",
+    "PROPERTY_RECORDS_IMPORTED": "Property or supplies file imported",
+    "PROPERTY_RECORDS_DELETED": "Property or supplies records deleted",
+    "ASSET_MAINTENANCE_RECORDED": "Maintenance recorded",
+    "ASSET_MAINTENANCE_DELETED": "Maintenance record deleted",
+    "ASSET_MAINTENANCE_ASSIGNED": "Maintenance schedule of items set",
+    "MAINTENANCE_SCHEDULE_CREATED": "Maintenance schedule added",
+    "MAINTENANCE_SCHEDULE_UPDATED": "Maintenance schedule updated",
+    "MAINTENANCE_SCHEDULE_DELETED": "Maintenance schedule deleted",
     "SHELF_LIFE_SETTINGS_UPDATED": "Shelf life settings updated",
     # Laboratories (Laboratory Custodian)
     "LAB_IMPORTED": "Laboratories file imported",
@@ -298,6 +306,10 @@ ACTION_FILTER = {
         "Delivery restored": ("PROCUREMENT_DELIVERY_RESTORED",),
         "Delivery exported": ("PROCUREMENT_DELIVERY_EXPORTED",),
     },
+    "Property and Supplies": {
+        "Property or supplies file imported": ("PROPERTY_RECORDS_IMPORTED",),
+        "Property or supplies records deleted": ("PROPERTY_RECORDS_DELETED",),
+    },
     "IT Asset Management": {
         "Inventory file imported": ("IT_ASSETS_IMPORTED",),
         "Condition updated": ("IT_ASSET_CONDITION_UPDATED",),
@@ -306,6 +318,13 @@ ACTION_FILTER = {
         "Assigned user changed": ("IT_ASSET_ASSIGNEE_UPDATED",),
         "Remarks updated": ("IT_ASSET_REMARKS_UPDATED",),
         "Acquisition date filled in": ("IT_ASSET_DATE_FILLED",),
+    },
+    "Asset Maintenance": {
+        "Maintenance recorded": ("ASSET_MAINTENANCE_RECORDED",),
+        "Maintenance record deleted": ("ASSET_MAINTENANCE_DELETED",),
+        "Schedule of items set": ("ASSET_MAINTENANCE_ASSIGNED",),
+        "Schedule added, updated or deleted": (
+            "MAINTENANCE_SCHEDULE_CREATED", "MAINTENANCE_SCHEDULE_UPDATED", "MAINTENANCE_SCHEDULE_DELETED"),
     },
     "Laboratory Management": {
         "Laboratories file imported": ("LAB_IMPORTED",),

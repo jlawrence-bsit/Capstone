@@ -25,8 +25,8 @@ from services.sheets import Column
 
 from . import procurement_bp, proposals, schedule
 
-# Off for now: no Import buttons, and the import pages answer "not found". Set to True to bring them back, with the
-# Instructions sheet and the Item ID column that an import needs.
+# False: no Import button on Delivery and Acquisition, its import pages answer "not found", and the exported file has no
+# Instructions sheet and no Item ID column (an import needs them).
 IMPORT_ENABLED = False
 
 MAX_ERRORS_SHOWN = 50
@@ -55,10 +55,10 @@ DELIVERY_HELP = (
         "Grey columns (Total, Delivered, Remaining, Status) are for information only. Changes there are ignored.",
     )),
     ("To update a record", (
-        "Keep its Delivery ID and Item ID as they are and change the other columns.",
+        "Keep its Delivery ID and Item ID as they are. The category, date and remarks can be changed.",
         "Category, date and remarks belong to the whole record, so changing them on one of its rows is enough. "
         "To clear the date or the remarks, empty them on every row of the record.",
-        "To add an item to a record, add a row with its Delivery ID and leave the Item ID empty.",
+        "The items of a saved record cannot be changed, and items cannot be added to it.",
     )),
     ("To add a new record", (
         "Add one row per item and leave the Delivery ID and Item ID empty. The Delivery ID is given automatically.",
@@ -66,7 +66,6 @@ DELIVERY_HELP = (
     )),
     ("Good to know", (
         "Removing a row does not delete anything. Delete records and items in the system.",
-        "A quantity cannot be lower than what was already delivered.",
         "Type dates as year-month-day, for example 2027-03-05.",
     )),
 )
@@ -266,10 +265,9 @@ def _record_items(members, record, problems):
     for row in members:
         item_id = row.get("item_id", "")
         if item_id and item_id not in saved:
-            problems.append(f"Row {row['row']}: Item ID {item_id[:20]} is not an item of this record. "
-                            "Leave the Item ID empty to add a new item.")
+            problems.append(f"Row {row['row']}: Item ID {item_id[:20]} is not an item of this record.")
         elif item_id in from_file:
-            problems.append(f"Row {row['row']}: Item ID {item_id} is used twice. Leave it empty to add a new item.")
+            problems.append(f"Row {row['row']}: Item ID {item_id} is used twice.")
         elif item_id:
             from_file[item_id] = row
     for row in members:
@@ -373,6 +371,9 @@ def plan_deliveries(rows, lock=False):
         if record and not problems and _is_unchanged(record, old, fields, items):
             plan.unchanged += 1
             continue
+        if record and not problems and not _is_unchanged(record, old, {k: _clean_field(k, old[k]) for k in RECORD_FIELDS}, items):
+            # services/delivery.parse_form keeps the saved items: say so instead of leaving the change out silently.
+            problems.append("The items of a saved record cannot be changed, and items cannot be added to it.")
         if not problems:
             form = MultiDict(fields)
             for item in items:

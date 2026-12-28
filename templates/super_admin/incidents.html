@@ -19,13 +19,13 @@
     <div class="page-header">
         <div>
             <h2>Incidents</h2>
-            <p class="head-sub">Problems to follow until they are resolved. The system opens one for repeated failed sign-ins, failed backups and slow or failing pages.</p>
+            <p class="head-sub">Recorded automatically for repeated failed sign-ins, failed backups and slow or failing pages.</p>
         </div>
         <div class="page-actions"><button type="button" class="btn-sm btn-main" data-open-dialog="incident-dialog">{{ m.icon('plus', 15) }} New Incident</button></div>
     </div>
     {% call m.filter_bar(url_for('superadmin.incident_list'), 'Filter incidents', q or status or severity, q=q, search='title or details') %}
-        {{ m.select_filter('status', [('', 'All Statuses'), ('active', 'Not Resolved')] + statuses.items()|list, status, 'Filter by Status') }}
-        {{ m.select_filter('severity', [('', 'All Severities')] + severities.items()|list, severity, 'Filter by Severity') }}
+        {{ m.select_filter('status', options.status, status, 'Filter by Status') }}
+        {{ m.select_filter('severity', options.severity, severity, 'Filter by Severity') }}
     {% endcall %}
     {% if items %}
     <div class="table-wrap">
@@ -45,9 +45,9 @@
             </tbody>
         </table>
     </div>
-    {% if total > items|length %}<p class="head-sub ctl-more">Showing {{ items|length }} of {{ total }}. Search or filter to see the others.</p>{% endif %}
+    {% if total > items|length %}<p class="head-sub ctl-more">Showing {{ items|length }} of {{ total }}. </p>{% endif %}
     {% elif q or status or severity %}{{ m.no_match('incidents') }}
-    {% else %}<p class="hl-none">{{ m.icon('check', 15) }} No incident has been recorded.</p>{% endif %}
+    {% else %}<p class="hl-none">{{ m.icon('check', 15) }} No incidents recorded.</p>{% endif %}
 </section>
 
 <dialog class="logout-dialog confirm-dialog ctl-dialog" id="incident-dialog" aria-labelledby="incident-title">

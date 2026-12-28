@@ -56,3 +56,4 @@
 {% else %}
 {% call m.empty_state('monitor', 'No assets yet') %}{% endcall %}
 {% endif %}
+{{ m.filter_counts(options) }}

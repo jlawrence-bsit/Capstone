@@ -12,6 +12,7 @@ from database.connection import db
 from database.models import ProcurementOffice, RegistrationPosition, User, utcnow
 from services import positions as position_service
 from services import proposals as proposal_service
+from services.filtering import listed
 
 from .routes import _ep, _log, _registrations, _system_color, admin_bp
 
@@ -151,11 +152,10 @@ def offices():
     if filters["status"] not in ("active", "inactive"):
         filters["status"] = ""
     every = proposal_service.all_offices()
-    shown = [
-        office for office in every
-        if filters["q"].lower() in office.office_name.lower()
-        and (not filters["status"] or office.is_active == (filters["status"] == "active"))
-    ]
+    words = filters["q"].lower().split()
+    named = [office for office in every if all(word in office.office_name.lower() for word in words)]
+    shown = [office for office in named if not filters["status"] or office.is_active == (filters["status"] == "active")]
+    active = sum(office.is_active for office in named)
     return render_template(
         "admin/offices.html",
         nav="settings",
@@ -164,6 +164,8 @@ def offices():
         usage=proposal_service.office_usage(),
         filters=filters,
         has_filters=bool(filters["q"] or filters["status"]),
+        options={"status": listed("All Statuses", {"active": "Active", "inactive": "Inactive"},
+                                  {"active": active, "inactive": len(named) - active})},
         max_length=proposal_service.MAX_OFFICE_LENGTH,
     )
 
@@ -286,7 +288,7 @@ def shelf_life_settings():
             return render_template("admin/shelf_life.html", save_url=here,
                                    **shelf_life_settings.page_context(values, errors)), 400
         if shelf_life_settings.save(life, remind, current_user.id):
-            flash("Shelf life settings saved. IT Asset Management and Laboratory Management now use them.", "success")
+            flash("Shelf life settings saved.", "success")
         else:
             flash("No changes to save.", "info")
         return redirect(here)

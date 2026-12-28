@@ -17,6 +17,8 @@ from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services import it_assets as assets
 from services import listing
+from services.filtering import count, equals, found, listed
+from services.search import matches
 
 SLOTS = (
     ("system_unit", "System Unit"),
@@ -31,6 +33,7 @@ NAME_LONGEST, ROOM_LONGEST, STATION_LONGEST = 150, 255, 50
 
 SORTS = {"name": "Laboratory", "room": "Room", "building": "Building", "stations": "Most PCs",
          "updated": "Recently Updated"}
+STATES = {"repair": "With PCs For Repair", "unserviceable": "With Unserviceable PCs", "clear": "No PC Issues", "empty": "No PCs"}
 
 # Activity Log actions
 LAB_CREATED = "LAB_CREATED"
@@ -60,9 +63,11 @@ def touch(row, user):
 
 # ------------------------------------------------------------------ the list of laboratories
 def list_filters(args):
-    sort = args.get("sort", "name")
+    sort, state = args.get("sort", "name"), args.get("state", "")
     return {
         "q": args.get("q", "").strip()[:100],
+        "building": args.get("building", "").strip()[:255],
+        "state": state if state in STATES else "",
         "sort": sort if sort in SORTS else "name",
         "per_page": listing.page_size(args, default=25),
     }
@@ -96,8 +101,8 @@ def _state_sql():
     )
 
 
-def labs_query(filters):
-    """(Laboratory, stations, serviceable, for repair, unserviceable) rows of the list."""
+def _all_labs():
+    """(every laboratory with its numbers, those numbers: stations, serviceable, for repair, unserviceable)."""
     S = LabStation
     worst = (db.session.query(ItAsset.station_id.label("station_id"), func.max(_state_sql()).label("state"))
              .filter(ItAsset.station_id.isnot(None)).group_by(ItAsset.station_id).subquery())
@@ -110,21 +115,46 @@ def labs_query(filters):
             func.count(case((worst.c.state == 3, 1))).label("unserviceable"),
         ).outerjoin(worst, worst.c.station_id == S.station_id).group_by(S.lab_id).subquery()
     )
-    zero = lambda column: func.coalesce(column, 0)  # noqa: E731
-    query = (
-        db.session.query(Laboratory, zero(counts.c.stations), zero(counts.c.serviceable), zero(counts.c.repair),
-                         zero(counts.c.unserviceable))
-        .outerjoin(counts, counts.c.lab_id == Laboratory.lab_id)
-    )
+    numbers = [func.coalesce(counts.c[name], 0) for name in ("stations", "serviceable", "repair", "unserviceable")]
+    return (db.session.query(Laboratory, *numbers).select_from(Laboratory)
+            .outerjoin(counts, counts.c.lab_id == Laboratory.lab_id)), numbers
+
+
+def _state_conditions(numbers):
+    stations, _, repair, unserviceable = numbers
+    return {"repair": repair > 0, "unserviceable": unserviceable > 0,
+            "clear": (stations > 0) & (repair == 0) & (unserviceable == 0), "empty": stations == 0}
+
+
+def _conditions(filters, numbers):
+    """The filters in use: {name: query condition}."""
+    used = {}
     if filters["q"]:
-        like = "%" + filters["q"].replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-        query = query.filter(or_(Laboratory.name.ilike(like, escape="\\"), Laboratory.room.ilike(like, escape="\\"),
-                                 Laboratory.building.ilike(like, escape="\\")))
+        used["q"] = matches(filters["q"], Laboratory.name, Laboratory.room, Laboratory.building)
+    if filters["building"]:
+        used["building"] = equals(Laboratory.building, filters["building"])
+    if filters["state"]:
+        used["state"] = _state_conditions(numbers)[filters["state"]]
+    return used
+
+
+def filter_options(filters):
+    """The choices of the list's dropdowns, with the laboratories each one has."""
+    base, numbers = _all_labs()
+    n = count(base, _conditions(filters, numbers), {"building": Laboratory.building, "state": _state_conditions(numbers)})
+    return {"building": found("All Buildings", n["building"], filters["building"], "No Building"),
+            "state": listed("All PC Conditions", STATES, n["state"])}
+
+
+def labs_query(filters):
+    """(Laboratory, stations, serviceable, for repair, unserviceable) rows of the list."""
+    query, numbers = _all_labs()
+    query = query.filter(*_conditions(filters, numbers).values())
     order = {
         "name": (func.lower(Laboratory.name),),
         "room": (func.lower(func.coalesce(Laboratory.room, "")), func.lower(Laboratory.name)),
         "building": (func.lower(func.coalesce(Laboratory.building, "")), func.lower(Laboratory.name)),
-        "stations": (zero(counts.c.stations).desc(), func.lower(Laboratory.name)),
+        "stations": (numbers[0].desc(), func.lower(Laboratory.name)),
         "updated": (Laboratory.updated_at.desc(), func.lower(Laboratory.name)),
     }[filters["sort"]]
     return query.order_by(*order, Laboratory.lab_id)
@@ -484,6 +514,30 @@ def asset_numbers_in_labs():
     return numbers
 
 
+def forget_numbers():
+    """After a change in this request: asset_numbers_in_labs is worked out again."""
+    if has_app_context():
+        g.pop("_lab_asset_numbers", None)
+
+
+def places(numbers):
+    """{Property Number: [(laboratory, station, whether the station is the record of that one asset)]} of these IT assets, by
+    the same two links as asset_numbers_in_labs."""
+    labs = Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets)).order_by(
+        func.lower(Laboratory.name)).all()
+    keys = {lab.lab_id: serial_columns(lab) for lab in labs}
+    matched = match_serials({detail_of(s, key) for lab in labs for s in lab.stations for key in keys[lab.lab_id]} - {""})
+    ids = {number: asset.asset_id for number, asset in assets_by_number(set(matched.values()) & set(numbers)).items()}
+    found = {}
+    for lab in labs:
+        records = record_assets(lab, matched, ids)
+        for station in lab.stations:
+            here = {matched.get(plain_serial(detail_of(station, key))) for key in keys[lab.lab_id]} | {a.property_number for a in station.assets}
+            for number in here & set(numbers):
+                found.setdefault(number, []).append((lab, station, station.station_id in records))
+    return found
+
+
 def in_labs():
     """Query condition: the IT asset is in a laboratory (asset_numbers_in_labs)."""
     numbers = asset_numbers_in_labs()
@@ -561,7 +615,7 @@ def columns_from_text(text, lab=None):
             if key not in taken and key in in_use:
                 count = len(in_use[key])
                 problems.append(f"{label} has items at {count} station{'s' if count != 1 else ''}. "
-                                f"Take them off before removing the column.")
+                                f"The column cannot be removed while in use.")
     return columns, problems
 
 

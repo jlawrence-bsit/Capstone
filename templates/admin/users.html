@@ -44,20 +44,18 @@
     {% if counts.requests and filters.status != 'Pending' %}
     <div class="notice notice-warn users-notice">
         {{ m.icon('alert', 18) }}
-        <span>{{ counts.requests }} application{{ '' if counts.requests == 1 else 's' }} {{ 'is' if counts.requests == 1 else 'are' }} ready for your review.</span>
-        <a href="{{ url_for(ns ~ '.users', status='Pending', verification='ready') }}">Review now</a>
+        <span>{{ counts.requests }} application{{ '' if counts.requests == 1 else 's' }} {{ 'is' if counts.requests == 1 else 'are' }} ready for review.</span>
+        <a href="{{ url_for(ns ~ '.users', status='Pending', verification='ready') }}">Review</a>
     </div>
     {% endif %}
 
     <!-- FILTERS -->
-    {% set status_options = [('', 'All Statuses')] %}
-    {% for s in status_choices %}{% set _ = status_options.append((s, s, counts[s|lower])) %}{% endfor %}
     {% call m.filter_bar(url_for(ns ~ '.users'), 'Filter users', has_filters, q=filters.q, search='name, User ID, email or mobile', sorts=sorts, sort=filters.sort) %}
-        {{ m.select_filter('position', [('', 'All Positions')] + position_options|map(attribute='name')|list, filters.position, 'Filter by Position') }}
-        {{ m.select_filter('status', status_options, filters.status, 'Filter by Status') }}
+        {{ m.select_filter('position', options.position, filters.position, 'Filter by Position') }}
+        {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
         {# Only pending registrations wait for their email and mobile to be verified. #}
         {% if filters.status == 'Pending' or filters.verification %}
-        {{ m.select_filter('verification', [('', 'All Verification'), ('ready', 'Ready for review'), ('incomplete', 'Incomplete')], filters.verification, 'Filter by Verification') }}
+        {{ m.select_filter('verification', options.verification, filters.verification, 'Filter by Verification') }}
         {% endif %}
         {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Date Registered", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
     {% endcall %}
@@ -97,7 +95,7 @@
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="{{ 8 if manages else 7 }}" class="empty">No users yet. New registrations appear here.</td></tr>
+                    <tr><td colspan="{{ 8 if manages else 7 }}" class="empty">No users yet.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

@@ -43,7 +43,7 @@
   }
 
   function formatProblem(number) {
-    if (!number) { return "Type the Proposal No. written on the document."; }
+    if (!number) { return "Enter the Proposal No. shown on the document."; }
     if (number.length > 50) { return "The Proposal No. can have at most 50 characters."; }
     if (number.length < 3 || !FORMAT.test(number) || !/[0-9]/.test(number)) {
       return "Use letters and digits, with - / or . between them (e.g. 2027-CCSFP-03).";
@@ -145,12 +145,12 @@
           if (entry.number !== number) { return; }  // typed again since
           var found = data.problems && data.problems[number];
           entry.status = found ? "bad" : "ok";
-          entry.message = found || "Typed by you: not used by another proposal.";
+          entry.message = found || "Available";
           refresh();
         })
         .catch(function () {
           if (entry.number !== number) { return; }
-          entry.status = "ok"; entry.message = "Could not check now; it is checked again when you upload."; refresh();
+          entry.status = "ok"; entry.message = "Availability will be verified on upload."; refresh();
         });
     }, 350);
   }
@@ -162,8 +162,8 @@
     body.append("csrf_token", csrf);
     return fetch(readUrl, { method: "POST", body: body, credentials: "same-origin", headers: { Accept: "application/json" } })
       .then(function (r) {
-        if (r.status === 429) { throw new Error("Too many files read in a short time. Type the Proposal Nos."); }
-        return r.json().catch(function () { throw new Error("The Proposal Nos. could not be read. Type them."); });
+        if (r.status === 429) { throw new Error("The reading limit was reached. Enter the Proposal Nos. manually."); }
+        return r.json().catch(function () { throw new Error("The Proposal Nos. could not be read. Enter them manually."); });
       })
       .then(function (data) {
         if (data.error) { throw new Error(data.error); }

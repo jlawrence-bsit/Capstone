@@ -16,8 +16,7 @@
         <div class="page-header">
             <div>
                 <h2>Shelf Life Rules</h2>
-                <p class="shelf-hint">Applies to the IT assets in the laboratories, counted from each item's acquisition year.
-                    Changes apply at once; no record is changed.</p>
+                <p class="shelf-hint">Applies to laboratory IT assets, counted from the acquisition year.</p>
             </div>
         </div>
 
@@ -27,8 +26,7 @@
             <div class="shelf-row">
                 <div class="shelf-row-text">
                     <label class="shelf-label" for="shelf_life_years">Shelf life</label>
-                    <p class="shelf-desc">How long a laboratory IT asset is in service, from its acquisition year. Once it has
-                        passed, the item is <b>Beyond Shelf Life</b>.</p>
+                    <p class="shelf-desc">Service period before an item is marked <b>Beyond Shelf Life</b>.</p>
                 </div>
                 <div class="shelf-row-input">
                     <div class="shelf-input {{ 'is-invalid' if errors.shelf_life_years }}">
@@ -44,7 +42,7 @@
             <div class="shelf-row">
                 <div class="shelf-row-text">
                     <label class="shelf-label" for="shelf_life_reminder_years">Reminder</label>
-                    <p class="shelf-desc">When the Laboratory Custodian is notified, in years before the shelf life ends.</p>
+                    <p class="shelf-desc">Advance notice to the Laboratory Custodian before the shelf life ends.</p>
                 </div>
                 <div class="shelf-row-input">
                     <div class="shelf-input {{ 'is-invalid' if errors.shelf_life_reminder_years }}">
@@ -71,7 +69,7 @@
                         &middot; shelf life ends {{ nr.ends }}</p>
                     {% else %}
                     <p class="shelf-next-when"><b>None scheduled</b></p>
-                    <p class="shelf-next-what">Every laboratory item is already in its reminder period or has no acquisition year.</p>
+                    <p class="shelf-next-what">No upcoming reminders.</p>
                     {% endif %}
                 </div>
                 <p class="shelf-next-to">
@@ -81,7 +79,7 @@
         </form>
 
         <div class="form-foot">
-            <p>Default: {{ defaults[0] }} years, reminded {{ defaults[1] }} years before.</p>
+            <p>Default: {{ defaults[0] }}-year shelf life, {{ defaults[1] }}-year reminder</p>
             <button type="button" class="btn-sm btn-view" form="shelf-form" data-dirty-reset hidden>Cancel</button>
             <button type="submit" class="btn-sm btn-main" form="shelf-form" data-dirty-save data-loading-text="Saving...">Save Changes</button>
         </div>
@@ -93,7 +91,7 @@
         <div class="page-header">
             <div>
                 <h2>Laboratory Items</h2>
-                <p class="shelf-hint">The saved rules applied to the IT assets in the laboratories today ({{ today.strftime('%B %d, %Y') }}).</p>
+                <p class="shelf-hint">As of {{ today.strftime('%B %d, %Y') }}</p>
             </div>
             <span class="shelf-rule-chip">{{ m.icon('clock', 14) }} {{ life }}-year shelf life &middot; reminded {{ remind }} year{{ 's' if remind != 1 }} before</span>
         </div>

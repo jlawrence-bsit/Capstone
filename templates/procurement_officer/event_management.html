@@ -159,8 +159,7 @@
                         <input type="number" name="proposal_lead_days" min="0"
                                placeholder="Enter lead time">
                         <span class="field-help">
-                            Number of days before the event start date used to calculate
-                            the proposal submission deadline.
+                            Days before the event start date.
                         </span>
                     </div>
 
@@ -168,7 +167,7 @@
                         <label>Manual Submission Deadline (Optional)</label>
                         <input type="datetime-local" name="submission_deadline">
                         <span class="field-help">
-                            Leave blank to calculate the deadline using the lead time.
+                            If blank, the lead time applies.
                         </span>
                     </div>
 
@@ -192,8 +191,7 @@
                             {% endfor %}
                         </div>
                         <span class="field-help">
-                            Selected departments will initially be assigned proposal requirements.
-                            Reminder schedules are configured separately for each assignment.
+                            A proposal is required from each selected department by default.
                         </span>
                     </div>
                 </div>
@@ -247,7 +245,7 @@
 
                         {% if activity.deadline_needs_review %}
                             <span class="review-warning">
-                                Manual deadline requires review because the event schedule changed.
+                                The event schedule has changed. The manual deadline requires review.
                             </span>
                         {% endif %}
 
@@ -296,8 +294,7 @@
                                         <input type="datetime-local" name="submission_deadline"
                                                value="{% if activity.deadline_is_manual and activity.submission_deadline %}{{ activity.submission_deadline.strftime('%Y-%m-%dT%H:%M') }}{% endif %}">
                                         <span class="field-help">
-                                            Enter a date and time for a manual deadline. Leave blank
-                                            to use the lead-time-based deadline.
+                                            If blank, the lead time applies.
                                         </span>
                                     </div>
 
@@ -322,8 +319,7 @@
                                         </div>
 
                                         <span class="field-help">
-                                            Removing a department with an existing proposal record
-                                            preserves its historical record and marks it as no longer required.
+                                            Proposal records of removed departments are retained.
                                         </span>
                                     </div>
                                 </div>
@@ -471,8 +467,7 @@
                                                 <input type="text" name="reminder_days_before"
                                                        value="{{ notification_setting.reminder_days_before|join(', ') if notification_setting and notification_setting.reminder_days_before else '' }}">
                                                 <span class="notification-note">
-                                                    Enter your preferred reminder intervals manually, separated by commas.
-                                                    Leave empty to disable upcoming deadline reminders.
+                                                    Separated by commas. If blank, no reminders are sent.
                                                 </span>
                                             </div>
 
@@ -482,8 +477,7 @@
                                                        min="1" max="365"
                                                        value="{{ notification_setting.overdue_reminder_interval_days if notification_setting and notification_setting.overdue_reminder_interval_days is not none else '' }}">
                                                 <span class="notification-note">
-                                                    Enter the number of days between overdue reminders.
-                                                    Leave empty if no overdue reminder interval is configured.
+                                                    If blank, no overdue reminders are sent.
                                                 </span>
                                             </div>
 
@@ -493,8 +487,7 @@
                                                        placeholder="name@example.com, another@example.com"
                                                        value="{{ notification_setting.procurement_officer_emails|join(', ') if notification_setting and notification_setting.procurement_officer_emails else '' }}">
                                                 <span class="notification-note">
-                                                    Enter one or more email addresses separated by commas.
-                                                    These recipients are used when Procurement Officer notifications are enabled.
+                                                    Separated by commas.
                                                 </span>
                                             </div>
 
@@ -508,8 +501,7 @@
                                 {% endfor %}
                             {% else %}
                                 <div class="empty-state">
-                                    No participating departments have been assigned.
-                                    Use Edit Activity Configuration to add departments.
+                                    No participating departments assigned.
                                 </div>
                             {% endif %}
                         </div>
@@ -589,7 +581,7 @@
                                 </div>
                             {% else %}
                                 <div class="empty-state">
-                                    Assign participating departments to configure proposal tracking.
+                                    No proposal tracking available.
                                 </div>
                             {% endif %}
                         </div>
@@ -636,9 +628,7 @@
             {% else %}
                 <div class="empty-state">
                     <strong>No procurement activities configured.</strong><br>
-                    This event can remain without procurement activities if procurement is not required.
-                    If procurement is necessary, create an activity to configure its departments,
-                    proposal requirements, deadlines, and reminders.
+                    Procurement activities are optional.
                 </div>
             {% endif %}
         </div>

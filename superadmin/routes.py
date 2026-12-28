@@ -250,8 +250,6 @@ def _position_totals():
 @superadmin_bp.route("/users")
 @super_admin_required
 def users():
-    from types import SimpleNamespace
-
     filters = _user_filters()
     pagination = _filtered(filters).options(
         selectinload(User.account_status_record), selectinload(User.authentication_record),
@@ -273,8 +271,7 @@ def users():
         pagination=pagination,
         last_sign_ins=_admin.last_sign_ins([u.id for u in pagination.items]),
         filters=filters,
-        status_choices=_admin.USER_STATUS_CHOICES,
-        position_options=[SimpleNamespace(name=n) for n in names],
+        options=_admin._user_options(_people(), filters, names),
         sorts=_admin.USER_SORTS,
         range_presets=_admin.RANGE_PRESETS,
         has_filters=any(filters[k] for k in ("q", "status", "verification", "position", "range")),
@@ -335,8 +332,7 @@ def activity():
         pagination=pagination,
         filters=filters,
         categories={k: v for k, v in _admin.ACTIVITY_CATEGORIES.items() if k not in SECURITY_CATEGORIES},
-        position_options=_admin._activity_position_options(True),
-        action_choices=_admin._action_choices(filters, exclude=SECURITY_CATEGORIES),
+        options=_admin._activity_options(filters, _admin._activity_position_options(True), exclude=SECURITY_CATEGORIES),
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         has_filters=any(filters[k] for k in ("q", "position", "action", "range")),

@@ -7,7 +7,7 @@
 
 {% block content %}
 <h2>Welcome back</h2>
-<p class="subtitle">Sign in using your registered email address.</p>
+<p class="subtitle">Sign in with your registered email address.</p>
 
 <form method="post" action="{{ url_for('auth.login') }}" novalidate>
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -787,7 +787,7 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
   .table-wrap .imports-table :is(th, td):nth-child(3) { min-width: 180px; }
   .table-wrap .own-activity-table { min-width: 620px; }
   .table-wrap .own-activity-table td { white-space: normal; }
-  .table-wrap .own-activity-table td:nth-child(2) * { white-space: normal; }
+  .table-wrap .own-activity-table td:nth-child(2) *, .table-wrap .own-activity-table.is-shared td:nth-child(3) * { white-space: normal; }
   .table-wrap .archive-table { min-width: 740px; }
   .table-wrap .delivery-table.has-actions { min-width: 740px; }
 

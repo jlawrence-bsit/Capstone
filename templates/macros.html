@@ -62,6 +62,7 @@
   'back': '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   'sliders': '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
   'palette': '<path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.8-.8 1.8-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  'wrench': '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z"/>',
   'building': '<path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-4h6v4M9 10h.01M12 10h.01M15 10h.01M9 13h.01M12 13h.01M15 13h.01"/>',
   'phone': '<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>',
 } -%}
@@ -174,14 +175,14 @@
    Shown whenever there are rows; a button with nowhere to go stays in place, greyed out.
    sizes adds the rows-per-page menu at the right, once there is more than one page of the smallest size
    (static/js/app.js passes the choice to the per_page field of the filter bar). #}
-{% macro pager(pagination, endpoint, label="Pages", sizes=False) -%}
+{% macro pager(pagination, endpoint, label="Pages", sizes=False, within={}) -%}
 {% if pagination.total %}
 {%- set sizes = page_sizes if sizes and pagination.total > page_sizes[0] %}
 {% if sizes %}<div class="pager-bar">{% endif %}
 <nav class="pager" aria-label="{{ label }}">
-    {% if pagination.has_prev %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.prev_num)) }}" rel="prev" aria-label="Previous page" title="Previous page">{{ icon('chevron-left', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-left', 16) }}</span>{% endif %}
+    {% if pagination.has_prev %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.prev_num, **within)) }}" rel="prev" aria-label="Previous page" title="Previous page">{{ icon('chevron-left', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-left', 16) }}</span>{% endif %}
     <span class="pager-now">Page {{ pagination.page }} of {{ pagination.pages }}</span>
-    {% if pagination.has_next %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.next_num)) }}" rel="next" aria-label="Next page" title="Next page">{{ icon('chevron-right', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-right', 16) }}</span>{% endif %}
+    {% if pagination.has_next %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.next_num, **within)) }}" rel="next" aria-label="Next page" title="Next page">{{ icon('chevron-right', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-right', 16) }}</span>{% endif %}
 </nav>
 {% if sizes %}
     <div class="pager-size">
@@ -194,6 +195,23 @@
 {% endif %}
 {%- endmacro %}
 
+
+{# The same pager for a table whose rows are all on the page (data-filter-table): static/js/table_filter.js shows one page
+   of the rows that match and moves between them. total: how many rows the table has. #}
+{% macro table_pager(total, label="Pages") -%}
+<div class="pager-bar" data-table-pager hidden>
+    <nav class="pager" aria-label="{{ label }}">
+        <button type="button" data-page-step="-1" aria-label="Previous page" title="Previous page">{{ icon('chevron-left', 16) }}</button>
+        <span class="pager-now" aria-live="polite"></span>
+        <button type="button" data-page-step="1" aria-label="Next page" title="Next page">{{ icon('chevron-right', 16) }}</button>
+    </nav>
+    {% if total > page_sizes[0] %}<div class="pager-size">
+        <select data-menu data-table-size aria-label="Rows per page">
+            {% for n in page_sizes %}<option value="{{ n }}"{{ ' selected' if n == 25 }}>{{ n }} rows</option>{% endfor %}
+        </select>
+    </div>{% endif %}
+</div>
+{%- endmacro %}
 
 {# ---------- Workspace pieces (static/css/workspace.css): Procurement Officer and delivery pages ---------- #}
 
@@ -263,12 +281,19 @@
 {%- endmacro %}
 
 
+{# How many records each choice of the filter bar has, sent with the results of a page with live filters
+   (static/js/live_filters.js puts them in the dropdowns). options: {filter: its choices}. #}
+{% macro filter_counts(options) -%}
+<template data-filter-counts="{{ options|filter_numbers|tojson|forceescape }}"></template>
+{%- endmacro %}
+
 {# An empty list: {% call m.empty_state('search', 'No matching events') %}text{% endcall %} #}
 {% macro empty_state(icon_name, title) -%}
 <div class="empty-panel" role="status">
     <div class="empty-panel-icon">{{ icon(icon_name, 26) }}</div>
     <h4 class="empty-panel-title">{{ title }}</h4>
-    <p class="empty-panel-text">{{ caller() }}</p>
+    {%- set more = caller()|trim %}{% if more %}
+    <p class="empty-panel-text">{{ more }}</p>{% endif %}
 </div>
 {%- endmacro %}
 

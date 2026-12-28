@@ -32,11 +32,10 @@
 {%- endmacro %}
 
 {#- The empty area of a section: click or drop a file there. -#}
-{% macro pick_zone(group, title, text) -%}
+{% macro pick_zone(group, title) -%}
 <label class="acq-pick-zone" for="pick-{{ group }}" data-acq-pick-zone="{{ group }}">
     <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
     <strong>{{ title }}</strong>
-    <span>{{ text }}</span>
     <small>Drop the file here or click to choose &middot; PDF, Excel, JPG or PNG &middot; up to {{ max_mb }} MB each</small>
 </label>
 {%- endmacro %}
@@ -47,8 +46,8 @@
 <div class="acq-not-read" role="alert" data-acq-problem="{{ group }}" data-acq-problem-name="{{ kinds[group] }}">
     {{ m.icon('alert', 18) }}
     <div class="acq-not-read-text">
-        <strong>This document was not properly read.</strong>
-        <span>{{ problems[group] }} Please reupload the document to ensure that its information can be correctly extracted.</span>
+        <strong>The document could not be read properly.</strong>
+        <span>{{ problems[group] }}</span>
     </div>
     <label class="schedule-btn schedule-btn-primary acq-pick-btn" for="pick-{{ group }}">{{ m.icon('upload', 15) }} Reupload Document</label>
 </div>
@@ -109,7 +108,6 @@
         {{ m.back_button(back, 'Delivery and Acquisition') }}
         <div class="page-head-text">
             <h2>New Delivery</h2>
-            <p>Upload each document; what is read from it is shown below it.</p>
         </div>
     </header>
 
@@ -128,7 +126,7 @@
             <div class="panel-body acq-notice">
                 {% if 'NOTICE' in problems %}{{ not_read('NOTICE') }}
                 {% elif notice_shown %}{{ notice_view() }}
-                {% else %}{{ pick_zone('NOTICE', 'Upload the Notice of Delivery', 'Its details and its table are read and shown here.') }}{% endif %}
+                {% else %}{{ pick_zone('NOTICE', 'Upload the Notice of Delivery') }}{% endif %}
             </div>
         </section>
 
@@ -143,18 +141,18 @@
             <div class="panel-body">
                 {% if 'EXPECTED_LIST' in problems %}{{ not_read('EXPECTED_LIST') }}
                 {% elif items_shown %}{{ items_view() }}
-                {% else %}{{ pick_zone('EXPECTED_LIST', 'Upload the Expected Items List', 'Its items are read and listed here.') }}{% endif %}
+                {% else %}{{ pick_zone('EXPECTED_LIST', 'Upload the Expected Items List') }}{% endif %}
             </div>
         </section>
 
         {% if ready and flagged %}
         <label class="acq-confirm">
             <input type="checkbox" name="reviewed" value="1" required>
-            <span>I checked the highlighted values against the documents.</span>
+            <span>I have verified the highlighted values against the documents.</span>
         </label>
         {% endif %}
         <div class="form-actions">
-            {% if not ready %}<span class="acq-actions-hint">{{ 'Reupload the document that was not properly read to create the record.' if problems else 'Upload the Notice of Delivery and the expected items to create the record.' }}</span>{% endif %}
+            {% if not ready %}<span class="acq-actions-hint">{{ 'A readable document is required.' if problems else 'Notice of Delivery and Expected Items List required' }}</span>{% endif %}
             {% if meta %}<button type="submit" class="schedule-btn" form="acq-discard" formnovalidate>Cancel</button>
             {% else %}<a class="schedule-btn" href="{{ back }}">Cancel</a>{% endif %}
             <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving..."{{ ' disabled' if not ready }}>Create Delivery Record</button>
@@ -178,7 +176,7 @@
     </form>
     {% endfor %}
     <div class="acq-reading" data-acq-reading hidden role="status" aria-live="polite">
-        <div class="acq-reading-box"><span class="acq-spinner" aria-hidden="true"></span><strong data-acq-reading-text>Reading the document…</strong><small>Photos can take a few seconds.</small></div>
+        <div class="acq-reading-box"><span class="acq-spinner" aria-hidden="true"></span><strong data-acq-reading-text>Reading the document…</strong></div>
     </div>
 </div>
 {% endblock %}

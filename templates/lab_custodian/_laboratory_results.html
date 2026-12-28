@@ -38,3 +38,4 @@
 {% else %}
 {% call m.empty_state('building', 'No laboratories yet') %}{% endcall %}
 {% endif %}
+{{ m.filter_counts(options) }}

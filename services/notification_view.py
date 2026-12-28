@@ -12,10 +12,11 @@ from urllib.parse import urlencode, urlsplit
 
 from flask import current_app, request, url_for
 from flask_login import current_user
-from sqlalchemy import and_, or_
+from sqlalchemy import and_, func, or_, true
 
 from database.connection import db
 from database.models import Notification, ProcurementProposal, ProgramEvent, User
+from services.filtering import listed
 
 # event_trigger -> what kind of notification it is (shown as "Type").
 TYPE_LABELS = {
@@ -24,6 +25,8 @@ TYPE_LABELS = {
     "PROPOSAL_NOT_MOVING": "Proposal follow-up",
     "DELIVERY_DUE": "Delivery follow-up",
     "SHELF_LIFE_ENDING": "Shelf life reminder",
+    "MAINTENANCE_DUE_SOON": "Maintenance reminder",
+    "MAINTENANCE_OVERDUE": "Maintenance reminder",
     "SECURITY_FAILED_LOGINS": "Security alert",
     "BACKUP_RESTORED": "System maintenance",
 }
@@ -117,12 +120,23 @@ def _registration(endpoint, in_scope):
 
 
 def _acquisition_year(year):
-    """The laboratory IT assets acquired in one year (a shelf life reminder): opened in Laboratories, where each
-    station shows the shelf life of its items. Laboratory Custodian only."""
+    """The laboratory IT assets acquired in one year (a shelf life reminder): opened as a list of just those items, each with
+    its laboratory and station. Laboratory Custodian only."""
     if (getattr(current_user, "position", None) or "").strip() != "Laboratory Custodian":
         return None
     return {**_concern("Acquired", str(year), "Items", "Laboratory IT assets acquired in " + str(year)),
-            "url": url_for("records.laboratories"), "action": "View laboratories", "icon": "building"}
+            "url": url_for("records.shelf_life_items", year=year), "action": "View items", "icon": "monitor"}
+
+
+def _maintenance(schedule_id):
+    """A maintenance schedule: opened with its items, the earliest due first. Laboratory Custodian only."""
+    from database.models import MaintenanceSchedule
+
+    schedule = db.session.get(MaintenanceSchedule, schedule_id)
+    if schedule is None or (getattr(current_user, "position", None) or "").strip() != "Laboratory Custodian":
+        return None
+    return {**_concern(None, None, "Schedule", schedule.name),
+            "url": url_for("records.maintenance_details", schedule_id=schedule_id), "action": "View maintenance", "icon": "wrench"}
 
 
 # panel -> reference_type -> resolver(reference_id). The scopes repeat the guards of the target pages
@@ -137,7 +151,7 @@ RESOLVERS = {
     "records": {"DELIVERY": lambda record_id: (
         _delivery(record_id, "property.delivery_details")
         if (getattr(current_user, "position", None) or "").strip() == "Supply and Property Officer" else None),
-                "IT_ASSET_YEAR": _acquisition_year},
+                "IT_ASSET_YEAR": _acquisition_year, "MAINTENANCE_SCHEDULE": _maintenance},
     "admin": {"user": _registration(
         "admin.registration_details",
         lambda u: not u.is_super_admin and not u.is_admin and u.account_role != "ADMINISTRATOR",
@@ -169,6 +183,8 @@ def _named(item, id_label, id_pattern, title_label, title_pattern, source="messa
 # reference_type -> (model, how its ID and title read in the notification's own text), for a record
 # deleted permanently: it is still named from what the notification says about it.
 PURGED = {
+    "MAINTENANCE_SCHEDULE": ("MaintenanceSchedule", lambda item: _named(
+        item, None, None, "Schedule", r"on the schedule \u201c(.+?)\u201d \(")),
     "EVENT": ("ProgramEvent", lambda item: _named(
         item, "Event ID", r"\(Event ID ([^)]+)\)", "Title", r"^[^:]+:\s*(.+)$", source="title")),
     "PROPOSAL": ("ProcurementProposal", lambda item: _named(
@@ -192,12 +208,25 @@ def _purged(item):
     return _deleted(concern) if concern else None
 
 
+def _solve(item, here):
+    """The button that completes the concern itself: {"url", "action", "icon"}, or None when there is only its record to
+    open. Saving then shows the record."""
+    if item.reference_type != "MAINTENANCE_SCHEDULE":
+        return None
+    from services import maintenance_reminders
+
+    due = maintenance_reminders.due_of(item)
+    return due and {"url": url_for("records.record_maintenance", plan=item.reference_id, due=due.isoformat(), notice=here),
+                    "action": "Record Maintenance", "icon": "wrench"}
+
+
 def details(item, panel):
     found = related(item, panel)
     if found and found.get("url"):
         # The record page's Back returns to this message, with the Inbox tab, search and page it was opened from.
         here = request.full_path.rstrip("?")
-        found = {**found, "url": found["url"] + ("&" if "?" in found["url"] else "?") + urlencode({"notice": here})}
+        solve = _solve(item, here)
+        found = {**found, "solve": solve, "url": found["url"] + ("&" if "?" in found["url"] else "?") + urlencode({"notice": here})}
     return {"type": type_label(item), "related": found}
 
 
@@ -221,49 +250,71 @@ def notice_back():
 STATES = ("unread", "read")
 
 
+# The Type filter: {value in the address: (text, the event_trigger codes)}; codes with the same name are one choice.
+KINDS = {}
+for _code, _name in TYPE_LABELS.items():
+    KINDS.setdefault(_name.lower().replace(" ", "-"), (_name.title(), set()))[1].add(_code)
+
+
 def list_args(source):
-    """What an Inbox address keeps: the tab, the search and the page (source: request.args or request.form)."""
-    state, page = source.get("state", ""), source.get("page", type=int)
-    return {"state": state if state in STATES else None, "q": source.get("q", "").strip()[:100] or None,
+    """What an Inbox address keeps: the tab, the type, the search and the page (source: request.args or request.form)."""
+    state, kind, page = source.get("state", ""), source.get("type", ""), source.get("page", type=int)
+    return {"state": state if state in STATES else None, "type": kind if kind in KINDS else None, "q": source.get("q", "").strip()[:100] or None,
             "page": page if page and page > 1 else None}
 
 
-def _matching(query, text):
-    """Every word must appear in the title, the message, the kind of notification, or the ID or title of the event or
+def _matching(text):
+    """The search, as a list of query conditions. Every word must appear in the title, the message, the kind of notification, or the ID or title of the event or
     proposal it is about (that ID is searched even when the text of the notification does not mention it)."""
     N, E, P = Notification, ProgramEvent, ProcurementProposal
+    found = []
     for word in text.split():
-        def has(column):
+        def has(column, word=word):
             return column.icontains(word, autoescape=True)
         kinds = [trigger for trigger, label in TYPE_LABELS.items() if word.lower() in label.lower()]
         events = db.session.query(E.event_id).filter(or_(has(E.event_code), has(E.event_title)))
         proposals = db.session.query(P.proposal_id).filter(or_(has(P.proposal_code), P.event_id.in_(events)))
-        query = query.filter(or_(
+        found.append(or_(
             has(N.title), has(N.message), N.event_trigger.in_(kinds),
             and_(N.reference_type == "EVENT", N.reference_id.in_(events)),
             and_(N.reference_type == "PROPOSAL", N.reference_id.in_(proposals)),
         ))
-    return query
+    return found
 
 
 def inbox(base, source, per_page):
-    """What the Inbox page shows of `base`, the user's own notifications: one page that matches both the tab and the
-    search. The tab counts follow the search; `has_unread` and `has_read` are about every notification, because
+    """What the Inbox page shows of `base`, the user's own notifications: one page that matches the tab, the type and
+    the search. The counts of the tabs and types follow the others; `has_unread` and `has_read` are about every notification, because
     "Mark All as Read" and "Delete Read" act on all of them."""
     N = Notification
     args = list_args(source)
     state, text = args["state"] or "", args["q"] or ""
-    found = _matching(base, text) if text else base
-    total, unread = found.count(), found.filter(N.is_read.is_(False)).count()
-    shown = found.filter(N.is_read.is_(state == "read")) if state else found
+    kind, searched = args["type"] or "", _matching(text)
+    codes = KINDS[kind][1] if kind else None
+    # One query for every count: (type, read or not, all of them, those that match the search).
+    groups = base.with_entities(N.event_trigger, N.is_read, func.count(), func.count().filter(and_(true(), *searched))) \
+        .group_by(N.event_trigger, N.is_read).all()
+    tabs, types = {True: 0, False: 0}, {}
+    for code, read, _, matching in groups:
+        if codes is None or code in codes:
+            tabs[bool(read)] += matching
+        if not state or bool(read) == (state == "read"):
+            types[code] = types.get(code, 0) + matching
+    present = {code for code, *_ in groups}
+    choices = {value: name for value, (name, triggers) in KINDS.items() if triggers & present or value == kind}
+    shown = base.filter(*searched)
+    if codes:
+        shown = shown.filter(N.event_trigger.in_(codes))
+    if state:
+        shown = shown.filter(N.is_read.is_(state == "read"))
     shown = shown.order_by(N.created_at.desc(), N.notification_id.desc())
     pagination = shown.paginate(page=args["page"] or 1, per_page=per_page, error_out=False)
     if not pagination.items and pagination.total:  # the last page was emptied: show the one before it
         pagination = shown.paginate(page=pagination.pages, per_page=per_page, error_out=False)
     return {
-        "pagination": pagination, "state": state, "q": text, "total": total, "unread": unread,
-        "has_unread": base.filter(N.is_read.is_(False)).first() is not None,
-        "has_read": base.filter(N.is_read.is_(True)).first() is not None,
+        "pagination": pagination, "state": state, "q": text, "kind": kind, "total": sum(tabs.values()), "unread": tabs[False],
+        "kinds": listed("All Types", choices, {value: sum(types.get(code, 0) for code in KINDS[value][1]) for value in choices}),
+        "has_unread": any(not read for _, read, *_ in groups), "has_read": any(read for _, read, *_ in groups),
     }
 
 

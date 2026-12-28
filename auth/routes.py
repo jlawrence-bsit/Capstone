@@ -254,7 +254,7 @@ def login():
                     "Unexpected error during login."
                 )
                 general_error = (
-                    "Something went wrong. Please try again."
+                    "An unexpected error occurred. Please try again."
                 )
 
     return render_template(
@@ -276,7 +276,7 @@ def logout():
     session.clear()
     clear_remember_cookie()
 
-    flash("You have been securely logged out of your account.", "success")
+    flash("You have been signed out.", "success")
 
     return redirect(url_for("auth.login"))
 
@@ -713,7 +713,7 @@ def _register_view():
                 else:
                     flash(
                         "Registration was saved, but the verification email "
-                        "was not sent. Configure email and use Resend Code.",
+                        "was not sent. Use Resend Code to try again.",
                         "warning"
                     )
 
@@ -1226,7 +1226,7 @@ def resend_mobile_otp():
     else:
         result = _issue_sms_otp(user)
         flash(
-            "A new code was sent to your mobile number. Earlier codes no longer work."
+            "A new code was sent to your mobile number."
             if result.accepted else
             "The code could not be sent. Please try again in a moment.",
             "success" if result.accepted else "warning",
@@ -1240,8 +1240,7 @@ def _finish_registration():
     session.pop("registration_complete_user_id", None)
     session.pop("registration_otp_user_id", None)
     flash(
-        "Registration complete! Please wait for approval before signing in; "
-        "you will be notified of the decision.",
+        "Registration completed. You will be notified once your account is reviewed.",
         "success",
     )
     return redirect(url_for("auth.login"))

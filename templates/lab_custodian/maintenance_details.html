@@ -1,0 +1,57 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "macros.html" as m %}
+{% from "lab_custodian/_record.html" import row %}
+{% from "lab_custodian/_maintenance.html" import delete_plan, due_line, status_pill %}
+
+{# One maintenance: its schedule, then all its items. Ticked items, or all of them, are recorded together. #}
+{% block title %}{{ plan.name }} · Asset Maintenance{% endblock %}
+{% block content %}
+<div class="schedule-page event-compact record-view asset-page asset-detail">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.maintenance'), 'Asset Maintenance') }}
+        <div class="page-head-text"><h2>{{ plan.name }}</h2></div>
+        <div class="page-head-actions">
+            {% if total %}<a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.record_maintenance', plan=plan.schedule_id, whole=1) }}" title="Record maintenance of all items">{{ m.icon('wrench', 15) }} Record Maintenance</a>
+            <a class="schedule-btn" href="{{ here }}/export{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the items as an Excel file">{{ m.icon('download', 15) }} Export</a>{% endif %}
+            <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_maintenance_schedule', schedule_id=plan.schedule_id) }}" title="Edit" aria-label="Edit {{ plan.name }}">{{ m.icon('edit', 15) }}</a>
+            {{ delete_plan(plan, total, csrf_token()) }}
+        </div>
+    </header>
+    <section class="schedule-panel {{ rules.mark_class(next_due) }}" aria-labelledby="sec-schedule">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-schedule">Schedule</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <dl class="ad-rows">
+                {{ row('Interval', rules.every(plan.interval_months)) }}
+                <div><dt>Next Due</dt><dd>{{ due_line(rules, next_due) }}</dd></div>
+                {{ row('Last Maintenance', rules.day_text(last) or '—') }}
+            </dl>
+        </div><div class="ad-side">
+            <dl class="ad-rows">
+                <div><dt>Status</dt><dd>{{ status_pill(rules, next_due, 'No Items') }}</dd></div>
+                {{ row('Items', '{:,}'.format(total) ~ (' ({:,} overdue)'.format(late) if late)) }}
+                {{ row('Work to Do', plan.tasks or '—') }}
+            </dl>
+        </div></div></div>
+    </section>
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-items">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">Items</h3></div></div>
+        <div class="panel-body">
+            {% if total %}
+            {% call m.filter_bar(here, 'Filter items', has_filters, q=filters.q, search='property number, property codes, description, location or accountable person', sorts=rules.SORTS, sort=filters.sort, results='item-results') %}
+                {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
+                {{ m.select_filter('condition', options.condition, filters.condition, 'Filter by Condition') }}
+                {% if located %}{{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}{% endif %}
+                {{ m.select_filter('lab', options.lab, filters.lab, 'Filter by Laboratory') }}
+            {% endcall %}
+            {% endif %}
+            <div id="item-results" class="live-results" aria-live="polite">
+                {% include "lab_custodian/_maintenance_items.html" %}
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='js/bulk_select.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

@@ -8,9 +8,10 @@ writes the Activity Log entry and commits (so the action and its log entry succe
 from pathlib import Path
 
 from flask import current_app
-from sqlalchemy import case, exists, func, literal, or_, union_all
+from sqlalchemy import case, exists, func, literal, union_all
 
-from services.search import like_pattern
+from services.filtering import listed
+from services.search import matches
 from database.connection import db
 from database.models import (
     DeliveryRecord,
@@ -180,6 +181,14 @@ def remove_files(paths):
 
 
 # ------------------------------------------------------------------ the unified list
+def type_options(user, filters, kinds, labels):
+    """The choices of the Type filter, with the records each one has under the other filters. kinds: {value in the
+    address: record type}; labels: {value in the address: text}."""
+    rows = unified_query(user, {**filters, "type": None}, kinds.values()).order_by(None).subquery()
+    counted = dict(db.session.query(rows.c.record_type, func.count()).group_by(rows.c.record_type).all())
+    return listed("All Types", labels, {key: counted.get(kind, 0) for key, kind in kinds.items()})
+
+
 def unified_query(user, filters, kinds=None):
     """All archived records in one list: (record_type, record_id, title, code, details, created_at, deleted_at, deleted_by,
     trigger); trigger is what kind of notification it is (empty for the others).
@@ -242,9 +251,7 @@ def unified_query(user, filters, kinds=None):
     query = db.session.query(sub)
 
     if filters.get("q"):
-        like = like_pattern(filters['q'])
-        query = query.filter(or_(sub.c.title.ilike(like), sub.c.details.ilike(like), sub.c.code.ilike(like),
-                                 sub.c.deleted_by.ilike(like)))
+        query = query.filter(matches(filters["q"], sub.c.title, sub.c.details, sub.c.code, sub.c.deleted_by))
     if filters.get("deleted_until"):
         query = query.filter(sub.c.deleted_at <= filters["deleted_until"])
     day = func.date(func.timezone(MANILA, sub.c.deleted_at))

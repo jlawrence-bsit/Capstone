@@ -1,0 +1,62 @@
+{% extends "property_officer/base.html" %}
+{% import "macros.html" as m %}
+
+{# The preview of a file for Property and MOOE or Common-Use Supplies, in its own columns. Nothing is saved before Confirm Import.
+   Context: property_office/routes.py (review_records) and services/property_records.py (build_plan). #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/sheet_import.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='property_officer/records.css') }}">
+{% endblock %}
+{% block title %}Import Preview{% endblock %}
+{% block page_heading %}{{ section.title }}{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact">
+    <header class="page-head">
+        {{ m.back_button(url_for('property.' ~ section.nav), section.title) }}
+        <div class="page-head-text">
+            <h2 class="import-file-name"{% if data.left_out %} title="Sheets not imported: {{ data.left_out|join(', ') }}"{% endif %}>{{ data.file_name }}</h2>
+        </div>
+    </header>
+
+    {% if 'OCR' in (data.source or '') %}
+    <div class="notice import-notice">{{ m.icon('alert', 16) }}<span>Read from a scanned document. Verify the values against the original before importing.</span></div>
+    {% endif %}
+    <form method="post" action="{{ url_for('property.confirm_records', page=section.slug, token=token) }}" class="schedule-panel import-panel" aria-labelledby="import-review">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="digest" value="{{ digest }}">
+        <div class="panel-header"><div class="panel-heading"><h3 id="import-review">Import Preview</h3></div></div>
+        <div class="panel-body">
+            {% with total = plan.rows|length, counts = [('add', plan.count('add')), ('update', plan.count('update')), ('same', plan.count('same')), ('skip', plan.count('skip'))] %}{% include "lab_custodian/_it_asset_import_find.html" %}{% endwith %}
+
+            <div class="table-wrap" data-hscroll-source>
+                <table class="event-table asset-changes-table asset-file-table record-table card-table" data-filter-table>
+                    <thead><tr><th>Status</th>{% for header in plan.headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+                    <tbody>
+                        {% for row in plan.rows %}
+                        <tr>
+                            <td data-label="Status" data-filter="{{ kinds[row.kind][1] }}"><div class="import-number"><span class="pill {{ kinds[row.kind][0] }}">{{ kinds[row.kind][1] }}</span>{% if row.note %}<span class="muted import-asset">{{ row.note }}</span>{% endif %}</div></td>
+                            {% for cell in row.cells %}{% set at = loop.index0 %}
+                            <td data-label="{{ plan.headers[at] }}" class="{{ 'col-wide' if cell|length > 60 }}{{ ' is-changed' if at in row.was }}"{% if at in row.was %} data-filter="{{ cell }}"{% endif %}><div>{{ cell or '—' }}{% if at in row.was %}<span class="import-change">Previous record: {{ row.was[at] or 'None' }}</span>{% endif %}</div></td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+            <div data-find-none hidden>{{ m.no_match('rows', searched=True) }}</div>
+        </div>
+        <div class="form-actions">
+            <button type="submit" class="schedule-btn" formaction="{{ url_for('property.cancel_records', page=section.slug, token=token) }}" formnovalidate>Cancel</button>
+            {% if plan.count('add', 'update') %}<button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Importing...">Confirm Import</button>{% endif %}
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endblock %}

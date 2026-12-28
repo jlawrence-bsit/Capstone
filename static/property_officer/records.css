@@ -1,0 +1,11 @@
+/* Property and MOOE, and Common-Use Supplies (templates/property_officer/records.html). The wide table and its scrollbar
+   are those of lab_custodian/it_assets.css; here the columns are as wide as what they hold. */
+@media (min-width: 761px) {
+  .record-table th, .record-table td { min-width: 110px; }
+  .record-table .col-desc { min-width: 240px; max-width: 340px; }
+  .record-table .col-amount { min-width: 100px; white-space: nowrap; }
+  .record-table th.col-amount { white-space: normal; }
+  .record-table :is(th, td).pick-cell { width: 44px; min-width: 44px; max-width: 44px; }
+}
+/* Up to four filters and the sort stay beside the search box. */
+@media (min-width: 1200px) { .record-panel .filter-toolbar .filter-search { flex: 1 1 200px; min-width: 200px; } }

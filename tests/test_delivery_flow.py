@@ -354,7 +354,7 @@ def test_each_document_is_uploaded_from_its_section(app, officer, documents, aud
             content_type="multipart/form-data")
         assert response.status_code == 302
         html = officer.get(review).get_data(as_text=True)
-        assert 'data-acq-problem="EXPECTED_LIST"' in html and "This document was not properly read." in html
+        assert 'data-acq-problem="EXPECTED_LIST"' in html and "The document could not be read properly." in html
         assert "Broken.pdf" in html and "Items.pdf" not in html and "ENVELOPE, brown long" not in html
         assert ">2026-12-03092<" in html and disabled.search(html)  # the notice is kept as read
         response = officer.post(review, data={"csrf_token": token})

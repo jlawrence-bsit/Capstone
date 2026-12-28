@@ -12,7 +12,7 @@ MODULES = {
 }
 # Pages about the person rather than the module stay open.
 _OWN_PAGES = ("/procurement-officer/activity", "/procurement-officer/notifications", "/procurement-officer/reminders")
-_PREFIXES = (("/procurement-officer", "procurement"), ("/property-officer", "delivery"), ("/my/it-assets", "assets"),
+_PREFIXES = (("/procurement-officer", "procurement"), ("/property-officer", "delivery"), ("/my/it-assets", "assets"), ("/my/maintenance", "assets"),
              ("/my/laboratories", "laboratories"), ("/register", "registration"))
 
 
