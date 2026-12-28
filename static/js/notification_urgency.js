@@ -66,6 +66,7 @@
       el.textContent = done ? "Completed" : "Not urgent";
       el.className = done ? "notif-completed" : "notif-muted";
     });
+    item.querySelectorAll("[data-solve]").forEach(function (link) { link.hidden = action.state !== "open"; });
     item.querySelectorAll("[data-action-row]").forEach(function (row) {
       row.hidden = action.state !== "open";
       var note = row.querySelector("[data-action-note]");

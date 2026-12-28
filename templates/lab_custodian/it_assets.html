@@ -23,13 +23,14 @@
     </div>
 
     <div class="panel-body">
-        {% call m.filter_bar(url_for('records.all_it_assets'), 'Filter assets', has_filters, q=filters.q, search='Property Number, property codes, description, accountable person, assigned user, office or location', sorts=sorts, sort=filters.sort, results='asset-results') %}
-            {{ m.select_filter('office', [('', 'All Offices')] + offices, filters.office, 'Filter by Office') }}
-            {{ m.select_filter('location', [('', 'All Locations')] + locations, filters.location, 'Filter by Location') }}
-            {{ m.select_filter('condition', [('', 'All Conditions')] + conditions, filters.condition, 'Filter by Condition') }}
-            {{ m.select_filter('shelf', [('', 'All Shelf Life')] + shelf_choices.items()|list, filters.shelf, 'Filter by Shelf Life') }}
+        {% call m.filter_bar(url_for('records.all_it_assets'), 'Filter assets', has_filters, q=filters.q, search='Property Number, property codes, description, accountable person, assigned user, office, location or remarks', sorts=sorts, sort=filters.sort, results='asset-results') %}
+            {{ m.select_filter('office', options.office, filters.office, 'Filter by Office') }}
+            {{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}
+            {{ m.select_filter('accountable', options.accountable, filters.accountable, 'Filter by Accountable Person') }}
+            {{ m.select_filter('condition', options.condition, filters.condition, 'Filter by Condition') }}
+            {{ m.select_filter('shelf', options.shelf, filters.shelf, 'Filter by Shelf Life') }}
             {#- One acquisition year: a shelf life reminder's "View items" opens the list with it chosen. -#}
-            {{ m.select_filter('acquired', [('', 'All Years')] + years, filters.acquired, 'Filter by Acquisition Year') }}
+            {{ m.select_filter('acquired', options.acquired, filters.acquired, 'Filter by Acquisition Year') }}
         {% endcall %}
 
         <div id="asset-results" class="live-results" aria-live="polite">

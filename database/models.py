@@ -2024,3 +2024,93 @@ class LabStation(db.Model):
         Index("uq_lab_stations_name", "lab_id", func.lower(name), unique=True),
         Index("idx_lab_stations_lab", "lab_id", "position"),
     )
+
+
+class MaintenanceSchedule(db.Model):
+    """How often a group of IT assets needs maintenance (every so many months) and the work to do
+    (services/asset_maintenance.py)."""
+
+    __tablename__ = "maintenance_schedules"
+
+    schedule_id = db.Column(db.BigInteger, primary_key=True)
+    name = db.Column(db.String(150), nullable=False)
+    interval_months = db.Column(db.SmallInteger, nullable=False)
+    tasks = db.Column(db.Text)  # one a line
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+
+    __table_args__ = (
+        CheckConstraint("BTRIM(name) <> ''", name="ck_maintenance_schedule_name"),
+        CheckConstraint("interval_months BETWEEN 1 AND 60", name="ck_maintenance_schedule_interval"),
+        Index("uq_maintenance_schedules_name", func.lower(name), unique=True),
+    )
+
+
+class AssetMaintenance(db.Model):
+    """The schedule an IT asset follows and when its next maintenance is due. An asset without a row has no schedule."""
+
+    __tablename__ = "asset_maintenance"
+
+    asset_id = db.Column(db.BigInteger, db.ForeignKey("it_assets.asset_id", ondelete="CASCADE"), primary_key=True,
+                         autoincrement=False)
+    schedule_id = db.Column(db.BigInteger, db.ForeignKey("maintenance_schedules.schedule_id", ondelete="CASCADE"),
+                            nullable=False)
+    next_due = db.Column(db.Date, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+
+    schedule = db.relationship("MaintenanceSchedule")
+
+    __table_args__ = (
+        Index("idx_asset_maintenance_due", "next_due"),
+        Index("idx_asset_maintenance_schedule", "schedule_id"),
+    )
+
+
+class MaintenanceRecord(db.Model):
+    """One maintenance done on one IT asset. Keeps the schedule's name and the due date as they were."""
+
+    __tablename__ = "maintenance_records"
+
+    record_id = db.Column(db.BigInteger, primary_key=True)
+    asset_id = db.Column(db.BigInteger, db.ForeignKey("it_assets.asset_id", ondelete="CASCADE"), nullable=False)
+    done_on = db.Column(db.Date, nullable=False)
+    due_on = db.Column(db.Date)
+    schedule_name = db.Column(db.String(150))
+    work_done = db.Column(db.Text, nullable=False)
+    condition = db.Column(db.String(100))
+    performed_by = db.Column(db.String(255), nullable=False)
+    remarks = db.Column(db.Text)
+    recorded_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    recorded_by_name = db.Column(db.String(255))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+
+    asset = db.relationship("ItAsset")
+
+    __table_args__ = (
+        CheckConstraint("BTRIM(work_done) <> ''", name="ck_maintenance_record_work"),
+        CheckConstraint("BTRIM(performed_by) <> ''", name="ck_maintenance_record_person"),
+        Index("idx_maintenance_records_asset", "asset_id", text("done_on DESC")),
+        Index("idx_maintenance_records_done", text("done_on DESC")),
+    )
+
+
+class PropertyRecord(db.Model):
+    """One record of Property and MOOE or of Common-Use Supplies (Supply and Property Officer), imported from a file.
+    cells: the columns of its file in their order, as [[name, value], ...] (services/property_records.py)."""
+
+    __tablename__ = "property_records"
+
+    record_id = db.Column(db.BigInteger, primary_key=True)
+    section = db.Column(db.String(20), nullable=False)
+    cells = db.Column(JSONB, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+
+    __table_args__ = (
+        CheckConstraint("section IN ('PROPERTY_MOOE', 'COMMON_USE')", name="ck_property_record_section"),
+        CheckConstraint("jsonb_typeof(cells) = 'array'", name="ck_property_record_cells"),
+        Index("idx_property_records_section", "section", "record_id"),
+    )

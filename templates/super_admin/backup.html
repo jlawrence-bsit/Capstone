@@ -23,11 +23,11 @@
     </dl>
 </section>
 <section class="panel">
-    <div class="page-header"><div><h2>What Restoring Would Change</h2><p class="head-sub">Where the number of records differs. Edited records do not show here, because their number is the same.</p></div></div>
+    <div class="page-header"><div><h2>What Restoring Would Change</h2><p class="head-sub">Differences in the number of records. Edited records are not shown.</p></div></div>
     {% if changed %}{{ grid(changed) }}{% else %}<p class="hl-none">{{ m.icon('check', 15) }} Every table has the same number of records as the backup.</p>{% endif %}
 </section>
 <section class="panel">
-    <div class="page-header"><div><h2>All Records</h2><p class="head-sub">Empty tables are left out</p></div></div>
+    <div class="page-header"><div><h2>All Records</h2><p class="head-sub">Empty tables are not shown</p></div></div>
     {{ grid(rows) }}
 </section>
 {% endblock %}

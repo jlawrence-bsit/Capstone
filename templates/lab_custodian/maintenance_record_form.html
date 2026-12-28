@@ -1,0 +1,44 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "macros.html" as m %}
+{% from "lab_custodian/_maintenance.html" import chosen_items, problems_notice %}
+
+{# Record a maintenance that was done, for one item or several at once. #}
+{% block content %}
+{% set plans = items|map(attribute=2)|unique|list %}
+{% set plan = plans[0] if plans|length == 1 %}{# the one maintenance all the items belong to #}
+{% set one = items|length == 1 %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(back_url, 'Asset Maintenance') }}
+        <div class="page-head-text"><h2>Record Maintenance</h2>{% if plan %}<p>{{ plan.name }} · {{ rules.every(plan.interval_months) }}</p>{% endif %}</div>
+    </header>
+    {{ problems_notice(problems) }}
+    <form method="post" action="{{ url_for('records.record_maintenance', notice=notice) }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if problems }} aria-label="Record maintenance">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" data-loading-text="Saving..." hidden></button>{# Enter in a field saves the ticked items: it uses the first button, which would be the one of the first item #}
+        <input type="hidden" name="back" value="{{ back_query }}">
+        <input type="hidden" name="origin" value="{{ origin }}">
+        <input type="hidden" name="plan" value="{{ plan_id or '' }}">
+        <section class="schedule-panel" aria-labelledby="sec-done">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-done">Maintenance Details</h3></div></div>
+            <div class="panel-body mt-form">
+                <div class="field"><label id="done-label">Date Done <span class="form-required">*</span></label>{{ m.date_field('done_on', values.done_on, 'done-label', max=today, required=True) }}</div>
+                <div class="field"><label for="mt-by">Performed By <span class="form-required">*</span></label><input type="text" id="mt-by" name="performed_by" value="{{ values.performed_by }}" maxlength="255" required autocomplete="off"></div>
+                <div class="field"><label for="mt-condition">Condition After</label><input type="text" id="mt-condition" name="condition" value="{{ values.condition }}" maxlength="100" autocomplete="off" placeholder="Leave blank if unchanged"></div>
+                <div class="field is-two"><label for="mt-work">Work Done <span class="form-required">*</span></label><textarea id="mt-work" name="work_done" rows="4" maxlength="4000" required placeholder="One task per line">{{ values.work_done }}</textarea></div>
+                <div class="field"><label for="mt-remarks">Remarks</label><textarea id="mt-remarks" name="remarks" rows="4" maxlength="4000" placeholder="Findings or parts replaced">{{ values.remarks }}</textarea></div>
+            </div>
+        </section>
+        {# One item: there is nothing to choose, so it has no box to tick. #}
+        {{ chosen_items(rules, items, none if one else chosen, 'Item Maintained' if one else 'Items Maintained', show_schedule=plans|length > 1) }}
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">Save Record</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/maintenance_pick.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

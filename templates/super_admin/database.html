@@ -10,11 +10,11 @@
 {% block content %}
 <section class="panel">
     <div class="page-header">
-        <div><h2>Database</h2><p class="head-sub">Check that it is complete, and keep it fast</p></div>
+        <div><h2>Database</h2></div>
         <div class="page-actions">
             <form method="post" action="{{ url_for('superadmin.care_for_database') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="check">
                 <button type="submit" class="btn-sm btn-view" data-loading-text="Checking...">{{ m.icon('check', 15) }} Check Database</button></form>
-            <form method="post" action="{{ url_for('superadmin.care_for_database') }}" data-confirm="This frees unused space and refreshes search statistics. No record is changed. It can take a minute." data-confirm-title="Optimize the database?" data-confirm-label="Optimize"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="optimize">
+            <form method="post" action="{{ url_for('superadmin.care_for_database') }}" data-confirm="Unused space will be freed and search statistics refreshed. No records are changed." data-confirm-title="Optimize the database?" data-confirm-label="Optimize"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="optimize">
                 <button type="submit" class="btn-sm btn-main" data-loading-text="Optimizing...">{{ m.icon('refresh', 15) }} Optimize All</button></form>
         </div>
     </div>
@@ -26,21 +26,21 @@
 </section>
 
 <section class="panel" id="connections">
-    <div class="page-header"><div><h2>Connections</h2><p class="head-sub">Other connections of the system to its database. End one that has been busy for too long; the system connects again by itself.</p></div></div>
+    <div class="page-header"><div><h2>Connections</h2><p class="head-sub">Active connections of the system to the database</p></div></div>
     {% if connections %}
     <div class="table-wrap"><table class="card-table">
         <thead><tr><th>No.</th><th>Program</th><th>State</th><th>In this state</th><th>Connected</th><th>Actions</th></tr></thead>
         <tbody>{% for c in connections %}<tr>
             <td data-label="No.">{{ c.pid }}</td><td data-label="Program">{{ c.application }}</td><td data-label="State">{{ c.state|capitalize }}</td>
             <td data-label="In this state">{{ c.seconds|duration if c.seconds and c.seconds >= 60 else (c.seconds or 0) ~ ' seconds' }}</td><td data-label="Connected">{{ c.backend_start|log_datetime }}</td>
-            <td class="col-actions"><form method="post" action="{{ url_for('superadmin.care_for_database') }}" data-confirm="Work this connection is doing right now is undone, and the person waiting for it sees an error." data-confirm-title="End connection {{ c.pid }}?" data-confirm-label="End Connection" data-confirm-tone="warning"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <td class="col-actions"><form method="post" action="{{ url_for('superadmin.care_for_database') }}" data-confirm="The current operation of this connection will be cancelled." data-confirm-title="End connection {{ c.pid }}?" data-confirm-label="End Connection" data-confirm-tone="warning"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="action" value="end"><input type="hidden" name="pid" value="{{ c.pid }}"><button type="submit" class="btn-sm btn-view">End</button></form></td>
         </tr>{% endfor %}</tbody></table></div>
     {% else %}<p class="hl-none">{{ 'No other connection is open.' if connections is not none else 'This database does not list its connections.' }}</p>{% endif %}
 </section>
 
 <section class="panel" id="tables">
-    <div class="page-header"><div><h2>Tables</h2><p class="head-sub">The largest first. The number of records is an estimate the database keeps.</p></div></div>
+    <div class="page-header"><div><h2>Tables</h2><p class="head-sub">Largest first. Record counts are estimates.</p></div></div>
     {% if tables %}
     <div class="table-wrap"><table class="card-table db-table">
         <thead><tr><th>Table</th><th>Records</th><th>Size</th><th>Space to free</th><th>Last optimized</th><th>Actions</th></tr></thead>
@@ -49,7 +49,7 @@
             <td data-label="Space to free">{{ '{:,} old {}'.format(t.dead, 'row' if t.dead == 1 else 'rows') if t.dead else 'None' }}</td><td data-label="Last optimized">{{ t.optimized|log_datetime if t.optimized else 'Never' }}</td>
             <td class="col-actions"><form method="post" action="{{ url_for('superadmin.care_for_database') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="optimize"><input type="hidden" name="table" value="{{ t.name }}"><button type="submit" class="btn-sm btn-view" data-loading-text="...">Optimize</button></form></td>
         </tr>{% endfor %}</tbody></table></div>
-    {% else %}<p class="hl-none">The tables could not be read. See Recent Errors in System Health.</p>{% endif %}
+    {% else %}<p class="hl-none">The tables could not be read. Details are in Recent Errors, System Health.</p>{% endif %}
 </section>
 {% endblock %}
 

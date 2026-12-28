@@ -21,9 +21,9 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="state-{{ item.key }}">Access</label>
             <select id="state-{{ item.key }}" name="state" data-module-state>
-                {% for value, words in states.items() if not (item.key == 'registration' and value == 'view') %}<option value="{{ value }}" {{ 'selected' if item.state == value }}>{{ {'open': 'Open', 'view': 'View only: nothing can be saved', 'closed': 'Closed: pages do not open'}[value] }}</option>{% endfor %}
+                {% for value, words in states.items() if not (item.key == 'registration' and value == 'view') %}<option value="{{ value }}" {{ 'selected' if item.state == value }}>{{ {'open': 'Open', 'view': 'View only', 'closed': 'Closed'}[value] }}</option>{% endfor %}
             </select></div>
-        <div class="field is-wide"><label for="message-{{ item.key }}">Message to its users (optional)</label>
+        <div class="field is-wide"><label for="message-{{ item.key }}">Message to Users (Optional)</label>
             <input id="message-{{ item.key }}" name="message" type="text" maxlength="200" value="{{ item.message }}" autocomplete="off" placeholder="Inventory count until Friday."></div>
         <button type="submit" class="btn-sm btn-main">Save</button>
     </form>

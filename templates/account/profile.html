@@ -61,7 +61,7 @@
                         </div>
                     </div>
                     <div class="acct-form-foot">
-                        <small class="acct-muted">We will send a code to the new {{ 'address' if channel == 'email' else 'number' }} to confirm it.</small>
+                        <small class="acct-muted">A verification code will be sent to the new {{ 'address' if channel == 'email' else 'number' }}.</small>
                         <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Sending...">Send code</button>
                     </div>
                 </form>
@@ -165,7 +165,7 @@
     <section class="acct-card acct-section acct-card-compact" id="password" data-section aria-label="Password">
         {{ section_head('Password', password_note) }}
         {% if must_choose_password %}
-        <div class="notice notice-warn acct-notice">{{ m.icon('alert', 18) }}<span>Choose your own password to continue.</span></div>
+        <div class="notice notice-warn acct-notice">{{ m.icon('alert', 18) }}<span>A new password is required to continue.</span></div>
         {% endif %}
         <form method="post" action="{{ url_for('account.change_password') }}" novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -188,12 +188,12 @@
                     <li data-rule="length">At least {{ password_min }} characters</li>
                     <li data-rule="letter">Has a letter</li>
                     <li data-rule="number">Has a number</li>
-                    {% if password_symbol %}<li data-rule="symbol">Has a symbol, such as ! or #</li>{% endif %}
+                    {% if password_symbol %}<li data-rule="symbol">Has a symbol (! or #)</li>{% endif %}
                     <li data-rule="match">Both new passwords match</li>
                 </ul>
             </div>
             <footer class="acct-card-foot">
-                <small class="acct-muted">Other devices will be signed out.</small>
+                <small class="acct-muted">All other devices will be signed out.</small>
                 <button type="submit" class="acct-btn acct-btn-primary" data-loading-text="Updating...">Update Password</button>
             </footer>
         </form>

@@ -8,7 +8,8 @@ from sqlalchemy import func, or_
 from werkzeug.exceptions import NotFound
 
 from auth.authentication import procurement_officer_required
-from services.search import like_pattern
+from services.filtering import count, listed
+from services.search import like_pattern, matches
 from database.connection import db
 from database.models import (
     AdminActivityLog,
@@ -28,7 +29,7 @@ from . import procurement_bp
 from .schedule import _stored_file
 
 # The Status filter: a value besides "All Proposals" (empty).
-STATUS_FILTERS = {"in_progress": "In Progress", "follow_up": "Needs follow-up", "completed": "Completed"}
+STATUS_FILTERS = {"in_progress": "In Progress", "follow_up": "Needs Follow-Up", "completed": "Completed"}
 
 SORTS = {
     "latest": "Recently updated",
@@ -70,37 +71,57 @@ def _filters():
     }
 
 
-def _query(filters):
+def _status_conditions():
+    P = ProcurementProposal
+    return {"in_progress": P.proposal_status != proposal_rules.COMPLETED_STATUS, "follow_up": proposal_reminders.needs_follow_up(),
+            "completed": P.proposal_status == proposal_rules.COMPLETED_STATUS}
+
+
+def _conditions(filters):
+    """The filters in use: {name: query condition}."""
+    P, E, D, used = ProcurementProposal, ProgramEvent, SharedDocument, {}
+    if filters["q"]:
+        # PROP NO. looks like 2026-0007 and Event ID like EVT-2026-0007; "0007" or "2026" also match. The proposal name,
+        # the event title and the current office are searched too.
+        used["q"] = matches(filters["q"], P.proposal_code, E.event_code, D.file_name, E.event_title, ProcurementOffice.office_name)
+    if filters["office"]:
+        used["office"] = P.office_id == filters["office"]
+    if filters["status"]:
+        used["status"] = _status_conditions()[filters["status"]]
+    if filters["date_from"]:
+        used["from"] = P.tracked_at >= datetime.combine(filters["date_from"], time.min, MANILA)
+    if filters["date_to"]:
+        used["to"] = P.tracked_at < datetime.combine(filters["date_to"] + timedelta(days=1), time.min, MANILA)
+    return used
+
+
+def _filter_options(filters):
+    """The choices of the list's dropdowns, with the proposals each one has."""
+    n = count(_every(), _conditions(filters), {"office": ProcurementProposal.office_id, "status": _status_conditions()})
+    offices = {o.office_id: o.office_name + ("" if o.is_active else " (inactive)") for o in proposal_rules.all_offices()}
+    return {"office": listed("All Offices", offices, n["office"]), "status": listed("All Proposals", STATUS_FILTERS, n["status"])}
+
+
+def _name():
+    """Named after its document; a proposal without one, after its event."""
+    return func.coalesce(SharedDocument.file_name, ProgramEvent.event_title)
+
+
+def _every():
     P, E, D = ProcurementProposal, ProgramEvent, SharedDocument
-    # Named after its document; a proposal without one, after its event.
-    name = func.coalesce(D.file_name, E.event_title)
-    query = (
-        db.session.query(P, E, ProcurementOffice, name)
+    return (
+        db.session.query(P, E, ProcurementOffice, _name()).select_from(P)
         .join(E, E.event_id == P.event_id)
         .join(ProcurementOffice, ProcurementOffice.office_id == P.office_id)
         .outerjoin(ProcurementEventDocument, ProcurementEventDocument.event_document_id == P.event_document_id)
         .outerjoin(D, D.document_id == ProcurementEventDocument.document_id)
         .filter(P.is_deleted.is_(False))  # kept even when the event was deleted
     )
-    if filters["q"]:
-        # PROP NO. looks like 2026-0007 and Event ID like EVT-2026-0007; "0007" or "2026" also match. The proposal name and the event title
-        # are searched too.
-        like = like_pattern(filters['q'])
-        query = query.filter(or_(
-            P.proposal_code.ilike(like), E.event_code.ilike(like), D.file_name.ilike(like), E.event_title.ilike(like)
-        ))
-    if filters["office"]:
-        query = query.filter(P.office_id == filters["office"])
-    if filters["status"] == "follow_up":
-        query = query.filter(proposal_reminders.needs_follow_up())
-    elif filters["status"] == "completed":
-        query = query.filter(P.proposal_status == proposal_rules.COMPLETED_STATUS)
-    elif filters["status"] == "in_progress":
-        query = query.filter(P.proposal_status != proposal_rules.COMPLETED_STATUS)
-    if filters["date_from"]:
-        query = query.filter(P.tracked_at >= datetime.combine(filters["date_from"], time.min, MANILA))
-    if filters["date_to"]:
-        query = query.filter(P.tracked_at < datetime.combine(filters["date_to"] + timedelta(days=1), time.min, MANILA))
+
+
+def _query(filters):
+    P, name = ProcurementProposal, _name()
+    query = _every().filter(*_conditions(filters).values())
     order = {
         "latest": (P.tracked_at.desc(), P.proposal_id.desc()),
         "oldest": (P.tracked_at.asc(), P.proposal_id.asc()),
@@ -125,9 +146,8 @@ def proposal_management():
         filters=filters,
         has_filters=any(filters[k] for k in ("q", "office", "status", "date_from", "date_to")),
         sorts=SORTS,
-        status_filters=STATUS_FILTERS,
+        options=_filter_options(filters),
         completed_status=proposal_rules.COMPLETED_STATUS,
-        offices=proposal_rules.all_offices(),
         stamp=proposal_rules.format_short,
     )
 

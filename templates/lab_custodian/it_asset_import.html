@@ -22,7 +22,7 @@
     </header>
 
     {% if 'OCR' in (data.source or '') %}
-    <div class="notice import-notice">{{ m.icon('alert', 16) }}<span>This file was read from a scan. Compare the values with the document and cancel if any were misread, then import a clearer copy or an Excel file.</span></div>
+    <div class="notice import-notice">{{ m.icon('alert', 16) }}<span>Read from a scanned document. Verify the values against the original before importing.</span></div>
     {% endif %}
     <form method="post" action="{{ url_for('records.confirm_it_asset_import', token=token) }}" class="schedule-panel import-panel" aria-labelledby="import-review" data-guard-changes>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

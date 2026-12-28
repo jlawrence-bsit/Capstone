@@ -11,7 +11,7 @@ from sqlalchemy import func
 
 from admin.routes import (
     RANGE_PRESETS,
-    _action_choices,
+    _activity_options,
     _activity_filters,
     _activity_position_options,
     _activity_query,
@@ -128,7 +128,7 @@ def security():
         nav="security",
         pagination=pagination,
         filters=filters,
-        action_choices=_action_choices(filters, only="SECURITY"),
+        options=_activity_options(filters, _activity_position_options(True), only="SECURITY"),
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         summary=summary,
@@ -138,7 +138,6 @@ def security():
         peak=peak,
         threshold=SUSPICIOUS_THRESHOLD,
         event_tones=EVENT_TONES,
-        position_options=_activity_position_options(True),
         has_filters=any(filters[k] for k in ("q", "position", "action", "alerts", "range")),
         filters_query={k: v for k, v in filters.items() if v and k not in ("per_page", "category")},
         range_presets=RANGE_PRESETS,
@@ -242,7 +241,7 @@ def sign_out_everyone():
     """End every sign-in, including remembered browsers, except this one."""
     system_controls.put("sessions_from", utcnow().timestamp())
     keep_this_session(current_user)
-    return _done("Everyone else was signed out and has to sign in again.", "ALL_SIGNED_OUT",
+    return _done("All other users were signed out.", "ALL_SIGNED_OUT",
                  "Every account was signed out on every device", page="sessions")
 
 
@@ -250,5 +249,5 @@ def sign_out_everyone():
 @super_admin_required
 def mark_security_reviewed():
     system_controls.put("reviewed_at", utcnow().isoformat())
-    return _done("The alerts were marked as reviewed. New ones will appear here.", "SECURITY_REVIEWED",
+    return _done("The alerts were marked as reviewed.", "SECURITY_REVIEWED",
                  "The security alerts up to this time were marked as reviewed")

@@ -13,7 +13,7 @@
     <div class="page-header">
         <div>
             <h2>Offices <span class="count-badge" aria-label="{{ offices|length }} {{ 'office' if offices|length == 1 else 'offices' }}">{{ offices|length }}</span></h2>
-            <p class="offices-hint">Proposals are routed through the active offices in this order. The last one is the final office.</p>
+            <p class="offices-hint">Routing order of proposals. The last active office is the final office.</p>
         </div>
         <div class="page-actions">
             <button type="button" class="btn-sm btn-main" data-office-add aria-haspopup="dialog">{{ m.icon('plus', 15) }} Add Office</button>
@@ -21,7 +21,7 @@
     </div>
 
     {% call m.filter_bar(url_for(ns ~ '.offices'), 'Filter offices', has_filters, q=filters.q, search='office name') %}
-        {{ m.select_filter('status', [('', 'All Statuses'), ('active', 'Active'), ('inactive', 'Inactive')], filters.status, 'Filter by Status') }}
+        {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
     {% endcall %}
 
     {% if has_filters and not offices %}
@@ -56,7 +56,7 @@
                                 <form method="post" action="{{ url_for(ns ~ '.toggle_office', office_id=o.office_id) }}"
                                       {% if o.is_active %}data-confirm="&ldquo;{{ o.office_name }}&rdquo; will no longer be available for proposals." data-confirm-title="Deactivate office?" data-confirm-label="Deactivate"{% endif %}>
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn-sm btn-view office-toggle" {% if o.is_default %}disabled title="New proposals start here, so it stays active"{% endif %}>{{ 'Deactivate' if o.is_active else 'Activate' }}</button>
+                                    <button type="submit" class="btn-sm btn-view office-toggle" {% if o.is_default %}disabled title="The starting office cannot be deactivated"{% endif %}>{{ 'Deactivate' if o.is_active else 'Activate' }}</button>
                                 </form>
                             </div>
                         </td>

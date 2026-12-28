@@ -30,7 +30,7 @@
 </section>
 
 <section class="panel">
-    <div class="page-header"><div><h2>Update Incident</h2><p class="head-sub">A note is needed to resolve it, so the solution can be found again</p></div></div>
+    <div class="page-header"><div><h2>Update Incident</h2><p class="head-sub">A resolution note is required</p></div></div>
     <form method="post" action="{{ url_for('superadmin.update_incident', incident_id=item.id) }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="up-status">Status</label>

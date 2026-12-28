@@ -14,8 +14,7 @@
 
 <h2>{{ 'Change email address' if is_email else 'Change mobile number' }}</h2>
 <p class="subtitle">
-    {% if is_email %}Enter the correct email address. We will send a new verification code to it.
-    {% else %}Enter the correct mobile number. We will send a new verification code to it by SMS.{% endif %}
+    A verification code will be sent to the new {{ 'email address' if is_email else 'mobile number' }}.
 </p>
 
 <div class="sent-to is-current">
@@ -37,26 +36,24 @@
                    maxlength="{{ 255 if is_email else 20 }}"
                    value="{{ value }}"
                    placeholder="{{ 'name@example.com' if is_email else '+63 917 123 4567' }}"
-                   aria-describedby="new-value-help{% if error %} new-value-error{% endif %}"
+                   aria-describedby="{% if not is_email %}new-value-help{% endif %}{% if error %} new-value-error{% endif %}"
                    aria-invalid="{{ 'true' if error else 'false' }}">
         </div>
         {% if error %}<p class="error-text" id="new-value-error" role="alert">{{ error }}</p>{% endif %}
-        <p class="help-text" id="new-value-help">
-            {% if is_email %}Use an address you can open now.{% else %}Philippine mobile number, e.g. +63 917 123 4567.{% endif %}
-        </p>
+        {% if not is_email %}<p class="help-text" id="new-value-help">Philippine mobile number, e.g. +63 917 123 4567</p>{% endif %}
     </div>
 
     <ul class="change-notes">
-        <li>{{ m.icon('shield', 14) }} The new {{ 'address' if is_email else 'number' }} must be verified before you can continue.</li>
+        <li>{{ m.icon('shield', 14) }} The new {{ 'address' if is_email else 'number' }} must be verified to continue.</li>
         {% if is_email and mobile_after_email %}
-            <li>{{ m.icon('phone', 14) }} After your email, you will verify your mobile number.</li>
+            <li>{{ m.icon('phone', 14) }} Mobile number verification follows.</li>
         {% endif %}
-        <li>{{ m.icon('check', 14) }} Everything else you entered stays the same.</li>
+        <li>{{ m.icon('check', 14) }} All other registration details are retained.</li>
     </ul>
 
     <div class="change-actions">
         <a class="btn btn-secondary" href="{{ back_url }}">Cancel</a>
-        <button class="btn btn-primary" type="submit" data-loading-text="Saving...">Save and send code</button>
+        <button class="btn btn-primary" type="submit" data-loading-text="Saving...">Save and Send Code</button>
     </div>
 </form>
 

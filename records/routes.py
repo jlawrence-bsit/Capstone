@@ -1,8 +1,8 @@
 """Laboratory Custodian and Supply and Property Officer: Activity Logs, Archive and Notifications.
 
 The same pages as the Procurement Officer's (procurement/activity.py, procurement/archive.py), with the same
-templates, for the roles that have no records of their own to delete: their Activity Logs are their own work, their
-Notifications are the in-system notifications sent to them, and their Archive holds the notifications they deleted
+templates, for the roles that have no records of their own to delete: their Activity Logs are the work of every
+account in their position, their Notifications are the in-system notifications sent to them, and their Archive holds the notifications they deleted
 (and, for the Supply and Property Officer, the deleted delivery records of Delivery and Acquisition).
 """
 from datetime import datetime, timezone
@@ -13,17 +13,16 @@ from flask_login import current_user
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
-from admin import routes as admin_routes
+from admin import team_activity
 from database.connection import db
 from database.models import DeliveryRecord, Notification, utcnow
-from services import activity_text, audit, listing, notification_urgency, notification_view, reports
+from services import audit, listing, notification_urgency, notification_view
 from services import archive as archive_service
 from services import delivery as delivery_rules
 from services import proposals as proposal_rules
 from property_office.delivery import (_po_directory, _proof_directory, render_delivery_details, send_delivery_record,
                                       send_document, send_po_file, send_proof)
 from services import delivery_flow
-from services import shelf_life_popup_sample  # TEMPORARY: samples of the shelf life reminder
 
 from . import records_bp
 
@@ -63,63 +62,16 @@ def _quiet():
 
 
 # ------------------------------------------------------------------ activity logs
-def _activity_filters():
-    filters = admin_routes._activity_filters()
-    filters["category"] = ""  # one list of the user's own activity; no category switch
-    return filters
-
-
-def _scope():
-    """The signed-in user's own activity, their sign-ins and sign-outs included."""
-    return {"exclude": admin_routes.ACTIVITY_HIDDEN_CATEGORIES, "actor_id": current_user.id}
-
-
-def _activity_query(filters):
-    return admin_routes._activity_query(filters, **_scope())
-
-
 @records_bp.route("/activity")
 @records_user_required
 def activity():
-    filters = _activity_filters()
-    pagination = _activity_query(filters).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
-    return render_template(
-        "procurement_officer/activity.html",
-        nav="activity",
-        pagination=pagination,
-        filters=filters,
-        action_choices=admin_routes._action_choices(filters, **_scope()),
-        action_label=audit.action_label,
-        alert_actions=audit.SECURITY_ALERT_ACTIONS,
-        has_filters=any(filters[k] for k in ("q", "action", "range")),
-        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
-        range_presets=admin_routes.RANGE_PRESETS,
-    )
+    return team_activity.page()
 
 
 @records_bp.route("/activity/export")
 @records_user_required
 def activity_export():
-    filters = _activity_filters()
-    rows = [
-        [activity_text.timestamp(entry.created_at), audit.action_label(entry.action),
-         activity_text.describe(entry.action, entry.remarks)]
-        for entry, _actor, _target in _activity_query(filters).limit(reports.MAX_ROWS).all()
-    ]
-    summary = [(label, filters[key]) for key, label in (("q", "Search"),) if filters[key]]
-    if filters["action"]:
-        summary.append(("Action", audit.action_names(filters["action"])))
-    if filters["range"]:
-        summary.append(("When", admin_routes._range_label(filters)))
-    return admin_routes._export_response(
-        request.args.get("format", "csv"),
-        title=f"{_position()} Activity Report",
-        stem="my-activity",
-        columns=["Timestamp", "Action", "Details"],
-        rows=rows,
-        filters=summary,
-    )
+    return team_activity.export()
 
 
 # ------------------------------------------------------------------ notifications
@@ -129,9 +81,6 @@ def _base_query():
 
 def _own(notification_id):
     _quiet()
-    sample = shelf_life_popup_sample.find(current_user, notification_id)  # TEMPORARY
-    if sample is not None:  # TEMPORARY
-        return sample  # TEMPORARY
     item = _base_query().filter_by(notification_id=notification_id).first()
     if item is None:
         abort(404)
@@ -147,9 +96,6 @@ def _list_url(source):
 def notifications():
     inbox = notification_view.inbox(_base_query(), request.args, NOTIFICATIONS_PER_PAGE)
     statuses = notification_urgency.for_items(inbox["pagination"].items)
-    shelf_life_popup_sample.add_to_inbox(current_user, inbox)  # TEMPORARY
-    statuses.update({s.notification_id: shelf_life_popup_sample.status(s)  # TEMPORARY
-                     for s in shelf_life_popup_sample.samples(current_user)})  # TEMPORARY
     return render_template(
         "procurement_officer/notifications.html",
         nav="notifications",
@@ -179,8 +125,7 @@ def notification_details(notification_id):
         nav="notifications",
         item=item,
         details=notification_view.details(item, "records"),
-        status=(shelf_life_popup_sample.status(item) if shelf_life_popup_sample.is_sample(item) else  # TEMPORARY
-                notification_urgency.status(item)),
+        status=notification_urgency.status(item),
         back_url=_list_url(request.args),
     )
 
@@ -199,10 +144,6 @@ def mark_notification(notification_id):
 @records_user_required
 def delete_notification(notification_id):
     item = _own(notification_id)
-    if shelf_life_popup_sample.is_sample(item):  # TEMPORARY
-        shelf_life_popup_sample.delete(current_user, [item])  # TEMPORARY
-        flash("Sample notification deleted.", "success")  # TEMPORARY
-        return redirect(_list_url(request.form))  # TEMPORARY
     try:
         archive_service.archive_notification(item, current_user)
         audit.log_event("PROCUREMENT_NOTIFICATION_ARCHIVED", category="USER", remarks=f"Notification \"{item.title}\"")
@@ -221,12 +162,9 @@ def bulk_notifications():
     _quiet()
     action = request.form.get("action")
     query = _base_query()
-    samples = [s for s in shelf_life_popup_sample.samples(current_user)  # TEMPORARY
-               if s.is_read == (action == "delete_read")]  # TEMPORARY
     if action == "read_all":
         changed = query.filter(Notification.is_read.is_(False)).update(
             {"is_read": True, "read_at": utcnow()}, synchronize_session=False)
-        changed += sum(notification_view.mark_read(s, utcnow()) for s in samples)  # TEMPORARY
         flash(f"{changed} notification(s) marked as read." if changed else "Nothing to mark as read.",
               "success" if changed else "info")
     elif action == "delete_read":
@@ -236,11 +174,6 @@ def bulk_notifications():
         if items:
             audit.log_event("PROCUREMENT_NOTIFICATION_ARCHIVED", category="USER",
                             remarks=f"{len(items)} read notification(s) moved to the Archive")
-        if samples:  # TEMPORARY
-            shelf_life_popup_sample.delete(current_user, samples)  # TEMPORARY
-            flash(f"{len(samples)} sample notification(s) deleted.", "success")  # TEMPORARY
-            if not items:  # TEMPORARY
-                return redirect(url_for("records.notifications"))  # TEMPORARY
         flash(f"{len(items)} read notification(s) moved to the Archive." if items
               else "There are no read notifications to delete.", "success" if items else "info")
     else:
@@ -339,7 +272,8 @@ def archive():
         stamp=proposal_rules.format_short,
         route_kinds={record_type: kind for kind, record_type in kinds.items()},
         homes={kind: HOMES[kind] for kind in kinds},
-        type_options=[("", "All Types"), ("deliveries", "Deliveries"), (KIND, "Notifications")] if several else None,
+        options={"type": archive_service.type_options(current_user, filters, kinds, {
+            "deliveries": "Deliveries", KIND: "Notifications"})} if several else {},
         empty_text="Deleted delivery records and notifications appear here." if several else None,
     )
     partial = request.headers.get("X-Requested-With") == "fetch"

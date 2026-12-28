@@ -24,8 +24,7 @@
         <section class="panel attention-panel" id="alerts">
             <div class="page-header">
                 <div>
-                    <h2>Needs Your Attention</h2>
-                    <p class="head-sub">Alerts and notifications that still need action</p>
+                    <h2>Pending Items</h2>
                 </div>
                 {% if notifications %}
                 <form method="post" action="{{ url_for('superadmin.mark_alerts_read') }}">
@@ -72,15 +71,15 @@
             {% if alerts and not notifications %}
                 <div class="dash-empty is-quiet">
                     <span class="dash-empty-icon" aria-hidden="true">{{ m.icon('bell', 18) }}</span>
-                    <p class="dash-empty-text">No notifications are waiting. New ones will appear here.</p>
+                    <p class="dash-empty-text">No pending notifications.</p>
                 </div>
             {% endif %}
 
             {% if not alerts and not notifications %}
                 <div class="dash-empty">
                     <span class="dash-empty-icon" aria-hidden="true">{{ m.icon('check', 22) }}</span>
-                    <p class="dash-empty-title">All caught up</p>
-                    <p class="dash-empty-text">No alerts or notifications need your attention.</p>
+                    <p class="dash-empty-title">No pending items</p>
+                    <p class="dash-empty-text">All alerts and notifications have been addressed.</p>
                 </div>
             {% endif %}
         </section>
@@ -88,7 +87,6 @@
             <div class="page-header">
                 <div>
                     <h2>Accounts by Position</h2>
-                    <p class="head-sub">Active, pending and total accounts of each position</p>
                 </div>
                 <a class="btn-sm btn-view" href="{{ url_for('superadmin.users') }}">View All</a>
             </div>
@@ -117,7 +115,7 @@
     <div class="page-header">
         <div>
             <h2>Services</h2>
-            <p class="head-sub">{% if health.issues %}{{ health.issues }} of {{ checks|length }} services need a check{% else %}All {{ checks|length }} services are working{% endif %}</p>
+            <p class="head-sub">{% if health.issues %}{{ health.issues }} of {{ checks|length }} services require attention{% else %}All {{ checks|length }} services operational{% endif %}</p>
         </div>
         <a class="btn-sm btn-view" href="{{ url_for('superadmin.health') }}">View All</a>
     </div>
@@ -136,7 +134,6 @@
             <div class="page-header">
                 <div>
                     <h2>Recent Activity</h2>
-                    <p class="head-sub">The latest actions recorded across the system</p>
                 </div>
                 <a class="btn-sm btn-view" href="{{ url_for('superadmin.activity') }}">View All</a>
             </div>

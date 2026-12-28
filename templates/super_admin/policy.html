@@ -12,7 +12,7 @@
 <section class="panel" id="lockout">
     <div class="page-header"><div>
         <h2>Account Lockout</h2>
-        <p class="head-sub">Locks an account that keeps failing to sign in within 15 minutes, from any address. The Super Administrator is not locked.</p>
+        <p class="head-sub">Locks an account after repeated failed sign-ins within 15 minutes. Super Administrator accounts are exempt.</p>
     </div></div>
     <form method="post" action="{{ url_for('superadmin.update_policy', part='lockout') }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -42,7 +42,7 @@
     <div class="page-header">
         <div>
             <h2>Automatic Blocking</h2>
-            <p class="head-sub">Blocks an address that keeps failing to sign in within 15 minutes. An address someone signed in from during the last day is not blocked, because a whole campus can share one.</p>
+            <p class="head-sub">Blocks an address after repeated failed sign-ins within 15 minutes. Addresses with a successful sign-in in the last 24 hours are exempt.</p>
         </div>
     </div>
     <form method="post" action="{{ url_for('superadmin.update_auto_block') }}" class="ctl-form">
@@ -69,7 +69,7 @@
 <section class="panel" id="idle">
     <div class="page-header"><div>
         <h2>Idle Sign-out</h2>
-        <p class="head-sub">Signs out a browser that was left alone, including one that is remembered. Typing in a form counts as activity.</p>
+        <p class="head-sub">Signs out inactive browsers, including remembered ones.</p>
     </div></div>
     <form method="post" action="{{ url_for('superadmin.update_policy', part='idle') }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -84,7 +84,7 @@
 <section class="panel" id="password">
     <div class="page-header"><div>
         <h2>Password Rules</h2>
-        <p class="head-sub">For new passwords. Existing ones keep working until they are changed. A letter and a number are always needed.</p>
+        <p class="head-sub">Applies to new passwords. Letters and numbers are always required.</p>
     </div></div>
     <form method="post" action="{{ url_for('superadmin.update_policy', part='password') }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

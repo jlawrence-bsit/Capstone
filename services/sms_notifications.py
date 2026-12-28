@@ -54,8 +54,8 @@ TEXTS = {
     "DELIVERY_DUE": _delivery,
     "PROPOSAL_NOT_MOVING": _not_moving,
     "REGISTRATION_READY": lambda items: (
-        "A new registration is ready for your review." if len(items) == 1
-        else f"{len(items)} new registrations are ready for your review."),
+        "A new registration is ready for review." if len(items) == 1
+        else f"{len(items)} new registrations are ready for review."),
     "SECURITY_FAILED_LOGINS": lambda items: "Repeated failed sign-in attempts were detected. Check Security Monitoring.",
     "BACKUP_RESTORED": lambda items: "The database was restored from a backup. Sign in to see the details.",
 }

@@ -33,7 +33,6 @@
     <div class="page-header">
         <div>
             <h2>Services</h2>
-            <p class="head-sub">What the system depends on, checked each time this page opens</p>
         </div>
         <ul class="hl-legend" aria-label="Legend">
             <li><span class="health-dot is-ok"></span>Working</li>
@@ -87,7 +86,6 @@
     <div class="page-header">
         <div>
             <h2>System Access</h2>
-            <p class="head-sub">Close the system to everyone else while you fix, restore or update it</p>
         </div>
         <div class="page-actions">
             {% if maintenance %}
@@ -115,16 +113,16 @@
     <div class="page-header">
         <div>
             <h2>Event Reminders</h2>
-            <p class="head-sub">Reminders and notification texts sent automatically to the officers</p>
+            <p class="head-sub">Automatic reminders and text messages to officers</p>
         </div>
         {% if reminders_on %}
         <div class="page-actions">
             {% if paused %}{{ post('superadmin.control_reminders', 'resume', 'Resume', 'restore', 'btn-main') }}
             {% else %}
             {{ post('superadmin.control_reminders', 'run', 'Send Due Reminders', 'bell', loading='Sending...', title='Send due reminders now?', accept='Send Now',
-                    confirm='Every reminder and text message that is due now is sent to the officers.') }}
+                    confirm='All reminders and text messages currently due will be sent to the officers.') }}
             {{ post('superadmin.control_reminders', 'pause', 'Pause', 'clock', title='Pause reminders?', accept='Pause',
-                    confirm='No reminder or notification text is sent until you resume. Reminders missed for more than a day are not sent later.') }}
+                    confirm='No reminders or text messages will be sent until resumed. Reminders missed by more than one day are not sent.') }}
             {% endif %}
             {% if not paused and by_key.reminders.level == 'bad' %}{{ post('superadmin.control_reminders', 'resume', 'Start Again', 'refresh', 'btn-main') }}{% endif %}
         </div>
@@ -141,11 +139,11 @@
     <div class="page-header">
         <div>
             <h2>Recent Errors</h2>
-            <p class="head-sub">Problems the application ran into, newest first</p>
+            <p class="head-sub">Newest first</p>
         </div>
         {% if errors %}
         <div class="page-actions">{{ post('superadmin.clear_errors', 'clear', 'Clear List', 'trash', title='Clear the error list?', accept='Clear',
-             confirm='Clear it after the errors are fixed, so new ones are easy to see.') }}</div>
+             confirm='All listed errors will be removed.') }}</div>
         {% endif %}
     </div>
     {% if errors %}
@@ -165,7 +163,7 @@
             </tbody>
         </table>
     </div>
-    {% if error_total > errors|sum(attribute='times') %}<p class="head-sub ctl-more">Showing the latest {{ errors|length }}. {{ error_total }} errors are kept in all.</p>{% endif %}
+    {% if error_total > errors|sum(attribute='times') %}<p class="head-sub ctl-more">Showing the latest {{ errors|length }} of {{ error_total }} errors.</p>{% endif %}
     {% else %}
     <p class="hl-none">{{ m.icon('check', 15) }} No errors recorded.</p>
     {% endif %}
@@ -178,7 +176,7 @@
         <div class="page-header">
             <div>
                 <h2>Message Delivery</h2>
-                <p class="head-sub">Emails and text messages sent in the last {{ delivery_days }} days</p>
+                <p class="head-sub">Emails and text messages, last {{ delivery_days }} days</p>
             </div>
         </div>
 
@@ -228,7 +226,6 @@
         <div class="page-header">
             <div>
                 <h2>System Information</h2>
-                <p class="head-sub">The server, database and storage in use</p>
             </div>
         </div>
 
@@ -251,7 +248,7 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="on" value="1">
         <h3 id="maintenance-title">Start maintenance?</h3>
-        <p>Everyone except you sees a maintenance page until you open the system again. Unsaved work on their screens cannot be saved, and reminders wait.</p>
+        <p>The system will be unavailable to all other users until reopened. Unsaved work will be lost and reminders will be paused.</p>
         <div class="field">
             <label for="maintenance-message">Message to users (optional)</label>
             <textarea id="maintenance-message" name="message" maxlength="300" rows="3" placeholder="The system will be back at 5:00 PM."></textarea>
@@ -271,7 +268,7 @@
     <form method="post" action="{{ url_for('superadmin.test_service', service=key) }}" class="logout-dialog-content" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <h3 id="test-{{ key }}-title">{{ title }}</h3>
-        <p>Sends one real {{ 'email' if key == 'email' else 'text message' }}, the same way the system does.</p>
+        <p>One test {{ 'email' if key == 'email' else 'text message' }} will be sent.</p>
         <div class="field">
             <label for="test-{{ key }}-to">{{ label }}</label>
             <input id="test-{{ key }}-to" name="to" type="{{ type }}" value="{{ value or '' }}" placeholder="{{ hint }}" maxlength="254" autocomplete="off" required>

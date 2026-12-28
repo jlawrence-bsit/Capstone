@@ -36,21 +36,22 @@
 
     <form method="get" action="{{ url_for('admin.notifications') }}" class="filter-toolbar inbox-search" data-autosubmit role="search" aria-label="Search notifications">
         {{ m.search_box(q, 'title, ID, keyword or message') }}
+        {% if kinds|length > 2 or kind %}{{ m.select_filter('type', kinds, kind, 'Filter by Type') }}{% endif %}
         <input type="hidden" name="state" value="{{ state }}">
         <noscript><button type="submit" class="btn-solid">Search</button></noscript>
     </form>
 
     <nav class="tabs ws-tabs" aria-label="Filter notifications">
-        <a href="{{ url_for('admin.notifications', q=q or None) }}" class="{{ 'active' if not state }}" {{ 'aria-current=page' if not state }}>All <b>{{ total }}</b></a>
-        <a href="{{ url_for('admin.notifications', state='unread', q=q or None) }}" class="{{ 'active' if state == 'unread' }}" {{ 'aria-current=page' if state == 'unread' }}>Unread <b>{{ unread }}</b></a>
-        <a href="{{ url_for('admin.notifications', state='read', q=q or None) }}" class="{{ 'active' if state == 'read' }}" {{ 'aria-current=page' if state == 'read' }}>Read <b>{{ total - unread }}</b></a>
+        <a href="{{ url_for('admin.notifications', type=kind or None, q=q or None) }}" class="{{ 'active' if not state }}" {{ 'aria-current=page' if not state }}>All <b>{{ total }}</b></a>
+        <a href="{{ url_for('admin.notifications', state='unread', type=kind or None, q=q or None) }}" class="{{ 'active' if state == 'unread' }}" {{ 'aria-current=page' if state == 'unread' }}>Unread <b>{{ unread }}</b></a>
+        <a href="{{ url_for('admin.notifications', state='read', type=kind or None, q=q or None) }}" class="{{ 'active' if state == 'read' }}" {{ 'aria-current=page' if state == 'read' }}>Read <b>{{ total - unread }}</b></a>
     </nav>
 
     {% if pagination.items %}
         <ul class="notification-list" data-urgency-scope data-urgency-url="{{ url_for('admin.notification_urgency_state') }}">
             {% for n in pagination.items %}
                 {#- The title link covers the whole row: clicking it shows the details page. #}
-                {% set details_url = url_for('admin.notification_details', notification_id=n.notification_id, state=state or None, q=q or None, page=pagination.page if pagination.page > 1 else None) %}
+                {% set details_url = url_for('admin.notification_details', notification_id=n.notification_id, state=state or None, type=kind or None, q=q or None, page=pagination.page if pagination.page > 1 else None) %}
                 {% set st = statuses.get(n.notification_id) %}{% set u = st.urgency if st else None %}
                 <li class="notification {{ '' if n.is_read else 'is-unread' }}{{ m.urgency_class(u) }}" data-notification-id="{{ n.notification_id }}">
                     <span class="notification-dot" aria-hidden="true"></span>
@@ -69,6 +70,7 @@
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="read" value="{{ '0' if n.is_read else '1' }}">
                             <input type="hidden" name="state" value="{{ state }}">
+                            <input type="hidden" name="type" value="{{ kind }}">
                             <input type="hidden" name="q" value="{{ q }}">
                             <input type="hidden" name="page" value="{{ pagination.page }}">
                             <button type="submit" class="btn-sm btn-view mark-btn">{{ 'Mark Unread' if n.is_read else 'Mark Read' }}</button>
@@ -78,6 +80,7 @@
                               data-confirm="This notification will be permanently deleted." data-confirm-title="Delete notification?" data-confirm-label="Delete">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="state" value="{{ state }}">
+                            <input type="hidden" name="type" value="{{ kind }}">
                             <input type="hidden" name="q" value="{{ q }}">
                             <button type="submit" class="btn-sm btn-view btn-icon-delete" title="Delete" aria-label="Delete notification">{{ m.icon('trash', 15) }}</button>
                         </form>
@@ -88,7 +91,7 @@
 
         {{ m.pager(pagination, 'admin.notifications', 'Notification pagination') }}
 
-    {% elif q %}
+    {% elif q or kind %}
         {{ m.no_match('notifications') }}
 
     {% else %}

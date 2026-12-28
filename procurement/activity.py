@@ -1,21 +1,19 @@
-"""Procurement Officer: own Activity Logs and Notifications.
+"""Procurement Officer: Activity Logs and own Notifications.
 
 Activity Logs read the shared audit table (admin_activity_logs): the same rows the Administrator and
-Super Administrator Activity Logs show, limited here to the work the signed-in officer did. Sign-in and access
-events (signed in, signed out, failed or blocked sign-ins, access denied) are left out: those are monitored on
-the Administrator and Super Administrator Activity Logs. Notifications are the
+Super Administrator Activity Logs show, limited here to the accounts of the position (admin/team_activity.py),
+their sign-ins and sign-outs included. Notifications are the
 in-system channel of the shared notifications table. Neither needs a schema change.
 """
 from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from admin import routes as admin_routes
+from admin import team_activity
 from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import Notification, utcnow
 from services import archive as archive_service
-from services import activity_text
-from services import audit, reports
+from services import audit
 from services import notification_urgency, notification_view
 
 from . import procurement_bp
@@ -24,66 +22,16 @@ NOTIFICATIONS_PER_PAGE = 15
 
 
 # ------------------------------------------------------------------ activity logs
-def _filters():
-    filters = admin_routes._activity_filters()
-    filters["category"] = ""  # one list of the officer's own activity; no category switch
-    return filters
-
-
-def _scope():
-    """The limits of this log: the signed-in officer's own activity, their sign-ins and sign-outs included."""
-    return {"exclude": admin_routes.ACTIVITY_HIDDEN_CATEGORIES, "actor_id": current_user.id}
-
-
-def _query(filters):
-    return admin_routes._activity_query(filters, **_scope())
-
-
 @procurement_bp.route("/activity")
 @procurement_officer_required
 def activity():
-    filters = _filters()
-    pagination = _query(filters).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
-    )
-
-    return render_template(
-        "procurement_officer/activity.html",
-        nav="activity",
-        pagination=pagination,
-        filters=filters,
-        action_choices=admin_routes._action_choices(filters, **_scope()),
-        action_label=audit.action_label,
-        alert_actions=audit.SECURITY_ALERT_ACTIONS,
-        has_filters=any(filters[k] for k in ("q", "action", "range")),
-        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
-        range_presets=admin_routes.RANGE_PRESETS,
-    )
+    return team_activity.page()
 
 
 @procurement_bp.route("/activity/export")
 @procurement_officer_required
 def activity_export():
-    filters = _filters()
-    rows = [
-        [activity_text.timestamp(entry.created_at), audit.action_label(entry.action),
-         activity_text.describe(entry.action, entry.remarks)]
-        for entry, _actor, _target in _query(filters).limit(reports.MAX_ROWS).all()
-    ]
-    summary = [(label, filters[key]) for key, label in (("q", "Search"),) if filters[key]]
-    if filters["action"]:
-        summary.append(("Action", audit.action_names(filters["action"])))
-    if filters["range"]:
-        summary.append(("When", admin_routes._range_label(filters)))
-
-    return admin_routes._export_response(
-        request.args.get("format", "csv"),
-        title="Procurement Officer Activity Report",
-        stem="my-activity",
-        columns=["Timestamp", "Action", "Details"],
-        rows=rows,
-        filters=summary,
-    )
+    return team_activity.export()
 
 
 # ------------------------------------------------------------------ notifications

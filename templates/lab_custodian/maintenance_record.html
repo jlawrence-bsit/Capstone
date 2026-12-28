@@ -1,0 +1,39 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "macros.html" as m %}
+{% from "lab_custodian/_record.html" import row %}
+
+{# One maintenance record in full. #}
+{% block content %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.maintenance_records'), 'Maintenance History') }}
+        <div class="page-head-text"><h2>Maintenance of {{ record.asset.property_number }}</h2></div>
+        <div class="page-head-actions">
+            <form method="post" action="{{ url_for('records.delete_maintenance_record', record_id=record.record_id) }}" data-confirm="This record will be permanently deleted. If it is the latest record, the previous due date will be restored." data-confirm-title="Delete this record?" data-confirm-label="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ m.delete_button('Delete this maintenance record') }}</form>
+        </div>
+    </header>
+    <section class="schedule-panel" aria-labelledby="sec-record">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-record">Maintenance Record</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">Work</h4>
+            <dl class="ad-rows">
+                {{ row('Date Done', rules.day_text(record.done_on)) }}
+                {{ row('Performed By', record.performed_by) }}
+                {{ row('Work Done', record.work_done) }}
+                {{ row('Condition After', record.condition or '—') }}
+                {{ row('Remarks', record.remarks or '—') }}
+            </dl>
+        </div><div class="ad-side">
+            <h4 class="ad-group">Item and Schedule</h4>
+            <dl class="ad-rows">
+                <div><dt>Property Number</dt><dd><a href="{{ url_for('records.it_asset_details', asset_id=record.asset_id) }}">{{ record.asset.property_number }}</a></dd></div>
+                {{ row('Description', record.asset.description or '—') }}
+                {{ row('Schedule', record.schedule_name or 'None') }}
+                {{ row('Was Due', rules.day_text(record.due_on) or '—') }}
+                {{ row('Recorded', (record.created_at|display_datetime) ~ (' by ' ~ record.recorded_by_name if record.recorded_by_name)) }}
+            </dl>
+        </div></div></div>
+    </section>
+</div>
+{% endblock %}

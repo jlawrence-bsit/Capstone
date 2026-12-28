@@ -101,12 +101,11 @@
             {% if archived %}
             {% elif schedules and not row.submitted %}
                 {% if not sms_ready %}
-                    <div class="schedule-note warn">SMS delivery is not available ({{ sms_reason }}) so reminders will not be sent until it is set up.</div>
+                    <div class="schedule-note warn">SMS reminders are unavailable ({{ sms_reason }}).</div>
                 {% elif not recipient_count %}
-                    <div class="schedule-note warn">No approved Procurement Officer has a registered mobile number, so reminders have no recipient.</div>
+                    <div class="schedule-note warn">No SMS recipient: no approved Procurement Officer has a registered mobile number.</div>
                 {% endif %}
             {% elif schedules and row.submitted %}
-                <div class="schedule-note">Reminders stop once a proposal is submitted.</div>
             {% endif %}
         </div>
     </section>
@@ -153,7 +152,7 @@
                     <svg class="dropzone-icon" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
                     <p class="dropzone-title"><strong>Drag and drop</strong> proposal documents here</p>
                     <p class="dropzone-sub">or <span class="dropzone-link">browse your device</span></p>
-                    <p class="dropzone-hint">PDF only &middot; up to {{ max_mb }} MB each &middot; up to {{ max_files }} files at a time &middot; the Proposal No. of each is read for you to check</p>
+                    <p class="dropzone-hint">PDF only &middot; up to {{ max_mb }} MB each &middot; {{ max_files }} files per upload</p>
                     <input type="file" name="documents" id="document-input" multiple accept=".{{ allowed_extensions|join(',.') }}" class="dropzone-input" tabindex="-1" aria-describedby="upload-status">
                 </div>
                 <p class="upload-status" id="upload-status" role="status" aria-live="polite" hidden></p>
@@ -182,7 +181,7 @@
                                     <input type="text" name="proposal_number" value="{{ d.link.proposal_number or '' }}" maxlength="50" required
                                            pattern="[A-Za-z0-9]+([\.\/\-][A-Za-z0-9]+)*" placeholder="Required" autocomplete="off" spellcheck="false"
                                            aria-label="Proposal No. of {{ d.document.file_name }}"{{ ' class=is-missing' if not d.link.proposal_number }}
-                                           title="Letters and digits, with - / or . between them (e.g. 2027-CCSFP-03)">
+                                           title="Letters, digits, hyphens, slashes and periods (e.g. 2027-CCSFP-03)">
                                     <button type="submit" class="schedule-btn" data-number-save hidden>Save</button>
                                 </form>
                                 {% else %}{{ d.link.proposal_number or '—' }}{% endif %}

@@ -37,7 +37,7 @@
     {% if problems %}
     <div class="notice notice-danger" role="alert">{{ m.icon('alert', 16) }}<span>{{ problems|join(' ') }}</span></div>
     {% elif wrong %}
-    <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>The {% if wrong|length > 1 %}{{ wrong[:-1]|join(', ') }} and {{ wrong[-1] }} have items{% else %}{{ wrong[0] }} has an item{% endif %} of the wrong kind. Choose the right item or None.</span></div>
+    <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>The {% if wrong|length > 1 %}{{ wrong[:-1]|join(', ') }} and {{ wrong[-1] }} have items{% else %}{{ wrong[0] }} has an item{% endif %} of an incorrect type.</span></div>
     {% endif %}
 
     {% if editing %}

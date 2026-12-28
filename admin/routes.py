@@ -18,7 +18,7 @@ from flask import (
     url_for,
 )
 from flask_login import current_user
-from sqlalchemy import and_, func, or_
+from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import aliased, selectinload
 
 from auth.authentication import admin_required, staff_required, validate_password
@@ -30,7 +30,8 @@ from config import (
     STATUS_REJECTED,
     STATUS_SUSPENDED,
 )
-from services.search import like_pattern
+from services.filtering import count, equals, listed
+from services.search import matches
 from database.connection import db
 from database.models import (
     AdminActivityLog,
@@ -433,54 +434,68 @@ def _user_filters():
     }
 
 
-def _filtered_users(filters):
-    query = (
+def _registered_users():
+    return (
         _registrations()
         .outerjoin(UserAccountStatus, UserAccountStatus.user_id == User.id)
         .outerjoin(UserAuthentication, UserAuthentication.user_id == User.id)
     )
-    return _apply_user_filters(query, filters)
+
+
+def _filtered_users(filters):
+    return _apply_user_filters(_registered_users(), filters)
+
+
+def _verification_conditions():
+    return {"ready": _ready_clause(), "incomplete": ~_ready_clause()}
+
+
+def _user_search(text):
+    """Every word typed, in the name, email, position, mobile number or User ID. A mobile number can be typed with
+    spaces or dashes."""
+    found = matches(text, User.first_name, User.middle_name, User.last_name, User.email, User.position, User.phone_number,
+                    lambda _like, word: User.id == int(word) if word.isascii() and word.isdigit() and len(word) <= 9 else false())
+    digits = "".join(ch for ch in text if ch.isdigit())
+    if len(digits) >= 4 and not any(ch.isalpha() for ch in text):
+        found = or_(found, User.phone_number.ilike(f"%{digits[-10:]}%"))
+    return found
+
+
+def _user_conditions(filters):
+    """The filters in use: {name: query condition}."""
+    used = {}
+    if filters["q"].strip():
+        used["q"] = _user_search(filters["q"])
+    if filters["status"]:
+        used["status"] = UserAccountStatus.account_status == filters["status"]
+    if filters["verification"]:
+        used["verification"] = _verification_conditions()[filters["verification"]]
+    if filters["position"]:
+        used["position"] = equals(User.position, filters["position"])
+    start, end = _day_bounds(*_effective_dates(filters))
+    if start:
+        used["from"] = User.created_at >= start
+    if end:
+        used["to"] = User.created_at < end
+    return used
+
+
+def _user_options(people, filters, positions):
+    """The choices of the dropdowns, with the accounts each one has. people: the query of every account of the list.
+    Only pending registrations wait for their email and mobile to be verified, so Verification counts those."""
+    pending = UserAccountStatus.account_status == STATUS_PENDING
+    n = count(people, _user_conditions(filters), {
+        "position": func.lower(User.position), "status": UserAccountStatus.account_status,
+        "verification": {key: pending & condition for key, condition in _verification_conditions().items()}})
+    return {"position": listed("All Positions", positions, n["position"]),
+            "status": listed("All Statuses", USER_STATUS_CHOICES, n["status"]),
+            "verification": listed("All Verification", {"ready": "Ready for Review", "incomplete": "Incomplete"}, n["verification"])}
 
 
 def _apply_user_filters(query, filters):
     """Search, status, verification, position, date and sort for a users query that already joins
     UserAccountStatus and UserAuthentication. Shared by the Administrator and Super Administrator lists."""
-    if filters["status"]:
-        query = query.filter(UserAccountStatus.account_status == filters["status"])
-    if filters["verification"] == "ready":
-        query = query.filter(_ready_clause())
-    elif filters["verification"] == "incomplete":
-        query = query.filter(~_ready_clause())
-
-    if filters["q"]:
-        term = filters["q"]
-        like = like_pattern(term)
-        digits = "".join(ch for ch in term if ch.isdigit())
-        conditions = [
-            User.first_name.ilike(like),
-            User.middle_name.ilike(like),
-            User.last_name.ilike(like),
-            func.concat_ws(" ", User.first_name, User.last_name).ilike(like),
-            func.concat_ws(" ", User.first_name, User.middle_name, User.last_name).ilike(like),
-            func.concat_ws(" ", User.last_name, User.first_name).ilike(like),
-            User.email.ilike(like),
-            User.position.ilike(like),
-            User.phone_number.ilike(like),
-        ]
-        if term.isdigit() and len(term) <= 9:
-            conditions.append(User.id == int(term))
-        if len(digits) >= 4:
-            conditions.append(User.phone_number.ilike(f"%{digits[-10:]}%"))
-        query = query.filter(or_(*conditions))
-
-    if filters["position"]:
-        query = query.filter(func.lower(User.position) == filters["position"].lower())
-
-    start, end = _day_bounds(*_effective_dates(filters))
-    if start:
-        query = query.filter(User.created_at >= start)
-    if end:
-        query = query.filter(User.created_at < end)
+    query = query.filter(*_user_conditions(filters).values())
 
     last = None
     if filters["sort"].startswith("sign_in"):
@@ -601,8 +616,8 @@ def users():
         last_sign_ins=last_sign_ins([u.id for u in pagination.items]),
         filters=filters,
         sorts=USER_SORTS,
-        status_choices=USER_STATUS_CHOICES,
-        position_options=RegistrationPosition.query.order_by(RegistrationPosition.sort_order, RegistrationPosition.name).all(),
+        options=_user_options(_registered_users(), filters, [p.name for p in RegistrationPosition.query.order_by(
+            RegistrationPosition.sort_order, RegistrationPosition.name)]),
         has_filters=any(filters[k] for k in ("q", "status", "verification", "position", "range")),
         filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
         range_presets=RANGE_PRESETS,
@@ -1107,16 +1122,37 @@ def _activity_filters(allow_alerts=False, all_categories=False):
 ACTIVITY_HIDDEN_CATEGORIES = ("SYSTEM",)
 
 
-def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, actor_id=None, exclude_actions=()):
-    actor, target = aliased(User), aliased(User)
+_ACTOR, _TARGET = aliased(User), aliased(User)
+
+
+def _activity_search(filters):
+    """The search and dates in use, as a list of query conditions."""
+    log, actor, target = AdminActivityLog, _ACTOR, _TARGET
+    used = [matches(filters["q"], log.remarks, log.action, log.ip_address, actor.email, actor.first_name, actor.last_name,
+                    target.email, target.first_name, target.last_name)] if filters["q"] else []
+    start, end = _day_bounds(*_effective_dates(filters))
+    if start:
+        used.append(log.created_at >= start)
+    if end:
+        used.append(log.created_at < end)
+    return used
+
+
+def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, actor_ids=None, exclude_actions=()):
+    actor, target = _ACTOR, _TARGET
     query = (
         db.session.query(AdminActivityLog, actor, target)
+        .select_from(AdminActivityLog)
         .outerjoin(actor, actor.id == AdminActivityLog.administrator_id)
         .outerjoin(target, target.id == AdminActivityLog.target_user_id)
+        .filter(*_activity_search(filters))
     )
 
-    if actor_id is not None:
-        query = query.filter(AdminActivityLog.administrator_id == actor_id)
+    if actor_ids is not None:
+        query = query.filter(AdminActivityLog.administrator_id.in_(actor_ids))
+
+    if filters.get("user"):
+        query = query.filter(AdminActivityLog.administrator_id == filters["user"])
 
     if exclude_actions:
         query = query.filter(AdminActivityLog.action.notin_(exclude_actions))
@@ -1132,16 +1168,6 @@ def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, acto
                 and_(actor.id.isnot(None), actor.account_role.notin_(audit.ADMIN_ROLES)),
             ),
         )
-
-    if filters["q"]:
-        like = like_pattern(filters['q'])
-        query = query.filter(or_(
-            AdminActivityLog.remarks.ilike(like),
-            AdminActivityLog.action.ilike(like),
-            AdminActivityLog.ip_address.ilike(like),
-            actor.email.ilike(like), actor.first_name.ilike(like), actor.last_name.ilike(like),
-            target.email.ilike(like), target.first_name.ilike(like), target.last_name.ilike(like),
-        ))
 
     if only:
         query = query.filter(AdminActivityLog.category == only)
@@ -1167,29 +1193,34 @@ def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, acto
                 actor.account_role.notin_(("ADMINISTRATOR", "SUPER_ADMINISTRATOR")),
             )
 
-    start, end = _day_bounds(*_effective_dates(filters))
-    if start:
-        query = query.filter(AdminActivityLog.created_at >= start)
-    if end:
-        query = query.filter(AdminActivityLog.created_at < end)
-
     return query.order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
 
 
-def _action_choices(filters, **scope):
-    """Choices of the Actions filter for one log (scope: the same limits as its _activity_query), with the number of
-    entries each has under the other filters in use."""
-    def count(applied):
-        query = _activity_query(applied, **scope).order_by(None)
-        return dict(
-            query.with_entities(AdminActivityLog.action, func.count(AdminActivityLog.id))
-            .group_by(AdminActivityLog.action).all()
-        )
-
-    every = count(dict.fromkeys(filters, ""))
-    others = {**filters, "action": ""}
-    narrowed = any(value for key, value in others.items() if key != "per_page")
-    return audit.action_choices(every, count(others) if narrowed else every, audit.parse_actions(filters["action"]))
+def _activity_options(filters, positions=(), members=None, **scope):
+    """The choices of the dropdowns of one log (scope: the same limits as its _activity_query), with the entries each
+    one has under the other filters in use: {"action", "position", "alerts", "user"}. One query counts them all.
+    members: {user id: name} for the log of a position (admin/team_activity.py)."""
+    log, actor, searched = AdminActivityLog, _ACTOR, _activity_search(filters)
+    shown = func.count().filter(and_(*searched)) if searched else func.count()
+    rows = (_activity_query(dict.fromkeys(filters, ""), **scope).order_by(None)
+            .with_entities(log.action, func.lower(actor.position), actor.account_role, log.administrator_id, shown)
+            .group_by(log.action, func.lower(actor.position), actor.account_role, log.administrator_id).all())
+    roles = {"ADMINISTRATOR": "administrator", "SUPER_ADMINISTRATOR": "super administrator"}
+    actions, wanted = set(audit.parse_actions(filters["action"])), (filters.get("position") or "").lower()
+    n = {"action": {}, "position": {}, "alerts": {}, "user": {}}
+    for action, position, role, user, entries in rows:
+        position = roles.get(role, position or "")
+        fits = {"action": not actions or action in actions, "position": not wanted or position == wanted,
+                "alerts": not filters["alerts"] or action in audit.SECURITY_ALERT_ACTIONS,
+                "user": not filters.get("user") or user == filters["user"]}
+        for name, value in (("action", action), ("position", position), ("user", user),
+                            ("alerts", "1" if action in audit.SECURITY_ALERT_ACTIONS else "")):
+            if all(ok for key, ok in fits.items() if key != name):
+                n[name][value] = n[name].get(value, 0) + entries
+    return {"action": audit.action_choices({row[0] for row in rows}, n["action"], audit.parse_actions(filters["action"])),
+            "position": listed("All Positions", positions, n["position"]),
+            "alerts": listed("All Results", {"1": "Alerts Only"}, n["alerts"]),
+            "user": listed("All Users", members or {}, n["user"])}
 
 
 def _activity_position_options(include_super_admin):
@@ -1216,8 +1247,7 @@ def activity():
         pagination=pagination,
         filters=filters,
         categories={k: v for k, v in ACTIVITY_CATEGORIES.items() if k not in ACTIVITY_HIDDEN_CATEGORIES},
-        position_options=_activity_position_options(False),
-        action_choices=_action_choices(filters, exclude=ACTIVITY_HIDDEN_CATEGORIES, hide_super_admin=True),
+        options=_activity_options(filters, _activity_position_options(False), exclude=ACTIVITY_HIDDEN_CATEGORIES, hide_super_admin=True),
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         has_filters=any(filters[k] for k in ("q", "position", "action", "alerts", "range")),

@@ -1261,7 +1261,7 @@
         termsState.textContent = "Terms accepted.";
       } else if (termsRead && isCurrentTermsVersion()) {
         termsState.textContent =
-          "You have read the Terms and Conditions. Check the box to agree.";
+          "Terms and Conditions read. Agreement is required to register.";
       } else {
         termsState.textContent = "";
       }

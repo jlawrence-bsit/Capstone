@@ -175,6 +175,7 @@ html { scroll-padding-bottom: 84px; }  /* a field being typed in is never behind
   .card-table .due-today-tag { margin: 4px 0 0; }
   .card-table :is(strong, .file-chip-list) { margin-inline: 0 !important; }
   .card-table .file-chip-list { align-items: flex-start; }
+  .card-table tbody tr:is(.is-due-today, .is-due-soon) { padding-left: 11px; }  /* the wider edge does not move the text */
   .card-table tr.is-due-today { border-left: 4px solid #dc2626; }
   .card-table tr.is-due-today td { border-bottom-color: #f6d5d5; }
   .card-table tr.is-due-soon { border-left: 4px solid #f59e0b; }

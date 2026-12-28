@@ -37,8 +37,7 @@
     {% if channel == 'sms' and not sms_available %}
         <div class="unavailable-note" role="alert">{{ m.icon('alert', 16) }} <span>{{ sms_unavailable_message }}</span></div>
     {% elif channel %}
-        <p class="subtitle">Enter the 6-digit code we sent to your {{ 'mobile number' if channel == 'sms' else 'email address' }}.
-            It expires in {{ expiry_minutes or 5 }} minutes.</p>
+        <p class="subtitle">Enter the 6-digit code sent to your {{ 'mobile number' if channel == 'sms' else 'email address' }}. The code expires in {{ expiry_minutes or 5 }} minutes.</p>
     {% else %}
         <p class="subtitle">
             Enter the 6-digit code sent to <strong>{{ masked or email }}</strong>.
@@ -89,7 +88,7 @@
                 {% if channel %}
                     <p class="otp-timer" id="otp-timer" aria-live="polite">
                         <span id="otp-countdown" data-seconds="{{ expires_in }}">
-                            {% if expires_in %}{{ m.icon('clock', 14) }} Expires in <strong id="otp-remaining"></strong>{% else %}No active code. Request a new one.{% endif %}
+                            {% if expires_in %}{{ m.icon('clock', 14) }} Expires in <strong id="otp-remaining"></strong>{% else %}No active code{% endif %}
                         </span>
                     </p>
                 {% else %}
@@ -115,7 +114,7 @@
     </form>
 
     {% if dev_outbox %}
-        <p class="dev-note">Development mode: test messages are not real SMS. <a href="{{ url_for('auth.dev_sms_outbox') }}" target="_blank" rel="noopener">View the development outbox</a></p>
+        <p class="dev-note">Development mode: messages are not sent as SMS. <a href="{{ url_for('auth.dev_sms_outbox') }}" target="_blank" rel="noopener">View the development outbox</a></p>
     {% endif %}
 
 {% endif %}

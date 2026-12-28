@@ -66,6 +66,7 @@ LARGE_UPLOADS = {
     "property.check_document": MAX_UPLOAD_REQUEST_BYTES,
     "superadmin.upload_backup": 512 * 1024 * 1024,
     "records.import_it_assets": 11 * 1024 * 1024,  # it_assets.MAX_FILE_BYTES, and the rest of the form
+    "property.import_records": 11 * 1024 * 1024,
 }
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -85,6 +86,7 @@ REQUIRED_TABLES = (
     "procurement_offices", "procurement_proposal_tracking",
     "delivery_items", "delivery_records", "delivery_transactions", "delivery_po_files",
     "delivery_acquisitions", "delivery_documents", "delivery_received_rows",
+    "maintenance_schedules", "asset_maintenance", "maintenance_records",
 )
 
 MANILA_TZ = ZoneInfo("Asia/Manila")
@@ -929,9 +931,11 @@ def create_app(config_class=Config) -> Flask:
     app.jinja_env.globals["past_presets"] = date_filters.past_presets
     app.jinja_env.globals["today_iso"] = lambda: date_filters.today().isoformat()
     # A record opened from a notification's details page: its Back returns to that message.
+    from services import filtering
     from services.notification_view import notice_back
     app.jinja_env.globals["notice_back"] = notice_back
     app.jinja_env.filters["filesize"] = filesize
+    app.jinja_env.filters["filter_numbers"] = filtering.numbers  # the counts of a filter bar (macros.html, filter_counts)
     from services.laboratories import life_text as lab_life_text
     app.jinja_env.filters["lab_life"] = lab_life_text  # a laboratory item's shelf life, Beyond Shelf Life once passed
     # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
@@ -961,8 +965,6 @@ def create_app(config_class=Config) -> Flask:
                 or (current_user.position or "").strip() in NOTIFIED_POSITIONS
             ):
                 unread = unread_count(current_user.id)
-                from services import shelf_life_popup_sample  # TEMPORARY
-                unread += shelf_life_popup_sample.unread(current_user)  # TEMPORARY
         except Exception:
             db.session.rollback()
 

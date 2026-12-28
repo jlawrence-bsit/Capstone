@@ -53,12 +53,12 @@ def test_service(service):
     if service == "email":
         result = email_service.send_test_email(to)
         ok, reason = result.ok, result.detail or result.message
-        message = f"Sent to {to}. Check the inbox, and the spam folder, to confirm that it arrived."
+        message = f"Sent to {to}. Delivery may be verified in the inbox or spam folder."
     else:
         result = sms_service.send_test(to)
         ok, reason = result.accepted, result.message
         message = (result.message if result.is_mock else
-                   f"Sent to the SMS gateway for {to}. Check the phone to confirm that it arrived; it can take a minute.")
+                   f"Sent to the SMS gateway for {to}. Delivery may take up to one minute.")
 
     audit.record_event("SERVICE_TEST_SENT" if ok else "SERVICE_TEST_FAILED", category="SYSTEM",
                        remarks="Email" if service == "email" else "SMS")
@@ -81,7 +81,7 @@ def set_maintenance():
         message = " ".join(request.form.get("message", "").split())[:300]
         system_controls.put("maintenance", {"message": message, "by": current_user.full_name,
                                             "at": system_controls.now().isoformat()})
-        return _done("Maintenance mode is on. Only you can use the system.", "MAINTENANCE_STARTED",
+        return _done("Maintenance mode is on. Access is limited to the Super Administrator.", "MAINTENANCE_STARTED",
                      "Maintenance mode was turned on" + (f": {message}" if message else ""), anchor="#access")
     if system_controls.get("maintenance"):
         system_controls.put("maintenance", None)

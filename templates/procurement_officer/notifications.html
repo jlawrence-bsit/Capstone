@@ -39,21 +39,22 @@
     <div class="panel-body">
     <form method="get" action="{{ url_for(ns ~ '.notifications') }}" class="filter-toolbar inbox-search" data-autosubmit role="search" aria-label="Search notifications">
         {{ m.search_box(q, 'title, ID, keyword or message') }}
+        {% if kinds|length > 2 or kind %}{{ m.select_filter('type', kinds, kind, 'Filter by Type') }}{% endif %}
         <input type="hidden" name="state" value="{{ state }}">
         <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Search</button></noscript>
     </form>
 
     <nav class="tabs ws-tabs" aria-label="Filter notifications">
-        <a href="{{ url_for(ns ~ '.notifications', q=q or None) }}" class="{{ 'active' if not state }}" {{ 'aria-current=page' if not state }}>All <b>{{ total }}</b></a>
-        <a href="{{ url_for(ns ~ '.notifications', state='unread', q=q or None) }}" class="{{ 'active' if state == 'unread' }}" {{ 'aria-current=page' if state == 'unread' }}>Unread <b>{{ unread }}</b></a>
-        <a href="{{ url_for(ns ~ '.notifications', state='read', q=q or None) }}" class="{{ 'active' if state == 'read' }}" {{ 'aria-current=page' if state == 'read' }}>Read <b>{{ total - unread }}</b></a>
+        <a href="{{ url_for(ns ~ '.notifications', type=kind or None, q=q or None) }}" class="{{ 'active' if not state }}" {{ 'aria-current=page' if not state }}>All <b>{{ total }}</b></a>
+        <a href="{{ url_for(ns ~ '.notifications', state='unread', type=kind or None, q=q or None) }}" class="{{ 'active' if state == 'unread' }}" {{ 'aria-current=page' if state == 'unread' }}>Unread <b>{{ unread }}</b></a>
+        <a href="{{ url_for(ns ~ '.notifications', state='read', type=kind or None, q=q or None) }}" class="{{ 'active' if state == 'read' }}" {{ 'aria-current=page' if state == 'read' }}>Read <b>{{ total - unread }}</b></a>
     </nav>
 
     {% if pagination.items %}
         <ul class="notification-list" data-urgency-scope data-urgency-url="{{ url_for(ns ~ '.notification_urgency_state') }}">
             {% for n in pagination.items %}
                 {#- The title link covers the whole row: clicking it shows the details page. #}
-                {% set details_url = url_for(ns ~ '.notification_details', notification_id=n.notification_id, state=state or None, q=q or None, page=pagination.page if pagination.page > 1 else None) %}
+                {% set details_url = url_for(ns ~ '.notification_details', notification_id=n.notification_id, state=state or None, type=kind or None, q=q or None, page=pagination.page if pagination.page > 1 else None) %}
                 {% set st = statuses.get(n.notification_id) %}{% set u = st.urgency if st else None %}
                 <li class="notification {{ '' if n.is_read else 'is-unread' }}{{ m.urgency_class(u) }}" data-notification-id="{{ n.notification_id }}">
                     <span class="notification-dot" aria-hidden="true"></span>
@@ -72,6 +73,7 @@
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="read" value="{{ '0' if n.is_read else '1' }}">
                             <input type="hidden" name="state" value="{{ state }}">
+                            <input type="hidden" name="type" value="{{ kind }}">
                             <input type="hidden" name="q" value="{{ q }}">
                             <input type="hidden" name="page" value="{{ pagination.page }}">
                             <button type="submit" class="schedule-btn mark-btn">{{ 'Mark Unread' if n.is_read else 'Mark Read' }}</button>
@@ -81,6 +83,7 @@
                               data-confirm="This notification will be moved to the Archive." data-confirm-title="Delete notification?" data-confirm-label="Delete">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="state" value="{{ state }}">
+                            <input type="hidden" name="type" value="{{ kind }}">
                             <input type="hidden" name="q" value="{{ q }}">
                             {{ m.delete_button('Delete notification: ' ~ n.title) }}
                         </form>
@@ -91,7 +94,7 @@
 
         {{ m.pager(pagination, ns ~ '.notifications', 'Pages of notifications') }}
 
-    {% elif q %}
+    {% elif q or kind %}
         {{ m.no_match('notifications') }}
 
     {% elif state == 'unread' %}
@@ -99,7 +102,7 @@
     {% elif state == 'read' %}
         {% call m.empty_state('bell', 'No read notifications') %}Notifications you have opened appear here.{% endcall %}
     {% else %}
-        {% call m.empty_state('bell', 'No notifications yet') %}Event reminders, new events and submitted proposals will appear here.{% endcall %}
+        {% call m.empty_state('bell', 'No notifications yet') %}{% if current_user.position == 'Laboratory Custodian' %}Maintenance and shelf life reminders will appear here.{% else %}Event reminders, new events and submitted proposals will appear here.{% endif %}{% endcall %}
     {% endif %}
     </div>
 

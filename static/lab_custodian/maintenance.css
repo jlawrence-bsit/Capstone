@@ -1,0 +1,52 @@
+/* Laboratory Custodian: Asset Maintenance (monitoring, records, schedules and their forms). */
+
+.pill.mt-pill { white-space: nowrap; }
+.pill.mt-pill.is-overdue { background: #fdecec; color: #b42318; }
+.pill.mt-pill.is-soon { background: #fdf3e1; color: #8a5300; }
+.pill.mt-pill.is-ok { background: #e6f6ec; color: #157a3d; }
+.pill.mt-pill.is-none { background: #eef1f5; color: #526077; }
+.mt-wait, .mt-table .due-today-tag, .mt-table td[data-label="Interval"] { white-space: nowrap; }
+.mt-wait.is-overdue { color: #b42318; font-weight: 600; }
+
+/* Tables: centred like the other lists; the item is its number, then its description */
+.mt-table { width: 100%; }
+.mt-table :is(th, td) { vertical-align: middle; }
+.mt-table .pick-cell { width: 46px; min-width: 46px; padding-inline: 0; text-align: center; }
+.mt-table .mt-item strong { color: #172033; font-weight: 700; }
+.mt-desc, .mt-clip { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.mt-desc { -webkit-line-clamp: 3; margin-top: 2px; color: #64748b; font-size: 12.5px; line-height: 1.4; }
+.mt-table td.mt-work { white-space: pre-line; }
+.mt-table .row-actions { flex-wrap: nowrap; justify-content: center; }
+.mt-table .row-actions form { margin: 0; }
+.mt-table .mt-one { white-space: nowrap; }
+.mt-about { margin: 0; color: #64748b; font-size: 13px; font-weight: 600; }
+.mt-hint { color: #64748b; font-size: 12.5px; }
+.mt-chosen { max-height: 420px; overflow: auto; }
+.mt-pick { max-height: 600px; margin-top: 14px; overflow: auto; }
+.mt-pick thead th { position: sticky; top: 0; z-index: 1; }
+@media (min-width: 761px) { .mt-table .mt-item { width: 30%; min-width: 220px; } .mt-table .mt-work { width: 30%; }
+    /* Many columns: closer together, so the buttons stay in view */
+    .mt-items.mt-items.mt-items :is(th, td):not(.pick-cell) { padding-inline: 8px; }
+    .mt-items.mt-items.mt-items th { white-space: normal; }
+    .mt-items.mt-items .mt-item { width: 26%; min-width: 190px; } }
+
+/* Forms: a label above each field, three to a row; long texts take the whole row */
+.mt-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 16px 18px; }
+.mt-form .is-wide { grid-column: 1 / -1; }
+.mt-form .is-two { grid-column: span 2; }
+.schedule-page .mt-form.mt-form.mt-form .field :is(input[type="text"], input[type="number"], textarea, .range-trigger, .smenu-trigger) { background-color: #fff; }
+.schedule-page .mt-form.mt-form.mt-form .field :is(input[type="text"], input[type="number"], textarea, .range-trigger, .smenu-trigger):not(:focus, [aria-expanded="true"], .is-invalid, [aria-invalid="true"]) { border-color: #d5dde8; }
+.schedule-page > .notice { margin: 0; }
+.asset-detail .asset-edit-form.event-edit > .form-actions { box-shadow: none; }
+.mt-form .field { margin: 0; }
+.mt-form .field > label { display: block; margin: 0 0 6px; color: #334155; font-size: 13px; font-weight: 600; }
+.mt-form :is(input[type="text"], input[type="number"], select, textarea, .range-trigger, .smenu, .smenu-trigger, .range-field) { box-sizing: border-box; width: 100%; max-width: none; }
+.mt-form :is(input[type="text"], input[type="number"], select, .range-trigger) { height: 42px; }
+.mt-form textarea { padding: 9px 11px; line-height: 1.5; resize: vertical; }
+.mt-form .field-help { display: block; margin-top: 6px; color: #64748b; font-size: 12px; }
+.mt-none { margin: 0; font-size: 13.5px; }
+.mt-none a { color: var(--theme-primary, #0f766e); font-weight: 600; }
+
+@media (max-width: 1000px) { .mt-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .mt-table :is(th, td).pick-cell { width: auto; min-width: 0; text-align: left; } :is(.mt-chosen, .mt-pick) { max-height: none; } .mt-hint { display: none; } }
+@media (max-width: 560px) { .mt-form { grid-template-columns: minmax(0, 1fr); } .mt-form .is-two { grid-column: 1 / -1; } }

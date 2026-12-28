@@ -74,8 +74,7 @@
                 <p class="acq-empty" data-acq-empty="item"{{ ' hidden' if values.rows }}>No rows were read.</p>
                 <template data-acq-template="item">{{ row({'key': '', 'no': '', 'description': '', 'quantity': '', 'unit': '', 'details': {}, 'review': false, 'note': '', 'match': ''}) }}</template>
                 {{ acq.column_templates('row') }}
-                <p class="acq-muted">Use “Match to” when an item is written differently, then Compare Again.</p>
-                <p class="acq-muted acq-stale" data-acq-stale hidden>{{ m.icon('alert', 14) }} Rows changed. Compare Again before confirming.</p>
+                <p class="acq-muted acq-stale" data-acq-stale hidden>{{ m.icon('alert', 14) }} Rows changed. A new comparison is required.</p>
             </div>
         </section>
 
@@ -103,11 +102,11 @@
                 {% if discrepancy or values.discrepancy_reason or values.follow_up %}
                 <label class="field acq-wide">
                     <span class="field-label">Reason for the discrepancy</span>
-                    <textarea name="discrepancy_reason" rows="2" maxlength="2000" class="delivery-remarks-box" placeholder="e.g. The supplier delivered part of the order; the rest is on back order.">{{ values.discrepancy_reason }}</textarea>
+                    <textarea name="discrepancy_reason" rows="2" maxlength="2000" class="delivery-remarks-box" placeholder="e.g. Partial delivery; remaining items on back order">{{ values.discrepancy_reason }}</textarea>
                 </label>
                 <label class="field acq-wide">
                     <span class="field-label">Follow-up actions</span>
-                    <textarea name="follow_up" rows="2" maxlength="2000" class="delivery-remarks-box" placeholder="e.g. Ask the supplier to deliver the remaining items by Friday.">{{ values.follow_up }}</textarea>
+                    <textarea name="follow_up" rows="2" maxlength="2000" class="delivery-remarks-box" placeholder="e.g. Delivery of remaining items by Friday">{{ values.follow_up }}</textarea>
                 </label>
                 {% endif %}
             </div>

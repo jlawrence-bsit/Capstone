@@ -1,6 +1,6 @@
 """TEMPORARY hardcoded accounts for local testing. Remove before deployment.
 
-To remove: delete this file and its two lines in app.py, then delete the three users."""
+To remove: delete this file and its two lines in app.py, then delete the users listed below."""
 import logging
 from urllib.parse import urlsplit
 
@@ -19,6 +19,7 @@ TEMP_ACCOUNTS = (
     ("admin@gmail.com", "Test", "Administrator", ADMINISTRATOR_POSITION, ROLE_ADMINISTRATOR),
     ("labcustodian@gmail.com", "Lab", "Custodian", "Laboratory Custodian", ROLE_OPERATIONAL),
     ("propertymanager@gmail.com", "Property", "Manager", "Supply and Property Officer", ROLE_OPERATIONAL),
+    ("procurement@gmail.com", "Procurement", "Officer", "Procurement Officer", ROLE_OPERATIONAL),
 )
 
 

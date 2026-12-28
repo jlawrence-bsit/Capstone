@@ -51,8 +51,23 @@
     fresh.innerHTML = html;
     if (window.morphChildren) { window.morphChildren(results, fresh); } else { results.replaceChildren.apply(results, Array.from(fresh.childNodes)); }
     if (window.enhanceSelectMenus) { window.enhanceSelectMenus(results); }
+    recount();
     if (clear) { clear.hidden = !active(); }
     window.history.replaceState(null, "", url);
+  }
+  // The number of records beside each choice comes with the results (macros.html, filter_counts).
+  function recount() {
+    var sent = results.querySelector("template[data-filter-counts]");
+    if (!sent) { return; }
+    var counts = JSON.parse(sent.getAttribute("data-filter-counts"));
+    Object.keys(counts).forEach(function (name) {
+      var select = form.querySelector('select[name="' + name + '"]');
+      if (!select) { return; }
+      Array.from(select.options).forEach(function (o) {
+        if (o.dataset.count !== undefined) { o.dataset.count = String(counts[name][o.value] || 0); }
+      });
+      select.dispatchEvent(new Event("menu-sync"));
+    });
   }
   function address(qs) { return base + (qs ? "?" + qs : ""); }
   function cancel() { token++; if (pending) { pending.abort(); pending = null; } busy(false); }

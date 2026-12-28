@@ -57,6 +57,7 @@
                 </table>
             </div>
             <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+            {{ m.table_pager(shown.rows|length, 'Pages of rows') }}
             <div data-find-none hidden>{{ m.no_match('rows', searched=True) }}</div>
         </div>
     </section>

@@ -91,8 +91,7 @@ def run_if_due(app):
                              f"The scheduled backup could not be created ({exc.__class__.__name__}). It is tried again every hour.", "critical")
             safe_notify_super_admins(
                 "BACKUP_AUTOMATIC_FAILED", "Automatic backup failed",
-                "The scheduled backup could not be created. It is tried again every hour. Open Backup & Recovery to "
-                "create one now.", reference_type="backup",
+                "The scheduled backup could not be created. It is tried again every hour.", reference_type="backup",
                 dedup_key=f"auto-backup-failed:{datetime.now(backup_service.MANILA):%Y%m%d}")
             return False
         system_controls.change("auto_backup", last_ok=system_controls.now().isoformat())

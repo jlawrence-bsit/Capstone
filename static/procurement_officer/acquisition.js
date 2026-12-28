@@ -315,7 +315,7 @@
     var unreadInput = document.getElementById("pick-" + unread.getAttribute("data-acq-problem"));
     window.confirmAction({
       title: unread.getAttribute("data-acq-problem-name") + ": not properly read",
-      message: "This document was not properly read. Please reupload the document to ensure that its information can be correctly extracted.",
+      message: "The document could not be read properly. A clearer copy is required.",
       accept: "Reupload Document",
       cancel: "Cancel",
       onAccept: function () { if (unreadInput) { unreadInput.click(); } }
@@ -480,7 +480,7 @@
     var reviewed = form.querySelector("[data-acq-reviewed]");
     if (reviewed && !reviewed.checked) {
       event.preventDefault();
-      reviewed.setCustomValidity("Check the flagged rows, then tick this box.");
+      reviewed.setCustomValidity("Confirmation of the flagged rows is required.");
       reviewed.reportValidity();
       reviewed.addEventListener("change", function () { reviewed.setCustomValidity(""); }, { once: true });
       return;
@@ -491,7 +491,7 @@
     if (stale && !stale.hidden && compare) {
       window.confirmAction({
         title: "Compare again first?",
-        message: "The delivered rows changed after the last comparison. Compare again to see the result before confirming.",
+        message: "The delivered rows have changed. A new comparison is required before confirming.",
         accept: "Compare Again", cancel: "Not now",
         onAccept: function () { form.requestSubmit(compare); }
       });
@@ -502,7 +502,7 @@
       title: "Confirm acquisition?",
       message: complete
         ? "The delivery will be recorded as complete, and the delivered quantities added to the record."
-        : "The delivery will be recorded with its discrepancies, and the quantities received added to the record. Check the remarks, reason and follow-up actions first.",
+        : "The delivery will be recorded with its discrepancies, and the quantities received added to the record.",
       accept: "Confirm",
       onAccept: function () { form.requestSubmit(confirm); }  // no click: this check is not run again
     });

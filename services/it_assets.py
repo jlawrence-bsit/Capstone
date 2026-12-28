@@ -25,12 +25,13 @@ from zoneinfo import ZoneInfo
 
 from flask import current_app
 from openpyxl import load_workbook
-from sqlalchemy import func, or_
+from sqlalchemy import func
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, SystemColor
 from services import listing
-from services.search import like_pattern
+from services.filtering import count, equals, found, listed
+from services.search import matches
 
 MANILA = ZoneInfo("Asia/Manila")
 # Shelf life settings (system_color row): the values used until the Administrator changes them, and the limits.
@@ -206,6 +207,7 @@ def list_filters(args):
         "office": args.get("office", "").strip()[:255],
         "location": args.get("location", "").strip()[:255],
         "condition": args.get("condition", "").strip()[:100],
+        "accountable": args.get("accountable", "").strip()[:255],
         "shelf": shelf if shelf in SHELF_LIFE else "",
         # One acquisition year (from a shelf life reminder's "View items").
         "acquired": args.get("acquired", type=int) if hasattr(args, "getlist") else None,
@@ -215,24 +217,45 @@ def list_filters(args):
 
 
 def has_filters(filters):
-    return any(filters.get(k) for k in ("q", "office", "location", "condition", "shelf", "acquired"))
+    return any(filters.get(k) for k in ("q", *_COLUMNS, "shelf", "acquired"))
+
+
+_COLUMNS = {"office": ItAsset.office, "location": ItAsset.location, "condition": ItAsset.condition,
+            "accountable": ItAsset.accountable_person}  # filters whose choices are the values in use
+
+
+def _conditions(filters, on):
+    """The filters in use: {name: query condition}."""
+    A = ItAsset
+    used = {key: equals(column, filters[key]) for key, column in _COLUMNS.items() if filters.get(key)}
+    if filters["q"]:
+        used["q"] = matches(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
+                            A.accountable_person, A.assigned_to, A.office, A.location, A.remarks)
+    if filters["shelf"]:
+        used["shelf"] = _shelf_filter(filters["shelf"], on)
+    if filters.get("acquired"):
+        used["acquired"] = A.acquisition_year == filters["acquired"]
+    return used
+
+
+def filter_options(filters, on=None):
+    """The choices of the list's dropdowns, with the assets each one has."""
+    on = on or today()
+    n = count(ItAsset.query.select_from(ItAsset), _conditions(filters, on), {
+        **_COLUMNS, "shelf": {key: _shelf_filter(key, on) for key in SHELF_LIFE}, "acquired": ItAsset.acquisition_year})
+    return {
+        "office": found("All Offices", n["office"], filters["office"], "No Office"),
+        "location": found("All Locations", n["location"], filters["location"], "No Location"),
+        "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition"),
+        "accountable": found("Accountable Person", n["accountable"], filters["accountable"], "No Accountable Person"),
+        "shelf": listed("All Shelf Life", SHELF_LIFE, n["shelf"]),
+        "acquired": found("All Years", n["acquired"], filters["acquired"] or "", reverse=True),
+    }
 
 
 def assets_query(filters, on=None):
     A = ItAsset
-    query = A.query
-    if filters["q"]:
-        like = like_pattern(filters["q"])
-        query = query.filter(or_(*(column.ilike(like) for column in (
-            A.property_number, A.old_property_code, A.new_property_code, A.description, A.accountable_person,
-            A.assigned_to, A.office, A.location))))
-    for key in ("office", "location", "condition"):
-        if filters[key]:
-            query = query.filter(func.lower(getattr(A, key)) == filters[key].lower())
-    if filters["shelf"]:
-        query = query.filter(_shelf_filter(filters["shelf"], on or today()))
-    if filters.get("acquired"):
-        query = query.filter(A.acquisition_year == filters["acquired"])
+    query = A.query.filter(*_conditions(filters, on or today()).values())
     order = {
         "property": (func.lower(A.property_number).asc(),),
         "description": (func.lower(A.description).asc().nulls_last(), func.lower(A.property_number)),

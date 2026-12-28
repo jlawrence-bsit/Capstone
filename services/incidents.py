@@ -6,6 +6,7 @@ import logging
 import time
 
 from services.monitor_store import connect
+from services.search import like_pattern
 
 SEVERITIES = {"critical": "Critical", "high": "High", "medium": "Medium", "low": "Low"}
 STATUSES = {"open": "Open", "investigating": "Investigating", "resolved": "Resolved"}
@@ -51,8 +52,8 @@ def find(status="", severity="", q=""):
     if severity:
         where.append("severity = ?")
         values.append(severity)
-    if q:
-        like = "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    for word in q.split():
+        like = like_pattern(word)
         where.append("(title LIKE ? ESCAPE '\\' OR details LIKE ? ESCAPE '\\')")
         values += [like, like]
     with connect() as conn:

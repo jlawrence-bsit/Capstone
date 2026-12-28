@@ -1,4 +1,5 @@
 """Backup & Recovery: backups, checks, restore and backup reports."""
+from collections import Counter
 from types import SimpleNamespace
 
 from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
@@ -11,6 +12,7 @@ from database.models import AdminActivityLog, User
 from extensions import limiter
 from services import audit, auto_backup, backup_service, reports, system_controls, system_health
 from services.backup_service import BackupError
+from services.filtering import listed
 from services.notification_service import as_utc, safe_notify_admins
 from services.positions import ensure_default_positions
 
@@ -38,6 +40,7 @@ HISTORY_TONES = {
 SYSTEM_ACTIONS = ("BACKUP_CREATED", "BACKUP_DOWNLOADED", "BACKUP_VERIFIED", "BACKUP_DELETED", "BACKUP_RESTORED", "BACKUP_FAILED",
                   "BACKUP_UPLOADED", "BACKUP_SCHEDULE_UPDATED")
 KINDS = {"manual": "Manual backup", "auto": "Automatic backup", "uploaded": "Uploaded backup", "pre-restore": "Safety copy"}
+KIND_FILTERS = {"manual": "Manual Backups", "auto": "Automatic Backups", "uploaded": "Uploaded Backups", "pre-restore": "Safety Copies"}
 
 
 def _backup_filters():
@@ -51,10 +54,10 @@ def _backup_filters():
     }
 
 
-def _filtered_backups(filters):
+def _filtered_backups(filters, backups):
     start, end = _day_bounds(*_effective_dates(filters))
     items = []
-    for item in backup_service.list_backups():
+    for item in backups:
         stamp = as_utc(item["created_at"] or item["modified_at"])
         if filters["kind"] and item["kind"] != filters["kind"]:
             continue
@@ -95,8 +98,10 @@ def maintenance():
         status=system_health.backup_check(backups),
         manual_total=sum(1 for b in backups if b["kind"] != "pre-restore"),
         safety_total=sum(1 for b in backups if b["kind"] == "pre-restore"),
-        pagination=_page_of(_filtered_backups(filters), request.args.get("page", 1, type=int)),
+        pagination=_page_of(_filtered_backups(filters, backups), request.args.get("page", 1, type=int)),
         filters=filters,
+        options={"kind": listed("All Backups", KIND_FILTERS, Counter(
+            b["kind"] for b in _filtered_backups({**filters, "kind": ""}, backups)))},
         has_filters=bool(filters["kind"] or filters["range"]),
         filters_query={k: v for k, v in filters.items() if v},
         history=history,

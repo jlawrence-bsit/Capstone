@@ -1,0 +1,44 @@
+{# Results of the maintenance list; reloaded on its own when the search or filters change. #}
+{% import "macros.html" as m %}
+{% from "lab_custodian/_maintenance.html" import status_pill, due, delete_plan %}
+{% if pagination.items %}
+<div class="table-wrap">
+    <table class="event-table schedule-table mt-table card-table">
+        <thead>
+            <tr>
+                <th class="mt-item">Maintenance</th>
+                <th>Interval</th>
+                <th>Items</th>
+                <th>Last Maintenance</th>
+                <th>Next Due</th>
+                <th>Status</th>
+                <th class="col-actions">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for plan, items, late, next_due, last in pagination.items %}
+            {% set link = url_for('records.maintenance_details', schedule_id=plan.schedule_id) %}
+            <tr class="{{ rules.mark_class(next_due) }}">
+                <td data-label="Maintenance" class="mt-item"><strong>{{ plan.name }}</strong></td>
+                <td data-label="Interval">{{ rules.every(plan.interval_months) }}</td>
+                <td data-label="Items"><div>{{ '{:,}'.format(items) }}{% if late and late < items %}<span class="cell-time mt-wait is-overdue">{{ '{:,}'.format(late) }} overdue</span>{% endif %}</div></td>
+                <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>
+                <td data-label="Next Due"><div>{{ due(rules, next_due) }}</div></td>
+                <td data-label="Status">{{ status_pill(rules, next_due, 'No Items') }}</td>
+                <td class="col-actions"><div class="row-actions">
+                    {{ m.view_button(link, plan.name) }}
+                    <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_maintenance_schedule', schedule_id=plan.schedule_id) }}" title="Edit" aria-label="Edit {{ plan.name }}">{{ m.icon('edit', 15) }}</a>
+                    {{ delete_plan(plan, items, csrf_token()) }}
+                </div></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{{ m.pager(pagination, 'records.maintenance', 'Pages of maintenance', sizes=True) }}
+{% elif has_filters %}
+{{ m.no_match('maintenance') }}
+{% else %}
+{% call m.empty_state('wrench', 'No maintenance yet') %}{% endcall %}
+{% endif %}
+{{ m.filter_counts(options) }}

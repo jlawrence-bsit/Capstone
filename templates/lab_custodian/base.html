@@ -16,6 +16,15 @@
                 <span>IT Asset Management</span>
             </a>
             <a
+                href="{{ url_for('records.maintenance') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'maintenance' else '' }}"
+                {% if nav|default('') == 'maintenance' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('wrench', 18) }}
+                <span>Asset Maintenance</span>
+                {{ m.attention_badge(maintenance_attention(), 'maintenance', 'maintenances') }}
+            </a>
+            <a
                 href="{{ url_for('records.laboratories') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'laboratories' else '' }}"
                 {% if nav|default('') == 'laboratories' %}aria-current="page"{% endif %}

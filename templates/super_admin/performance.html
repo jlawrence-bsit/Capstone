@@ -41,7 +41,7 @@
 <section class="panel">
     <div class="page-header">
         <div><h2>Slowest Pages</h2><p class="head-sub">By average time, last 24 hours</p></div>
-        <div class="page-actions"><form method="post" action="{{ url_for('superadmin.update_performance') }}" data-confirm="The figures of the last 7 days are removed. Do this after a fix, to measure it from now." data-confirm-title="Clear the figures?" data-confirm-label="Clear">
+        <div class="page-actions"><form method="post" action="{{ url_for('superadmin.update_performance') }}" data-confirm="The figures of the last 7 days will be removed." data-confirm-title="Clear the figures?" data-confirm-label="Clear">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="reset"><button type="submit" class="btn-sm btn-view">{{ m.icon('refresh', 15) }} Clear Figures</button></form></div>
     </div>
     {% if pages %}
@@ -49,11 +49,11 @@
         <thead><tr><th>Page</th><th>Average</th><th>Slowest</th><th>Opened</th><th>Failed</th></tr></thead>
         <tbody>{% for p in pages %}<tr><td data-label="Page">{{ p.page|plain_name }}</td><td data-label="Average">{{ ms(p.average) }}</td><td data-label="Slowest">{{ ms(p.slowest) }}</td><td data-label="Opened">{{ '{:,}'.format(p.n) }}</td><td data-label="Failed">{{ p.e }}</td></tr>{% endfor %}</tbody>
     </table></div>
-    {% else %}<p class="hl-none">Figures appear here after a few pages are opened.</p>{% endif %}
+    {% else %}<p class="hl-none">No figures available yet.</p>{% endif %}
 </section>
 
 <section class="panel" id="limits">
-    <div class="page-header"><div><h2>Warning Limits</h2><p class="head-sub">An incident is opened when a limit is reached within one hour (from 20 pages)</p></div></div>
+    <div class="page-header"><div><h2>Warning Limits</h2><p class="head-sub">An incident is recorded when a limit is reached within one hour (minimum of 20 pages)</p></div></div>
     <form method="post" action="{{ url_for('superadmin.update_performance') }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="error-percent">Failed pages</label>

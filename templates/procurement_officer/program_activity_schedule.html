@@ -26,7 +26,7 @@
 
         <div class="panel-body">
             {% call m.filter_bar(url_for('procurement.program_activity_schedule'), 'Filter events', has_filters, q=filters.q, search='Event ID or Event Title', sorts=sorts, sort=filters.sort) %}
-                {{ m.select_filter('status', [('', 'All Statuses'), ('due', 'Due'), ('due_soon', 'Due Soon'), ('pending', 'Pending'), ('submitted', 'Submitted')], filters.status, 'Filter by Status') }}
+                {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
                 {{ m.date_range("from", filters.date_from, "to", filters.date_to, "Event Date", presets=date_presets) }}
             {% endcall %}
 

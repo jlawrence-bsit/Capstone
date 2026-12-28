@@ -1,0 +1,57 @@
+{# Shared by the pages of Asset Maintenance. rules: services/asset_maintenance.py. #}
+{% import "macros.html" as m %}
+
+{% macro status_pill(rules, next_due, no_items='') -%}
+{% set status = rules.status_of(next_due) %}{% set today = status == 'soon' and rules.mark_class(next_due) == 'is-due-today' %}<span class="pill mt-pill is-{{ 'overdue' if today else status }}">{{ 'Due Today' if today else no_items if no_items and status == 'none' else rules.STATUSES[status] }}</span>
+{%- endmacro %}
+
+{% macro due(rules, day) -%}
+{% if day %}<span class="nowrap">{{ rules.day_text(day) }}</span>{% set wait = rules.due_text(day) %}{% if wait and rules.mark_class(day) == 'is-due-today' %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ wait }}</span>{% elif wait %}<span class="cell-time mt-wait">{{ wait }}</span>{% endif %}{% else %}—{% endif %}
+{%- endmacro %}
+
+{# The same in one line, for the rows of a panel. #}
+{% macro due_line(rules, day) -%}
+{{ rules.day_text(day) or '—' }}{% set wait = rules.due_text(day) %}{% if wait and rules.mark_class(day) == 'is-due-today' %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ wait }}</span>{% elif wait %} ({{ wait|lower }}){% endif %}
+{%- endmacro %}
+
+{# Delete a maintenance (its row in the list, and its page). #}
+{% macro delete_plan(plan, items, token) -%}
+<form method="post" action="{{ url_for('records.delete_maintenance_schedule', schedule_id=plan.schedule_id) }}" data-confirm="{{ (items ~ (' item' if items == 1 else ' items') ~ ' will have no maintenance schedule. ') if items }}Its maintenance history is retained." data-confirm-title="Delete “{{ plan.name }}”?" data-confirm-label="Delete">
+    <input type="hidden" name="csrf_token" value="{{ token }}">{{ m.delete_button('Delete ' ~ plan.name) }}</form>
+{%- endmacro %}
+
+{# The problems of a form that was not saved. #}
+{% macro problems_notice(problems) %}
+    {% if problems %}<div class="notice notice-danger" role="alert">{{ m.icon('alert', 16) }}<span>{{ problems|join(' ') }}</span></div>{% endif %}
+{% endmacro %}
+
+{# The items a form is about: the hidden fields that carry them and a table; or, with `chosen` (ids), a box to tick each
+   and a button that saves that item alone (name="only").
+   title: instead of "Selected Items". show_schedule=false: every item is on the schedule the page already names. #}
+{% macro chosen_items(rules, items, chosen=None, title=None, show_schedule=true) %}
+    {% set found = namespace(place=false) %}{% for asset, _, _, _ in items if asset.location %}{% set found.place = true %}{% endfor %}{% set located = found.place %}
+    {% set pick = chosen is not none %}
+    {% if pick %}<input type="hidden" name="listed" value="{% for asset, _, _, _ in items %}{{ asset.asset_id }}{{ ',' if not loop.last }}{% endfor %}">
+    {% else %}{% for asset, _, _, _ in items %}<input type="hidden" name="asset" value="{{ asset.asset_id }}">{% endfor %}{% endif %}
+    <section class="schedule-panel" aria-labelledby="sec-items">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ title or 'Selected Items (' ~ items|length ~ ')' }}</h3></div>{% if pick %}<p class="mt-about" data-pick-count role="status">{{ chosen|length }} selected</p>{% endif %}</div>
+        <div class="panel-body">
+            <div class="table-wrap mt-chosen">
+                <table class="event-table schedule-table mt-table card-table"{{ ' data-pick-table' if pick }}>
+                    <thead><tr>{% if pick %}<th class="pick-cell"><input type="checkbox" data-pick-all aria-label="Select every item"></th>{% endif %}<th class="mt-item">Item</th>{% if located %}<th>Location</th>{% endif %}{% if show_schedule %}<th>Schedule</th>{% endif %}<th>Last Maintenance</th><th>Next Due</th>{% if pick %}<th class="col-actions">Action</th>{% endif %}</tr></thead>
+                    <tbody>{% for asset, item, schedule, last in items %}
+                        <tr>
+                            {% if pick %}<td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}"{{ ' checked' if asset.asset_id in chosen }} aria-label="Select property {{ asset.property_number }}"></td>{% endif %}
+                            <td data-label="Item" class="mt-item"><div><strong>{{ asset.property_number }}</strong><span class="mt-desc" data-desc-tip>{{ asset.description or 'No description' }}</span></div></td>
+                            {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
+                            {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ schedule.name }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
+                            <td data-label="Last Maintenance">{{ rules.day_text(last) or 'None yet' }}</td>
+                            <td data-label="Next Due"><div>{{ due(rules, item.next_due if item else none) }}</div></td>
+                            {% if pick %}<td class="col-actions"><div class="row-actions"><button type="submit" class="schedule-btn mt-one" name="only" value="{{ asset.asset_id }}" title="Save for this item only" data-loading-text="Saving..." aria-label="Save the record of property {{ asset.property_number }} only">Save This Item</button></div></td>{% endif %}
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+{% endmacro %}

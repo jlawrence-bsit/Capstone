@@ -18,7 +18,7 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services import audit, sheets
+from services import asset_maintenance, audit, sheets
 from services import asset_imports as imports
 from services import it_assets as rules
 from services import laboratories as lab_rules
@@ -133,11 +133,7 @@ def all_it_assets():
     response = _no_store(render_template(
         "lab_custodian/_it_asset_results.html" if partial else "lab_custodian/it_assets.html",
         nav="it_assets", pagination=pagination, filters=filters, has_filters=rules.has_filters(filters),
-        sorts=rules.SORTS, shelf_choices=rules.SHELF_LIFE,
-        offices=rules.distinct_values(ItAsset.office), locations=rules.distinct_values(ItAsset.location),
-        conditions=rules.distinct_values(ItAsset.condition),
-        years=[str(year) for (year,) in db.session.query(ItAsset.acquisition_year).filter(
-            ItAsset.acquisition_year.isnot(None)).distinct().order_by(ItAsset.acquisition_year.desc())],
+        sorts=rules.SORTS, options=rules.filter_options(filters, on),
         shelf_life=lambda asset: rules.shelf_life(asset, on),
     ))
     response.headers["Vary"] = "X-Requested-With"
@@ -240,7 +236,7 @@ def _render_asset(asset, editing=False, values=None, problems=(), status=200, la
         lab_record=lab_record, lab_values=lab_values or {},
         station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,
         this_year=rules.today().year,
-        version=rules.version(asset),
+        version=rules.version(asset), upkeep=asset_maintenance.of(asset), maint=asset_maintenance,
         back_url=origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
         from_list=request.values.get("opened") == "list", unsaved=values is not None or lab_values is not None,
     ), status))
@@ -429,8 +425,7 @@ def it_asset_imports():
     pagination = imports.history_query(filters).order_by(ItAssetImport.imported_at.desc(), ItAssetImport.import_id.desc()).paginate(
         page=request.args.get("page", 1, type=int), per_page=IMPORTS_PER_PAGE, error_out=False)
     return _no_store(render_template("lab_custodian/it_asset_imports.html", nav="it_assets", pagination=pagination,
-                                     filters=filters, has_filters=any(filters.values()), results=imports.RESULTS,
-                                     people=rules.distinct_values(ItAssetImport.imported_by_name),
+                                     filters=filters, has_filters=any(filters.values()), options=imports.history_options(filters),
                                      reference=imports.reference, removed_count=lambda r: len(rules.removed_entries(r))))
 
 

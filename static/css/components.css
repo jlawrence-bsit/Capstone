@@ -752,9 +752,11 @@ button.rf-title:hover { background: #eef2f7; }
 
 /* ---------- Page bar under every list (macros.html: pager) ---------- */
 .pager { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 18px; color: #5b6b80; font-size: 13px; font-weight: 500; }
-.pager :is(a, .pager-off) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 34px; padding: 0; border: 1px solid #dce1e9; border-radius: 8px; background: #fff; color: #3b4a5f; font-weight: 600; text-decoration: none; }
-.pager a:hover { background: #f1f5fa; text-decoration: none; }
-.pager a:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
+.pager :is(a, button, .pager-off) { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 36px; height: 34px; padding: 0; border: 1px solid #dce1e9; border-radius: 8px; background: #fff; color: #3b4a5f; font-weight: 600; text-decoration: none; }
+.pager button { cursor: pointer; font: inherit; }
+.pager button:disabled { background: #fafbfc; color: #a4afbe; cursor: default; }
+.pager :is(a, button:not(:disabled)):hover { background: #f1f5fa; text-decoration: none; }
+.pager :is(a, button):focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
 .pager .pager-off { background: #fafbfc; color: #a4afbe; }
 .pager-now { font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* With rows per page: the page number stays in the centre, the menu is at the right. */

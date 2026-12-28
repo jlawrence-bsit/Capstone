@@ -19,16 +19,18 @@ from decimal import Decimal, InvalidOperation
 from itertools import zip_longest
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import exists, func, or_
+from sqlalchemy import exists, func
 from sqlalchemy.orm import selectinload
 
-from services.search import like_pattern
+from services.filtering import count, listed
+from services.search import matches
 from database.connection import db
 from database.models import DeliveryItem, DeliveryPoFile, DeliveryRecord, DeliveryTransaction, utcnow
 from services import audit, listing
 
 STATUSES = {"PENDING": "Pending", "PARTIAL": "Partially Delivered", "DELIVERED": "Delivered"}
 # Pending neutral, Partially Delivered warning, Delivered success.
+STATUS_FILTERS = {"TODAY": "Expected Today", "OVERDUE": "Overdue", **STATUSES}
 STATUS_CLASSES = {"PENDING": "dstatus-pending", "PARTIAL": "dstatus-partial", "DELIVERED": "dstatus-delivered"}
 
 # Only suggestions: any unit of measurement can be typed.
@@ -117,7 +119,7 @@ def list_filters(args):
     start, end = listing.date_span(args)
     return {
         "q": args.get("q", "").strip()[:100],
-        "status": status if status in STATUSES or status == "OVERDUE" else "",
+        "status": status if status in STATUS_FILTERS else "",
         "date_from": start,
         "date_to": end,
         "sort": sort if sort in SORTS else "recent",
@@ -129,25 +131,42 @@ def has_filters(filters):
     return bool(filters["q"] or filters["status"] or filters["date_from"] or filters["date_to"])
 
 
+def _status_conditions():
+    """Every choice of the Status filter: the statuses, and the records that need attention."""
+    due, on = DeliveryRecord.expected_date, today()
+    return {"TODAY": (due == on) & _not_delivered(), "OVERDUE": (due < on) & _not_delivered(),
+            **{status: _status_filter(status) for status in STATUSES}}
+
+
+def _with_item(like, _word):
+    return exists().where(DeliveryItem.record_id == DeliveryRecord.record_id, DeliveryItem.item_name.ilike(like))
+
+
+def _conditions(filters):
+    """The filters in use: {name: query condition}."""
+    R, used = DeliveryRecord, {}
+    if filters["q"]:
+        used["q"] = matches(filters["q"], R.delivery_code, R.po_reference_no, R.category,
+                            func.cast(R.notice_fields, db.Text), _with_item)
+    if filters["status"]:
+        used["status"] = _status_conditions()[filters["status"]]
+    if filters["date_from"]:
+        used["from"] = R.expected_date >= filters["date_from"]
+    if filters["date_to"]:
+        used["to"] = R.expected_date <= filters["date_to"]
+    return used
+
+
+def filter_options(filters):
+    """The choices of the list's dropdowns, with the records each one has."""
+    base = DeliveryRecord.query.select_from(DeliveryRecord).filter(active())
+    n = count(base, _conditions(filters), {"status": _status_conditions()})
+    return {"status": listed("All Statuses", STATUS_FILTERS, n["status"])}
+
+
 def records_query(filters):
     R = DeliveryRecord
-    query = R.query.filter(active())
-    if filters["q"]:
-        like = like_pattern(filters['q'])
-        query = query.filter(or_(
-            R.delivery_code.ilike(like), R.po_reference_no.ilike(like), R.category.ilike(like),
-            func.cast(R.notice_fields, db.Text).ilike(like),
-            exists().where(DeliveryItem.record_id == R.record_id, DeliveryItem.item_name.ilike(like)),
-        ))
-    if filters["status"] == "OVERDUE":
-        query = query.filter(R.expected_date < today(), _not_delivered())
-    elif filters["status"]:
-        query = query.filter(_status_filter(filters["status"]))
-    if filters["date_from"]:
-        query = query.filter(R.expected_date >= filters["date_from"])
-    if filters["date_to"]:
-        query = query.filter(R.expected_date <= filters["date_to"])
-    return query.order_by(*{
+    return R.query.filter(active(), *_conditions(filters).values()).order_by(*{
         "recent": (R.updated_at.desc(), R.record_id.desc()),
         "expected": (R.expected_date.asc().nulls_last(), R.record_id.desc()),
         "id": (R.delivery_code.desc(),),
@@ -172,7 +191,7 @@ def list_context(args):
         pagination=records_query(filters).options(selectinload(DeliveryRecord.items)).paginate(
             page=args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False),
         filters=filters, has_filters=has_filters(filters),
-        attention=attention_counts(), date_presets=date_presets(on), statuses=STATUSES, sorts=SORTS,
+        attention=attention_counts(), date_presets=date_presets(on), options=filter_options(filters), sorts=SORTS,
         status_label=status_label, status_class=status_class,
         is_expected_today=lambda record: is_expected_today(record, on), is_overdue=lambda record: is_overdue(record, on),
     )

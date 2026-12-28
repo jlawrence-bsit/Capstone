@@ -3,7 +3,7 @@
 A notification is marked only while the action it asks for is still open AND a real time rule applies:
 
   red    ("urgent")   - needs action now
-  orange ("soon")     - needs attention (overdue reminders, follow-ups)
+  orange ("soon")     - needs attention (a registration to review)
   amber  ("upcoming") - coming up soon (an event deadline 1 to 7 days away)
 
   Proposal submission reminder (EVENT_REMINDER, about an event)
@@ -12,12 +12,12 @@ A notification is marked only while the action it asks for is still open AND a r
         today             -> red    until midnight
         not yet, but a reminder before the deadline has been triggered or sent
                           -> amber  ("Due Soon", the event status of the same name) until the deadline day (then red)
-        past              -> orange ("Due") until the proposal is submitted or the event deleted
+        past              -> red    ("Overdue") until the proposal is submitted or the event deleted
       "Due Soon" follows the event's own reminders, not the days left (services.event_reminders.is_due_soon).
 
   Proposal not moving (PROPOSAL_NOT_MOVING, about a proposal)
       the proposal is still in the office it was reported in (same stay: tracked_at unchanged) and is not
-      accepted, rejected or archived -> orange until it moves or is finished.
+      accepted, rejected or archived -> red until it moves or is finished, as in Proposal Management.
 
   Registration review (REGISTRATION_READY, about an account)
       the account is still Pending review -> orange until it is approved or rejected.
@@ -37,7 +37,13 @@ A notification is marked only while the action it asks for is still open AND a r
         2 or more         -> amber  ("2 years left") until the year turns
         1                 -> orange ("1 year left")
         0 or less         -> red    ("Ends this year", "Ended N years ago": Beyond Shelf Life)
-      It is open until those assets leave the inventory.
+      It is open until none of those assets is in a laboratory any more; then it is resolved.
+
+  Maintenance (MAINTENANCE_DUE_SOON and MAINTENANCE_OVERDUE, about a maintenance schedule and one due date)
+      items of that schedule are still due on that date, which is
+        1 to 30 days away -> amber
+        today             -> red    until midnight
+        past              -> red    until their maintenance is recorded (the "due soon" one is then replaced by its own)
 
 Anything else (e.g. "Database restored") asks for no action and is never marked.
 
@@ -115,8 +121,8 @@ def _event_due(event, deadline, now):
     if days > 0 and event_reminders.is_due_soon(event, deadline, now):
         return _state(OPEN, _mark("upcoming", "Due Soon", _manila_midnight(deadline)), note)
     if days < 0:
-        # Past the deadline and still not submitted: marked "Due" like a proposal that needs follow-up, until submitted.
-        return _state(OPEN, _mark("soon", "Due"), f"The deadline was {deadline:%B} {deadline.day}, {deadline.year}; the proposal is still not submitted.")
+        # Past the deadline and still not submitted: red, as on the Event Schedule, until submitted.
+        return _state(OPEN, _mark("urgent", "Overdue"), f"The deadline was {deadline:%B} {deadline.day}, {deadline.year}; the proposal has not been submitted.")
     return _state(OPEN, None, note)  # no reminder before the deadline has gone out yet
 
 
@@ -136,15 +142,15 @@ def _proposal_not_moving(item, now):
     if proposal is None or proposal.proposal_status in FINISHED_PROPOSAL_STATUSES or not _same_stay(item, proposal):
         return _state(RESOLVED)
     if proposal.is_deleted:  # the mark stays as it was; there is just nothing left to do
-        return _state(GONE, _mark("soon", "Needs follow-up"), "The proposal was deleted.")
-    return _state(OPEN, _mark("soon", "Needs follow-up"), "Follow up with the office and update the proposal once it has been forwarded.")
+        return _state(GONE, _mark("urgent", "Needs follow-up"), "The proposal was deleted.")
+    return _state(OPEN, _mark("urgent", "Needs follow-up"), "Follow-up with the office is required.")
 
 
 def _registration(item, now):
     user = db.session.get(User, item.reference_id) if item.reference_id else None
     if user is None or user.account_status != STATUS_PENDING:
         return _state(RESOLVED)
-    return _state(OPEN, _mark("soon", "Review pending"), "Approve or reject the registration.")
+    return _state(OPEN, _mark("soon", "Review pending"), "Awaiting approval or rejection.")
 
 
 def _failed_logins(item, now):
@@ -153,7 +159,7 @@ def _failed_logins(item, now):
     raised = _utc(item.created_at)
     hour_ends = raised.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     urgency = _mark("urgent", "Act now", hour_ends) if now < hour_ends else None
-    return _state(NONE, urgency, "Check Security Monitoring for the sign-in attempts.")
+    return _state(NONE, urgency, "Details are available in Security Monitoring.")
 
 
 def _delivery_due(item, now):
@@ -171,7 +177,7 @@ def _delivery_due(item, now):
     if record.status == "DELIVERED" or record.expected_date != expected:
         return _state(RESOLVED)
     return _state(OPEN, _delivery_mark(record.expected_date, now),
-                  "Follow up with the supplier and record the delivery once it is received.")
+                  "Follow-up with the supplier is required.")
 
 
 def _delivery_mark(expected, now):
@@ -189,7 +195,7 @@ def _shelf_life_ending(item, now):
 
     year = item.reference_id
     if not year or not shelf.count_of(year):
-        return _state(GONE, note="These IT assets are no longer in a laboratory.")
+        return _state(RESOLVED, note="These IT assets are no longer in a laboratory." if year else "")
     today = now.astimezone(MANILA).date()
     if not shelf.is_due(year, today):  # the shelf life setting was lengthened: not due yet
         return _state(GONE, note="Not due yet under the current shelf life setting.")
@@ -205,10 +211,39 @@ def shelf_life_state(year, now):
     turn = _manila_midnight(today.replace(year=today.year + 1, month=1, day=1))  # the count changes with the year
     level = "upcoming" if left >= 2 else ("soon" if left == 1 else "urgent")
     return _state(OPEN, _mark(level, shelf.left_text(left), turn if left >= 0 else None),
-                  "Plan the replacement or disposal of these items.")
+                  "Assessment for replacement or removal is required.")
+
+
+def _maintenance(item, now):
+    from database.models import MaintenanceSchedule
+    from services import maintenance_reminders as maintenance
+
+    due = maintenance.due_of(item)
+    if due is None or not item.reference_id or db.session.get(MaintenanceSchedule, item.reference_id) is None:
+        return _state(GONE, note="The maintenance schedule was deleted.")
+    if not maintenance.count_of(item.reference_id, due):  # maintained, or given another due date
+        return _state(RESOLVED, note=maintenance.how_done(item.reference_id, due))
+    today = now.astimezone(MANILA).date()
+    current = maintenance.trigger_of(due, today)
+    if item.event_trigger != current:
+        return _state(GONE, note="Replaced by an overdue notification." if current == maintenance.OVERDUE else "")
+    return maintenance_state(due, now)
+
+
+def maintenance_state(due, now):
+    """The open reminder of the items due on that date: its mark follows the date."""
+    today = now.astimezone(MANILA).date()
+    note = "Maintenance has not been recorded."
+    if due < today:
+        return _state(OPEN, _mark("urgent", "Overdue"), note)
+    if due == today:
+        return _state(OPEN, _mark("urgent", "Due today", _manila_midnight(today + timedelta(days=1))), note)
+    return _state(OPEN, _mark("upcoming", "Due Soon", _manila_midnight(due)), note)
 
 
 RULES = {
+    "MAINTENANCE_DUE_SOON": _maintenance,
+    "MAINTENANCE_OVERDUE": _maintenance,
     "DELIVERY_DUE": _delivery_due,
     "SHELF_LIFE_ENDING": _shelf_life_ending,
     "EVENT_REMINDER": _event_reminder,

@@ -2,7 +2,7 @@
     <form method="post" action="{{ url_for('superadmin.block_address') }}" class="logout-dialog-content">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <h3 id="block-title">Block address</h3>
-        <p>Everyone using this address loses access, including people on the same shared connection.</p>
+        <p>All users of this address will lose access, including those on a shared connection.</p>
         <div class="field">
             <label for="block-address">IP address</label>
             <input id="block-address" name="address" type="text" maxlength="45" placeholder="203.0.113.25" autocomplete="off" required>

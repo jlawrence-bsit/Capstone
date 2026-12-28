@@ -2,7 +2,7 @@
 (static/js/notification_popup.js, #notice-dialog in layouts/app_shell.html).
 
 popups() gives the unread notifications the viewer has not been shown in this sign-in; a concern that is already done
-does not pop up. At sign-in, proposals and deliveries that still need a follow-up, and IT assets near the end of their shelf life, pop up again even when their notification was read. Each has the parts of the event reminder: type, heading, what to do, details (with a status) and the
+does not pop up. At sign-in, proposals and deliveries that still need a follow-up, and IT assets near the end of their shelf life or due for maintenance, pop up again even when their notification was read. Each has the parts of the event reminder: type, heading, what to do, details (with a status) and the
 page to open. The details come from the record as it is now, not from the text of the notification.
 """
 from datetime import datetime, timezone
@@ -45,7 +45,7 @@ def _registration(item):
         return None
     return {
         "urgency": "today", "heading": "New registration awaiting review", "view": "View registration",
-        "body": "Review the appointment certificate, then approve or reject the registration.",
+        "body": "The appointment certificate and registration are awaiting review.",
         "rows": [["Applicant", user.full_name], ["Position", user.position], ["Email", user.email],
                  ["Received", activity_text.friendly_datetime(item.created_at), "Review pending"]],
     }
@@ -93,10 +93,20 @@ def _shelf_life(item):
     year, count = item.reference_id, shelf.count_of(item.reference_id)
     if not count or not shelf.is_due(year, it_assets.today()):  # gone, or no longer due after a settings change
         return None
-    return {"urgency": "upcoming", "view": "View Laboratory Management", **shelf.popup(year, count, it_assets.today())}
+    return {"urgency": "upcoming", "view": "View items", **shelf.popup(year, count, it_assets.today())}
 
 
-CONTENT = {"SHELF_LIFE_ENDING": _shelf_life, "DELIVERY_DUE": _delivery_due, "PROPOSAL_NOT_MOVING": _not_moving, "REGISTRATION_READY": _registration, "EVENT_REMINDER": _event_reminder}
+def _maintenance(item):
+    from database.models import MaintenanceSchedule
+    from services import it_assets, maintenance_reminders
+
+    schedule, due = db.session.get(MaintenanceSchedule, item.reference_id), maintenance_reminders.due_of(item)
+    if schedule is None or due is None:
+        return None
+    return {"urgency": "upcoming", "view": "View maintenance", **maintenance_reminders.popup(schedule, due, it_assets.today())}
+
+
+CONTENT = {"MAINTENANCE_DUE_SOON": _maintenance, "MAINTENANCE_OVERDUE": _maintenance, "SHELF_LIFE_ENDING": _shelf_life, "DELIVERY_DUE": _delivery_due, "PROPOSAL_NOT_MOVING": _not_moving, "REGISTRATION_READY": _registration, "EVENT_REMINDER": _event_reminder}
 
 
 def _entry(item, panel):
@@ -130,14 +140,16 @@ def settings(user):
             "list": "" if panel == "superadmin" else url_for(f"{panel}.notifications")}
 
 
-STANDING = ("PROPOSAL_NOT_MOVING", "DELIVERY_DUE", "SHELF_LIFE_ENDING")  # shown at every sign-in while open
+STANDING = ("PROPOSAL_NOT_MOVING", "DELIVERY_DUE", "SHELF_LIFE_ENDING", "MAINTENANCE_DUE_SOON", "MAINTENANCE_OVERDUE")  # shown at every sign-in while open
 
 
 def _follow_ups(mine):
-    """The newest notification of each proposal or delivery that still needs a follow-up, read or not."""
+    """The newest notification of each proposal or delivery that still needs a follow-up, read or not. A maintenance
+    schedule can have several open at once: one for each due date."""
     now, newest = datetime.now(timezone.utc), {}
     for item in mine.filter(Notification.event_trigger.in_(STANDING)).order_by(Notification.notification_id):
-        newest[item.event_trigger, item.reference_id] = item
+        each_date = item.deduplication_key if item.reference_type == "MAINTENANCE_SCHEDULE" else None
+        newest[item.event_trigger, item.reference_id, each_date] = item
     return [item for item in newest.values()
             if notification_urgency.status(item, now)["action"] == notification_urgency.OPEN]
 

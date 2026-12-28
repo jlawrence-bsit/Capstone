@@ -123,7 +123,6 @@
         {% endfor %}
         {% endfor %}
         {% if not kept %}<p class="delivery-empty">No documents.</p>{% endif %}
-        {% if record.acquisitions %}<p class="acq-muted">The Delivered Items List of each acquisition is kept with it, below.</p>{% endif %}
     </div>
 </section>
 
@@ -257,7 +256,7 @@
             {% endif %}
         </article>
         {% else %}
-        <p class="delivery-empty">No acquisition recorded yet.{% if can_edit and status != 'DELIVERED' %} Use <a href="{{ url_for('property.record_acquisition', record_id=record.record_id) }}">Record Acquisition</a> when the items arrive.{% endif %}</p>
+        <p class="delivery-empty">No acquisition recorded yet.{% if can_edit and status != 'DELIVERED' %}{% endif %}</p>
         {% endfor %}
     </div>
 </section>
