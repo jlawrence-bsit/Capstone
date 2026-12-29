@@ -67,15 +67,8 @@
             </div><div class="ad-side">
             <h4 class="ad-group">Submission</h4>
             <dl class="ad-rows">
-                <div>
-                    <dt>Status</dt>
-                    <dd>
-                        {{ status(row) }}
-                        {% if row.submitted %}
-                            <span class="muted">{{ event.submitted_at.astimezone().strftime('%b %d, %Y at %I:%M %p') }}{% if submitter %} by {{ submitter.full_name }}{% endif %}</span>
-                        {% endif %}
-                    </dd>
-                </div>
+                <div><dt>Status</dt><dd>{{ status(row) }}</dd></div>
+                {% if row.submitted %}<div><dt>Date Submitted</dt><dd>{{ event.submitted_at.astimezone().strftime('%b %d, %Y at %I:%M %p') }}{% if submitter %} <span class="muted">by {{ submitter.full_name }}</span>{% endif %}</dd></div>{% endif %}
                 <div>
                     <dt>Submission Deadline</dt>
                     <dd>
