@@ -134,6 +134,8 @@ def proposal_management():
         options=_filter_options(filters),
         completed_status=proposal_rules.COMPLETED_STATUS,
         stamp=proposal_rules.format_short,
+        offices=proposal_rules.all_offices(),  # the pop-up of the Offices button (proposal_offices.py)
+        max_office_length=proposal_rules.MAX_OFFICE_LENGTH,
     )
 
 

@@ -155,7 +155,6 @@ table :is(th, td) .row-form {
 .table-wrap .own-activity-table { min-width: 890px; }
 .table-wrap .transfers-table { min-width: 950px; }
 .table-wrap .doc-reminders-table { min-width: 650px; }
-.table-wrap .offices-table { min-width: 860px; }
 .table-wrap .delivery-table { min-width: 740px; }
 .table-wrap .delivery-table.has-actions { min-width: 860px; }
 .table-wrap .delivery-history-table { min-width: 940px; }

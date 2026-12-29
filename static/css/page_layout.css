@@ -173,7 +173,6 @@
   .record-view { --rec-x: 16px; --hdr-bar-pad-x: 16px; --rec-label: 160px; }
 
   /* Columns that were cut or broken: the table scrolls a little further instead. */
-  .table-wrap .offices-table { min-width: 1000px; }
   .mt-table .mt-work { min-width: 200px; }
   #tables td[data-label="Size"] { white-space: nowrap; }
 }

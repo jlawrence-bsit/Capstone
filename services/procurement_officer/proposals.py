@@ -17,7 +17,6 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func
 
 from database.connection import db
 from database.models import (
@@ -83,26 +82,6 @@ def office_choices():
 
 def all_offices():
     return ProcurementOffice.query.order_by(*_office_order()).all()
-
-
-def office_usage():
-    """{office_id: {"current": proposals there now, "received": proposals that ever went there, "last": latest arrival}}."""
-    T = ProcurementProposalTracking
-    usage = {}
-    for office_id, received, last in (
-        db.session.query(T.new_office_id, func.count(func.distinct(T.proposal_id)), func.max(T.created_at))
-        .join(ProcurementProposal, ProcurementProposal.proposal_id == T.proposal_id)
-        .filter(ProcurementProposal.event_id.isnot(None))
-        .group_by(T.new_office_id)
-    ):
-        usage[office_id] = {"current": 0, "received": received, "last": last}
-    for office_id, current in (
-        db.session.query(ProcurementProposal.office_id, func.count(ProcurementProposal.proposal_id))
-        .filter(ProcurementProposal.event_id.isnot(None), ProcurementProposal.is_deleted.is_(False))
-        .group_by(ProcurementProposal.office_id)
-    ):
-        usage.setdefault(office_id, {"received": current, "last": None})["current"] = current
-    return usage
 
 
 def move_office(office, place):

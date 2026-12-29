@@ -1,5 +1,10 @@
-"""Proposal Offices belongs to the Procurement Officer (users/procurement_officer/proposal_offices.py)."""
+"""Proposal Offices belongs to the Procurement Officer: a pop-up of Proposal Management
+(users/procurement_officer/proposal_offices.py)."""
+from pathlib import Path
+
 from app import app
+
+TEMPLATES = Path(__file__).resolve().parents[1] / "templates" / "procurement_officer"
 
 
 def test_only_the_procurement_officer_has_proposal_offices():
@@ -9,3 +14,8 @@ def test_only_the_procurement_officer_has_proposal_offices():
         assert f"admin.{name}" not in rules and f"superadmin.{name}" not in rules
     client = app.test_client()
     assert client.get("/procurement-officer/proposal-offices").status_code == 302  # signed out
+
+
+def test_the_offices_open_from_proposal_management_and_not_from_the_sidebar():
+    assert "data-offices-open" in (TEMPLATES / "proposal_management.html").read_text(encoding="utf-8")
+    assert "procurement.offices" not in (TEMPLATES / "base.html").read_text(encoding="utf-8")

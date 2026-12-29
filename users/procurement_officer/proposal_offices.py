@@ -1,6 +1,6 @@
-"""Proposal Offices: the offices a proposal goes through, kept by the Procurement Officer. Their order is the routing order
-(services/procurement_officer/proposals.py route_plan)."""
-from flask import abort, flash, redirect, render_template, request, url_for
+"""Proposal Offices: the offices a proposal goes through, kept by the Procurement Officer in the pop-up of the Offices button
+of Proposal Management. Their order is the routing order (services/procurement_officer/proposals.py route_plan)."""
+from flask import abort, flash, get_template_attribute, jsonify, redirect, request, url_for
 from sqlalchemy import func
 
 from auth.authentication import procurement_officer_required
@@ -8,7 +8,6 @@ from database.connection import db
 from database.models import ProcurementOffice, utcnow
 from services.procurement_officer import proposals as proposal_service
 from services.shared import audit
-from services.shared.filtering import listed
 
 from . import procurement_bp
 
@@ -22,29 +21,20 @@ def _get_office(office_id):
     return office
 
 
+def _answer(message, kind="success"):
+    """What happened. The pop-up (proposal_offices.js) gets it with the new list; an ordinary form gets the page again."""
+    if request.accept_mimetypes.best == "application/json":
+        rows = get_template_attribute("procurement_officer/_proposal_offices.html", "office_list")
+        return jsonify(kind=kind, message=message, html=rows(proposal_service.all_offices()))
+    flash(message, kind)
+    return redirect(url_for("procurement.offices"))
+
+
 @procurement_bp.route("/proposal-offices")
 @procurement_officer_required
 def offices():
-    filters = {"q": request.args.get("q", "").strip()[:100], "status": request.args.get("status", "")}
-    if filters["status"] not in ("active", "inactive"):
-        filters["status"] = ""
-    every = proposal_service.all_offices()
-    words = filters["q"].lower().split()
-    named = [office for office in every if all(word in office.office_name.lower() for word in words)]
-    shown = [office for office in named if not filters["status"] or office.is_active == (filters["status"] == "active")]
-    active = sum(office.is_active for office in named)
-    return render_template(
-        "procurement_officer/proposal_offices.html",
-        nav="proposal_offices",
-        offices=shown,
-        positions={office.office_id: place for place, office in enumerate(every, start=1)},
-        usage=proposal_service.office_usage(),
-        filters=filters,
-        has_filters=bool(filters["q"] or filters["status"]),
-        options={"status": listed("All Statuses", {"active": "Active", "inactive": "Inactive"},
-                                  {"active": active, "inactive": len(named) - active})},
-        max_length=proposal_service.MAX_OFFICE_LENGTH,
-    )
+    """The offices had a page of their own here; now it opens Proposal Management with the pop-up."""
+    return redirect(url_for("procurement.proposal_management", _anchor="offices"))
 
 
 @procurement_bp.route("/proposal-offices", methods=["POST"])
@@ -55,8 +45,7 @@ def create_office():
     if not problem and proposal_service.find_office_by_name(name):
         problem = f"An office named \"{name}\" already exists."
     if problem:
-        flash(problem, "error")
-        return redirect(url_for("procurement.offices"))
+        return _answer(problem, "error")
 
     next_order = (db.session.query(func.coalesce(func.max(ProcurementOffice.sort_order), 0)).scalar() or 0) + 1
     try:
@@ -65,11 +54,9 @@ def create_office():
         db.session.commit()
     except Exception:  # noqa: BLE001
         db.session.rollback()
-        flash("Unable to add the office. Please try again.", "error")
-        return redirect(url_for("procurement.offices"))
+        return _answer("Unable to add the office. Please try again.", "error")
 
-    flash(f"Office \"{name}\" added.", "success")
-    return redirect(url_for("procurement.offices"))
+    return _answer(f"Office \"{name}\" added.")
 
 
 @procurement_bp.route("/proposal-offices/<int:office_id>", methods=["POST"])
@@ -80,8 +67,7 @@ def update_office(office_id):
     name = proposal_service.normalize_office_name(request.form.get("office_name"))
     make_default = request.form.get("is_default") == "1" and not office.is_default
     if name == office.office_name and not make_default:
-        flash("No changes to save.", "info")
-        return redirect(url_for("procurement.offices"))
+        return _answer("No changes to save.", "info")
     problem = None
     if name != office.office_name:
         problem = proposal_service.office_name_error(name)
@@ -90,8 +76,7 @@ def update_office(office_id):
     if not problem and make_default and not office.is_active:
         problem = "Activate the office before new proposals can start there."
     if problem:
-        flash(problem, "error")
-        return redirect(url_for("procurement.offices"))
+        return _answer(problem, "error")
 
     previous = office.office_name
     try:
@@ -105,11 +90,9 @@ def update_office(office_id):
         db.session.commit()
     except Exception:  # noqa: BLE001
         db.session.rollback()
-        flash("Unable to save the office. Please try again.", "error")
-        return redirect(url_for("procurement.offices"))
+        return _answer("Unable to save the office. Please try again.", "error")
 
-    flash(f"New proposals now start in \"{name}\"." if make_default else f"Office renamed to \"{name}\".", "success")
-    return redirect(url_for("procurement.offices"))
+    return _answer(f"New proposals now start in \"{name}\"." if make_default else f"Office renamed to \"{name}\".")
 
 
 @procurement_bp.route("/proposal-offices/<int:office_id>/move", methods=["POST"])
@@ -132,17 +115,14 @@ def move_office(office_id):
 def toggle_office(office_id):
     office = _get_office(office_id)
     if office.is_active and office.is_default:
-        flash(f"\"{office.office_name}\" is where new proposals start, so it cannot be deactivated.", "error")
-        return redirect(url_for("procurement.offices"))
+        return _answer(f"\"{office.office_name}\" is where new proposals start, so it cannot be deactivated.", "error")
 
     office.is_active = not office.is_active
     office.updated_at = utcnow()
     audit.log_event("OFFICE_ACTIVATED" if office.is_active else "OFFICE_DEACTIVATED", category="USER", remarks=f"Office: {office.office_name}")
     db.session.commit()
 
-    flash(
+    return _answer(
         f"\"{office.office_name}\" activated." if office.is_active
-        else f"\"{office.office_name}\" deactivated.",
-        "success",
+        else f"\"{office.office_name}\" deactivated."
     )
-    return redirect(url_for("procurement.offices"))

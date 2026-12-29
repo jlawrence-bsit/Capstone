@@ -1,15 +1,27 @@
-/* Proposal Offices of the Procurement Officer */
+/* The Offices pop-up of Proposal Management */
 
-.offices-table { table-layout: fixed; width: 100%; }
-.offices-table th:nth-child(1) { width: 8%; }   /* Order */
-.offices-table th:nth-child(2) { width: 29%; }  /* Office */
-.offices-table th:nth-child(3) { width: 13%; }  /* Current Proposals */
-.offices-table th:nth-child(4) { width: 12%; }  /* Total Received */
-.offices-table th:nth-child(5) { width: 12%; }  /* Last Received */
-.offices-table th:nth-child(6) { width: 9%; }   /* Status */
-.offices-table th:nth-child(7) { width: 17%; }  /* Actions */
+dialog.offices-dialog.offices-dialog { box-sizing: border-box; width: min(720px, calc(100% - 32px)); max-width: none; overflow: hidden; max-height: calc(100dvh - 32px); margin: auto; padding: 0; background: #fff; color: var(--ink); }
+.offices-dialog[open] { display: flex; flex-direction: column; }
+.offices-dialog :is(.offices-head, .offices-foot) { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 24px 14px; }
+.offices-dialog .offices-foot { justify-content: flex-end; padding: 14px 24px 18px; }
+.offices-head h3 { margin: 0; color: var(--ink); font-size: 1.0625rem; font-weight: 600; }
+.offices-head .schedule-btn { flex: none; }
+.offices-list { flex: 1 1 auto; min-height: 0; margin: 0 24px; overflow: auto; overscroll-behavior: contain; }
+.offices-list thead th { position: sticky; z-index: 3; top: 0; }
+.office-message { flex: none; margin: 0 24px 12px; padding: 9px 12px; border-radius: 8px; background: #e3f6ea; color: #17673a; font-size: 13px; font-weight: 500; }
+.office-message.is-error { background: #fdf0f1; color: #a21e34; }
+.office-dialog .office-message { margin: 10px 0 0; }
+.office-message[hidden] { display: none; }
+
+.offices-dialog .offices-table { table-layout: fixed; width: 100%; min-width: 0; }
+.offices-table th:nth-child(1) { width: 16%; }  /* Order */
+.offices-table th:nth-child(2) { width: 38%; }  /* Office */
+.offices-table th:nth-child(3) { width: 17%; }  /* Status */
+.offices-table th:nth-child(4) { width: 29%; }  /* Actions */
 .offices-table th { line-height: 1.35; white-space: normal; }
 .offices-table td { vertical-align: middle; }
+.offices-dialog .offices-table tr:not(.is-inactive) > td { color: var(--ink); }
+.offices-dialog .offices-table :is(.office-order, .office-name) { font-size: 13px; }
 .offices-table tbody tr td { padding-top: 10px; padding-bottom: 10px; overflow-wrap: anywhere; }
 .offices-table tr.is-inactive :is(td, .office-name) { color: #8793a5; }
 /* The name, with the Starting office label under it */
@@ -41,22 +53,29 @@
 
 .office-dialog .logout-dialog-content { text-align: left; }
 .office-dialog h3 { margin-bottom: 14px; }
-.office-field { display: grid; gap: 6px; color: var(--ws-ink); font-size: 13px; font-weight: 600; }
+.office-name-field { display: grid; gap: 6px; color: var(--ws-ink); font-size: 13px; font-weight: 600; }
 .office-check { display: flex; align-items: center; gap: 9px; margin-top: 14px; color: var(--ws-text); font-size: 13px; cursor: pointer; }
 .office-check[hidden] { display: none; }
 .office-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--theme-primary, #000034); }
 .office-check:has(:disabled) { color: var(--ws-soft); cursor: default; }
 
+/* A phone: the same four columns, with the two buttons of a row under each other */
 @media (max-width: 640px) {
-  .offices-table .office-toggle { width: 100%; }
-  /* Short cards while dragging: only the place and the name */
-  .is-reordering .offices-table.card-table tbody tr td:nth-child(n+3) { display: none; }
-  .office-cell { justify-items: start; }
-  .office-grip { width: 38px; height: 36px; margin-left: -10px; }
+  .offices-dialog :is(.offices-head, .offices-foot) { padding-inline: 16px; }
+  .offices-list { margin-inline: 12px; }
+  .offices-dialog .offices-table :is(th, td) { padding-inline: 4px !important; }
+  .offices-table th:nth-child(1) { width: 19%; }
+  .offices-table th:nth-child(2) { width: 32%; }
+  .offices-table th:nth-child(3) { width: 21%; }
+  .offices-table th:nth-child(4) { width: 28%; }
+  .offices-table .row-actions { flex-direction: column; align-items: center; gap: 6px; }
+  .office-toggle { width: 86px; padding-inline: 0; font-size: 12px; }
+  .office-order { gap: 2px; }
+  .office-status { padding-inline: 8px; }
 }
 
 /* The order of the list is the routing order of proposals (services/procurement_officer/proposals.py route_plan). */
-.panel-heading .offices-hint { margin: 4px 0 0; color: #64748b; font-size: 13px; font-weight: 400; }
+.offices-hint { margin: 4px 0 0; color: #64748b; font-size: 13px; font-weight: 400; }
 
 .office-name-input { box-sizing: border-box; width: 100%; min-height: 38px; padding: 0 12px; border: 1px solid #d5deea; border-radius: 9px; background: #fff; color: var(--ws-ink); font: inherit; font-weight: 400; }
 .office-name-input:focus { outline: none; border-color: var(--theme-primary, #000034); }
