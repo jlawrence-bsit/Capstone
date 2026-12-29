@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from procurement import schedule
+from users.procurement_officer import event_schedule as schedule
 
 
 @pytest.mark.parametrize("today, submission, status, label", [

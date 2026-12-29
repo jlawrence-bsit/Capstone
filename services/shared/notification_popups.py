@@ -54,7 +54,7 @@ def _registration(item):
 
 def _event_reminder(item):
     """A reminder that becomes due while the officer is working; those due at sign-in have their own dialog."""
-    from procurement.reminders import _popup_content
+    from users.procurement_officer.reminder_popups import _popup_content
     from services.procurement_officer import event_schedule
 
     event = db.session.get(ProgramEvent, item.reference_id)

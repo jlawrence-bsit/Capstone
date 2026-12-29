@@ -21,8 +21,8 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
 
 from account import account_bp
-from admin import admin_bp
-from superadmin import superadmin_bp
+from users.admin import admin_bp
+from users.super_admin import superadmin_bp
 from auth import auth_bp
 from auth.authentication import clear_remember_cookie, ensure_super_admin, home_for
 from auth.temp_accounts import ensure_temp_accounts  # TEMPORARY: remove before deployment
@@ -50,11 +50,16 @@ from services.procurement_officer.event_reminders import process_event_sms_remin
 from services.shared import positions as positions_service
 from services.shared.positions import ensure_default_positions, position_color
 from extensions import limiter
-from procurement import procurement_bp
-from property_office.delivery import MAX_UPLOAD_REQUEST_BYTES
-from procurement.schedule import MAX_DOCUMENT_BYTES, MAX_FILES_PER_UPLOAD
-from property_office import property_bp
-from records import records_bp
+from users.procurement_officer import procurement_bp
+from users.property_manager.delivery_acquisition import MAX_UPLOAD_REQUEST_BYTES
+from users.procurement_officer.event_schedule import MAX_DOCUMENT_BYTES, MAX_FILES_PER_UPLOAD
+from users.property_manager import property_bp
+from users.shared.records_blueprint import records_bp
+# These four add their pages to records_bp, so they are imported, in this order, before it is registered.
+import users.shared.officer_records  # noqa: F401
+import users.lab_custodian.it_assets  # noqa: F401
+import users.lab_custodian.laboratories  # noqa: F401
+import users.lab_custodian.asset_maintenance  # noqa: F401
 from services.shared import email_service
 
 

@@ -533,7 +533,7 @@ def test_an_acquisition_is_compared_confirmed_and_received(app, documents):
             values, rows, manual, errors = flow.parse_acquisition(rows_form, record, {f"r{n}": r for n, r in enumerate(found["rows"])})
             assert errors == []
             comparison = flow.run_comparison(record, rows, manual)
-            from property_office.delivery import _render_acquisition
+            from users.property_manager.delivery_acquisition import _render_acquisition
             review = _render_acquisition(record, meta, values, comparison, found)[0]  # the list with its own columns
             heads = review.split('data-acq-item-table', 1)[1].split("</thead>", 1)[0]
             assert [h in heads for h in ('value="UOM"', 'value="Remarks"', "Match to")] == [True, True, True]
@@ -567,7 +567,7 @@ def _details_page(app, record, user):
     from flask_login import login_user
     from database.connection import db
     from database.models import User
-    from property_office.delivery import render_delivery_details
+    from users.property_manager.delivery_acquisition import render_delivery_details
     login_user(db.session.get(User, user.id))
     return render_delivery_details(
         record, "property_officer/delivery_details.html", nav="delivery_acquisition", can_edit=True, back_url="/",
@@ -599,7 +599,7 @@ def test_existing_records_and_the_archive_still_open(app, officer):
 
 
 def test_saved_proposal_files_are_served(app, tmp_path):
-    import property_office.delivery as routes
+    import users.property_manager.delivery_acquisition as routes
     (tmp_path / "abc.docx").write_bytes(b"PK")
     with app.test_request_context("/"):
         response = routes._send_file(tmp_path, "abc.docx", "proposal.docx", routes.PO_FILE_EXTENSIONS)

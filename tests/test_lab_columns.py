@@ -294,7 +294,7 @@ def test_the_pc_number_and_property_number_cannot_be_edited(app, custodian, audi
     from flask_login import login_user
     from database.connection import db
     from database.models import User
-    from records import laboratories as views
+    from users.lab_custodian import laboratories as views
     from clients import _user_id
     uid = _user_id(app, "Laboratory Custodian")
     with app.test_request_context(f"/my/laboratories/stations/{sid}", method="POST", data=form):

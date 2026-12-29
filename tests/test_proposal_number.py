@@ -244,7 +244,7 @@ def test_reading_numbers_needs_csrf_and_the_procurement_officer(app, pending_eve
 def rolled_back(app, monkeypatch, tmp_path):
     """One app context for the test and its requests: commit only flushes, and everything is rolled back after."""
     from database.connection import db
-    import procurement.schedule as schedule
+    import users.procurement_officer.event_schedule as schedule
     from services.shared import audit
     logged = []
     real_log = audit.log_event
