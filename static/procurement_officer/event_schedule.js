@@ -361,14 +361,20 @@
     }
 
     // Keep rows in time order: earliest (most days before) first, then the deadline, then after.
+    // Rows already in order are not touched, and never while the mouse is pressed: moving a row then loses the click.
+    var pressed = false, released = null;
     function sortRows() {
+        if (pressed) return;
         var rows = Array.prototype.slice.call(rowsBox.querySelectorAll("[data-reminder-row]"));
         var keyed = rows.map(function (row, index) {
             var off = offsetOf(row);
             return { row: row, key: off === null ? Infinity : off, index: index };
         });
         keyed.sort(function (a, b) { return a.key - b.key || a.index - b.index; });
+        if (keyed.every(function (item, place) { return item.index === place; })) return;
+        var focused = document.activeElement;
         keyed.forEach(function (item) { rowsBox.appendChild(item.row); });
+        if (rowsBox.contains(focused)) focused.focus({ preventScroll: true });
     }
 
     function addRow(timing, days) {
@@ -425,6 +431,14 @@
         }
     });
 
+    rowsBox.addEventListener("pointerdown", function () { clearTimeout(released); pressed = true; });
+    ["pointerup", "pointercancel"].forEach(function (name) {
+        document.addEventListener(name, function () {
+            if (!pressed) return;
+            clearTimeout(released);
+            released = setTimeout(function () { pressed = false; sortRows(); }, 300);  // after the click, also on a touch screen
+        });
+    });
     rowsBox.addEventListener("input", refresh);
     rowsBox.addEventListener("change", function () { refresh(); sortRows(); });
     [startInput, endInput, leadInput].forEach(function (el) {
