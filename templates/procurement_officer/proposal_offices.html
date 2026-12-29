@@ -16,7 +16,7 @@
         {{ m.back_button(url_for('procurement.proposal_management'), 'Proposal Management') }}
         <div class="page-head-text">
             <h2>Offices</h2>
-            <p>Routing order of proposals. The last active office is the final office.</p>
+            <p>Routing order of proposals. The last office is the final office.</p>
         </div>
         <div class="page-head-actions">
             <button type="button" class="schedule-btn schedule-btn-primary" data-office-add aria-haspopup="dialog">{{ m.icon('plus', 15) }} Add Office</button>
@@ -27,7 +27,7 @@
     <div class="panel-body">
     <div class="table-wrap">
         <table class="event-table schedule-table offices-table card-table" data-csrf="{{ csrf_token() }}">
-            <thead><tr><th>Order</th><th>Office</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Order</th><th>Office</th><th>Actions</th></tr></thead>
             <tbody>
                 {% for o in offices %}
                     <tr data-office>
@@ -42,7 +42,6 @@
                             <strong class="office-name">{{ o.office_name }}</strong>
                             {% if o.is_default %}<span class="pill pill-info">Starting office</span>{% endif %}
                         </div></td>
-                        <td data-label="Status"><span class="office-status {{ 'on' if o.is_active else 'off' }}">{{ 'Active' if o.is_active else 'Inactive' }}</span></td>
                         <td class="col-actions">
                             <div class="row-actions">
                                 <button type="button" class="schedule-btn btn-icon" title="Edit" aria-label="Edit {{ o.office_name }}" aria-haspopup="dialog" data-office-edit
@@ -56,7 +55,7 @@
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="4" class="empty">No offices are configured.</td></tr>
+                    <tr><td colspan="3" class="empty">No offices are configured.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

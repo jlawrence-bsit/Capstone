@@ -1,10 +1,9 @@
 /* Proposal Offices of the Procurement Officer */
 
 .table-wrap .offices-table { table-layout: fixed; width: 100%; min-width: 0; }
-.offices-table th:nth-child(1) { width: 14%; }  /* Order */
-.offices-table th:nth-child(2) { width: 44%; }  /* Office */
-.offices-table th:nth-child(3) { width: 18%; }  /* Status */
-.offices-table th:nth-child(4) { width: 24%; }  /* Actions */
+.offices-table th:nth-child(1) { width: 18%; }  /* Order */
+.offices-table th:nth-child(2) { width: 58%; }  /* Office */
+.offices-table th:nth-child(3) { width: 24%; }  /* Actions */
 .offices-table th { line-height: 1.35; white-space: normal; }
 .offices-table td { vertical-align: middle; }
 .offices-table tbody tr td { padding-top: 10px; padding-bottom: 10px; overflow-wrap: anywhere; }
@@ -30,9 +29,6 @@
 .offices-table tr.is-dragging .office-grip { outline: none; box-shadow: none; }
 .offices-table tr.is-dragging .office-grip { color: var(--theme-primary, #000034); }
 
-.office-status { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
-.office-status.on { background: #e3f6ea; color: #17673a; }
-.office-status.off { background: #eceff3; color: #5a6575; }
 
 .office-dialog .logout-dialog-content { text-align: left; }
 .office-dialog h3 { margin-bottom: 14px; }
