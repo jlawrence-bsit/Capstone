@@ -87,7 +87,10 @@
                 <div><dt>Lead Time</dt><dd>{{ (event.proposal_lead_days ~ ' calendar days') if event.proposal_lead_days is not none else 'Not set' }}</dd></div>
                 {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
             </dl>
-            <h4 class="ad-group ad-group-next">SMS Reminders</h4>
+            </div></div>
+
+            <div class="event-reminders">
+            <h4 class="ad-group">SMS Reminders</h4>
             {% if schedules %}
                 <ul class="reminder-list">
                     {% for s in schedules %}
@@ -98,7 +101,7 @@
                     {% endfor %}
                 </ul>
             {% else %}<span class="muted">None configured.</span>{% endif %}
-            </div></div>
+            </div>
 
             {% if archived %}
             {% elif schedules and not row.submitted %}
