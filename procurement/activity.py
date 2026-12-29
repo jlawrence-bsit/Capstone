@@ -12,9 +12,9 @@ from admin import team_activity, transfer_pages
 from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import Notification, utcnow
-from services import archive as archive_service
-from services import audit
-from services import notification_urgency, notification_view
+from services.shared import archive as archive_service
+from services.shared import audit
+from services.shared import notification_urgency, notification_view
 
 from . import procurement_bp, sheets
 

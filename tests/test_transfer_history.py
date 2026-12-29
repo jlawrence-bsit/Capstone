@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from services import transfer_history as history
+from services.shared import transfer_history as history
 
 
 def test_the_filters_of_an_export_are_told_in_words():

@@ -38,22 +38,24 @@ from database.models import (
     ProcurementProposal,
     Notification,
 )
-from services.audit import record_event, register_request_audit
-from services.formatting import duration, filesize
-from services import activity_text, asset_imports, date_filters, document_preview, it_assets, listing
-from services import notification_popups
-from services import auto_backup, error_log, module_access, performance, system_controls, user_sessions
-from services.notification_service import as_utc, unread_count
-from services.event_reminders import process_event_sms_reminders, start_background_sender
-from services import positions as positions_service
-from services.positions import ensure_default_positions, position_color
+from services.shared.audit import record_event, register_request_audit
+from services.shared.formatting import duration, filesize
+from services.shared import activity_text, date_filters, document_preview, listing
+from services.lab_custodian import asset_imports, it_assets
+from services.shared import notification_popups
+from services.super_admin import auto_backup, error_log, performance
+from services.shared import module_access, system_controls, user_sessions
+from services.shared.notification_service import as_utc, unread_count
+from services.procurement_officer.event_reminders import process_event_sms_reminders, start_background_sender
+from services.shared import positions as positions_service
+from services.shared.positions import ensure_default_positions, position_color
 from extensions import limiter
 from procurement import procurement_bp
 from property_office.delivery import MAX_UPLOAD_REQUEST_BYTES
 from procurement.schedule import MAX_DOCUMENT_BYTES, MAX_FILES_PER_UPLOAD
 from property_office import property_bp
 from records import records_bp
-from services import email_service
+from services.shared import email_service
 
 
 csrf = CSRFProtect()
@@ -942,12 +944,12 @@ def create_app(config_class=Config) -> Flask:
     app.jinja_env.globals["past_presets"] = date_filters.past_presets
     app.jinja_env.globals["today_iso"] = lambda: date_filters.today().isoformat()
     # A record opened from a notification's details page: its Back returns to that message.
-    from services import filtering
-    from services.notification_view import notice_back
+    from services.shared import filtering
+    from services.shared.notification_view import notice_back
     app.jinja_env.globals["notice_back"] = notice_back
     app.jinja_env.filters["filesize"] = filesize
     app.jinja_env.filters["filter_numbers"] = filtering.numbers  # the counts of a filter bar (macros.html, filter_counts)
-    from services.laboratories import life_text as lab_life_text, pc_name
+    from services.lab_custodian.laboratories import life_text as lab_life_text, pc_name
     app.jinja_env.filters["pc_name"] = pc_name
     app.jinja_env.filters["lab_life"] = lab_life_text  # a laboratory item's shelf life, Beyond Shelf Life once passed
     # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
@@ -1111,7 +1113,7 @@ def create_app(config_class=Config) -> Flask:
     @click.option("--list", "only_list", is_flag=True, help="Only show what would be added.")
     def add_older_imports_command(only_list):
         """Add the Laboratory Custodian's files imported before Import & Export History was there (adds nothing twice)."""
-        from services import older_imports
+        from services.lab_custodian import older_imports
         found = older_imports.missing()
         for item in found:
             kept = item["file"] is not None and item["file"].is_file()

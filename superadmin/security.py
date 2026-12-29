@@ -21,10 +21,10 @@ from admin.routes import (
 from auth.authentication import keep_this_session, super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, User, utcnow
-from services import audit, reports, system_controls
-from services.date_filters import MANILA
-from services.notification_service import as_utc
-from services import activity_text
+from services.shared import audit, reports, system_controls
+from services.shared.date_filters import MANILA
+from services.shared.notification_service import as_utc
+from services.shared import activity_text
 
 from . import superadmin_bp
 

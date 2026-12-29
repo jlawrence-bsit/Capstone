@@ -17,7 +17,7 @@ def app():
 @pytest.fixture
 def audit_entries(monkeypatch):
     """The audit entries written outside the request's transaction, captured instead of saved."""
-    from services import audit
+    from services.shared import audit
     entries = []
     monkeypatch.setattr(audit, "record_event", lambda action, **kw: entries.append((action, kw)))
     return entries

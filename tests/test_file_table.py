@@ -3,7 +3,7 @@ import io
 
 from openpyxl import Workbook
 
-from services import file_table
+from services.shared import file_table
 
 
 def test_a_sheet_is_shown_whole():

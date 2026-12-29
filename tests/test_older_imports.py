@@ -3,7 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from services import older_imports as older
+from services.lab_custodian import older_imports as older
 
 AT = datetime(2026, 12, 20, 8, tzinfo=timezone.utc)
 

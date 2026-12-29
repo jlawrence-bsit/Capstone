@@ -9,8 +9,9 @@ from flask_login import current_user
 from auth.authentication import property_officer_required
 from database.connection import db
 from database.models import PropertyRecord
-from services import asset_imports, audit, import_reply, it_assets, sheets, transfer_history
-from services import property_records as rules
+from services.lab_custodian import asset_imports, it_assets
+from services.shared import audit, import_reply, sheets, transfer_history
+from services.property_manager import property_records as rules
 
 from . import property_bp
 

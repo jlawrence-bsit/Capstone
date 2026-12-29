@@ -8,7 +8,7 @@ from flask_login import current_user
 from sqlalchemy import func
 
 from database.models import User, UserAccountStatus
-from services import activity_text, audit, reports
+from services.shared import activity_text, audit, reports
 
 from . import routes
 

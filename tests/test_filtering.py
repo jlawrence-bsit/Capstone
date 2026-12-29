@@ -2,8 +2,8 @@
 from sqlalchemy import column
 from sqlalchemy.dialects import postgresql
 
-from services import filtering
-from services.search import matches
+from services.shared import filtering
+from services.shared.search import matches
 
 
 def _sql(condition):

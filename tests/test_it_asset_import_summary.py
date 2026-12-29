@@ -1,6 +1,6 @@
 """The words that sum up an IT asset import."""
 
-from services import it_assets as rules
+from services.lab_custodian import it_assets as rules
 
 
 def test_the_success_message_says_how_many_were_added_and_updated():

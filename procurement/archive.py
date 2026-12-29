@@ -11,9 +11,9 @@ from werkzeug.exceptions import HTTPException
 from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import ProgramEvent, Notification, ProcurementProposal
-from services import archive as archive_service
-from services import audit, listing, notification_urgency, notification_view
-from services import proposals as proposal_rules
+from services.shared import archive as archive_service
+from services.shared import audit, listing, notification_urgency, notification_view
+from services.procurement_officer import proposals as proposal_rules
 
 from . import procurement_bp
 from .proposals import _contents as proposal_contents

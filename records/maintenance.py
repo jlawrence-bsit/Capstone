@@ -12,9 +12,10 @@ from sqlalchemy.exc import IntegrityError
 
 from database.connection import db
 from database.models import ItAsset, MaintenanceRecord, MaintenanceSchedule
-from services import asset_maintenance as rules
-from services import audit, deleted_records, it_assets, listing, maintenance_reminders, notification_view, sheets, transfer_history
-from services.sheets import Column
+from services.lab_custodian import asset_maintenance as rules
+from services.shared import audit, deleted_records, listing, notification_view, sheets, transfer_history
+from services.lab_custodian import it_assets, maintenance_reminders
+from services.shared.sheets import Column
 
 from . import records_bp
 from .assets import _no_store, lab_custodian_required

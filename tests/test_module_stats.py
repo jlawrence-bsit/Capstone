@@ -2,7 +2,7 @@
 Only reads the configured database."""
 
 from clients import app  # noqa: F401 - fixture
-from services import module_stats
+from services.admin import module_stats
 
 
 def test_the_figures_add_up(app):

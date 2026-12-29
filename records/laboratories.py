@@ -18,10 +18,11 @@ from sqlalchemy.orm import selectinload
 
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
-from services import audit, deleted_records, sheets, shelf_life_reminders, transfer_history
-from services import it_assets as asset_rules
-from services import laboratories as rules
-from services.sheets import Column
+from services.shared import audit, deleted_records, sheets, transfer_history
+from services.lab_custodian import shelf_life_reminders
+from services.lab_custodian import it_assets as asset_rules
+from services.lab_custodian import laboratories as rules
+from services.shared.sheets import Column
 
 from . import records_bp
 from .assets import _cell_text, _no_store, lab_custodian_required

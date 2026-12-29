@@ -9,9 +9,11 @@ from sqlalchemy.orm import aliased, selectinload
 from auth.authentication import super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, Notification, User, utcnow
-from services import audit, incidents, module_access, module_stats, system_controls, system_health
-from services import activity_text
-from services import notification_urgency, notification_view
+from services.shared import audit, module_access, system_controls
+from services.super_admin import incidents, system_health
+from services.admin import module_stats
+from services.shared import activity_text
+from services.shared import notification_urgency, notification_view
 
 from . import superadmin_bp
 
@@ -184,7 +186,7 @@ from admin import overview as _admin_overview  # noqa: E402
 from admin import transfer_pages  # noqa: E402
 from config import STATUS_APPROVED, STATUS_INACTIVE, STATUS_PENDING, STATUS_REJECTED, STATUS_SUSPENDED  # noqa: E402
 from database.models import RegistrationPosition, UserAccountStatus, UserAuthentication  # noqa: E402
-from services import reports  # noqa: E402
+from services.shared import reports  # noqa: E402
 
 ALL_STATUSES = (STATUS_PENDING, STATUS_APPROVED, STATUS_REJECTED, STATUS_SUSPENDED, STATUS_INACTIVE)
 STATUS_LABELS = {STATUS_PENDING: "Pending approval"}

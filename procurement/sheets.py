@@ -18,11 +18,11 @@ from werkzeug.datastructures import MultiDict
 from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import DeliveryRecord
-from services import audit, sheets, transfer_history
-from services import delivery as delivery_rules
-from services import event_schedule as event_rules
-from services import proposals as proposal_rules
-from services.sheets import Column
+from services.shared import audit, sheets, transfer_history
+from services.property_manager import delivery as delivery_rules
+from services.procurement_officer import event_schedule as event_rules
+from services.procurement_officer import proposals as proposal_rules
+from services.shared.sheets import Column
 
 from . import procurement_bp, proposals, schedule
 

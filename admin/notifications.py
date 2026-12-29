@@ -5,7 +5,7 @@ from flask_login import current_user
 from auth.authentication import admin_required
 from database.connection import db
 from database.models import Notification, utcnow
-from services import notification_urgency, notification_view
+from services.shared import notification_urgency, notification_view
 
 PER_PAGE = 15
 

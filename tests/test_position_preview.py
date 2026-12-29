@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from services import positions
+from services.shared import positions
 
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 SIDEBARS = {

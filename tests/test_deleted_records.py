@@ -7,10 +7,10 @@ import pytest
 from database.connection import db
 from database.models import (AssetMaintenance, DeletedRecord, ItAsset, Laboratory, LabStation, MaintenanceRecord,
                              MaintenanceSchedule, User)
-from services import asset_maintenance as maintenance
-from services import deleted_records
-from services.archive import ArchiveError
-from services.laboratories import pc_name
+from services.lab_custodian import asset_maintenance as maintenance
+from services.shared import deleted_records
+from services.shared.archive import ArchiveError
+from services.lab_custodian.laboratories import pc_name
 
 TODAY = date.today()
 
@@ -109,7 +109,7 @@ def test_a_maintenance_comes_back_with_its_items(user):
 
 
 def test_a_laboratory_comes_back_with_its_pcs_and_items(user):
-    from services import laboratories
+    from services.lab_custodian import laboratories
     asset = _asset()
     lab = Laboratory(name="ZZ test lab", room="201", station_columns=[])
     lab.stations = [LabStation(name="PC-01", position=1, details={}), LabStation(name="PC-02", position=2, details={"monitor": "As noted"})]

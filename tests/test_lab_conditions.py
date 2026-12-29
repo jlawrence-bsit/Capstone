@@ -1,7 +1,7 @@
 """What a laboratory's records say about its PCs (the PC Conditions filter of Laboratory Management)."""
 import pytest
 
-from services import laboratories as rules
+from services.lab_custodian import laboratories as rules
 
 
 @pytest.mark.parametrize("label, text, state", [

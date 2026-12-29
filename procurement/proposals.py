@@ -8,8 +8,8 @@ from sqlalchemy import func, or_
 from werkzeug.exceptions import NotFound
 
 from auth.authentication import procurement_officer_required
-from services.filtering import count, listed
-from services.search import like_pattern, matches
+from services.shared.filtering import count, listed
+from services.shared.search import like_pattern, matches
 from database.connection import db
 from database.models import (
     AdminActivityLog,
@@ -21,9 +21,10 @@ from database.models import (
     SharedDocument,
     User,
 )
-from services import audit, listing, proposal_reminders, record_print
-from services import proposals as proposal_rules
-from services.date_filters import MANILA
+from services.shared import audit, listing, record_print
+from services.procurement_officer import proposal_reminders
+from services.procurement_officer import proposals as proposal_rules
+from services.shared.date_filters import MANILA
 
 from . import procurement_bp
 from .schedule import _stored_file

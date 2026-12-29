@@ -6,9 +6,9 @@ from flask_login import current_user
 
 from auth.authentication import super_admin_required
 from database.models import User
-from services import module_access, system_controls, user_sessions
-from services.filtering import found
-from services.notification_service import as_utc
+from services.shared import module_access, system_controls, user_sessions
+from services.shared.filtering import found
+from services.shared.notification_service import as_utc
 
 from . import superadmin_bp
 from .common import done, moment

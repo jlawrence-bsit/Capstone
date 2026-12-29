@@ -1,7 +1,7 @@
 """The columns of an imported file that are no field of the inventory, on an asset's page (services/asset_imports.py
 other_columns). No database is used."""
 
-from services.asset_imports import other_columns
+from services.lab_custodian.asset_imports import other_columns
 
 MAPPING = {"property_number": "PROPERTY NO.", "description": "ITEM", "condition": "STATUS", "serial_number": "SERIAL NO.",
            "warranty": "WARRANTY"}

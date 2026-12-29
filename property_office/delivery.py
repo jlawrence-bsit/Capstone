@@ -19,11 +19,12 @@ from auth.authentication import property_officer_required
 from extensions import limiter
 from database.connection import db
 from database.models import DeliveryDocument, DeliveryPoFile, DeliveryRecord, DeliveryTransaction, User
-from services import audit, record_print
-from services import delivery as rules
-from services import delivery_compare, document_preview, pdf_password, proposal_import
-from services import delivery_flow as flow
-from services import delivery_reading as reading
+from services.shared import audit, record_print
+from services.property_manager import delivery as rules
+from services.property_manager import delivery_compare
+from services.shared import document_preview, pdf_password, proposal_import
+from services.property_manager import delivery_flow as flow
+from services.property_manager import delivery_reading as reading
 
 from . import property_bp
 from procurement.schedule import MIME_TYPES, _extension

@@ -11,7 +11,7 @@ from xml.sax.saxutils import escape
 import pytest
 from sqlalchemy import text
 
-from services import proposal_number as pn
+from services.procurement_officer import proposal_number as pn
 from clients import client_for, no_access_denied_rows  # noqa: F401 - fixture
 
 W_NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
@@ -245,7 +245,7 @@ def rolled_back(app, monkeypatch, tmp_path):
     """One app context for the test and its requests: commit only flushes, and everything is rolled back after."""
     from database.connection import db
     import procurement.schedule as schedule
-    from services import audit
+    from services.shared import audit
     logged = []
     real_log = audit.log_event
     monkeypatch.setattr(audit, "log_event", lambda action, **kw: (logged.append((action, kw.get("remarks"))), real_log(action, **kw)))
@@ -278,7 +278,7 @@ def test_upload_needs_a_valid_unused_number_for_every_file(app, officer, pending
 def test_submit_makes_each_proposal_no_the_prop_id(app, officer, pending_event, rolled_back, monkeypatch):
     from database.connection import db
     from database.models import ProcurementEventDocument
-    from services import proposals as proposal_rules
+    from services.procurement_officer import proposals as proposal_rules
     token = _token(officer, pending_event)
     doc = PDF
     officer.post(_base(pending_event), data={"csrf_token": token, "proposal_number": ["TEST-2099-001", "TEST-2099-002"],

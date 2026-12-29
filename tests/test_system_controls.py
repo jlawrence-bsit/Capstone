@@ -4,8 +4,9 @@ from datetime import datetime, timedelta
 import pytest
 from flask import Flask
 
-from services import auto_backup, error_log, incidents, module_access, performance, system_controls as controls, user_sessions
-from services.backup_service import MANILA
+from services.super_admin import auto_backup, error_log, incidents, performance
+from services.shared import module_access, system_controls as controls, user_sessions
+from services.super_admin.backup_service import MANILA
 
 
 @pytest.fixture(autouse=True)
@@ -99,7 +100,7 @@ def test_an_ended_session_stays_ended(server):
 
 
 def test_an_idle_browser_is_signed_out_only_when_the_policy_says_so(server):
-    from services.monitor_store import connect
+    from services.super_admin.monitor_store import connect
     browser = {"signed_in_at": 1.0}
     _visit(server, browser)
     with connect() as conn:

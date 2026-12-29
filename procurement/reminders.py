@@ -16,8 +16,9 @@ from flask_login import current_user
 from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import Notification, utcnow
-from services import delivery_reminders, event_reminders, proposal_reminders
-from services import event_schedule as rules
+from services.property_manager import delivery_reminders
+from services.procurement_officer import event_reminders, proposal_reminders
+from services.procurement_officer import event_schedule as rules
 
 from . import procurement_bp
 

@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from services import asset_maintenance as maintenance
+from services.lab_custodian import asset_maintenance as maintenance
 
 TODAY = date(2026, 12, 28)
 
@@ -59,7 +59,7 @@ def test_an_item_without_a_schedule_is_not_due():
 
 
 def test_title_says_when_it_is_due():
-    from services import maintenance_reminders as reminders
+    from services.lab_custodian import maintenance_reminders as reminders
 
     def title(days):
         due = TODAY + timedelta(days=days)

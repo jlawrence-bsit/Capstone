@@ -11,11 +11,11 @@ from flask_login import current_user, login_required, logout_user
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from services import system_controls, user_sessions
-from services.audit import record_event
-from services.notification_service import safe_notify_admins, safe_notify_super_admins
-from services.positions import active_position_names
-from services.security import record_failed_login
+from services.shared import system_controls, user_sessions
+from services.shared.audit import record_event
+from services.shared.notification_service import safe_notify_admins, safe_notify_super_admins
+from services.shared.positions import active_position_names
+from services.shared.security import record_failed_login
 from config import STATUS_PENDING
 from database.connection import db
 from database.models import (
@@ -27,7 +27,7 @@ from database.models import (
     utcnow,
 )
 from extensions import limiter
-from services import email_service, sms_service
+from services.shared import email_service, sms_service
 from .authentication import (
     approved_user_required, clear_otp, clear_remember_cookie, delete_certificate_file,
     generate_otp, home_for, mask_email, normalize_email, normalize_name,

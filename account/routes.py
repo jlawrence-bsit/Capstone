@@ -16,7 +16,8 @@ from auth.authentication import (
 from database.connection import db
 from database.models import AdminActivityLog, Notification, TermsAndConditionsVersion, User, utcnow
 from extensions import limiter
-from services import audit, email_service, maintenance_reminders, notification_popups, notification_view, shelf_life_reminders, sms_service, terms_notice
+from services.shared import audit, email_service, notification_popups, notification_view, sms_service, terms_notice
+from services.lab_custodian import maintenance_reminders, shelf_life_reminders
 
 from . import account_bp
 

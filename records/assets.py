@@ -18,11 +18,12 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services import asset_maintenance, audit, import_reply, sheets, transfer_history
-from services import asset_imports as imports
-from services import it_assets as rules
-from services import laboratories as lab_rules
-from services.sheets import Column
+from services.lab_custodian import asset_maintenance
+from services.shared import audit, import_reply, sheets, transfer_history
+from services.lab_custodian import asset_imports as imports
+from services.lab_custodian import it_assets as rules
+from services.lab_custodian import laboratories as lab_rules
+from services.shared.sheets import Column
 
 from . import records_bp
 

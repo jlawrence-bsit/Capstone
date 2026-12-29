@@ -10,9 +10,9 @@ from sqlalchemy import func
 from auth.authentication import staff_required
 from database.connection import db
 from database.models import ProcurementOffice, RegistrationPosition, User, utcnow
-from services import positions as position_service
-from services import proposals as proposal_service
-from services.filtering import listed
+from services.shared import positions as position_service
+from services.procurement_officer import proposals as proposal_service
+from services.shared.filtering import listed
 
 from .routes import _ep, _log, _registrations, _system_color, admin_bp
 
@@ -280,7 +280,7 @@ def toggle_office(office_id):
 @staff_required
 def shelf_life_settings():
     from flask_login import current_user
-    from services import shelf_life_settings
+    from services.admin import shelf_life_settings
 
     here = url_for(_ep("shelf_life_settings"))
     if request.method == "POST":

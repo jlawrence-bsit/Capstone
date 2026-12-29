@@ -21,9 +21,9 @@ from werkzeug.utils import secure_filename
 
 from auth.authentication import procurement_officer_required
 from extensions import limiter
-from services.formatting import filesize
-from services.filtering import count, listed
-from services.search import like_pattern, matches
+from services.shared.formatting import filesize
+from services.shared.filtering import count, listed
+from services.shared.search import like_pattern, matches
 from database.connection import db
 from database.models import (
     AdminActivityLog,
@@ -36,10 +36,11 @@ from database.models import (
     User,
     utcnow,
 )
-from services import audit, document_preview, event_reminders, listing, record_print, sms_service
-from services import event_schedule as rules
-from services import proposal_number as number_rules
-from services import proposals as proposal_rules
+from services.shared import audit, document_preview, listing, record_print, sms_service
+from services.procurement_officer import event_reminders
+from services.procurement_officer import event_schedule as rules
+from services.procurement_officer import proposal_number as number_rules
+from services.procurement_officer import proposals as proposal_rules
 
 from . import procurement_bp
 from .routes import recalculate_activity_deadlines

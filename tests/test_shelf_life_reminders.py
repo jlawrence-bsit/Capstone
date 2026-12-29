@@ -7,13 +7,13 @@ from datetime import date, datetime, timezone
 import pytest
 
 from clients import app  # noqa: F401 - fixture
-from services import shelf_life_reminders as shelf
+from services.lab_custodian import shelf_life_reminders as shelf
 
 
 @pytest.fixture(autouse=True)
 def usual_settings(monkeypatch):
     """The default shelf life settings (5 years, reminded 2 years before), whatever the Administrator saved."""
-    from services import it_assets
+    from services.lab_custodian import it_assets
     monkeypatch.setattr(it_assets, "shelf_life_years", lambda: 5)
     monkeypatch.setattr(it_assets, "reminder_years", lambda: 2)
 
@@ -48,7 +48,7 @@ def test_the_pop_up_says_what_the_assets_are_and_what_to_do(monkeypatch):
 
 def test_the_sidebar_counts_the_equipment_the_reminders_are_about(monkeypatch):
     due = {2021: 3, 2022: 1, 2023: 4, 2025: 1200}
-    monkeypatch.setattr("services.it_assets.today", lambda: date(2028, 6, 1))
+    monkeypatch.setattr("services.lab_custodian.it_assets.today", lambda: date(2028, 6, 1))
     monkeypatch.setattr(shelf, "years_due", lambda on: due)
     monkeypatch.setattr(shelf, "_attention", {"count": None, "text": ""})
     # Ending in 2 years (2025) and this year (2023) are near the end; 2021 and 2022 are past it.
@@ -65,7 +65,8 @@ def test_the_sidebar_counts_the_equipment_the_reminders_are_about(monkeypatch):
 def test_a_reminder_is_raised_once_per_year_with_2_years_left(app, monkeypatch):
     from database.connection import db
     from database.models import ItAsset, Notification
-    from services import laboratories, notification_popups, notification_urgency
+    from services.lab_custodian import laboratories
+    from services.shared import notification_popups, notification_urgency
     with app.app_context():
         year = db.session.query(ItAsset.acquisition_year).filter(ItAsset.acquisition_year.isnot(None),
                                                                  laboratories.in_labs()) \
@@ -94,7 +95,7 @@ def test_a_reminder_is_raised_once_per_year_with_2_years_left(app, monkeypatch):
             assert mine[0].title.startswith("Shelf life ending in 1 year:")
             # It is one of the reminders that pop up at sign-in, with the items to open.
             assert shelf.TRIGGER in notification_popups.STANDING
-            monkeypatch.setattr("services.it_assets.today", lambda: on)
+            monkeypatch.setattr("services.lab_custodian.it_assets.today", lambda: on)
             content = notification_popups._shelf_life(mine[0])
             assert content["heading"] == "Shelf life ending in 2 years"
             assert ["Acquired in", str(year)] in content["rows"]
@@ -105,7 +106,7 @@ def test_a_reminder_is_raised_once_per_year_with_2_years_left(app, monkeypatch):
 
 def test_only_the_items_in_a_laboratory_are_counted(app):
     from database.models import ItAsset
-    from services import laboratories
+    from services.lab_custodian import laboratories
     with app.app_context():
         numbers = laboratories.asset_numbers_in_labs()
         due = shelf.years_due(date(2100, 1, 1))  # every year is due by then
@@ -115,7 +116,7 @@ def test_only_the_items_in_a_laboratory_are_counted(app):
 
 def test_the_list_can_show_one_acquisition_year():
     from werkzeug.datastructures import MultiDict
-    from services import it_assets
+    from services.lab_custodian import it_assets
     filters = it_assets.list_filters(MultiDict({"acquired": "2025"}))
     assert filters["acquired"] == 2025 and it_assets.has_filters(filters)
     assert it_assets.list_filters(MultiDict({"acquired": "x"}))["acquired"] is None
@@ -123,7 +124,7 @@ def test_the_list_can_show_one_acquisition_year():
 
 def test_a_laboratory_item_past_its_shelf_life_is_beyond_shelf_life(monkeypatch):
     from types import SimpleNamespace
-    from services import it_assets, laboratories
+    from services.lab_custodian import it_assets, laboratories
     monkeypatch.setattr(it_assets, "today", lambda: date(2031, 3, 1))
     life = lambda year: it_assets.shelf_life(SimpleNamespace(acquisition_year=year, acquisition_date_text=str(year)))
     assert laboratories.life_text(life(2025)) == "Beyond Shelf Life"  # ended in 2030

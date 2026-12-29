@@ -52,7 +52,8 @@ def test_the_laboratory_custodian_archive_stays_notifications_only(app):
 
 
 def test_only_property_officers_get_the_delivery_reminders(monkeypatch):
-    from services import delivery_reminders, notification_service
+    from services.property_manager import delivery_reminders
+    from services.shared import notification_service
     asked = []
     monkeypatch.setattr(notification_service, "procurement_officer_ids", lambda: asked.append("procurement") or [1])
     monkeypatch.setattr(notification_service, "property_officer_ids", lambda: asked.append("property") or [])

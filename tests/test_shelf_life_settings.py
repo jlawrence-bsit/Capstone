@@ -8,8 +8,9 @@ import pytest
 from werkzeug.datastructures import MultiDict
 
 from clients import app, no_access_denied_rows  # noqa: F401 - fixtures
-from services import it_assets, shelf_life_settings as settings
-from services import shelf_life_reminders as shelf
+from services.lab_custodian import it_assets
+from services.admin import shelf_life_settings as settings
+from services.lab_custodian import shelf_life_reminders as shelf
 
 
 def _form(life, remind):
@@ -29,7 +30,7 @@ def test_the_form_takes_whole_years_with_the_reminder_before_the_end():
 def test_a_saved_shelf_life_applies_to_the_assets_and_the_reminders(app, monkeypatch):
     from database.connection import db
     from database.models import AdminActivityLog, ItAsset, SystemColor, User
-    from services import activity_text
+    from services.shared import activity_text
     with app.app_context(), app.test_request_context():
         asset = ItAsset.query.filter(ItAsset.acquisition_year.isnot(None)).first()
         admin = next((u for u in User.query.all() if u.is_admin and u.is_approved), None)

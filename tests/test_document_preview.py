@@ -9,7 +9,7 @@ from flask import Flask
 from werkzeug.exceptions import NotFound
 
 from conftest import read
-from services import document_preview as preview
+from services.shared import document_preview as preview
 
 
 def cells(page):

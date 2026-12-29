@@ -30,8 +30,8 @@ from config import (
     STATUS_REJECTED,
     STATUS_SUSPENDED,
 )
-from services.filtering import count, equals, listed
-from services.search import matches
+from services.shared.filtering import count, equals, listed
+from services.shared.search import matches
 from database.connection import db
 from database.models import (
     AdminActivityLog,
@@ -42,9 +42,9 @@ from database.models import (
     UserAuthentication,
     utcnow,
 )
-from services import audit, document_preview, email_service, reports, sms_service
-from services import activity_text, date_filters, listing, transfer_history
-from services.date_filters import MANILA
+from services.shared import audit, document_preview, email_service, reports, sms_service
+from services.shared import activity_text, date_filters, listing, transfer_history
+from services.shared.date_filters import MANILA
 
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")

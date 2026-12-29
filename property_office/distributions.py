@@ -6,9 +6,9 @@ from flask_login import current_user
 from auth.authentication import property_officer_required
 from database.connection import db
 from database.models import SupplyDistribution
-from services import audit, sheets, transfer_history
-from services import supply_distribution as rules
-from services.sheets import Column
+from services.shared import audit, sheets, transfer_history
+from services.property_manager import supply_distribution as rules
+from services.shared.sheets import Column
 
 from . import property_bp
 from .routes import _no_store

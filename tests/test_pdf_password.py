@@ -7,7 +7,8 @@ import pytest
 
 from conftest import read
 from proposal_fixtures import encrypt_pdf
-from services import pdf_password, proposal_import as pi, proposal_number as pn
+from services.shared import pdf_password, proposal_import as pi
+from services.procurement_officer import proposal_number as pn
 from test_proposal_number import make_pdf
 
 SECRET = "s3cret pass"

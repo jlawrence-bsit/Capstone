@@ -15,8 +15,8 @@ from werkzeug.datastructures import MultiDict
 
 from clients import _user_id, app, audit_entries, client_for, no_access_denied_rows, officer  # noqa: F401 - fixtures
 from proposal_fixtures import _write_pdf, encrypt_pdf
-from services import delivery_compare as compare
-from services import delivery_reading as reading
+from services.property_manager import delivery_compare as compare
+from services.property_manager import delivery_reading as reading
 
 BASE = "/property-officer/delivery-acquisition"
 SECRET = "s3cret pass"
@@ -200,7 +200,7 @@ def test_an_excel_list_is_read_and_badly_read_documents_are_told_apart():
 
 
 def test_a_locked_pdf_needs_its_password(documents):
-    from services import pdf_password
+    from services.shared import pdf_password
     locked = encrypt_pdf(documents["notice"], SECRET)
     with pytest.raises(pdf_password.PasswordRequired):
         reading.read([("n.pdf", locked)])
@@ -266,7 +266,7 @@ def _review_form(**extra):
 
 
 def test_flagged_information_must_be_checked_and_rows_need_a_quantity():
-    from services import delivery_flow as flow
+    from services.property_manager import delivery_flow as flow
     sources = {"r0": {"no": "17", "description": "DOCUMENT TRAY", "quantity": 2, "unit": "pc", "details": {"Cost": "5"}}}
     _, cleaned, errors = flow.parse_record(_review_form(), sources)
     assert cleaned is None and any("highlighted" in e for e in errors)
@@ -280,7 +280,7 @@ def test_flagged_information_must_be_checked_and_rows_need_a_quantity():
 
 
 def test_corrections_to_what_was_read_are_listed():
-    from services import delivery_flow as flow
+    from services.property_manager import delivery_flow as flow
     sources = {"r0": {"no": "17", "description": "DOCUMENT TRAY", "quantity": 3, "unit": "pc"}}
     _, cleaned, _ = flow.parse_record(_review_form(reviewed="1"), sources)
     changes = flow._corrections(cleaned["fields"], cleaned["items"])
@@ -326,7 +326,7 @@ def test_the_upload_page_and_its_checks(officer, audit_entries):
 def test_each_document_is_uploaded_from_its_section(app, officer, documents, audit_entries):
     """The notice first: its details are shown as read (nothing to type over), then the list's items. A list that is not properly read is kept, marked, opens the dialog and stops the
     save; uploading it again replaces it and keeps what was replaced."""
-    from services import delivery_flow as flow
+    from services.property_manager import delivery_flow as flow
     before = counts(app)
     token = _token(officer, f"{BASE}/new")
     response = officer.post(f"{BASE}/new/upload", data={
@@ -382,7 +382,7 @@ def _rolled_back(monkeypatch):
 
 
 def test_upload_review_and_save_a_delivery_record(app, officer, documents, audit_entries, monkeypatch):
-    from services import delivery_flow as flow
+    from services.property_manager import delivery_flow as flow
     before = counts(app)
     token = _token(officer, f"{BASE}/new")
     response = officer.post(f"{BASE}/new", data={
@@ -444,13 +444,13 @@ def test_upload_review_and_save_a_delivery_record(app, officer, documents, audit
 
 
 def flow_dir(app):
-    from services import delivery_flow as flow
+    from services.property_manager import delivery_flow as flow
     with app.test_request_context("/"):
         return flow.documents_directory()
 
 
 def test_a_locked_notice_asks_for_its_password_and_never_logs_it(app, officer, documents, audit_entries):
-    from services import delivery_flow as flow
+    from services.property_manager import delivery_flow as flow
     token = _token(officer, f"{BASE}/new")
     locked = encrypt_pdf(documents["notice"], SECRET)
     page = officer.post(f"{BASE}/new", data={"csrf_token": token, "notice_files": [(io.BytesIO(locked), "locked.pdf")]},
@@ -474,7 +474,7 @@ def test_a_locked_notice_asks_for_its_password_and_never_logs_it(app, officer, d
 def test_an_acquisition_is_compared_confirmed_and_received(app, documents):
     """The acquisition stage on a record made in the same transaction, then rolled back."""
     from database.connection import db
-    from services import delivery_flow as flow
+    from services.property_manager import delivery_flow as flow
     before = counts(app)
     user = SimpleNamespace(id=_user_id(app, "Supply and Property Officer"), full_name="Test Officer")
     stored, tokens = [], []
@@ -631,7 +631,7 @@ def test_a_chosen_file_is_checked_for_a_password_at_once(app, officer, documents
 
 def test_each_locked_file_is_read_with_its_own_password(app, officer, documents, audit_entries):
     """The passwords given when the files were chosen go with them, one per file: no password step after Read."""
-    from services import delivery_flow as flow
+    from services.property_manager import delivery_flow as flow
     token = _token(officer, f"{BASE}/new")
     response = officer.post(f"{BASE}/new", data={
         "csrf_token": token,
@@ -661,7 +661,7 @@ def _photo(pdf):
     return out.getvalue()
 
 
-@pytest.mark.skipif(__import__("services.proposal_import", fromlist=["x"]).find_tesseract() is None,
+@pytest.mark.skipif(__import__("services.shared.proposal_import", fromlist=["x"]).find_tesseract() is None,
                     reason="Tesseract OCR is not installed")
 def test_photos_of_the_notice_and_the_list_are_read(documents):
     notice = reading.read([("notice.png", _photo(documents["notice"]))])
@@ -692,7 +692,7 @@ def _blurry_photo(pdf):
     return cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 60])[1].tobytes()
 
 
-@pytest.mark.skipif(__import__("services.proposal_import", fromlist=["x"]).find_tesseract() is None,
+@pytest.mark.skipif(__import__("services.shared.proposal_import", fromlist=["x"]).find_tesseract() is None,
                     reason="Tesseract OCR is not installed")
 def test_a_blurry_photo_of_the_list_is_read(documents):
     """Blurred headings ("Unt", "Qty" read as "Cy") and units ("pets)") are still known; most quantities read."""
@@ -765,7 +765,7 @@ def _sideways_slip():
     return out.getvalue()
 
 
-@pytest.mark.skipif(__import__("services.proposal_import", fromlist=["x"]).find_tesseract() is None,
+@pytest.mark.skipif(__import__("services.shared.proposal_import", fromlist=["x"]).find_tesseract() is None,
                     reason="Tesseract OCR is not installed")
 def test_a_sideways_photo_of_a_slip_ruled_only_between_columns():
     found = reading.item_rows(reading.read([("slip.png", _sideways_slip())]))
@@ -779,7 +779,7 @@ def test_a_sideways_photo_of_a_slip_ruled_only_between_columns():
 
 
 def test_the_items_table_columns_are_reviewed_and_kept():
-    from services import delivery_flow as flow
+    from services.property_manager import delivery_flow as flow
     form = MultiDict([("field_key", "control_no"), ("field_label", "Control No."), ("field_value", "1"),
                       ("field_read", "1"), ("field_review", ""), ("field_place", "slip")])
     for key, label in (("unit", "U/M"), ("description", "Particulars"), ("quantity", "Qty"), ("", "Stock No."),

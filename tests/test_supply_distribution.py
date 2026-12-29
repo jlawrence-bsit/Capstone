@@ -4,7 +4,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from services import supply_distribution as rules
+from services.property_manager import supply_distribution as rules
 
 PEN = ("Ballpen, black", "piece")
 
@@ -166,7 +166,7 @@ def test_more_than_the_stock_is_refused_and_past_ones_leave_it(user):
 
 
 def test_a_restore_without_enough_stock_is_refused(user):
-    from services.archive import ArchiveError
+    from services.shared.archive import ArchiveError
     record, _ = rules.save(None, values(from_stock=True, **item(quantity="1000")), user)
     rules.delete(record, user)
     rules.save(None, values(from_stock=True, **item(quantity="500")), user)

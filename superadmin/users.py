@@ -17,8 +17,8 @@ from auth.authentication import (
 from config import STATUS_APPROVED
 from database.connection import db
 from database.models import User, utcnow
-from services import audit, email_service
-from services.positions import active_position_names
+from services.shared import audit, email_service
+from services.shared.positions import active_position_names
 
 from . import superadmin_bp
 from .routes import ADMIN_POSITION

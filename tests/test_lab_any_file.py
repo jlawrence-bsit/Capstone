@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 from flask import Flask, g
 
-from services import laboratories as rules
+from services.lab_custodian import laboratories as rules
 
 
 def _lab(headings, *rows, lab_id=None):
@@ -63,7 +63,7 @@ def test_the_pc_number_column_is_found(headers, station):
 
 
 def test_an_import_is_worded_as_one_entry():
-    from services.activity_text import _labs_imported
+    from services.shared.activity_text import _labs_imported
     assert _labs_imported("Imported “13.xlsx” into Laboratory 1: 35 updated; columns added: RAM, STORAGE; 2 items taken off",
                           None) == ("The file “13.xlsx” was imported into “Laboratory 1”: 35 PCs updated. "
                                     "Columns added: RAM, STORAGE. 2 items taken off.")
@@ -90,7 +90,7 @@ def test_the_column_limit_counts_the_columns_of_the_file_only(context, monkeypat
 def test_a_long_log_entry_opens_with_its_button():
     from pathlib import Path
     from jinja2 import DictLoader, Environment
-    source = (Path(rules.__file__).parents[1] / "templates" / "macros.html").read_text(encoding="utf8")
+    source = (Path(rules.__file__).parents[2] / "templates" / "macros.html").read_text(encoding="utf8")
     macro = source[source.index("{% macro log_text"):]
     page = Environment(autoescape=True, loader=DictLoader({"m": macro})).from_string(
         "{% import 'm' as m %}{{ m.log_text(text) }}")

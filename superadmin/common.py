@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from flask import flash, redirect, url_for
 
-from services import audit
+from services.shared import audit
 
 
 def moment(stamp):

@@ -17,13 +17,15 @@ from werkzeug.exceptions import HTTPException
 from admin import team_activity, transfer_pages
 from database.connection import db
 from database.models import DeletedRecord, DeliveryRecord, Notification, SupplyDistribution, utcnow
-from services import asset_maintenance, audit, deleted_records, listing, maintenance_reminders, notification_urgency, notification_view, shelf_life_reminders, supply_distribution
-from services import archive as archive_service
-from services import delivery as delivery_rules
-from services import proposals as proposal_rules
+from services.lab_custodian import asset_maintenance, maintenance_reminders, shelf_life_reminders
+from services.shared import audit, deleted_records, listing, notification_urgency, notification_view
+from services.property_manager import supply_distribution
+from services.shared import archive as archive_service
+from services.property_manager import delivery as delivery_rules
+from services.procurement_officer import proposals as proposal_rules
 from property_office.delivery import (_po_directory, _proof_directory, render_delivery_details, send_delivery_record,
                                       send_document, send_po_file, send_proof)
-from services import delivery_flow
+from services.property_manager import delivery_flow
 
 from . import records_bp
 

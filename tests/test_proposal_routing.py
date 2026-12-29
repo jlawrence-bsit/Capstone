@@ -5,7 +5,7 @@ Pure: offices, proposals and their tracking history are stand-ins, so nothing is
 
 from types import SimpleNamespace
 
-from services import proposals as rules
+from services.procurement_officer import proposals as rules
 
 
 def office(office_id, name, default=False):

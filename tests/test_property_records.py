@@ -1,7 +1,7 @@
 """Property and MOOE, and Common-Use Supplies: which record a row of an imported file is. No database is used."""
 import pytest
 
-from services import property_records as rules
+from services.property_manager import property_records as rules
 
 SECTION = rules.SECTIONS["property-mooe"]
 HEADERS = ["Property No.", "Description", "Qty", "Unit Cost"]

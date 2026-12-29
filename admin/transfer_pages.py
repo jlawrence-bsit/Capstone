@@ -2,8 +2,8 @@
 Logs of the officers are shared by admin/team_activity.py. Each role's own routes only check who may open them."""
 from flask import abort, make_response, render_template, request, send_from_directory
 
-from services import file_table
-from services import transfer_history as history
+from services.shared import file_table
+from services.shared import transfer_history as history
 
 def _render(template, **context):
     response = make_response(render_template(

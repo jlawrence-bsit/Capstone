@@ -6,7 +6,7 @@ import pytest
 
 import proposal_fixtures as fx
 from conftest import SAMPLE, read
-from services import proposal_import as pi
+from services.shared import proposal_import as pi
 
 FIELDS = ("category", "particulars", "qty", "unit", "unit_cost", "total", "aip_ref")
 NEEDS_TESSERACT = pytest.mark.skipif(not pi.find_tesseract(), reason="Tesseract OCR is not installed")

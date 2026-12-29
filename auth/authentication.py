@@ -39,7 +39,7 @@ def normalize_email(value):
 
 
 def validate_password(password):
-    from services import system_controls
+    from services.shared import system_controls
 
     policy = system_controls.get("policy")  # Security Policy (Super Administrator)
     if len(password or "") < policy["password_length"]:
@@ -244,7 +244,7 @@ def start_session(user, remember=False):
     if remember:
         _set_remember_cookie(user, session["signed_in_at"])
 
-    from services.audit import record_event
+    from services.shared.audit import record_event
 
     record_event(
         "LOGIN_SUCCESS",
@@ -349,7 +349,7 @@ def load_remembered_user(_request):
     user = db.session.get(User, user_id) if same_browser else None
     record = user.account_status_record if user else None
 
-    from services import system_controls, user_sessions
+    from services.shared import system_controls, user_sessions
 
     if (
         not user
@@ -369,7 +369,7 @@ def load_remembered_user(_request):
     session.permanent = True
     session["signed_in_at"] = signed_in_at
 
-    from services.audit import record_event
+    from services.shared.audit import record_event
 
     record_event(
         "LOGIN_SUCCESS",

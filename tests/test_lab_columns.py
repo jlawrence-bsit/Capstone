@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from clients import app, audit_entries, client_for, no_access_denied_rows  # noqa: F401 - fixtures
-from services import laboratories as rules
+from services.lab_custodian import laboratories as rules
 
 
 def _asset(description, slot=None, number="P-1"):
@@ -104,7 +104,7 @@ def test_a_files_own_columns_and_values_are_shown(app, audit_entries):
     laboratory takes its columns, in order, and each station keeps what the file says. An empty column is left out."""
     from database.connection import db
     from database.models import Laboratory
-    from services import it_assets
+    from services.lab_custodian import it_assets
     rows = [["", "PC #", "PROPERTY NUMBER", "CLEAN", "RESET", "ISSUES"],
             [None, 1, "ZZ-SERIAL-0001", "YES", None, "NO ISSUE"],
             [None, 2, "ZZ-SERIAL-0002", "YES", None, "MISSING 1 RAM"]]
@@ -137,7 +137,7 @@ def test_a_files_own_columns_and_values_are_shown(app, audit_entries):
 
 
 def test_each_laboratory_is_a_sheet_of_its_own():
-    from services import sheets
+    from services.shared import sheets
     from openpyxl import load_workbook
     used = set()
     assert [sheets.sheet_title(n, used) for n in ("Lab 1", "lab 1", "A/B: [x]?", "L" * 40)] == \
@@ -386,7 +386,7 @@ def test_an_it_assets_page_shows_its_laboratory_record(app):
 
 def test_putting_an_item_at_a_station_keeps_its_location_and_assigned_to(monkeypatch):
     """The laboratory never changes an item's own fields: its Location and Assigned To stay as imported."""
-    from services import audit
+    from services.shared import audit
     logged = []
     monkeypatch.setattr(audit, "log_event", lambda action, **kw: logged.append(action))
     for name in ("touch", "station_remark", "label_of", "asset_label"):

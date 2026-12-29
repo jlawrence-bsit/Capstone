@@ -15,9 +15,9 @@ import pytest
 from openpyxl import Workbook
 
 from clients import app, client_for, no_access_denied_rows  # noqa: F401 - fixtures
-from services import asset_imports as imports
-from services import it_assets as rules
-from services.proposal_import import find_tesseract
+from services.lab_custodian import asset_imports as imports
+from services.lab_custodian import it_assets as rules
+from services.shared.proposal_import import find_tesseract
 
 FILES = Path(__file__).parent / "fixtures" / "assets"
 PDF_ROWS = [["ZZ-2023-0001", "Laptop computer 1", "ZZLAP0001", "CCSFP", "Good"],
@@ -150,7 +150,7 @@ def world(app, monkeypatch, tmp_path):
     import app as application
     from sqlalchemy.orm import scoped_session, sessionmaker
     from database.connection import db
-    from services import audit
+    from services.shared import audit
     client = client_for(app, "Laboratory Custodian")
     pending = tmp_path / "pending"
     pending.mkdir()
@@ -453,7 +453,7 @@ def test_remarks_of_past_files_are_kept_until_a_file_or_an_edit_replaces_them(wo
 def test_a_detail_blank_in_the_newest_import_is_blank_on_the_assets_page(world, monkeypatch):
     from database.connection import db
     from database.models import AdminActivityLog
-    from services import audit
+    from services.shared import audit
     monkeypatch.setattr(audit, "log_event", lambda action, *, category="ADMIN", remarks=None, **kw: db.session.add(
         AdminActivityLog(action=action, category=category, remarks=remarks)))  # the pages read the edits from the log
     _confirm(world, _upload(world, _xlsx([["Property No.", "Location", "Condition"], ["ZZ-T-1", "Room-old", "GC"]])))

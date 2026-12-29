@@ -17,9 +17,10 @@ from database.models import (
     UserAccountStatus,
     UserAuthentication,
 )
-from services import audit, module_stats
-from services.date_filters import MANILA, today as manila_today
-from services.notification_service import as_utc
+from services.shared import audit
+from services.admin import module_stats
+from services.shared.date_filters import MANILA, today as manila_today
+from services.shared.notification_service import as_utc
 
 from .routes import ACTIVITY_HIDDEN_CATEGORIES as ACTIVITY_HIDDEN, _account_counts, _ready_clause, _registrations, admin_bp
 

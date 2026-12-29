@@ -7,8 +7,8 @@ from flask import abort, g, jsonify, request
 from auth.authentication import property_officer_required
 from procurement.sheets import (DELIVERY_COLUMNS, ITEM_COLUMNS, ITEM_HELP, IMPORT_ENABLED, KINDS, Column, _confirm,
                                 _delivery_rows, _export, _import, import_required)
-from services import delivery as delivery_rules
-from services import sheets, transfer_history
+from services.property_manager import delivery as delivery_rules
+from services.shared import sheets, transfer_history
 
 from . import property_bp
 from .delivery import get_record

@@ -431,7 +431,7 @@ def csv_file(proposal, path):
 # ------------------------------------------------------------------ everything
 def libreoffice_copy(source, extension, out_dir):
     sys.path.insert(0, str(ROOT))
-    from services.proposal_import import find_libreoffice
+    from services.shared.proposal_import import find_libreoffice
     office = find_libreoffice()
     if not office:
         return None
