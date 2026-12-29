@@ -115,6 +115,6 @@
 
 /* Status of a proposal (macros.html proposal_status): a clear fill of its own, also on the red row of a follow-up. */
 .pill.proposal-status { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.pill.proposal-status.is-in-progress { background: #dbe7ff; color: #1e46b8; }  /* blue */
+.pill.proposal-status.is-in-progress { background: #ffe3b0; color: #8a4b00; }  /* yellow-orange */
 .pill.proposal-status.is-follow-up { background: #fecaca; color: #991b1b; }   /* red */
 .pill.proposal-status.is-completed { background: #ccefdc; color: #0f6b3f; }   /* green */
