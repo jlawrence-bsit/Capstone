@@ -142,7 +142,9 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
       var(--fill) !important;
     color: var(--on-fill) !important;
   }
-  .sidebar-brand { border-bottom: 0; padding-bottom: 14px; margin-bottom: 12px; }
+  /* As tall as the top bar, so the logo, the page title and the chips share one line; the menu starts level with the first panel. */
+  .sidebar { padding-top: 0; }
+  .sidebar-brand { height: var(--topbar-height); padding-block: 0; border-bottom: 0; margin-bottom: 17px; }
   .sidebar-brand-text strong { font-size: 1.125rem; letter-spacing: .02em; }
   .sidebar :is(.sidebar-brand-text strong, .sidebar-brand-text small, .sidebar-admin-profile strong, .sidebar-admin-profile small, .sidebar-section, .sidebar-group-heading,
       .sidebar-link:not(.active), .sidebar-sublink:not(.active), .admin-avatar, .sidebar-logout button) { color: var(--on-fill) !important; }
