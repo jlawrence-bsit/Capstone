@@ -68,6 +68,7 @@
                 {% if admin_unread_notifications %}<span class="nav-badge">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>{% endif %}
             </a>
 
+            <p class="sidebar-section">Settings</p>
             <a
                 href="{{ url_for('account.profile') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
@@ -75,6 +76,15 @@
             >
                 {{ m.icon('user', 18) }}
                 <span>My Profile</span>
+            </a>
+
+            <a
+                href="{{ url_for('procurement.shelf_life_settings') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'shelf_life' else '' }}"
+                {% if nav|default('') == 'shelf_life' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('monitor', 18) }}
+                <span>IT Asset Shelf Life</span>
             </a>
 {% endblock %}
 

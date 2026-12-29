@@ -1,4 +1,5 @@
-"""IT asset shelf life settings (System Configuration > IT Asset Shelf Life, Administrator).
+"""IT asset shelf life settings (IT Asset Shelf Life: System Configuration of the Administrators, Settings of the
+Procurement Officer; users/shared/shelf_life.py).
 
 The shelf life of an IT asset (years from its acquisition year) and how many years before its end the Laboratory
 Custodian is reminded are kept on the one system settings row (system_color, id = 1, with the system name). Every
@@ -52,20 +53,20 @@ def _years(n):
     return f"{n} year{'s' if n != 1 else ''}"
 
 
-def save(life, remind, user_id):
+def save(life, remind, user):
     """Save valid values. Returns False when nothing changed."""
     old_life, old_remind = it_assets.shelf_life_years(), it_assets.reminder_years()
     if (life, remind) == (old_life, old_remind):
         return False
     row = _row()
     row.shelf_life_years, row.shelf_life_reminder_years = life, remind
-    row.updated_by = user_id
+    row.updated_by = user.id
     changes = []
     if life != old_life:
         changes.append(f"Shelf life changed from {_years(old_life)} to {_years(life)}")
     if remind != old_remind:
         changes.append(f"Reminder changed from {_years(old_remind)} to {_years(remind)} before the end")
-    audit.log_event(ACTION, category="ADMIN", remarks="; ".join(changes) or "Shelf life settings saved")
+    audit.log_event(ACTION, category="USER" if user.is_operational else "ADMIN", remarks="; ".join(changes) or "Shelf life settings saved")
     db.session.commit()
     try:
         reminders.create_notifications()

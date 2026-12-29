@@ -1,4 +1,4 @@
-/* IT Asset Shelf Life (System Configuration) */
+/* IT Asset Shelf Life (templates/shared/shelf_life.html) */
 .shelf-settings { display: grid; gap: var(--ws-gap); }
 .shelf-settings .panel { margin: 0; }
 

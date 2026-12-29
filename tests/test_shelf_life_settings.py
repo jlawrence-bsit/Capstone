@@ -1,5 +1,5 @@
-"""IT Asset Shelf Life settings (System Configuration, services/admin/shelf_life_settings.py): the shelf life and its reminder
-are set by the Administrator instead of being fixed at 5 and 2 years. Run against the configured database inside a
+"""IT Asset Shelf Life settings (services/shared/shelf_life_settings.py): the shelf life and its reminder
+are set by the Administrator or the Procurement Officer instead of being fixed at 5 and 2 years. Run against the configured database inside a
 transaction that is rolled back: nothing is kept."""
 
 from datetime import date
@@ -9,7 +9,7 @@ from werkzeug.datastructures import MultiDict
 
 from clients import app, no_access_denied_rows  # noqa: F401 - fixtures
 from services.lab_custodian import it_assets
-from services.admin import shelf_life_settings as settings
+from services.shared import shelf_life_settings as settings
 from services.lab_custodian import shelf_life_reminders as shelf
 
 
@@ -42,8 +42,8 @@ def test_a_saved_shelf_life_applies_to_the_assets_and_the_reminders(app, monkeyp
             row = db.session.get(SystemColor, 1)
             old = (it_assets.shelf_life_years(), it_assets.reminder_years())
             new = (old[0] + 3, old[1] + 1)
-            assert settings.save(*new, admin.id) is True
-            assert settings.save(*new, admin.id) is False  # nothing changed
+            assert settings.save(*new, admin) is True
+            assert settings.save(*new, admin) is False  # nothing changed
             assert (row.shelf_life_years, row.shelf_life_reminder_years) == new
             assert (it_assets.shelf_life_years(), it_assets.reminder_years()) == new
 
@@ -61,11 +61,16 @@ def test_a_saved_shelf_life_applies_to_the_assets_and_the_reminders(app, monkeyp
             db.session.rollback()
 
 
-def test_the_page_is_for_the_administrators_only(app):
+def test_the_page_is_for_the_administrators_and_the_procurement_officer(app):
     from clients import client_for
     custodian = client_for(app, "Laboratory Custodian")
     assert custodian.get("/admin/settings/shelf-life").status_code in (302, 403)
     assert custodian.get("/super-admin/settings/shelf-life").status_code in (302, 403)
+    assert custodian.get("/procurement-officer/it-asset-shelf-life").status_code in (302, 403)
+    officer = client_for(app, "Procurement Officer")
+    page = officer.get("/procurement-officer/it-asset-shelf-life")
+    assert page.status_code == 200 and "Shelf Life Rules" in page.text and "Laboratory Items" in page.text
+    assert officer.get("/admin/settings/shelf-life").status_code in (302, 403)
 
 
 def test_the_inventory_by_year_follows_the_settings(app):
