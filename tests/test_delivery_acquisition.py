@@ -59,4 +59,4 @@ def test_only_property_officers_get_the_delivery_reminders(monkeypatch):
     monkeypatch.setattr(delivery_reminders, "records_due", lambda on: [])
     delivery_reminders.create_notifications()
     assert "procurement" not in asked
-    assert "Delivery and Acquisition" in delivery_reminders.FOLLOW_UP
+    assert delivery_reminders.FOLLOW_UP == "Follow-up with the supplier is required."

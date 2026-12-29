@@ -27,6 +27,7 @@ import tempfile
 import zipfile
 from decimal import Decimal, InvalidOperation
 from difflib import SequenceMatcher
+from itertools import product
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -47,9 +48,15 @@ OCR_DPI = 300
 # The record's limits (services/delivery.py): rows past them are still shown, with a warning.
 MAX_PARTICULARS, MAX_UNIT, MAX_AIP, MAX_CLASS = 200, 30, 50, 50
 
-SECTION = re.compile(r"(?:[ivxlc]+|\d+|[a-z])?\s*[.)]?\s*(non)?\s*-?\s*procurement(?:\s+items?)?\s*:?", re.I)
-CATEGORY_HEADING = re.compile(r"([a-z]|\d{1,2}|[ivx]{1,4})\s*[.)]\s+(\S.{0,58})", re.I)
-ENUMERATOR = re.compile(r"^\s*(?:[a-z]|\d{1,2}|[ivx]{1,4})\s*[.)]\s+", re.I)
+# OCR often reads the numeral I as a bar: "|. PROCUREMENT".
+SECTION = re.compile(r"(?:[ivxlc|]+|\d+|[a-z])?\s*[.)]?\s*(non)?\s*-?\s*procurement(?:\s+items?)?\s*:?", re.I)
+# The space after "B." is often lost on a scan ("B.CO"); without it a word must follow, so "I.T. Equipment" stays whole.
+CATEGORY_HEADING = re.compile(r"([a-z]|\d{1,2}|[ivx]{1,4})\s*[.)](?:\s+|(?=[a-z]{2}))(\S.{0,58})", re.I)
+ENUMERATOR = re.compile(r"^\s*(?:[a-z]|\d{1,2}|[ivx]{1,4})\s*[.)](?:\s+|(?=[a-z]{2}))", re.I)
+# The expense classes. On a scan C and c look the same and one letter can be read as both ("C. CO" as "Cc.cO" or "C.CcoO"),
+# so there they are compared in small letters with doubled ones as one ("moe").
+SCANNED_CLASSES = {"moe": "MOOE", "ps": "PS", "co": "CO"}
+SCANNED_NUMBER = re.compile(r"^[a-z\d|]{1,4}\s*[.)]\s*", re.I)
 TOTAL_ROW = re.compile(r"(?:sub\s*-?\s*|grand\s+)?total\b", re.I)
 TITLE = re.compile(r"detailed\s+budgetary\s+requirements?", re.I)
 
@@ -249,8 +256,13 @@ def _section(row):
     return "NON-PROCUREMENT" if match.group(1) else "PROCUREMENT"
 
 
-def _class_name(text):
+def _class_name(text, scanned=False):
     """'A. MOOE' -> 'MOOE'."""
+    if scanned:
+        plain = SCANNED_NUMBER.sub("", text).strip(" :-").lower()
+        known = SCANNED_CLASSES.get(re.sub(r"([a-z])\1+", r"\1", plain))
+        if known:
+            return known
     return ENUMERATOR.sub("", text).strip(" :-")
 
 
@@ -284,19 +296,19 @@ def _parse(stream):
         particulars = cell("particulars")
         numbers = {key: cell(key) for key in NUMERIC}
         unit, aip = cell("unit"), cell("aip")
-        own_class = cell("category")
+        own_class, scanned = cell("category"), "confidence" in meta
         if own_class and not (particulars or any(numbers.values()) or unit):
-            category, last = _class_name(own_class), None  # a category row
+            category, last = _class_name(own_class, scanned), None  # a category row
             continue
         if own_class:
-            category = _class_name(own_class)
+            category = _class_name(own_class, scanned)
         if not particulars:
             continue  # a total row, or an empty one
         if TOTAL_ROW.match(particulars) and not unit and not numbers["qty"]:
             continue
         if not (any(numbers.values()) or unit):
             if CATEGORY_HEADING.fullmatch(particulars):  # 'A. MOOE' on its own row
-                category, last = _class_name(particulars), None
+                category, last = _class_name(particulars, scanned), None
             elif last is not None:  # the next line of a wrapped description, on its own row
                 last["particulars"] = f"{last['particulars']} {particulars}".strip()
             continue
@@ -772,10 +784,11 @@ def _table_cells(cv2, numpy, gray):
 def _ocr_table(cv2, pytesseract, gray, rows, columns):
     """Read every cell on its own, so each value keeps its row and column. Rows are read in order until the header is
     known (columns: from an earlier page, for a table that continues); then the rest at once, the Qty, Unit Cost and
-    Total cells with a numbers-only pass. Returns (stream, columns)."""
+    Total cells with a numbers-only pass, and once more when they do not multiply out. Returns (stream, columns)."""
     from concurrent.futures import ThreadPoolExecutor
 
-    def read(row, numeric_columns):
+    def read(row, columns):
+        numeric_columns = {columns[k] for k in NUMERIC if columns and k in columns}
         texts, confidence = [], {}
         for index, box in enumerate(row):
             if not isinstance(box, tuple):
@@ -785,34 +798,91 @@ def _ocr_table(cv2, pytesseract, gray, rows, columns):
             texts.append(text)
             if text:
                 confidence[index] = score
+        if columns and _header_key(texts[columns["particulars"]] if columns["particulars"] < len(texts) else "") == "particulars":
+            return read(row, None)  # the heading repeated on a new page: its Qty, Unit Cost and Total are words
+        places = [columns.get(k) for k in NUMERIC] if columns else []
+        if places and all(i is not None and i < len(row) and isinstance(row[i], tuple) for i in places) \
+                and sum(bool(texts[i]) for i in places) >= 2 and not _multiplies([texts[i] for i in places]):
+            again = [_ocr_cell(cv2, pytesseract, gray, row[i], True, again=True) for i in places]
+            chosen, unsure = _agreed([(texts[i], confidence.get(i, 0)) for i in places], again)
+            for i, (text, score), doubtful in zip(places, chosen, unsure):
+                texts[i], confidence[i] = text, 0 if doubtful else score
         return texts, {"kind": "table", "confidence": confidence}
-
-    def numeric(columns):
-        return {columns[k] for k in NUMERIC if columns and k in columns}
 
     stream, start = [], 0
     if columns is None:
         for start, (_, row) in enumerate(rows, start=1):
-            texts, meta = read(row, set())
+            texts, meta = read(row, None)
             stream.append((texts, meta))
             columns = _header(texts)
             if columns or start >= 6:
                 break
     with ThreadPoolExecutor(max_workers=min(8, os.cpu_count() or 2)) as pool:
-        stream += list(pool.map(lambda entry: read(entry[1], numeric(columns)), rows[start:]))
+        stream += list(pool.map(lambda entry: read(entry[1], columns), rows[start:]))
     return stream, columns
 
 
-def _ocr_cell(cv2, pytesseract, gray, box, numeric):
+def _multiplies(texts):
+    """Whether the Qty, Unit Cost and Total, as read, are numbers and Qty x Unit Cost = Total."""
+    qty, unit_cost, total = (_amount(text) for text in texts)
+    return None not in (qty, unit_cost, total) and abs(qty * unit_cost - total) <= Decimal("0.005")
+
+
+def _agreed(first, again):
+    """Qty, Unit Cost and Total read twice, each as (text, confidence): (the readings kept, which of them are doubtful).
+    Only what was read is ever used: the readings that multiply out, when exactly one set of them does; else, cell by
+    cell, a reading that is a number, the surer one. A cell read in two ways that nothing settles is doubtful. A total
+    that is wrong in the document is read the same twice, so it stays and is flagged as before."""
+    def value(reading):
+        return _amount(reading[0])
+
+    sets = {}
+    for picked in product(*zip(first, again)):
+        if _multiplies([text for text, _ in picked]):
+            sets.setdefault(tuple(value(reading) for reading in picked), picked)
+    if len(sets) == 1:
+        return list(next(iter(sets.values()))), [False] * len(first)
+    kept = [max(pair, key=lambda reading: (value(reading) is not None, reading[1])) for pair in zip(first, again)]
+    return kept, [value(a) != value(b) for a, b in zip(first, again)]
+
+
+def _prepared(cv2, crop):
+    """(the cell without what is left of the table's rules at its sides, how much to enlarge or reduce it). Capitals and
+    digits should be about 30 pixels high: Tesseract misreads letters that are too large (a 5 as a 9, or not at all) as
+    well as small ones."""
+    ink = cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
+    count, _, boxes, _ = cv2.connectedComponentsWithStats(ink)
+    letters, sides = [], []
+    for x, y, w, h, _ in boxes[1:count].tolist():
+        if x == 0 or x + w == crop.shape[1]:
+            sides.append((x, y, w, h))
+        elif h >= 8 and w <= 3 * h:
+            letters.append(h)
+    if not letters:
+        return crop, 2.0
+    height = sorted(letters)[len(letters) * 3 // 4]
+    crop = crop.copy()
+    for x, y, w, h in sides:
+        if h > 1.5 * height and h > 3 * w:  # an upright line, taller than the letters
+            crop[max(0, y - 2):y + h + 2, max(0, x - 2):x + w + 2] = 255
+    return crop, min(5.0, max(0.5, 30 / height))
+
+
+def _ocr_cell(cv2, pytesseract, gray, box, numeric, again=False):
+    """(text, confidence) of one cell; again: a number read a second, different way."""
     x0, y0, x1, y1 = (int(round(v)) for v in box)
     pad = 3
     crop = gray[max(0, y0 + pad):max(0, y1 - pad), max(0, x0 + pad):max(0, x1 - pad)]
     if crop.size == 0 or crop.min() > 170:  # blank cell
         return "", 100
-    crop = cv2.resize(crop, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
-    crop = cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
+    crop, scale = _prepared(cv2, crop)
+    crop = cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC if scale >= 1 else cv2.INTER_AREA)
+    if numeric and not again:
+        crop = cv2.addWeighted(crop, 1.6, cv2.GaussianBlur(crop, (0, 0), 3), -0.6, 0)
+    elif again:  # words are read best as they are: black and white makes "CO" look like "cO"
+        crop = cv2.threshold(crop, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)[1]
     crop = cv2.copyMakeBorder(crop, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
-    config = "--psm 6" if not numeric else "--psm 7 -c tessedit_char_whitelist=0123456789.,₱P"
+    config = "--psm 6" if again or not numeric else "--psm 7 -c tessedit_char_whitelist=0123456789.,₱P"
     data = pytesseract.image_to_data(crop, config=config, output_type=pytesseract.Output.DICT)
     words = [(w, float(c)) for w, c in zip(data["text"], data["conf"]) if str(w).strip() and float(c) >= 0]
     if not words:

@@ -78,6 +78,31 @@ def test_numbered_headings_and_categories_without_a_category_column():
     assert [(r["category"], r["particulars"]) for r in rows] == [("MOOE", "Paper"), ("Capital Outlay", "Printer")]
 
 
+@pytest.mark.parametrize("text, section", [
+    ("I. PROCUREMENT", "PROCUREMENT"), ("|. PROCUREMENT", "PROCUREMENT"), ("l. PROCUREMENT", "PROCUREMENT"),
+    ("||. NON-PROCUREMENT", "NON-PROCUREMENT"), ("|I. NON-PROCUREMENT", "NON-PROCUREMENT"),
+    ("Procurement of laptops", None)])
+def test_section_headings_with_the_numeral_misread_by_ocr(text, section):
+    assert pi._section([text]) == section
+
+
+@pytest.mark.parametrize("text, scanned, name", [
+    ("A. MOOE", False, "MOOE"), ("B.CO", False, "CO"), ("I.T. Equipment", False, "I.T. Equipment"),
+    ("Cc.cO", True, "CO"), ("co", True, "CO"), ("C.CcoO", True, "CO"), ("A. MOOE", True, "MOOE"), ("B. Capital Outlay", True, "Capital Outlay"), ("co", False, "co")])
+def test_category_names(text, scanned, name):
+    assert pi._class_name(text, scanned) == name
+
+
+def test_numbers_read_twice_are_kept_only_as_read():
+    first = [("10", 95), ("250.50", 96), ("2,905.00", 94)]
+    again = [("10", 95), ("250.50", 96), ("2,505.00", 80)]
+    assert pi._agreed(first, again) == ([("10", 95), ("250.50", 96), ("2,505.00", 80)], [False] * 3)
+    wrong = [("2", 95), ("100", 95), ("300", 95)]  # wrong in the document: read the same twice, never corrected
+    assert pi._agreed(wrong, wrong) == (wrong, [False] * 3)
+    kept, doubtful = pi._agreed([("", 0), ("100", 95), ("700", 95)], [("5", 60), ("100", 95), ("700", 95)])
+    assert kept[0] == ("5", 60) and doubtful == [True, False, False]  # nothing settles it: to be checked
+
+
 def test_dynamic_more_items_and_categories(generated):
     rows = one("large.docx")["rows"]
     assert len(rows) == 40
