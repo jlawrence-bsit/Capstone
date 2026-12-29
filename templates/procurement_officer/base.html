@@ -57,16 +57,6 @@
                 <span>Archive</span>
             </a>
 
-            <p class="sidebar-section">Procurement Setup</p>
-            <a
-                href="{{ url_for('procurement.offices') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'proposal_offices' else '' }}"
-                {% if nav|default('') == 'proposal_offices' %}aria-current="page"{% endif %}
-            >
-                {{ m.icon('building', 18) }}
-                <span>Proposal Offices</span>
-            </a>
-
             <p class="sidebar-section">Account</p>
             <a
                 href="{{ url_for('procurement.notifications') }}"
@@ -78,6 +68,7 @@
                 {% if admin_unread_notifications %}<span class="nav-badge">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>{% endif %}
             </a>
 
+            <p class="sidebar-section">Settings</p>
             <a
                 href="{{ url_for('account.profile') }}"
                 class="sidebar-link {{ 'active' if nav|default('') == 'profile' else '' }}"
@@ -85,6 +76,15 @@
             >
                 {{ m.icon('user', 18) }}
                 <span>My Profile</span>
+            </a>
+
+            <a
+                href="{{ url_for('procurement.offices') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'proposal_offices' else '' }}"
+                {% if nav|default('') == 'proposal_offices' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('building', 18) }}
+                <span>Offices</span>
             </a>
 {% endblock %}
 

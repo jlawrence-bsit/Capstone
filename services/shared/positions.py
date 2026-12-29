@@ -34,8 +34,8 @@ NAVIGATION = {
     "Procurement Officer": (
         ("Procurement", (("calendar-days", "Program & Activity Schedule"), ("file-text", "Proposal Management"))),
         ("Records", (("clipboard-list", "Activity Logs"), ("transfer", "Import & Export History"), ("archive", "Archive"))),
-        ("Procurement Setup", (("building", "Proposal Offices"),)),
-        _ACCOUNT,
+        ("Account", (("bell", "Notifications"),)),
+        ("Settings", (("user", "My Profile"), ("building", "Offices"))),
     ),
 }
 NOT_OPEN = ("Supply Distribution",)  # shown in the sidebar, but it cannot be opened yet
