@@ -210,3 +210,9 @@
   tr:not(.is-open) > td.is-cut-below::after { content: "\2026"; position: absolute; right: 8px; bottom: 6px; padding-left: 4px; background: inherit; font-weight: 700; line-height: 1; }
 }
 @media not screen, screen and (max-width: 760px) { .col-sizer, .col-sizer * { display: none !important; } }
+
+/* A row that opens its record (js/open_row.js); its name is a link for the keyboard. */
+tr[data-open] { cursor: pointer; }
+tr[data-open] > :is(.pick-cell, .col-actions) { cursor: default; }
+a.row-link { color: inherit; font: inherit; text-decoration: none; }
+a.row-link:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 3px; border-radius: 4px; }

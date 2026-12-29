@@ -50,7 +50,7 @@
             {% if kind in ('events', 'deliveries', 'laboratories', 'maintenance', 'maintenance-records', 'distributions') %}{% set ref = r.code %}
             {% elif kind == 'proposals' %}{% set ref = 'PROP NO. ' ~ r.code %}
             {% else %}{% set ref = notice_labels.get(r.trigger) or ((r.trigger or 'Notification')|replace('_', ' ')|capitalize) %}{% endif %}
-            {# The whole row opens the record (archive.js); the name is the link for the keyboard. #}
+            {# The whole row opens the record (js/open_row.js); the name is the link for the keyboard. #}
             <tr data-open="{{ open_url }}">
                 <td class="pick-cell" data-label="Select"><input type="checkbox" name="item" value="{{ kind }}:{{ r.record_id }}" form="archive-bulk" data-bulk-item aria-label="Select {{ label|lower }} {{ r.title }}"></td>
                 <td class="archive-record" data-label="Record"><div><a href="{{ open_url }}" class="archive-name">{{ name }}</a>{% if ref %}<span class="archive-ref">{{ ref }}</span>{% endif %}</div></td>

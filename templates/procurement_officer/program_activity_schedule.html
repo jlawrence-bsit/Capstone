@@ -45,9 +45,11 @@
                     </thead>
                     <tbody>
                         {% for r in rows %}
-                        <tr{% if r.due_today or r.overdue %} class="is-due-today"{% elif r.status == 'due_soon' %} class="is-due-soon"{% endif %}>
+                        {# The whole row opens the event (js/open_row.js); the title is the link for the keyboard. #}
+                        {% set open_url = url_for('procurement.event_details', event_id=r.event.event_id) %}
+                        <tr data-open="{{ open_url }}"{% if r.due_today or r.overdue %} class="is-due-today"{% elif r.status == 'due_soon' %} class="is-due-soon"{% endif %}>
                             <td class="id-cell" data-label="Event ID">{{ r.event.event_code }}</td>
-                            <td data-label="Event Title"><span class="action-name">{{ r.event.event_title }}</span></td>
+                            <td data-label="Event Title"><a href="{{ open_url }}" class="action-name row-link">{{ r.event.event_title }}</a></td>
                             <td class="nowrap" data-label="Event Date">{{ r.period }}</td>
                             <td data-label="Deadline"><div>
                                 {% if r.deadline %}
@@ -59,7 +61,6 @@
                             <td data-label="Status">{{ m.event_status(r) }}</td>
                             <td class="col-actions">
                                 <div class="row-actions">
-                                    {{ m.view_button(url_for('procurement.event_details', event_id=r.event.event_id), 'event ' ~ r.event.event_title) }}
                                     <form method="post" action="{{ url_for('procurement.archive_event', event_id=r.event.event_id) }}"
                                           data-confirm="&ldquo;{{ r.event.event_title }}&rdquo; will be moved to the Archive."
                                           data-confirm-title="Delete event?" data-confirm-label="Delete">
@@ -84,3 +85,5 @@
     </section>
 </div>
 {% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/open_row.js') }}"></script>{% endblock %}

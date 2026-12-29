@@ -4,7 +4,7 @@
 
 
 /* Record column: the full name or title the record had when it was deleted. Long names wrap (long file names break
-   between characters) and are never cut off. The whole row opens the record (archive.js). */
+   between characters) and are never cut off. The whole row opens the record (js/open_row.js). */
 .archive-record > div { display: flex; flex-direction: column; align-items: center; gap: 3px; max-width: 44ch; margin-inline: auto; }
 .archive-record .archive-name {
   display: block; overflow-wrap: break-word; text-wrap: balance; line-height: 1.4; color: #172033; font-size: 14px; font-weight: 600;
@@ -16,8 +16,6 @@
   .archive-record > div { align-items: flex-start; max-width: none; text-align: left; }
 }
 .archive-record a:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 3px; border-radius: 4px; }
-.archive-table tr[data-open] { cursor: pointer; }
-.archive-table tr[data-open] > :is(.pick-cell, .col-actions) { cursor: default; }
 /* The column widths are in css/tables.css. */
 .archive-table th, .archive-table td { padding-left: 10px; padding-right: 10px; }
 .archive-date { color: #475569; font-size: 12.5px; line-height: 1.4; }
