@@ -7,7 +7,7 @@ its exports and the dashboard activity lists use it, so the same entry reads the
 Conventions:
   * Details are formal, complete statements about the record: what it is, then what was done to it ("Proposal
     No. 2026-0001 was forwarded from CCSFP to Budget Office."). Who did it is in its own column.
-  * Records are named with the IDs shown in the rest of the system: "Event ID EVT-2026-0001", "Proposal No. 2026-0001".
+  * Records are named with the IDs shown in the rest of the system: "Event ID 2026-EVT-01", "Proposal No. 2026-0001".
   * Dates read "Dec 14, 2026"; timestamps are shown in Philippine time (Asia/Manila).
   * When a stored remark does not match a known pattern, it is shown tidied rather than hidden, so no audit
     information is ever lost from view.
@@ -15,6 +15,8 @@ Conventions:
 import re
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
+
+from services.shared import event_ids
 
 MANILA = ZoneInfo("Asia/Manila")
 
@@ -128,9 +130,10 @@ def _po(code):
 
 
 def proposal_label(text):
-    """A saved text about a proposal, with its label as the system writes it now: older ones say "PROP NO." or "PROP ID".
+    """A saved text about a proposal, with its label and Event IDs as the system writes them now: older ones say "PROP NO."
+    or "PROP ID", and EVT-2026-0001.
     Only the first one: what follows can be the name of a file, which stays as it is."""
-    return re.sub(r"\bPROP (?:ID|NO\.)", "Proposal No.", text or "", count=1)
+    return re.sub(r"\bPROP (?:ID|NO\.)", "Proposal No.", event_ids.current(text), count=1)
 
 
 def _curly(text):
@@ -995,7 +998,7 @@ RENDERERS = {
 def describe(action, remarks, target=None):
     """The readable details for one Activity Log entry. Never raises: a remark that cannot be read is shown
     tidied up instead."""
-    remarks = (remarks or "").strip()
+    remarks = event_ids.current(remarks).strip()
 
     try:
         if action in FIXED:

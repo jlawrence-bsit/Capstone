@@ -74,7 +74,7 @@ def _conditions(filters):
     """The filters in use: {name: query condition}."""
     P, E, D, used = ProcurementProposal, ProgramEvent, SharedDocument, {}
     if filters["q"]:
-        # Proposal No. looks like 2026-0007 and Event ID like EVT-2026-0007; "0007" or "2026" also match. The proposal name,
+        # Proposal No. looks like 2026-0007 and Event ID like 2026-EVT-07; "0007" or "2026" also match. The proposal name,
         # the event title and the current office are searched too.
         used["q"] = matches(filters["q"], P.proposal_code, E.event_code, D.file_name, E.event_title, ProcurementOffice.office_name)
     if filters["office"]:

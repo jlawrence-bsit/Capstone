@@ -16,6 +16,7 @@ from sqlalchemy import and_, func, or_, true
 
 from database.connection import db
 from database.models import Notification, ProcurementProposal, ProgramEvent, User
+from services.shared import event_ids
 from services.shared.filtering import listed
 
 # event_trigger -> what kind of notification it is (shown as "Type").
@@ -172,8 +173,8 @@ def related(item, panel):
 
 
 def _named(item, id_label, id_pattern, title_label, title_pattern, source="message"):
-    text = getattr(item, source) or ""
-    found_id = re.search(id_pattern, item.message or "") if id_pattern else None
+    text = event_ids.current(getattr(item, source))
+    found_id = re.search(id_pattern, event_ids.current(item.message)) if id_pattern else None
     found_title = re.search(title_pattern, text) if title_pattern else None
     id_value = found_id.group(1).strip() if found_id else None
     title = found_title.group(1).strip() if found_title else None

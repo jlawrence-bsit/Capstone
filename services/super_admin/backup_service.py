@@ -28,6 +28,7 @@ from sqlalchemy.dialects.postgresql import JSONB
 
 from database.connection import db
 from database.models import User
+from services.shared import event_ids
 
 FORMAT_VERSION = 1
 MANILA = ZoneInfo("Asia/Manila")
@@ -451,10 +452,10 @@ def _load_tables(conn, archive, manifest):
             legacy_po_files = _legacy_po_files(rows)
         if table.name == "delivery_po_files" and not meta:
             rows = legacy_po_files
-        if table.name == "program_events":  # 2026-0001, before Event IDs had a prefix
+        if table.name == "program_events":  # older backups: 2026-0001, later EVT-2026-0001
             for row in rows:
-                if row.get("event_code") and not row["event_code"].startswith("EVT-"):
-                    row["event_code"] = "EVT-" + row["event_code"]
+                if row.get("event_code"):
+                    row["event_code"] = event_ids.current(re.sub(r"^(?=\d{4}-\d{4}$)", "EVT-", row["event_code"]))
         rows = _self_reference_order(table, rows)
 
         # Columns pointing at tables that are not loaded yet (circular references) are set afterwards.

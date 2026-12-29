@@ -40,7 +40,7 @@ def _event(code, *numbers):
     return event
 
 
-def _submitted(user, code="EVT-2099-9001", *more):
+def _submitted(user, code="2099-EVT-9001", *more):
     event = _event(code, NUMBER, *more)
     return event, rules.create_proposals_for_event(event, user)
 
@@ -78,12 +78,12 @@ def test_the_number_is_free_again_although_a_notification_is_about_the_proposal(
 
 
 def _event_again(user):
-    _, [again] = _submitted(user, "EVT-2099-9002")
+    _, [again] = _submitted(user, "2099-EVT-9002")
     return again.proposal_code == NUMBER
 
 
 def test_the_event_and_its_other_proposals_are_not_changed(user):
-    event, [first, second] = _submitted(user, "EVT-2099-9001", "ZZ-TEST-2099-02")
+    event, [first, second] = _submitted(user, "2099-EVT-9001", "ZZ-TEST-2099-02")
     paths = _delete(first, user, purge=True)
     db.session.expire_all()
     assert paths == [] and not event.is_deleted and len(event.event_documents) == 2  # the event keeps the file
@@ -110,7 +110,7 @@ def test_the_event_and_the_file_go_with_the_last_proposal(user, event_first):
 
 
 def test_a_deleted_event_stays_while_it_has_a_proposal(user):
-    event, [first, second] = _submitted(user, "EVT-2099-9001", "ZZ-TEST-2099-02")
+    event, [first, second] = _submitted(user, "2099-EVT-9001", "ZZ-TEST-2099-02")
     _delete(event, user, purge=True)
     paths = _delete(first, user, purge=True)
     assert [p.name for p in paths] == [f"{NUMBER}.pdf"]  # only the file of the erased proposal
@@ -128,4 +128,4 @@ def test_leftovers_of_older_deletions_are_erased(user, monkeypatch):
     monkeypatch.setattr(archive, "remove_files", lambda paths: None)
     archive.erase_leftovers()
     assert _number_in_use(NUMBER) is None
-    assert db.session.execute(text("select count(*) from program_events where event_code = 'EVT-2099-9001'")).scalar() == 0
+    assert db.session.execute(text("select count(*) from program_events where event_code = '2099-EVT-9001'")).scalar() == 0

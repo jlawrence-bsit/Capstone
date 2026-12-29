@@ -587,7 +587,7 @@ class ProgramEvent(db.Model):
     __tablename__ = "program_events"
 
     event_id = db.Column(db.BigInteger, primary_key=True)
-    # Event ID shown to people (e.g. EVT-2026-0001); filled in by a database trigger.
+    # Event ID shown to people (e.g. 2026-EVT-01); filled in by a database trigger.
     event_code = db.Column(db.String(20), nullable=False, server_default=FetchedValue())
     event_title = db.Column(db.String(200), nullable=False)
     event_description = db.Column(db.Text)
@@ -640,7 +640,7 @@ class ProgramEvent(db.Model):
         CheckConstraint("purged_at IS NULL OR is_deleted", name="ck_program_event_purged"),
         UniqueConstraint("event_code", name="uq_program_event_code"),
         CheckConstraint(
-            "event_code ~ '^EVT-[0-9]{4}-[0-9]{4}$'", name="ck_program_event_code"
+            "event_code ~ '^[0-9]{4}-EVT-[0-9]{2,}$'", name="ck_program_event_code"
         ),
         CheckConstraint(
             "end_date >= start_date",

@@ -36,7 +36,7 @@ from database.models import (
     User,
     utcnow,
 )
-from services.shared import audit, document_preview, listing, record_print, sms_service
+from services.shared import audit, document_preview, event_ids, listing, record_print, sms_service
 from services.procurement_officer import event_reminders
 from services.procurement_officer import event_schedule as rules
 from services.procurement_officer import proposal_number as number_rules
@@ -384,7 +384,7 @@ def _status_conditions():
 def _conditions(filters):
     """The filters in use: {name: query condition}."""
     E, used = ProgramEvent, {}
-    if filters["q"]:  # Event IDs look like EVT-2026-0007; "0007" or "2026" also match.
+    if filters["q"]:  # Event IDs look like 2026-EVT-07; "07" or "2026" also match.
         used["q"] = matches(filters["q"], E.event_title, E.event_code)
     # An event matches when any of its days falls inside the chosen range.
     if filters["date_from"]:
@@ -602,9 +602,10 @@ def event_details(event_id):
 # ------------------------------------------------------------------ export of one event (documentation and proof)
 def _creator(event):
     """Who added the event, from its Activity Log entry (events do not store it themselves)."""
+    codes = [code for code in (event.event_code, event_ids.former(event.event_code)) if code]
     entry = (AdminActivityLog.query
              .filter(AdminActivityLog.action.in_(("PROCUREMENT_EVENT_CREATED", "PROCUREMENT_CREATE_EVENT")),
-                     AdminActivityLog.remarks.like(like_pattern(f"Event {event.event_code}:")[1:]))
+                     or_(*(AdminActivityLog.remarks.like(like_pattern(f"Event {code}:")[1:]) for code in codes)))
              .order_by(AdminActivityLog.created_at).first())
     return db.session.get(User, entry.administrator_id) if entry and entry.administrator_id else None
 

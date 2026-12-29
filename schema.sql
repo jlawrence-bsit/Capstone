@@ -304,7 +304,7 @@ CREATE TABLE IF NOT EXISTS shared_documents (
 -- Table 11: program_events
 CREATE TABLE IF NOT EXISTS program_events (
     event_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    -- The Event ID people see: year created and a running number, e.g. EVT-2026-0001 (set by trigger).
+    -- The Event ID people see: year created and a running number, e.g. 2026-EVT-01 (set by trigger).
     event_code VARCHAR(20) NOT NULL,
     event_title VARCHAR(200) NOT NULL,
     event_description TEXT,
@@ -331,7 +331,7 @@ CREATE TABLE IF NOT EXISTS program_events (
     CONSTRAINT ck_program_event_purged CHECK (purged_at IS NULL OR is_deleted),
     CONSTRAINT ck_program_event_deleted CHECK (is_deleted = (deleted_at IS NOT NULL)),
     CONSTRAINT uq_program_event_code UNIQUE (event_code),
-    CONSTRAINT ck_program_event_code CHECK (event_code ~ '^EVT-[0-9]{4}-[0-9]{4}$'),
+    CONSTRAINT ck_program_event_code CHECK (event_code ~ '^[0-9]{4}-EVT-[0-9]{2,}$'),
     CONSTRAINT ck_program_event_dates CHECK (end_date >= start_date),
     CONSTRAINT ck_program_event_lead_days
         CHECK (proposal_lead_days IS NULL OR proposal_lead_days BETWEEN 0 AND 365),
@@ -886,7 +886,7 @@ CREATE TRIGGER trg_procurement_activities_updated_at
 BEFORE UPDATE ON procurement_activities
 FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- Readable IDs: PROP ID (2026-0001) and Event ID (EVT-2026-0001).
+-- Readable IDs: PROP ID (2026-0001) and Event ID (2026-EVT-01).
 CREATE OR REPLACE FUNCTION procurement_next_code(target_table TEXT, target_column TEXT, created TIMESTAMPTZ) RETURNS TEXT AS $fn$
 DECLARE
     yr TEXT := to_char(created AT TIME ZONE 'Asia/Manila', 'YYYY');
@@ -906,17 +906,14 @@ END;
 $fn$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION event_next_code(created TIMESTAMPTZ) RETURNS TEXT AS $fn$
 DECLARE
-    prefix TEXT := 'EVT-' || to_char(created AT TIME ZONE 'Asia/Manila', 'YYYY') || '-';
+    prefix TEXT := to_char(created AT TIME ZONE 'Asia/Manila', 'YYYY') || '-EVT-';
     nxt INTEGER;
 BEGIN
     -- One writer at a time per year, so numbers follow each other with no repeats.
     PERFORM pg_advisory_xact_lock(hashtext('program_events:' || prefix));
-    SELECT COALESCE(MAX(RIGHT(event_code, 4)::INTEGER), 0) + 1 INTO nxt
+    SELECT COALESCE(MAX(SUBSTRING(event_code FROM 10)::INTEGER), 0) + 1 INTO nxt
         FROM program_events WHERE event_code LIKE prefix || '%';
-    IF nxt > 9999 THEN
-        RAISE EXCEPTION 'All 9999 Event IDs of % are used.', prefix;
-    END IF;
-    RETURN prefix || LPAD(nxt::TEXT, 4, '0');
+    RETURN prefix || LPAD(nxt::TEXT, GREATEST(2, LENGTH(nxt::TEXT)), '0');
 END;
 $fn$ LANGUAGE plpgsql;
 CREATE OR REPLACE FUNCTION program_events_set_code() RETURNS trigger AS $fn$

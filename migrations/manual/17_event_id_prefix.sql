@@ -4,8 +4,8 @@ BEGIN;
 
 ALTER TABLE program_events DROP CONSTRAINT IF EXISTS ck_program_event_code;
 ALTER TABLE program_events ALTER COLUMN event_code TYPE VARCHAR(20);
-UPDATE program_events SET event_code = 'EVT-' || event_code WHERE event_code !~ '^EVT-';
-ALTER TABLE program_events ADD CONSTRAINT ck_program_event_code CHECK (event_code ~ '^EVT-[0-9]{4}-[0-9]{4}$');
+UPDATE program_events SET event_code = 'EVT-' || event_code WHERE event_code ~ '^[0-9]{4}-[0-9]{4}$';
+ALTER TABLE program_events ADD CONSTRAINT ck_program_event_code CHECK (event_code ~ '^(EVT-[0-9]{4}-[0-9]{4}|[0-9]{4}-EVT-[0-9]{2,})$');  -- the second form: after 41_event_id_format.sql
 
 -- Next Event ID of the year (Manila time): EVT-2026-0001, EVT-2026-0002, ...
 CREATE OR REPLACE FUNCTION event_next_code(created TIMESTAMPTZ) RETURNS TEXT AS $fn$

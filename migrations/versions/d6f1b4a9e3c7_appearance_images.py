@@ -3,7 +3,7 @@
 Runs the same statements as migrations/manual/40_appearance_images.sql (without its BEGIN/COMMIT,
 because Alembic already runs each revision in a transaction).
 
-Revision ID: b8d2f5a1c7e4
+Revision ID: d6f1b4a9e3c7
 Revises: a4e7c1f9b3d6
 """
 
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from alembic import op
 
-revision = "b8d2f5a1c7e4"
+revision = "d6f1b4a9e3c7"
 down_revision = "a4e7c1f9b3d6"
 branch_labels = None
 depends_on = None
