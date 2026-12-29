@@ -14,7 +14,7 @@
 .mini-page :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mini-page svg { display: block; flex: none; width: calc(18 * var(--u)); height: calc(18 * var(--u)); }
 
-.mini-side { display: flex; flex-direction: column; gap: calc(5 * var(--u)); min-height: calc(750 * var(--u)); padding: calc(28 * var(--u)) calc(15 * var(--u)) calc(16 * var(--u)); border-right: 2px solid var(--theme-accent, #8b0000); --facet: color-mix(in srgb, var(--lit) 30%, transparent);
+.mini-side { display: flex; flex-direction: column; gap: calc(5 * var(--u)); min-height: calc(765 * var(--u)); padding: calc(28 * var(--u)) calc(15 * var(--u)) calc(16 * var(--u)); border-right: 2px solid var(--theme-accent, #8b0000); --facet: color-mix(in srgb, var(--lit) 30%, transparent);
   background: linear-gradient(118deg, transparent 58%, var(--facet) calc(58% + 1px)), linear-gradient(152deg, transparent 70%, var(--facet) calc(70% + 1px)), var(--fill); color: var(--on); transition: background-color .15s ease; }
 .mini-brand { display: flex; align-items: center; gap: calc(12 * var(--u)); margin-bottom: calc(20 * var(--u)); padding: 0 calc(11 * var(--u)) calc(8 * var(--u)); border-bottom: 1px solid color-mix(in srgb, var(--on) 42%, transparent); }
 .mini-brand img { width: calc(38 * var(--u)); height: calc(38 * var(--u)); object-fit: contain; }
@@ -27,7 +27,7 @@
 .mini-link.is-open { border-radius: calc(8 * var(--u)); background: rgb(255 255 255 / 13%); box-shadow: inset 2px 0 0 var(--theme-accent, #8b0000), inset 0 0 0 1px color-mix(in srgb, var(--on) 20%, transparent); font-weight: 600; }
 .mini-foot { margin-top: auto; padding-top: calc(14 * var(--u)); }
 .mini-user { display: flex; align-items: center; gap: calc(11 * var(--u)); padding: calc(13 * var(--u)) calc(9 * var(--u)); }
-.mini-user, .mini-logout { border-top: 1px solid color-mix(in srgb, var(--on) 42%, transparent); }
+.mini-user, .mini-logout { border-top: 1px solid color-mix(in srgb, var(--on) 42%, transparent); border-radius: calc(8 * var(--u)); }
 .mini-user > span { min-width: 0; }
 .mini-page i { display: grid; flex: none; place-items: center; width: calc(36 * var(--u)); height: calc(36 * var(--u)); border-radius: 50%; background: var(--lit); font-size: calc(13 * var(--u)); font-style: normal; font-weight: 700; }
 .mini-user b, .mini-account b { font-size: calc(12.5 * var(--u)); font-weight: 600; }
