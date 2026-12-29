@@ -1,0 +1,54 @@
+/* Every chip of the system, for every role (loaded last by app_shell.html): fully rounded, a solid colour, white words.
+   One colour per meaning; each is dark enough for white to be read on it (4.5 to 1 or more). The sizes of a chip stay in
+   its own stylesheet. A new chip: add its class to the first rule, and to a colour below when grey does not say enough. */
+:root {
+  --chip-green: #15803d;   /* done, approved, working */
+  --chip-orange: #c2570c;  /* in progress, pending, soon */
+  --chip-red: #c62828;     /* needs action, rejected, overdue */
+  --chip-blue: #2563c9;    /* information, changed */
+  --chip-violet: #6d45c4;  /* more than expected; another kind */
+  --chip-grey: #566379;    /* counts, and nothing to say */
+}
+
+body.admin-body :is(.pill, .health-pill, .due-today-tag, .urgency-tag, .type-badge, .position-badge, .action-tag, .acq-tag, .acct-badge,
+    .acct-role, .reg-chip, .sec-event, .trend-change, .range-chip, .shelf-rule-chip, .shelf-next-in, .shelf-next-to, .shelf-status,
+    .notif-deleted, .notif-type, .notif-state, .terms-status, .backup-kind, .backup-contents span, .when-tag, .sheet-tag,
+    .count-badge, .reference-count, .reg-count, .reminders-count) {
+  border-color: transparent !important;
+  border-radius: 999px !important;
+  background: var(--chip, var(--chip-grey)) !important;
+  color: #fff !important;
+
+  & :is(small, strong, b, span:not([class*="dot"]), svg) { color: inherit !important; }
+  /* The mark in front of the words. */
+  &::before, & :is(.due-today-dot, .urgency-dot, .terms-status-dot) { background: #fff !important; box-shadow: none !important; animation: none !important; }
+}
+
+body.admin-body {
+  & :is(.pill-approved, .pill-green, .health-pill, .action-done, .acq-tag.is-match, .acct-badge-ok, .reg-chip-ok, .sec-event.is-ok, .trend-change.is-up,
+      .shelf-status.is-within, .shelf-pill.is-within, .mt-pill.is-ok, .import-add, .dstatus-delivered, .sd-trend.is-steady,
+      .proposal-status.is-completed, .terms-status.is-published, .type-proposals, .type-maintenance, .type-distributions) { --chip: var(--chip-green); }
+
+  & :is(.pill-pending, .pill-event-pending, .pill-due-soon, .pill-suspended, .health-pill.is-warn, .urgency-orange, .urgency-amber, .acq-tag.is-short, .acq-tag.is-missing,
+      .reg-chip-wait, .sec-event.is-warn, .trend-change.is-down, .shelf-next-in, .shelf-status:is(.is-reminded, .is-ending), .shelf-pill.is-ending, .mt-pill.is-soon,
+      .import-skip, .dstatus-pending, .dstatus-partial, .sd-trend.is-up, .proposal-status.is-in-progress, .terms-status.is-unpublished,
+      .when-tag.warn, .type-notifications) { --chip: var(--chip-orange); }
+
+  & :is(.pill-rejected, .pill-due, .due-today-tag, .health-pill.is-bad, .urgency-red, .acq-tag.is-different, .reg-chip-bad, .sec-event.is-bad, .shelf-status.is-beyond,
+      .shelf-pill.is-beyond, .mt-pill.is-overdue, .import-remove, .dstatus-discrepancy, .proposal-status.is-follow-up, .notif-deleted) { --chip: var(--chip-red); }
+
+  & :is(.pill-info, .action-open, .sec-event:not(.is-ok, .is-warn, .is-bad, .is-muted), .import-update, .sd-trend.is-down, .type-events, .type-laboratories,
+      .notif-state.is-unread) { --chip: var(--chip-blue); }
+
+  & :is(.pill-navy, .acq-tag.is-over, .acq-tag.is-excess, .type-deliveries, .type-maintenance-records) { --chip: var(--chip-violet); }
+
+  /* A position keeps its own colour, made darker when it is too light for white words. */
+  & .position-badge { --chip: color-mix(in srgb, var(--position-color) 70%, #000); }
+  & .acct-role { --chip: color-mix(in srgb, var(--acct-accent) 70%, #000); }
+}
+@supports (color: oklch(from red l c h)) {
+  body.admin-body {
+    & .position-badge { --chip: oklch(from var(--position-color) min(l, .53) c h); }
+    & .acct-role { --chip: oklch(from var(--acct-accent) min(l, .53) c h); }
+  }
+}

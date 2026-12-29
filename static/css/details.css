@@ -50,9 +50,7 @@
 :is(.hl-group-title, .terms-editor-label) { color: var(--ink) !important; font-size: 13.5px !important; font-weight: 700 !important; letter-spacing: 0 !important; text-transform: none !important; }
 .shelf-next small, .shelf-next-label { letter-spacing: 0 !important; text-transform: none !important; }
 
-/* ---- Labels are flat ---- */
-:is(.reg-chip, .sec-event, .office-status, .range-chip, .trend-change, .shelf-rule-chip, .shelf-next-in, .shelf-next-to, .shelf-status, .reg-count, .notif-deleted, .notif-type, .notif-state,
-    .reminders-count, .reference-count, .terms-status, .backup-kind, .backup-contents span, .preset) { border-radius: 6px !important; }
+.preset { border-radius: 6px !important; }
 
 /* ---- No boxes inside a panel: a tint, or a thin line ---- */
 @media screen {
@@ -60,7 +58,6 @@
   .reminders { padding: 0 !important; border: 0 !important; border-top: 1px solid var(--hairline) !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; }
   .reminders > * { margin-inline: 0 !important; }
   .reminders-head { margin-top: 0 !important; padding: 14px 0 6px !important; border: 0 !important; background: none !important; }
-  .backup-contents span { border-color: transparent !important; background: var(--tint) !important; }
   .form-foot, .decision-foot { border-top-color: var(--hairline) !important; background: #fff !important; }
 
   /* ---- Buttons in a row with words are tinted like the ones with an icon ---- */

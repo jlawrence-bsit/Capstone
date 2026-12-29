@@ -99,7 +99,6 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
   body.admin-body :is(.topbar-account-info small, .cards .card small, .card-note, .mod-tile small, .mod-note, .service-detail, .page-head-text > p, .reg-muted, .file-entry-meta,
       .tracking-word, .dropzone-hint, .smenu.is-empty .smenu-value, .smenu-value, .range-label.is-empty, .routing-note-small, .muted) { color: #59657a; }
   body.admin-body .smenu:not(.is-empty) .smenu-value { color: var(--ink); }
-  .position-badge { color: var(--ink) !important; }
 
   /* ---- The desk: the top bar is part of it ---- */
   body.admin-body, .admin-main, .content { background: var(--desk) !important; }
@@ -222,10 +221,6 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
   .sheet-wrap { border-color: var(--hairline) !important; }
   .sheet > thead > tr > th { background: var(--tint) !important; color: var(--ink) !important; }
   .asset-hscroll { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
-
-  /* ---- States: flat labels ---- */
-  :is(.pill, .health-pill, .due-today-tag, .urgency-tag, .type-badge, .position-badge, .action-tag, .acq-tag, .acct-badge, .count-badge) { border-radius: 6px !important; }
-  .count-badge { border-color: transparent !important; background: var(--tint-strong) !important; color: var(--ink) !important; }
 
   /* ---- Buttons: the ones of a row are tinted squares without a frame ---- */
   :is(.btn-solid, .btn-teal, .schedule-btn-primary, .rpop-open) { font-weight: 600; }
