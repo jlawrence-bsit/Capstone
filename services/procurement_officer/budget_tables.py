@@ -10,6 +10,8 @@ grand total written in the file, the page says so.
     the end of a page is put together again.
   * Reading takes seconds (minutes for a scan), so what was read is kept in instance/budget_tables, named after the
     contents of the file. It can be deleted at any time: the file is then read again. Nothing is saved in the database.
+  * A password-protected PDF is read with its password (services/shared/pdf_password.py), asked for on the page. Neither the
+    password nor what was read is kept, so the file stays protected and the password is asked for again next time.
 """
 import hashlib
 import json
@@ -40,22 +42,26 @@ def saved(path):
         return None
 
 
-def read(path, name):
-    """{"sections": [...], "grand_total", "notes", "message"}: read once, then kept. `message` says why there is no table."""
+def read(path, name, password=None):
+    """{"sections": [...], "grand_total", "notes", "message"}: read once, then kept. `message` says why there is no table;
+    "locked" is there when the PDF needs its password ("wrong": the one given is incorrect)."""
     with _reading:
         known = saved(path)
         if known is not None:
             return known
+        protected = False
         try:
             data = Path(path).read_bytes()
             if reader.extension_of(name) == "pdf":
-                data = pdf_password.unlock(data)
+                opened = pdf_password.unlock(data, password)
+                protected, data = opened is not data, opened
             method, stream = reader.read_rows([(name, data)])
             result = tables(stream)
             if "OCR" in method and result["sections"]:
                 result["notes"].insert(0, "Read from a scanned copy. Check it against the document.")
-        except pdf_password.PasswordRequired:
-            return _nothing("The document is password-protected, so its tables cannot be read. Open the document to see them.")
+        except pdf_password.PasswordRequired as locked:
+            return {**_nothing("This document is password-protected. Enter its password to see its tables."),
+                    "locked": True, "wrong": locked.wrong}
         except reader.MissingDependency as error:
             return _nothing(f"The tables cannot be read on this computer: {error}")
         except reader.ProposalError as error:
@@ -63,7 +69,8 @@ def read(path, name):
         except Exception:  # noqa: BLE001 - a damaged file must not break the page
             current_app.logger.exception("Unable to read the budget tables of a proposal document.")
             return _nothing("The tables of this document cannot be read.")
-        _keep(path, result)
+        if not protected:
+            _keep(path, result)
         return result
 
 

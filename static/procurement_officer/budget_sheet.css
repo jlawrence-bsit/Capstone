@@ -26,3 +26,5 @@
 .budget-grand strong { font-variant-numeric: tabular-nums; }
 .budget-note { margin: 10px 0 0; color: #b54708; font-size: 13px; }
 .budget-loading { margin: 0; color: #64748b; font-size: 13px; }
+.budget-locked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px; border-radius: 8px; background: var(--tint, #f3f6fd); }
+.budget-locked p { margin: 0; color: #44546a; font-size: 13px; }

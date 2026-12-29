@@ -87,10 +87,22 @@ def test_what_was_read_is_kept(tmp_path, monkeypatch):
     file.write_bytes(b"%PDF- one")
     calls = []
     monkeypatch.setattr(pi, "read_rows", lambda parts: calls.append(1) or ("PDF table", form()))
-    monkeypatch.setattr(budget_tables.pdf_password, "unlock", lambda data: data)
+    monkeypatch.setattr(budget_tables.pdf_password, "unlock", lambda data, password: data)
     with app.app_context():
         assert budget_tables.saved(file) is None
         first = budget_tables.read(file, "x.pdf")
         assert budget_tables.read(file, "x.pdf") == first == budget_tables.saved(file) and len(calls) == 1
         file.write_bytes(b"%PDF- two")  # another file is read on its own
         assert budget_tables.saved(file) is None
+
+
+def test_a_locked_pdf_is_read_with_its_password_and_nothing_is_kept(generated, tmp_path):
+    app = Flask(__name__, instance_path=str(tmp_path))
+    file = tmp_path / "x.pdf"
+    file.write_bytes(fx.encrypt_pdf(read("basic.pdf"), "secret"))
+    with app.app_context():
+        asked = budget_tables.read(file, "x.pdf")
+        assert asked["locked"] and not asked["wrong"] and not asked["sections"]
+        assert budget_tables.read(file, "x.pdf", "other")["wrong"]
+        assert [s["name"] for s in budget_tables.read(file, "x.pdf", "secret")["sections"]] == ["Procurement", "Non-Procurement"]
+        assert budget_tables.saved(file) is None and budget_tables.read(file, "x.pdf")["locked"]

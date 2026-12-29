@@ -1,6 +1,6 @@
 {# The Procurement and Non-Procurement tables read from the proposal's document
    (services/procurement_officer/budget_tables.py), as spreadsheets with the columns and merged cells of the file.
-   Needs: budget. #}
+   Needs: budget; name (the file) when it can be locked. #}
 {% if budget.sections %}
 {% for section in budget.sections %}
 {% set columns = section.columns|length %}
@@ -30,6 +30,9 @@
 {% endfor %}
 {% if budget.grand_total %}<p class="budget-grand"><span>Grand Total Budgetary Requirement</span><strong>{{ budget.grand_total }}</strong></p>{% endif %}
 {% for note in budget.notes %}<p class="budget-note">{{ note }}</p>{% endfor %}
+{% elif budget.locked %}
+<div class="budget-locked"><p>{{ budget.message }}</p>
+    <button type="button" class="schedule-btn" data-budget-unlock data-file="{{ name }}"{{ ' data-wrong' if budget.wrong }}>Unlock</button></div>
 {% else %}
 <p class="empty-line">{{ budget.message }}</p>
 {% endif %}

@@ -2,7 +2,7 @@
 
 from datetime import datetime, time, timedelta
 
-from flask import abort, current_app, flash, make_response, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, g, make_response, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy import func, or_
 from werkzeug.exceptions import NotFound
@@ -11,6 +11,7 @@ from auth.authentication import procurement_officer_required
 from services.shared.filtering import count, listed
 from services.shared.search import like_pattern, matches
 from database.connection import db
+from extensions import limiter
 from database.models import (
     AdminActivityLog,
     ProgramEvent,
@@ -198,11 +199,13 @@ def _contents(proposal, event):
     }
 
 
-@procurement_bp.route("/proposals/<int:proposal_id>/budget")
+@procurement_bp.route("/proposals/<int:proposal_id>/budget", methods=["GET", "POST"])
 @procurement_officer_required
+@limiter.limit("60 per hour", methods=["POST"])  # passwords cannot be guessed quickly
 def proposal_budget(proposal_id):
     """The Procurement and Non-Procurement tables of the proposal's document, for its page (budget_sheet.js). Also for a
-    proposal in the Archive."""
+    proposal in the Archive. POST: with the password of a protected PDF (form: password; never logged or kept)."""
+    g.audit_logged = True
     proposal = db.session.get(ProcurementProposal, proposal_id)
     if proposal is None or proposal.purged_at is not None or not proposal.event_document_id:
         abort(404)
@@ -211,7 +214,10 @@ def proposal_budget(proposal_id):
         abort(404)
     name, path = link.document.file_name, _stored_file(link.document)[2]
     db.session.rollback()  # a scan takes long to read: the database connection is not kept meanwhile
-    return render_template("procurement_officer/_proposal_budget.html", budget=budget_tables.read(path, name))
+    budget = budget_tables.read(path, name, request.form.get("password") or None)
+    response = make_response(render_template("procurement_officer/_proposal_budget.html", budget=budget, name=name))
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @procurement_bp.route("/proposals/<int:proposal_id>")

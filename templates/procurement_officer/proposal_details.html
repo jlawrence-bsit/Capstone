@@ -60,7 +60,7 @@
         {% set budget = document.budget %}
         <div class="panel-body">{% include "procurement_officer/_proposal_budget.html" %}</div>
         {% else %}
-        <div class="panel-body" data-budget-url="{{ url_for('procurement.proposal_budget', proposal_id=proposal.proposal_id) }}" aria-live="polite" aria-busy="true"><p class="budget-loading">Reading the tables of the document&hellip;</p></div>
+        <div class="panel-body" data-budget-url="{{ url_for('procurement.proposal_budget', proposal_id=proposal.proposal_id) }}" data-csrf="{{ csrf_token() }}" aria-live="polite" aria-busy="true"><p class="budget-loading">Reading the tables of the document&hellip;</p></div>
         {% endif %}
     </section>
     {% endif %}
@@ -77,4 +77,5 @@
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/budget_sheet.js') }}"></script>{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/pdf_password.js') }}"></script>
+<script src="{{ url_for('static', filename='procurement_officer/budget_sheet.js') }}"></script>{% endblock %}
