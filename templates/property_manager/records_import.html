@@ -3,7 +3,7 @@
 {% import "shared/_import_cell.html" as typed %}
 
 {# The preview of a file for Property and MOOE or Common-Use Supplies, in its own columns. Only the Condition and, for Property and MOOE, the Remarks (each added when the file has none) can be typed; the rest is read only. Nothing is saved before Confirm Import.
-   Context: property_office/routes.py (review_records) and services/property_records.py (build_plan). #}
+   Context: users/property_manager/property_records.py (review_records) and services/property_manager/property_records.py (build_plan). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">

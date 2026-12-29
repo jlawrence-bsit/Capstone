@@ -1,6 +1,6 @@
 /* Imports are sent in the background, so a refused file never leaves the page: the reason is shown as a notification and
    the page stays as it is (search, filters, typed values). An accepted one opens its next page. The answers come from
-   services/import_reply.py; any other answer is an error page of the system, whose message is shown.
+   services/shared/import_reply.py; any other answer is an error page of the system, whose message is shown.
    window.sendImport(form, done): done() is called when the form can be used again. */
 (function () {
     "use strict";

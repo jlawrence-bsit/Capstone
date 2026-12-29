@@ -1,8 +1,8 @@
 """Program and Activity Schedule: schedule list, Add Event, Event Details, proposal documents and Submit.
 
 Reuses program_events (the event), procurement_proposals (one per document), shared_documents (uploaded files),
-notifications (SMS history) and audit.log_event (activity log). See services/event_schedule.py for the period/deadline rules and
-services/event_reminders.py for SMS delivery.
+notifications (SMS history) and audit.log_event (activity log). See services/procurement_officer/event_schedule.py for the period/deadline rules and
+services/procurement_officer/event_reminders.py for SMS delivery.
 """
 import uuid
 import zipfile
@@ -517,7 +517,7 @@ def _document_rows(event):
 
 
 def _render_details(event, values=None, archived=None, open_edit=False, from_proposal=None):
-    """archived: what the Archive adds (procurement/archive.py archived_record); the event is then shown read-only.
+    """archived: what the Archive adds (users/procurement_officer/archive.py archived_record); the event is then shown read-only.
     values: a form that came back unsaved. open_edit: opened with the edit form showing (Edit in the list).
     from_proposal: the proposal whose View event opened this page; Back then returns to that proposal."""
     row = _row(event)  # an archived event keeps its status (Due, Overdue, Due Soon) as it would be today

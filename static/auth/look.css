@@ -1,5 +1,5 @@
 /* ==========================================================================
-   The style of the sign-in, registration, verification and message pages (loaded last by auth_base.html)
+   The style of the sign-in, registration, verification and message pages (loaded last by auth/base.html)
    The layout is that of common.css: the photo on the left, the form on the right. Here they take the style of the pages
    inside (static/css/look.css): the same type, colours, tinted desk, white sheet, fields and buttons.
    ========================================================================== */

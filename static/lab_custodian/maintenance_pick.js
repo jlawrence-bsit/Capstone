@@ -1,4 +1,4 @@
-/* Date Equivalent of a maintenance schedule: today plus the interval, as services/asset_maintenance.py counts it. Another
+/* Date Equivalent of a maintenance schedule: today plus the interval, as services/lab_custodian/asset_maintenance.py counts it. Another
    date can be picked; a new interval counts it again. */
 (function () {
     "use strict";

@@ -1,5 +1,5 @@
 """Super Administrator: adding accounts, password resets, signing out devices and status changes for
-several accounts. The user list is in superadmin/routes.py; reviewing registrations is shared with admin/routes.py.
+several accounts. The user list is in users/super_admin/routes.py; reviewing registrations is shared with users/admin/routes.py.
 
 Passwords: a temporary password is shown once, to the Super Administrator only. It is never stored, logged or
 emailed, and account/routes.py makes its owner choose a new one at the first sign-in."""
@@ -121,7 +121,7 @@ def _notify(user, subject, message):
 
 
 def _refuse(message, target, level="warning"):
-    """Nothing was changed, so the automatic entry for a form that was sent (services/audit.py) is not written."""
+    """Nothing was changed, so the automatic entry for a form that was sent (services/shared/audit.py) is not written."""
     g.audit_logged = True
     flash(message, level)
     return redirect(target)

@@ -1,4 +1,4 @@
-"""Shelf life reminders of the IT assets (services/shelf_life_reminders.py): one notification per acquisition year
+"""Shelf life reminders of the IT assets (services/lab_custodian/shelf_life_reminders.py): one notification per acquisition year
 for every Laboratory Custodian once that year's assets have 2 years of shelf life left or less, its urgency and its
 pop-up. Run against the configured database inside a transaction that is rolled back: nothing is kept."""
 

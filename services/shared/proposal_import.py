@@ -45,7 +45,7 @@ MAX_PAGES = 30  # pages read from one document
 CONVERT_SECONDS = 120
 OCR_DPI = 300
 
-# The record's limits (services/delivery.py): rows past them are still shown, with a warning.
+# The record's limits (services/property_manager/delivery.py): rows past them are still shown, with a warning.
 MAX_PARTICULARS, MAX_UNIT, MAX_AIP, MAX_CLASS = 200, 30, 50, 50
 
 # OCR often reads the numeral I as a bar: "|. PROCUREMENT".

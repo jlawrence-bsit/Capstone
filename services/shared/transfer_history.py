@@ -1,5 +1,5 @@
 """Import & Export History: every file imported to or exported from the system, for the page of each role
-(admin/transfer_pages.py).
+(users/shared/import_export_history.py).
 
 imported() and exported() are called once the import or the export is done, and never get in its way: when the history
 cannot be written (its table is not there yet, no room for the file, ...) the user still gets the import or the file, and
@@ -27,7 +27,7 @@ from services.shared.activity_text import MANILA, short_date
 IMPORT, EXPORT = "IMPORT", "EXPORT"
 KINDS = {IMPORT: "Import", EXPORT: "Export"}
 SUPER_ADMIN, ADMIN = "Super Administrator", "Administrator"
-# In filters of an import known only from the Activity Logs (services/older_imports.py): they tell what it added and
+# In filters of an import known only from the Activity Logs (services/lab_custodian/older_imports.py): they tell what it added and
 # updated, not the rows of its file.
 FROM_LOGS = ["Source", "Activity Logs"]
 _SUFFIXES = (".xlsx", ".xls", ".csv", ".pdf")

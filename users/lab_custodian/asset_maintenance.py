@@ -2,7 +2,7 @@
 
 The list (one row a maintenance), one maintenance (its schedule, every how many months, and all its items), recording it as
 done for one, several or all of its items, and the history of what was done. The rules are in
-services/asset_maintenance.py.
+services/lab_custodian/asset_maintenance.py.
 """
 from urllib.parse import urlencode
 

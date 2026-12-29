@@ -60,8 +60,8 @@ def due_at(deadline, offset):
 # An event not submitted yet is "Due Soon" from the moment one of ITS OWN reminders set before the deadline goes out
 # (SEND_HOUR Manila time on that reminder's date), or once such a reminder has been sent for its current deadline,
 # until the deadline day (then it is "Due"). How many days are left plays no part: an event without a reminder before
-# its deadline stays "Pending" until the deadline. procurement/schedule.py (status, filter) and
-# services/notification_urgency.py (the amber mark) use these.
+# its deadline stays "Pending" until the deadline. users/procurement_officer/event_schedule.py (status, filter) and
+# services/shared/notification_urgency.py (the amber mark) use these.
 
 def last_reminder_day(now=None):
     """The latest date whose reminders have gone out by now: today from SEND_HOUR (Manila), otherwise yesterday."""

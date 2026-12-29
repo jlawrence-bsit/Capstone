@@ -1,4 +1,4 @@
-/* Delivery and Acquisition: the upload and review steps (templates/property_officer/delivery_upload, delivery_review,
+/* Delivery and Acquisition: the upload and review steps (templates/property_manager/delivery_upload, delivery_review,
    acquisition_upload, acquisition_review).
    - Dropzones ([data-acq-drop]): several files per document (its pages, in order), dropped or chosen, listed, and
      checked before sending (type, size, count). The server checks them again.

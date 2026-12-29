@@ -1,4 +1,4 @@
-/* Date fields. Markup: date_range() and date_field() in templates/macros.html.
+/* Date fields. Markup: date_range() and date_field() in templates/shared/macros.html.
 
    Date filter of the list pages (init): one month at a time beside a list of quick choices.
    - A quick choice, or a first and a last day, applies at once: the ISO dates go into the hidden from/to inputs and a

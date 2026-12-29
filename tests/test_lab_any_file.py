@@ -1,4 +1,4 @@
-"""Laboratories imported from files with any columns (services/laboratories.py): the serial number column
+"""Laboratories imported from files with any columns (services/lab_custodian/laboratories.py): the serial number column
 is found by its heading or its values, and a new file's columns take the place of the old ones on the pages. No database is used."""
 
 from types import SimpleNamespace

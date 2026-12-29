@@ -2,9 +2,9 @@
 
 The shelf life of an IT asset (years from its acquisition year) and how many years before its end the Laboratory
 Custodian is reminded are kept on the one system settings row (system_color, id = 1, with the system name). Every
-page of IT Asset Management and Laboratories reads them through services.it_assets.shelf_life_years and
+page of IT Asset Management and Laboratories reads them through services.lab_custodian.it_assets.shelf_life_years and
 reminder_years, so a change applies everywhere at once. Saving also brings the Laboratory Custodian's shelf life
-reminders up to date (services.shelf_life_reminders).
+reminders up to date (services.lab_custodian.shelf_life_reminders).
 """
 from flask import current_app
 from sqlalchemy import func

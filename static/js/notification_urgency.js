@@ -1,11 +1,11 @@
 /* Live urgency marks on notification panels (lists, the Super Administrator dashboard, details pages).
-   The server decides the mark (services/notification_urgency.py) from the record's current state; this
+   The server decides the mark (services/shared/notification_urgency.py) from the record's current state; this
    script only asks again and redraws, so a mark appears, turns from orange to red, or goes away without a
    page refresh. It never changes the notification itself: read/unread and timestamps stay as they are.
    Read/unread is left alone here; urgency and whether the action is still open come from the server.
 
    Markup: a [data-urgency-scope data-urgency-url] element holding [data-notification-id] items, each with a
-   [data-urgency-slot] where the tag goes (templates/macros.html urgency_tag / urgency_class). */
+   [data-urgency-slot] where the tag goes (templates/shared/macros.html urgency_tag / urgency_class). */
 (function () {
   "use strict";
 
@@ -41,7 +41,7 @@
     if (mark) { item.classList.add("has-urgency", "has-urgency-" + mark.color); }
   }
 
-  // The chip of where the concern stands (templates/macros.html action_tag).
+  // The chip of where the concern stands (templates/shared/macros.html action_tag).
   var ACTION_TAGS = { resolved: ["done", "Completed"], gone: ["gone", "No longer applicable"], open: ["open", "Action required"] };
 
   function applyActionTag(item, action, mark) {

@@ -1,5 +1,5 @@
 /* Notifications in every panel: clickable notification rows and the notification details page
-   (templates/_notification_details.html). The theme colour of the signed-in position drives the accents. */
+   (templates/shared/_notification_details.html). The theme colour of the signed-in position drives the accents. */
 
 /* ---- Lists: the whole row opens the notification (the title link covers the row);
         Open, Mark read and Delete stay clickable above it. */
@@ -234,7 +234,7 @@
   .notif-foot-actions { margin-left: 0; }
 }
 
-/* ---- Urgency (services/notification_urgency.py, kept current by js/notification_urgency.js)
+/* ---- Urgency (services/shared/notification_urgency.py, kept current by js/notification_urgency.js)
         red = needs action now, orange = needs attention soon. The same red as the system's due-today marks. */
 .urgency-slot:empty { display: none; }
 

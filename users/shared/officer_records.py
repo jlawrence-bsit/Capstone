@@ -1,10 +1,10 @@
 """Laboratory Custodian and Supply and Property Officer: Activity Logs, Archive and Notifications.
 
-The same pages as the Procurement Officer's (procurement/activity.py, procurement/archive.py), with the same
+The same pages as the Procurement Officer's (users/procurement_officer/activity_and_notifications.py, users/procurement_officer/archive.py), with the same
 templates, for the roles that have no records of their own to delete: their Activity Logs are the work of every
 account in their position, their Notifications are the in-system notifications sent to them, and their Archive holds the notifications they deleted,
 with the deleted delivery records of Delivery and Acquisition (Supply and Property Officer) or the deleted laboratories, maintenance
-and maintenance records (Laboratory Custodian, services/deleted_records.py).
+and maintenance records (Laboratory Custodian, services/shared/deleted_records.py).
 """
 from datetime import datetime, timezone
 from functools import wraps

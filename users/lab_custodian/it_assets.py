@@ -3,7 +3,7 @@
 The inventory list (live search, filters, sorting and pages), the details of one asset with its shelf life and
 change history, editing of the operational fields, the import of Excel, PDF or CSV property records (a preview
 in the file's own columns, then Confirm) and every import made, each with its own display and file.
-The rules live in services/it_assets.py (the assets) and services/asset_imports.py (the imports). There is no Add or Delete: assets come only from imports and are kept.
+The rules live in services/lab_custodian/it_assets.py (the assets) and services/lab_custodian/asset_imports.py (the imports). There is no Add or Delete: assets come only from imports and are kept.
 """
 import json
 import uuid
@@ -78,7 +78,7 @@ def _cell_text(value):
 
 @records_bp.app_template_filter("condition_tone")
 def _condition_tone(condition):
-    """The colour of a condition chip (services.it_assets.condition_tone)."""
+    """The colour of a condition chip (services.lab_custodian.it_assets.condition_tone)."""
     return rules.condition_tone(condition)
 
 

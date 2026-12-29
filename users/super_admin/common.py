@@ -7,7 +7,7 @@ from services.shared import audit
 
 
 def moment(stamp):
-    """A timestamp of services/monitor_store.py as a date and time."""
+    """A timestamp of services/super_admin/monitor_store.py as a date and time."""
     return datetime.fromtimestamp(stamp, timezone.utc) if stamp else None
 
 

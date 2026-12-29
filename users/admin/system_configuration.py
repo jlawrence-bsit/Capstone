@@ -1,6 +1,6 @@
 """System Configuration: general settings, position colors, proposal offices and shelf life (appearance is in routes.py).
 
-The Administrator and the Super Administrator share these pages (superadmin/__init__.py _SHARED): links and redirects
+The Administrator and the Super Administrator share these pages (users/super_admin/__init__.py _SHARED): links and redirects
 stay in the panel that serves the page (_ep, and `ns` in the templates)."""
 import re
 

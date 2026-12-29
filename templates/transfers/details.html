@@ -3,7 +3,7 @@
 {% from "transfers/_file.html" import contents with context %}
 
 {# One import or export: a row of details, then what it did with its whole file as a table.
-   Context: admin/transfer_pages.py (details). #}
+   Context: users/shared/import_export_history.py (details). #}
 {% set office = ns not in ('admin', 'superadmin') %}
 {% set word = kinds[item.kind] %}
 {% set back_url = url_for(ns ~ '.transfers') ~ ('?' ~ back if back) %}

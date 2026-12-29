@@ -2,9 +2,9 @@
 
 The documents come from different suppliers and offices, so nothing here depends on one template:
 
-  * The files are read with the same readers as Import from Proposal (services/proposal_import.py): pdfplumber for
+  * The files are read with the same readers as Import from Proposal (services/shared/proposal_import.py): pdfplumber for
     PDFs with text, and for scans and photos OpenCV (the ruled tables, cell by cell) and Tesseract (every line of
-    text). A password-protected PDF is unlocked with its password (services/pdf_password.py) and only read.
+    text). A password-protected PDF is unlocked with its password (services/shared/pdf_password.py) and only read.
   * Notice details are found by what their labels mean, wherever they are: in a table (label | value), on a line
     ("Control No.: 2026-12-03092", even two on one line) or at the start of a line ("P.R. No. 2026-09-01480").
     Labels are compared without spaces and punctuation, and tolerate small OCR mistakes. A labelled value that is not a

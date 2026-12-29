@@ -1,5 +1,5 @@
 {% extends "shared/_record_print.html" %}
-{#- The Event Record of one event, for documentation and proof. Context: procurement.schedule.event_record_html. -#}
+{#- The Event Record of one event, for documentation and proof. Context: users.procurement_officer.event_schedule.event_record_html. -#}
 {%- macro day(d) -%}{{ d.strftime('%B %d, %Y') if d else '—' }}{%- endmacro -%}
 {% block title %}{{ event.event_code }} Event Record{% endblock %}
 {% block area %}Procurement Office · Program &amp; Activity Schedule{% endblock %}

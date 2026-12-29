@@ -1,5 +1,5 @@
-"""The Import & Export History pages of every role that imports or exports (services/transfer_history.py), as the Activity
-Logs of the officers are shared by admin/team_activity.py. Each role's own routes only check who may open them."""
+"""The Import & Export History pages of every role that imports or exports (services/shared/transfer_history.py), as the Activity
+Logs of the officers are shared by users/shared/team_activity.py. Each role's own routes only check who may open them."""
 from flask import abort, make_response, render_template, request, send_from_directory
 
 from services.shared import file_table

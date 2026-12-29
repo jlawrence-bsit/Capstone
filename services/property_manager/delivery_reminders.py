@@ -1,11 +1,11 @@
 """In-system notifications for deliveries that need attention: expected today, or past the expected date and still not
-fully delivered (the same rule as the red marks of Delivery and Acquisition, services.delivery.attention_counts).
+fully delivered (the same rule as the red marks of Delivery and Acquisition, services.property_manager.delivery.attention_counts).
 
 Every approved Supply and Property Officer (who records the deliveries) gets one notification per record and expected
 date. It is raised on the expected
 date ("expected today") and, if the delivery still has not arrived, reworded the next day ("overdue"), so one record
 never fills the Inbox. Changing the expected date starts a new one; the old one counts as done. Safe to run often:
-the deduplication key is unique. Run with the event reminders (services/event_reminders.py) and at sign-in.
+the deduplication key is unique. Run with the event reminders (services/procurement_officer/event_reminders.py) and at sign-in.
 """
 from datetime import date
 

@@ -11,7 +11,7 @@
 <a href="{{ url_for(ns ~ '.users', position=name, status=status) }}"{% if status == 'Pending' and value %} class="is-waiting"{% endif %} aria-label="{{ value }} {{ label|lower }}, {{ name }}"><strong>{{ value }}</strong><span>{{ label }}</span></a>
 {% endmacro %}
 
-{# The page of a position in small: its own sidebar (services/positions.py NAVIGATION) with the first page open. #}
+{# The page of a position in small: its own sidebar (services/shared/positions.py NAVIGATION) with the first page open. #}
 {% macro preview(name, sections) %}
 {% set open = sections[0][1][0][1] %}
 <div class="mini-page" aria-hidden="true">

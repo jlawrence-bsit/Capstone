@@ -4,8 +4,8 @@ Every approved Laboratory Custodian gets one notification for the items of one s
 (not one per item): the first when that date is SOON_DAYS away or less, and another once it has passed with items still
 not maintained. The number of items is reworded as they are maintained. Recording the maintenance, or giving the items
 another due date, completes it; the next due date gets its own. Like the other follow-ups they pop up at every sign-in
-while they are open (services.notification_popups.STANDING). They are not sent as text messages. Safe to run often: the
-deduplication key is unique. Run with the event reminders (services/event_reminders.py) and at the Laboratory
+while they are open (services.shared.notification_popups.STANDING). They are not sent as text messages. Safe to run often: the
+deduplication key is unique. Run with the event reminders (services/procurement_officer/event_reminders.py) and at the Laboratory
 Custodian's sign-in (account/routes.py new_notifications), and after every change in Asset Maintenance (refresh).
 """
 from datetime import date, timedelta
@@ -74,7 +74,7 @@ def text(trigger, name, months, due, count, on=None):
 
 
 def popup(schedule, due, on):
-    """The pop-up of one notification (services/notification_popups.py), as things are now."""
+    """The pop-up of one notification (services/shared/notification_popups.py), as things are now."""
     numbers = [n for (n,) in db.session.query(ItAsset.property_number)
                .join(AssetMaintenance, AssetMaintenance.asset_id == ItAsset.asset_id)
                .filter(AssetMaintenance.schedule_id == schedule.schedule_id, AssetMaintenance.next_due == due)

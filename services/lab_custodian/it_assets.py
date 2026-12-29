@@ -2,7 +2,7 @@
 
 Every asset comes from an imported property record; there is no manual Add or Delete. This is the master record of each
 physical asset; the imports (their files, their own displays and how their rows are connected to these assets) are in
-services/asset_imports.py. Official fields stay read-only in the system; only the operational fields can be edited.
+services/lab_custodian/asset_imports.py. Official fields stay read-only in the system; only the operational fields can be edited.
 
 Shelf life (shown on every asset here; counted in the figures and reminders only for the items in a laboratory) is a
 number of years from the Acquisition Date set by the Administrator (System Configuration > IT Asset

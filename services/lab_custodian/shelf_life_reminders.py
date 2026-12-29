@@ -1,15 +1,15 @@
 """In-system reminders for IT assets near the end of their shelf life (IT Asset Management, Laboratory Custodian).
 
-Only the IT assets in a laboratory (services.laboratories.asset_numbers_in_labs) are counted. An asset's shelf life
-is a number of years from its acquisition year (services.it_assets.shelf_life). Once the
+Only the IT assets in a laboratory (services.lab_custodian.laboratories.asset_numbers_in_labs) are counted. An asset's shelf life
+is a number of years from its acquisition year (services.lab_custodian.it_assets.shelf_life). Once the
 assets of one acquisition year have that many years left or less (both set by the Administrator in System
-Configuration > IT Asset Shelf Life: services.it_assets.shelf_life_years and reminder_years), every approved Laboratory Custodian
+Configuration > IT Asset Shelf Life: services.lab_custodian.it_assets.shelf_life_years and reminder_years), every approved Laboratory Custodian
 gets one notification for that year (not one per asset): how many assets, the year their shelf life ends and what is
 left. It is reworded as time passes (2 years left, 1 year left, ends this year, ended) and when the number of assets
 changes, so one acquisition year never fills the Inbox. Like the proposal and delivery follow-ups it pops up at every
-sign-in while it still applies (services.notification_popups.STANDING), until its assets leave the inventory or the
+sign-in while it still applies (services.shared.notification_popups.STANDING), until its assets leave the inventory or the
 notification is deleted. Safe to run often: the deduplication key is unique. Run with the event reminders
-(services/event_reminders.py) and at the Laboratory Custodian's sign-in (account/routes.py new_notifications).
+(services/procurement_officer/event_reminders.py) and at the Laboratory Custodian's sign-in (account/routes.py new_notifications).
 """
 from flask import current_app
 from sqlalchemy import func
@@ -114,7 +114,7 @@ def text(year, count, on):
 
 
 def popup(year, count, on):
-    """The pop-up of one acquisition year (services/notification_popups.py), in the layout of the other pop-ups:
+    """The pop-up of one acquisition year (services/shared/notification_popups.py), in the layout of the other pop-ups:
     heading, what to do, and the details with the status beside the last one."""
     left, life = years_left(year, on), it_assets.shelf_life_years()
     one = count == 1

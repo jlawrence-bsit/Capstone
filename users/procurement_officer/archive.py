@@ -1,5 +1,5 @@
 """Archive panel (Procurement Officer): archived events, proposals and notifications in one list. Deleted delivery
-records are the Supply and Property Officer's (their Archive: records/routes.py)."""
+records are the Supply and Property Officer's (their Archive: users/shared/officer_records.py)."""
 
 from datetime import datetime, timezone
 

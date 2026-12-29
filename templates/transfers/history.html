@@ -2,7 +2,7 @@
 {% import "shared/macros.html" as m %}
 
 {# Import & Export History, the same page for every role that imports or exports.
-   Context: admin/transfer_pages.py (page) and services/transfer_history.py. #}
+   Context: users/shared/import_export_history.py (page) and services/shared/transfer_history.py. #}
 {% set office = ns not in ('admin', 'superadmin') %}
 {% block page_css %}
 {% if office %}<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">

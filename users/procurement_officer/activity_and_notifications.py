@@ -1,7 +1,7 @@
 """Procurement Officer: Activity Logs and own Notifications.
 
 Activity Logs read the shared audit table (admin_activity_logs): the same rows the Administrator and
-Super Administrator Activity Logs show, limited here to the accounts of the position (admin/team_activity.py),
+Super Administrator Activity Logs show, limited here to the accounts of the position (users/shared/team_activity.py),
 their sign-ins and sign-outs included. Notifications are the
 in-system channel of the shared notifications table. Neither needs a schema change.
 """

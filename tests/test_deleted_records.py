@@ -1,4 +1,4 @@
-"""What the Laboratory Custodian deletes goes to the Archive and comes back as it was (services/deleted_records.py). Everything is
+"""What the Laboratory Custodian deletes goes to the Archive and comes back as it was (services/shared/deleted_records.py). Everything is
 undone at the end of each test."""
 from datetime import date, timedelta
 

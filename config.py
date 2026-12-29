@@ -100,7 +100,7 @@ class Config:
     # exist only when APP_ENV=development; every other value behaves as production.
     APP_ENV = os.getenv("APP_ENV", "production").strip().lower()
 
-    # SMS gateway (see services/sms_service.py). Disabled until a provider is connected.
+    # SMS gateway (see services/shared/sms_service.py). Disabled until a provider is connected.
     SMS_ENABLED = os.getenv("SMS_ENABLED", "False").strip().lower() in ("1", "true", "yes", "on")
     SMS_PROVIDER = os.getenv("SMS_PROVIDER", "").strip().lower()
     SMS_API_BASE_URL = os.getenv("SMS_API_BASE_URL", "").strip()
@@ -112,7 +112,7 @@ class Config:
     SMS_OTP_RESEND_COOLDOWN = int(os.getenv("SMS_OTP_RESEND_COOLDOWN", "60"))
     SMS_OTP_MAX_ATTEMPTS = int(os.getenv("SMS_OTP_MAX_ATTEMPTS", "5"))
 
-    # Event proposal reminders (services/event_reminders.py). The web process sends due SMS reminders and
+    # Event proposal reminders (services/procurement_officer/event_reminders.py). The web process sends due SMS reminders and
     # creates the on-screen ones on its own every REMINDER_SCHEDULER_INTERVAL_SECONDS, so no cron job is needed.
     REMINDER_SCHEDULER_ENABLED = os.getenv("REMINDER_SCHEDULER_ENABLED", "True").strip().lower() in ("1", "true", "yes", "on")
     REMINDER_SCHEDULER_INTERVAL_SECONDS = int(os.getenv("REMINDER_SCHEDULER_INTERVAL_SECONDS", "300"))
@@ -147,7 +147,7 @@ class Config:
     STATUS_SUSPENDED = STATUS_SUSPENDED
     ACCOUNT_STATUSES = ACCOUNT_STATUSES
 
-    # Maintenance mode, blocked addresses, backup schedule and the error list (services/system_controls.py).
+    # Maintenance mode, blocked addresses, backup schedule and the error list (services/shared/system_controls.py).
     SYSTEM_STATE_FOLDER = os.getenv("SYSTEM_STATE_FOLDER") or str(BASE_DIR / "instance")
     BACKUP_FOLDER = os.getenv("BACKUP_FOLDER") or str(BASE_DIR / "backups")  # blank in .env = the default
     BACKUP_RETENTION_WARNING_DAYS = 7

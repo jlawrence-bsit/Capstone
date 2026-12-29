@@ -145,7 +145,7 @@ def _render(errors=None, form=None):
 
 
 def must_choose_password(user):
-    """True while the account still has the temporary password given by the Super Administrator (superadmin/users.py)."""
+    """True while the account still has the temporary password given by the Super Administrator (users/super_admin/user_management.py)."""
     return bool(user.is_authenticated and not user.is_super_admin and user.password_hash and user.password_changed_at is None)
 
 

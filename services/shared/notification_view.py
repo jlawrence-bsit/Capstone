@@ -140,13 +140,13 @@ def _maintenance(schedule_id):
 
 
 # panel -> reference_type -> resolver(reference_id). The scopes repeat the guards of the target pages
-# (admin.routes._get_user, procurement_officer_required), so a link never leads to a 403 or 404.
+# (users.admin.routes._get_user, procurement_officer_required), so a link never leads to a 403 or 404.
 RESOLVERS = {
     # Deliveries are the Supply and Property Officer's: an older delivery notice of a Procurement Officer names the
     # record but has no link.
     "procurement": {"EVENT": _event, "PROPOSAL": _proposal,
                     "DELIVERY": lambda record_id: _without_link(_delivery(record_id))},
-    # Supply and Property Officer and Laboratory Custodian (records/routes.py): only the Supply and Property Officer
+    # Supply and Property Officer and Laboratory Custodian (users/shared/officer_records.py): only the Supply and Property Officer
     # can open a delivery, on Delivery and Acquisition.
     "records": {"DELIVERY": lambda record_id: (
         _delivery(record_id, "property.delivery_details")

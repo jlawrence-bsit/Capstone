@@ -1,7 +1,7 @@
 """On-screen reminders for the Procurement Officer.
 
 The pop-up appears once per login. The first page the officer opens after signing in asks /reminders/due; every
-event that is currently being reminded (see services.event_reminders.active_reminders: from its first reminder
+event that is currently being reminded (see services.procurement_officer.event_reminders.active_reminders: from its first reminder
 until its last reminder's window closes, or until the proposal is submitted) comes back and pops up in the centre
 of the screen, one after another. The answer is given once: a flag in the Flask session makes every later call
 in the same login return nothing, so the pop-up does not come back while the officer stays signed in. The session

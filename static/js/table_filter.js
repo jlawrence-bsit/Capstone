@@ -1,5 +1,5 @@
 /* Filters of a table whose rows are all on the page and whose columns depend on an imported file: the newest import,
-   one import, the stations of a laboratory. Markup: table_filter() in templates/macros.html, then a table marked
+   one import, the stations of a laboratory. Markup: table_filter() in templates/shared/macros.html, then a table marked
    data-filter-table.
    - The filters come from the table itself: a column gets a dropdown when its values repeat (Clean, Working, Office,
      Shelf Life, ...). A date column gets the calendar of the other lists (date_range.js), a cost its ranges. Descriptions and

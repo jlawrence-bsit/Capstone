@@ -1,4 +1,4 @@
-"""The dates and words of asset maintenance (services/asset_maintenance.py). No database is used."""
+"""The dates and words of asset maintenance (services/lab_custodian/asset_maintenance.py). No database is used."""
 from datetime import date, timedelta
 
 import pytest

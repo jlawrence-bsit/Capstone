@@ -1,4 +1,4 @@
-"""A kept file as tables (services/file_table.py). No database is used."""
+"""A kept file as tables (services/shared/file_table.py). No database is used."""
 import io
 
 from openpyxl import Workbook

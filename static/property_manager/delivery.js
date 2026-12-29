@@ -2,7 +2,7 @@
    - The Items List of Add and Edit is read-only: its rows come only from Import from Proposal and cannot be typed,
      changed or removed. Each value is a hidden field (sent with the form) shown as text.
    - The Items List on Update follows the quantities as they are typed.
-   - A quantity beyond what remains is flagged at once. The server checks everything again (services/delivery.py). */
+   - A quantity beyond what remains is flagged at once. The server checks everything again (services/property_manager/delivery.py). */
 (function () {
   "use strict";
   var form = document.querySelector("[data-delivery-form]");

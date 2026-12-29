@@ -618,7 +618,7 @@ class ProgramEvent(db.Model):
     deleted_at = db.Column(db.DateTime(timezone=True))
     deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     deleted_by_name = db.Column(db.String(255))
-    # Permanently deleted, but other records still refer to this row (services/archive.py).
+    # Permanently deleted, but other records still refer to this row (services/shared/archive.py).
     purged_at = db.Column(db.DateTime(timezone=True))
 
     __table_args__ = (
@@ -890,7 +890,7 @@ class ProcurementProposal(db.Model):
     deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
     deleted_by_name = db.Column(db.String(255))
     deleted_with_event = db.Column(db.Boolean, nullable=False, server_default=text("FALSE"))
-    # Permanently deleted, but other records still refer to this row (services/archive.py).
+    # Permanently deleted, but other records still refer to this row (services/shared/archive.py).
     purged_at = db.Column(db.DateTime(timezone=True))
 
     __table_args__ = (
@@ -1897,7 +1897,7 @@ class DeliveryReceivedRow(db.Model):
 class ItAssetImport(db.Model):
     """One imported Excel, PDF or CSV file of property records (IT Asset Management, Laboratory Custodian), with its own
     display: report holds its columns and rows as JSON, each row with the asset it is connected to
-    (services/asset_imports.py). The file itself is kept in uploads/it_asset_imports under stored_name."""
+    (services/lab_custodian/asset_imports.py). The file itself is kept in uploads/it_asset_imports under stored_name."""
 
     __tablename__ = "it_asset_imports"
 
@@ -1983,7 +1983,7 @@ class Laboratory(db.Model):
     name = db.Column(db.String(150), nullable=False)
     room = db.Column(db.String(255))
     building = db.Column(db.String(255))
-    # The equipment columns of its stations: [{"key", "label"}]; [] = the usual five (services/laboratories.py).
+    # The equipment columns of its stations: [{"key", "label"}]; [] = the usual five (services/lab_custodian/laboratories.py).
     station_columns = db.Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
@@ -2028,7 +2028,7 @@ class LabStation(db.Model):
 
 class MaintenanceSchedule(db.Model):
     """How often a group of IT assets needs maintenance (every so many months, or weeks as a negative number) and the work to do
-    (services/asset_maintenance.py)."""
+    (services/lab_custodian/asset_maintenance.py)."""
 
     __tablename__ = "maintenance_schedules"
 
@@ -2098,7 +2098,7 @@ class MaintenanceRecord(db.Model):
 
 class PropertyRecord(db.Model):
     """One record of Property and MOOE or of Common-Use Supplies (Supply and Property Officer), imported from a file.
-    cells: the columns of its file in their order, as [[name, value], ...] (services/property_records.py)."""
+    cells: the columns of its file in their order, as [[name, value], ...] (services/property_manager/property_records.py)."""
 
     __tablename__ = "property_records"
 
@@ -2117,7 +2117,7 @@ class PropertyRecord(db.Model):
 
 
 class TransferHistory(db.Model):
-    """One file imported to or exported from the system (services/transfer_history.py). role: whose history it is in.
+    """One file imported to or exported from the system (services/shared/transfer_history.py). role: whose history it is in.
     The file is kept in TransferFile, and in uploads/transfer_history under stored_name. filters: those an exported list had, as
     [[label, value], ...]. Never edited or deleted."""
 
@@ -2161,7 +2161,7 @@ class TransferFile(db.Model):
 
 class DeletedRecord(db.Model):
     """A deleted laboratory, maintenance or maintenance record of the Laboratory Custodian, kept whole in `data` for the Archive
-    (services/deleted_records.py)."""
+    (services/shared/deleted_records.py)."""
 
     __tablename__ = "deleted_records"
 
@@ -2186,7 +2186,7 @@ class DeletedRecord(db.Model):
 
 
 class SupplyDistribution(db.Model):
-    """One distribution of common-use supplies (services/supply_distribution.py): when, for which semester, and how many
+    """One distribution of common-use supplies (services/property_manager/supply_distribution.py): when, for which semester, and how many
     people it served. A deleted one is only marked, for the Archive."""
 
     __tablename__ = "supply_distributions"

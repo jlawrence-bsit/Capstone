@@ -1,4 +1,4 @@
-/* Administrator: Appearance & Branding (the color fields and the bottom line are in panel.css) */
+/* Administrator: Appearance & Branding (the color fields and the bottom line are in css/admin_panel.css) */
 
 .look-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ws-gap); }
 .look-grid > .panel { margin: 0; }

@@ -238,7 +238,7 @@
 
 /* =====================================================================
    Delivery and Acquisition: upload, review, comparison (acquisition.js,
-   property_officer/_acquisition_parts.html)
+   property_manager/_acquisition_parts.html)
    ===================================================================== */
 .pill.dstatus-discrepancy { background: #fdecec; color: #b42318; }
 .dstatus-stack { display: flex; flex-wrap: wrap; gap: 6px; }

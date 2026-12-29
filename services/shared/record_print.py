@@ -1,4 +1,4 @@
-"""What every printable record (templates/_record_print.html) needs besides its own contents."""
+"""What every printable record (templates/shared/_record_print.html) needs besides its own contents."""
 
 from datetime import datetime
 from zoneinfo import ZoneInfo

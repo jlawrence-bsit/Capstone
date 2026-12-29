@@ -2,10 +2,10 @@
 
 The list of computer laboratories (live search, sort and pages), one laboratory with its stations, adding, editing and
 deleting a laboratory, adding and removing stations, and one station: its name and the IT assets at it
-(System Unit, Monitor, Keyboard, Mouse, UPS). A station's condition follows its items (services.laboratories).
+(System Unit, Monitor, Keyboard, Mouse, UPS). A station's condition follows its items (services.lab_custodian.laboratories).
 The list can be exported to Excel (one sheet per laboratory, one row per station) and the same kind of file imported again: a preview first,
 then Confirm Import; it adds and updates, keeps saved values for blank cells and never deletes.
-The rules live in services/laboratories.py.
+The rules live in services/lab_custodian/laboratories.py.
 """
 import re
 from pathlib import Path
@@ -117,7 +117,7 @@ def _file_view(table):
 
 def _imported_file(lab):
     """The file a laboratory was last imported from: {name, size}, or None. (Its pages show the saved records, which can
-    be edited after the import; the kept file says which columns they have, services/laboratories.py shown_columns.)"""
+    be edited after the import; the kept file says which columns they have, services/lab_custodian/laboratories.py shown_columns.)"""
     if lab is None:
         return None
     path, name = rules.lab_file(lab.lab_id), rules.imported_file(lab)
@@ -445,7 +445,7 @@ PREVIEW_SHOWN = 300
 
 
 def _sheet_columns(headings):
-    """A laboratory's sheet: its stations table's columns (services/laboratories.py export_labs)."""
+    """A laboratory's sheet: its stations table's columns (services/lab_custodian/laboratories.py export_labs)."""
     wide = lambda key: 26 if key.startswith(("pn:", "life:")) else (12 if key == "station" else 20)
     return [Column(key, label, width=wide(key)) for key, label in headings]
 

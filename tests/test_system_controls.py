@@ -1,4 +1,4 @@
-"""The Super Administrator's controls (services/system_controls.py, auto_backup.py, error_log.py). No database is used."""
+"""The Super Administrator's controls (services/shared/system_controls.py, auto_backup.py, error_log.py). No database is used."""
 from datetime import datetime, timedelta
 
 import pytest

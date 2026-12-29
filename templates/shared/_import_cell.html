@@ -1,5 +1,5 @@
 {# A column of an import's preview that is typed in place (Remarks, Condition): its heading and its field.
-   Used by it_asset_import.html and property_officer/records_import.html; the script is lab_custodian/it_asset_import.js. #}
+   Used by it_asset_import.html and property_manager/records_import.html; the script is js/it_asset_import.js. #}
 {% import "shared/macros.html" as m %}
 
 {% macro heading(added) %} <span class="col-edit" title="Can be edited">{{ m.icon('edit', 12) }}</span>{% if added %}<span class="col-note">Added column</span>{% endif %}{% endmacro %}

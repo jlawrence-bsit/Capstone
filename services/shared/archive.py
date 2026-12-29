@@ -1,5 +1,5 @@
 """Archive Management: soft delete, restore and permanent delete of events, proposals, deliveries and notifications.
-The Laboratory Custodian's deleted laboratories and maintenance are listed here too; services/deleted_records.py keeps them.
+The Laboratory Custodian's deleted laboratories and maintenance are listed here too; services/shared/deleted_records.py keeps them.
 
 Archiving only flags a row (is_deleted, deleted_at, deleted_by), so its id, codes and links are untouched and
 restoring it brings back exactly the same record. Every function here changes the session only; the caller

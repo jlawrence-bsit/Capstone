@@ -1,6 +1,6 @@
-"""Editable Excel files: written for people to fill in or change, then read back (see procurement/sheets.py).
+"""Editable Excel files: written for people to fill in or change, then read back (see users/procurement_officer/excel_files.py).
 
-Unlike a report (services/reports.py), the first row holds the column names and every row below it is one record, so a
+Unlike a report (services/shared/reports.py), the first row holds the column names and every row below it is one record, so a
 file that was exported can be imported again. Reading never trusts the file: its size, contents and rows are checked,
 formulas are never run and every value comes back as text, ready for the same validation as the forms.
 

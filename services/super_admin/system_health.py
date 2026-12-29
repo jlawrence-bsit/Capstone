@@ -37,7 +37,7 @@ TEST_ACTIONS = {"SERVICE_TEST_SENT": True, "SERVICE_TEST_FAILED": False}
 
 
 def _tested(check, service):
-    """The check of a service that is set up, with its last test (superadmin/health.py): {"ok", "text"} or None. Being
+    """The check of a service that is set up, with its last test (users/super_admin/system_health.py): {"ok", "text"} or None. Being
     set up does not prove that messages go out, so a failed last test counts as a problem."""
     last = (AdminActivityLog.query.filter(AdminActivityLog.action.in_(TEST_ACTIONS), AdminActivityLog.remarks == service)
             .order_by(AdminActivityLog.id.desc()).first())

@@ -1,4 +1,4 @@
-"""The columns of an imported file that are no field of the inventory, on an asset's page (services/asset_imports.py
+"""The columns of an imported file that are no field of the inventory, on an asset's page (services/lab_custodian/asset_imports.py
 other_columns). No database is used."""
 
 from services.lab_custodian.asset_imports import other_columns

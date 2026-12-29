@@ -324,7 +324,7 @@ def _notification_archive(done):
     return render
 
 
-# ------------------------------------------------------------------ deliveries (remarks by services/delivery.py)
+# ------------------------------------------------------------------ deliveries (remarks by services/property_manager/delivery.py)
 _RECORD = r"(\S+ \(.+?\))"  # DEL-2026-001 (supplier)
 
 

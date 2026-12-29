@@ -5,7 +5,7 @@
 {# One record of Property and MOOE or Common-Use Supplies, in the layout of an IT asset (lab_custodian/it_asset_details.html).
    Left: what its file says, never edited here. Right: the condition and the other columns that can be edited. `editing`:
    the same page, with a box around each value that can be edited.
-   Context: property_office/routes.py (_record_page) and services/property_records.py (details). #}
+   Context: users/property_manager/property_records.py (_record_page) and services/property_manager/property_records.py (details). #}
 {% macro kept(field) %}
 {% set key, label, value, longest = field %}
 {% if editing %}

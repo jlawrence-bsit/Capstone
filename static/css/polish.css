@@ -369,7 +369,7 @@ dialog.terms-notice[open] { display: flex; flex-direction: column; }
 .terms-notice-error { margin: 12px 22px 0; color: #b91c1c; font-size: .8rem; }
 .terms-notice .rpop-open[disabled] { opacity: .65; cursor: progress; }
 
-/* Password-protected PDF (static/procurement_officer/pdf_password.js): the reminder pop-up's look, with a password field. */
+/* Password-protected PDF (static/js/pdf_password.js): the reminder pop-up's look, with a password field. */
 .pdf-password-dialog form { margin: 0; }
 .pdfpw-file { margin: 12px 22px 0; padding: 8px 12px; border: 1px solid #eceef2; border-radius: 8px; background: #f9fafb; color: #111827; font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
 .pdfpw-field { display: grid; gap: 6px; margin: 14px 22px 0; }

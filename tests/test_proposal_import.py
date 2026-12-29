@@ -1,4 +1,4 @@
-"""Import from Proposal: extraction (services/proposal_import.py), every format against the same expected items."""
+"""Import from Proposal: extraction (services/shared/proposal_import.py), every format against the same expected items."""
 
 import hashlib
 

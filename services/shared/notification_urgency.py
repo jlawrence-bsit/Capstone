@@ -13,7 +13,7 @@ A notification is marked only while the action it asks for is still open AND a r
         not yet, but a reminder before the deadline has been triggered or sent
                           -> amber  ("Due Soon", the event status of the same name) until the deadline day (then red)
         past              -> red    ("Overdue") until the proposal is submitted or the event deleted
-      "Due Soon" follows the event's own reminders, not the days left (services.event_reminders.is_due_soon).
+      "Due Soon" follows the event's own reminders, not the days left (services.procurement_officer.event_reminders.is_due_soon).
 
   Proposal not moving (PROPOSAL_NOT_MOVING, about a proposal)
       the proposal is still in the office it was reported in (same stay: tracked_at unchanged) and is not
@@ -23,7 +23,7 @@ A notification is marked only while the action it asks for is still open AND a r
       the account is still Pending review -> orange until it is approved or rejected.
 
   Repeated failed sign-ins (SECURITY_FAILED_LOGINS)
-      one alert is raised per clock hour (services.security), so an alert stands for its hour
+      one alert is raised per clock hour (services.shared.security), so an alert stands for its hour
       -> red until that hour ends.
 
   Delivery needs attention (DELIVERY_DUE, about a delivery record)
@@ -32,7 +32,7 @@ A notification is marked only while the action it asks for is still open AND a r
         past that date    -> red    ("Overdue") until it is delivered or given another date.
 
   IT assets near the end of their shelf life (SHELF_LIFE_ENDING, about an acquisition year)
-      the inventory still has assets acquired in that year (services/shelf_life_reminders.py); the years left of
+      the inventory still has assets acquired in that year (services/lab_custodian/shelf_life_reminders.py); the years left of
       their shelf life (5 years from that year) are
         2 or more         -> amber  ("2 years left") until the year turns
         1                 -> orange ("1 year left")

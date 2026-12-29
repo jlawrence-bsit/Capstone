@@ -1,5 +1,5 @@
 """Export to Excel, edit, import: delivery records and the items of one record. Proposals and events can be exported only.
-The delivery routes are the Supply and Property Officer's (property_office/sheets.py); the helpers are here.
+The delivery routes are the Supply and Property Officer's (users/property_manager/delivery_excel_files.py); the helpers are here.
 
 An import adds and updates, and never deletes. A row with an ID updates that record; a row without one adds a record.
 Nothing is saved until the preview is confirmed, and then everything is saved together or not at all. The values go
@@ -118,7 +118,7 @@ def _import_switch():
 # Off for now: no Export buttons on Program & Activity Schedule and Proposal Management (their lists and details
 # pages, the Archive's included). The export routes still work. Set to True to bring the buttons back.
 # Only the Procurement Officer's pages: the Supply and Property Officer's delivery pages keep theirs.
-# Their Import & Export History (procurement/activity.py) is shown only while this is on.
+# Their Import & Export History (users/procurement_officer/activity_and_notifications.py) is shown only while this is on.
 EXPORTS_SHOWN = False
 
 

@@ -1,5 +1,5 @@
 """Administrator dashboard: live statistics, pending work, the figures of Procurement and of the Laboratory Custodian's
-modules (services.module_stats) and operational status."""
+modules (services.admin.module_stats) and operational status."""
 from collections import Counter
 from datetime import datetime, time, timedelta
 

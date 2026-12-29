@@ -1,4 +1,4 @@
-/* Administrator: registration positions (the color fields are in panel.css) */
+/* Administrator: registration positions (the color fields are in css/admin_panel.css) */
 
 .position-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
 .position-card { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--ws-line); border-radius: 12px; background: #fff; }

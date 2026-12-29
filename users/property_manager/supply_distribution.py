@@ -1,5 +1,5 @@
 """Supply and Property Officer: Supply Distribution. The records of what was given out, the usage of each item by person,
-and the plan of the next distribution. The rules are in services/supply_distribution.py."""
+and the plan of the next distribution. The rules are in services/property_manager/supply_distribution.py."""
 from flask import abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 

@@ -1,5 +1,5 @@
-/* Property and MOOE, and Common-Use Supplies (templates/property_officer/records.html). The wide table and its scrollbar
-   are those of lab_custodian/it_assets.css; here the columns are as wide as what they hold. */
+/* Property and MOOE, and Common-Use Supplies (templates/property_manager/records.html). The wide table and its scrollbar
+   are those of css/it_assets.css; here the columns are as wide as what they hold. */
 @media (min-width: 761px) {
   .record-table th, .record-table td { min-width: 110px; }
   .record-table .col-desc { min-width: 240px; max-width: 340px; }

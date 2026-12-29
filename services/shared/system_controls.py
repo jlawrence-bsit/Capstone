@@ -28,7 +28,7 @@ DEFAULTS = {
     "sessions_from": None,    # sign-ins made before this moment (a timestamp) have ended
     "locked": {},             # email -> {"until", "by"}; kept a day, so failures before it do not count again
     "policy": {"lock_attempts": 0, "lock_minutes": 15, "idle_minutes": 0, "password_length": 8, "password_symbol": False},
-    "modules": {},            # services/module_access.py
+    "modules": {},            # services/shared/module_access.py
     "performance": {"error_percent": 10, "slow_seconds": 5},  # limits that open an incident; 0: off
     "reviewed_at": None,      # security alerts up to this moment were reviewed
 }

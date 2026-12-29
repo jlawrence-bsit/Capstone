@@ -1,5 +1,5 @@
-"""Supply and Property Officer: the Property and MOOE and the Common-Use Supplies lists (services/property_records.py).
-Delivery and Acquisition is in property_office/delivery.py."""
+"""Supply and Property Officer: the Property and MOOE and the Common-Use Supplies lists (services/property_manager/property_records.py).
+Delivery and Acquisition is in users/property_manager/delivery_acquisition.py."""
 
 from pathlib import Path
 

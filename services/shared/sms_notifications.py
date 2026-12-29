@@ -1,6 +1,6 @@
 """Text messages for the in-system notifications: what reaches the bell also reaches the recipient's phone.
 
-Run by the background sender together with the event reminders (services/event_reminders.py), every few minutes:
+Run by the background sender together with the event reminders (services/procurement_officer/event_reminders.py), every few minutes:
   * TEXTS lists the notifications that are texted. Event reminders are not here: they have their own SMS schedule.
   * Notifications of one kind waiting for the same person go out as one message ("3 proposals need follow-up ..."),
     at most one per MIN_GAP, so a busy day does not use up the sending limit of the SMS gateway.

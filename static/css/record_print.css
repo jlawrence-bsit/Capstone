@@ -1,4 +1,4 @@
-/* Printable records (templates/_record_print.html): the Delivery Record and the Event Record. */
+/* Printable records (templates/shared/_record_print.html): the Delivery Record and the Event Record. */
 @page { size: A4; margin: 14mm 13mm 16mm; }
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

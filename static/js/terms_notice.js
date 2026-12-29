@@ -1,4 +1,4 @@
-/* Terms and Conditions update notice (layouts/app_shell.html, services/terms_notice.py).
+/* Terms and Conditions update notice (layouts/app_shell.html, services/shared/terms_notice.py).
 
    Every signed-in page asks the server whether a newer version of the Terms and Conditions is waiting for this
    user: when the page opens, every POLL_MS after that and whenever the tab comes back into view. So the notice

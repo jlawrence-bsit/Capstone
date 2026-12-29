@@ -1,5 +1,5 @@
 /* Import of an edited Excel file: choosing or dropping the file opens the review at once. Nothing is saved until it is
-   confirmed there, and the server checks the file again (services/sheets.py). */
+   confirmed there, and the server checks the file again (services/shared/sheets.py). */
 (function () {
   "use strict";
   var form = document.querySelector("[data-import-form]");

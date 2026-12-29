@@ -1,4 +1,4 @@
-/* The one file viewer of the system (templates/_file_viewer.html, static/js/file_viewer.js),
+/* The one file viewer of the system (templates/shared/_file_viewer.html, static/js/file_viewer.js),
    and the file entry used where a page shows a single file. */
 
 /* ---------------------------------------------------------------- file type badge */

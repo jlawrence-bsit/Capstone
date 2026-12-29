@@ -1,7 +1,7 @@
 {# Delivery details: the Notice of Delivery details (or, for records made before, their category), the
    uploaded documents, the expected items and their quantities, delivery progress, every acquisition (its comparison,
    findings and the officer's remarks) and the transaction history. The Supply and Property Officer's page (can_edit)
-   and their Archive (archived: records/routes.py). Context: property_office.delivery.render_delivery_details. #}
+   and their Archive (archived: users/shared/officer_records.py). Context: users.property_manager.delivery_acquisition.render_delivery_details. #}
 {% import "shared/macros.html" as m %}
 {% import "property_manager/_delivery_items.html" as sheet with context %}
 {% import "property_manager/_acquisition_parts.html" as acq with context %}

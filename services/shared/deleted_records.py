@@ -122,7 +122,7 @@ def keep_schedule(schedule, user):
 
 
 def keep_record(record, change, user):
-    """change: what deleting it put back on its item (services/asset_maintenance.py delete_record)."""
+    """change: what deleting it put back on its item (services/lab_custodian/asset_maintenance.py delete_record)."""
     from services.lab_custodian import asset_maintenance as rules
     if not ready():
         return False

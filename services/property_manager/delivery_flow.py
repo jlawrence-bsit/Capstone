@@ -14,7 +14,7 @@ Acquisition stage
   6. Confirming saves the acquisition (confirm_acquisition()): the findings, the comparison as it was confirmed, each
      delivered row and the expected item it matched, the officer's remarks, reason and follow-up, the original files,
      and a RECEIVED delivery transaction for what was received, so the delivery status and progress follow on their
-     own (services/delivery.py). An item is never received beyond its quantity: anything more is recorded as excess.
+     own (services/property_manager/delivery.py). An item is never received beyond its quantity: anything more is recorded as excess.
 
 Nothing here commits: the caller does.
 """

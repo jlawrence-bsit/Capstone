@@ -12,7 +12,7 @@ def today():
 def past_presets():
     """For records that already happened: (key, label, days back or None, from, to).
 
-    A choice with days back is sent as its key where the server knows it (admin/routes.py RANGE_PRESETS), so a
+    A choice with days back is sent as its key where the server knows it (users/admin/routes.py RANGE_PRESETS), so a
     bookmarked "Last 7 days" keeps moving with the calendar. The others are sent as their two dates."""
     on = today()
     first = on.replace(day=1)

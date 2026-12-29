@@ -754,7 +754,7 @@ def create_app(config_class=Config) -> Flask:
 
     @app.before_request
     def _system_access():
-        """Blocked addresses and maintenance mode (services/system_controls.py). A signed-in Super Administrator always
+        """Blocked addresses and maintenance mode (services/shared/system_controls.py). A signed-in Super Administrator always
         gets through, so neither can lock out the person who controls them."""
         if request.endpoint == "static":
             return None
@@ -967,7 +967,7 @@ def create_app(config_class=Config) -> Flask:
     app.jinja_env.filters["display_datetime"] = activity_text.friendly_datetime
     app.jinja_env.filters["duration"] = duration
 
-    # Operational roles with a Notifications page (procurement/activity.py, records/routes.py).
+    # Operational roles with a Notifications page (users/procurement_officer/activity_and_notifications.py, users/shared/officer_records.py).
     NOTIFIED_POSITIONS = ("Procurement Officer", "Supply and Property Officer", "Laboratory Custodian")
 
     @app.context_processor

@@ -1,4 +1,4 @@
-/* The one file viewer of the system (templates/_file_viewer.html).
+/* The one file viewer of the system (templates/shared/_file_viewer.html).
    Any link with data-file-view opens it: the link's href is the file, data-file-name its name, data-file-size and
    data-file-meta extra details, data-file-download its download link. PDF and images are shown in the viewer, with
    zoom; a link with data-file-preview (a read-only HTML page of a Word, Excel or CSV file) shows that page; other

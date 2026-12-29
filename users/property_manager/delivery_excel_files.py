@@ -1,5 +1,5 @@
 """Delivery and Acquisition in Excel (Supply and Property Officer): export the list, import an edited file (preview,
-then confirm), and the items file of one record's form. The rules and the import itself are in procurement/sheets.py,
+then confirm), and the items file of one record's form. The rules and the import itself are in users/procurement_officer/excel_files.py,
 which the Procurement Officer's exports also use."""
 
 from flask import abort, g, jsonify, request

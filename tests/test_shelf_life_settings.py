@@ -1,4 +1,4 @@
-"""IT Asset Shelf Life settings (System Configuration, services/shelf_life_settings.py): the shelf life and its reminder
+"""IT Asset Shelf Life settings (System Configuration, services/admin/shelf_life_settings.py): the shelf life and its reminder
 are set by the Administrator instead of being fixed at 5 and 2 years. Run against the configured database inside a
 transaction that is rolled back: nothing is kept."""
 

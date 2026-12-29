@@ -1,5 +1,5 @@
 /* The typeface of the system: Inter (SIL Open Font License, static/fonts/OFL.txt). It is served from here, so the pages
-   do not wait for another site. ?v=1 is the same address as the preload in app_shell.html and auth_base.html: change it
+   do not wait for another site. ?v=1 is the same address as the preload in app_shell.html and auth/base.html: change it
    in all three when a file is replaced. */
 @font-face {
   font-family: "Inter";

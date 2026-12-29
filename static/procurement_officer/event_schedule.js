@@ -46,7 +46,7 @@
         return date.toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "2-digit", year: "numeric" });
     }
 
-    // Mirrors services/event_schedule.py period_label.
+    // Mirrors services/procurement_officer/event_schedule.py period_label.
     function periodText(p) {
         var a = p.start, b = p.last;
         var wholeMonths = a.getUTCDate() === 1 && utc(b.getUTCFullYear(), b.getUTCMonth() + 1, 0).getTime() === b.getTime();

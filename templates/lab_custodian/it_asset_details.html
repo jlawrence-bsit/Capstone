@@ -23,7 +23,7 @@
                 {% for heading, value in others %}{{ row(heading, value or '—') }}{% endfor %}
 {% endmacro %}
 
-{# Its laboratory record, matched by the serial number in its description (services/laboratories.py station_record). On
+{# Its laboratory record, matched by the serial number in its description (services/lab_custodian/laboratories.py station_record). On
    Edit its values are fields; the serial number stays, as it connects the two records. #}
 {% macro laboratory_rows() %}
         {% set rec_lab, rec_station = lab_record.lab, lab_record.station %}

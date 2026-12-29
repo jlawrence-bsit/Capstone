@@ -2,7 +2,7 @@
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row, edit_row %}
 
-{# One station of a laboratory that is not the record of one IT asset (services/laboratories.py record_assets): its View
+{# One station of a laboratory that is not the record of one IT asset (services/lab_custodian/laboratories.py record_assets): its View
    page and, with `editing`, its Edit page, laid out like an asset's (it_asset_details.html): what stays as it is on the left
    (its laboratory, PC Number and its file's numbers), what can be edited on the right (its values and the IT assets at
    it, by Property Number). An asset that is at another station moves here when it is saved.
@@ -92,9 +92,9 @@
                 {#- A text column of the laboratory's file: what it says for this station. -#}
                 {{ edit_row(key, tidy_heading(label), values[key], value_longest) }}
             {% else %}
-            {#- Only the items of this slot's kind (services.laboratories.free_assets); an item put here before that rule
+            {#- Only the items of this slot's kind (services.lab_custodian.laboratories.free_assets); an item put here before that rule
                 stays listed and is marked "Not a ...". The card under the dropdown shows the chosen item
-                (static/lab_custodian/it_assets.js keeps it in step with the dropdown). -#}
+                (static/js/it_assets.js keeps it in step with the dropdown). -#}
             {% set picked = (values[key] or '')|lower %}
             {% set sel = namespace(asset=none) %}
                 <div class="ad-edit"><dt><label for="edit-{{ key }}">{{ tidy_heading(label) }}</label></dt><dd class="field" data-slot>

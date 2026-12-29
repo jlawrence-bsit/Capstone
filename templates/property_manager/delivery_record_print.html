@@ -1,5 +1,5 @@
 {% extends "shared/_record_print.html" %}
-{#- The Delivery Record of one delivery, for documentation and proof. Context: property_office.delivery.delivery_record_html. -#}
+{#- The Delivery Record of one delivery, for documentation and proof. Context: users.property_manager.delivery_acquisition.delivery_record_html. -#}
 {%- macro qty(n) -%}{{ '{:,}'.format(n or 0) }}{%- endmacro -%}
 {%- macro stamp(value) -%}{{ value.astimezone(manila_tz).strftime('%b %d, %Y %I:%M %p') if value else '—' }}{%- endmacro -%}
 {%- macro size(n) -%}{% if n %}{{ '%.1f MB'|format(n / 1048576) if n >= 1048576 else '%d KB'|format((n / 1024)|round(0, 'ceil')) }}{% else %}—{% endif %}{%- endmacro -%}

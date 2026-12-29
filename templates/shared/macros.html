@@ -323,7 +323,7 @@
 
 {# The one date filter of the list pages: a button that opens one month and a list of quick choices.
    presets: [(key, label, days back or None, from, to)]. Without them the filter is about the past: the usual choices
-   (services/date_filters.py) and no days after today. With preset_name, a choice with days back is sent as its key. #}
+   (services/shared/date_filters.py) and no days after today. With preset_name, a choice with days back is sent as its key. #}
 {% macro date_range(name_from, value_from, name_to, value_to, placeholder="Any date", presets=None, preset_name=None, preset_value="") -%}
 {%- set choices = past_presets() if presets is none else presets -%}
 <div class="range-field{{ ' has-value' if (preset_value or value_from or value_to) }}" data-date-range data-placeholder="{{ placeholder }}" data-today="{{ today_iso() }}"{% if presets is none %} data-max="{{ today_iso() }}"{% endif %}
@@ -353,7 +353,7 @@
 {%- endmacro %}
 
 {# Actions filter of the activity logs: a dropdown like the others. An area ("Sign-in") shows all of its actions; the
-   actions of that area are under it. areas: services.audit.action_choices. A choice is sent as action=CODE,CODE. #}
+   actions of that area are under it. areas: services.shared.audit.action_choices. A choice is sent as action=CODE,CODE. #}
 {% macro action_filter(areas, value, noun="Action") -%}
 {%- set chosen = (value or '').split(',')|reject('equalto', '')|sort|list -%}
 {%- set ns = namespace(options=[], found=not chosen) -%}
@@ -373,7 +373,7 @@
 {%- endmacro %}
 
 {# Red sidebar badge: items due today plus overdue ones, still open. counts is {"today", "overdue", "total"}
-   (services.delivery.attention_counts, procurement.schedule.event_attention_counts).
+   (services.property_manager.delivery.attention_counts, users.procurement_officer.event_schedule.event_attention_counts).
    e.g. attention_badge(counts, 'delivery', 'deliveries', 'expected today') #}
 {% macro attention_badge(counts, noun, nouns, today_label='due today') -%}
 {%- if counts.total -%}
@@ -391,7 +391,7 @@
 {%- if counts.overdue %}<span class="due-today-tag due-summary"><span class="due-today-dot" aria-hidden="true"></span>{{ counts.overdue }} overdue</span>{% endif -%}
 {%- endmacro %}
 
-{# The same marks for proposals that stayed in one office too long (services/proposal_reminders.py). #}
+{# The same marks for proposals that stayed in one office too long (services/procurement_officer/proposal_reminders.py). #}
 {% macro follow_up_badge(count) -%}
 {%- if count -%}
 {%- set text = count ~ (' proposals need' if count != 1 else ' proposal needs') ~ ' follow-up' -%}
@@ -399,7 +399,7 @@
 {%- endif -%}
 {%- endmacro %}
 
-{# PCs and equipment near the end of their shelf life or beyond it (services.shelf_life_reminders.attention).
+{# PCs and equipment near the end of their shelf life or beyond it (services.lab_custodian.shelf_life_reminders.attention).
    static/js/notification_popup.js keeps it up to date. #}
 {% macro shelf_life_badge(shelf) -%}
 {%- if shelf.count -%}
@@ -411,12 +411,12 @@
 {%- if waiting %}<span class="due-today-tag" title="No office update for {{ waiting }} working days"><span class="due-today-dot" aria-hidden="true"></span>Needs follow-up</span>{% endif -%}
 {%- endmacro %}
 
-{# Status of an event: Pending (grey), Due Soon (amber mark), Due and Overdue (red mark) or Submitted (row from procurement/schedule.py _row). #}
+{# Status of an event: Pending (grey), Due Soon (amber mark), Due and Overdue (red mark) or Submitted (row from users/procurement_officer/event_schedule.py _row). #}
 {% macro event_status(row) -%}
 <span class="pill {{ {'submitted': 'pill-approved', 'due': 'pill-due', 'overdue': 'pill-due', 'due_soon': 'pill-due-soon'}.get(row.status, 'pill-event-pending') }}">{% if row.status in ('due', 'overdue', 'due_soon') %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ row.status_label }}</span>
 {%- endmacro %}
 
-{# Urgency of a notification (services/notification_urgency.py): red = needs action now, orange = soon.
+{# Urgency of a notification (services/shared/notification_urgency.py): red = needs action now, orange = soon.
    static/js/notification_urgency.js writes the same markup when the mark changes while the page is open. #}
 {% macro urgency_tag(u) -%}
 {%- if u -%}
@@ -426,7 +426,7 @@
 {%- endmacro %}
 
 {# Where its concern stands, beside the urgency mark: Completed, No longer applicable, or Action required (only
-   while no urgency mark shows, which already says so). st: services.notification_urgency.status().
+   while no urgency mark shows, which already says so). st: services.shared.notification_urgency.status().
    static/js/notification_urgency.js writes the same markup when it changes while the page is open. #}
 {% macro action_tag(st) -%}
 {%- if st -%}
@@ -474,7 +474,7 @@
 <button type="{{ 'button' if disabled else 'submit' }}" class="schedule-btn schedule-btn-danger btn-icon-delete" title="{{ disabled or title }}" aria-label="{{ label }}"{{ ' disabled' if disabled }}>{{ icon('trash', 15) }}</button>
 {%- endmacro %}
 
-{# A link that opens a file in the system's one file viewer (templates/_file_viewer.html). The link still works
+{# A link that opens a file in the system's one file viewer (templates/shared/_file_viewer.html). The link still works
    without scripts: it opens the file in a new tab. `size`: bytes or text; `meta`: extra details such as who uploaded
    it; `download`: the download link, by default the file's link with ?download=1. A Word, Excel or CSV
    file is shown as a read-only page: `preview`, by default the file's link with ?preview=1, which every file route answers

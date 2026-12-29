@@ -1,5 +1,5 @@
 """Supply Distribution: usage per person, the suggested quantities, and the stock of Common-Use Supplies
-(services/supply_distribution.py). Whatever is saved is undone at the end of each test."""
+(services/property_manager/supply_distribution.py). Whatever is saved is undone at the end of each test."""
 from decimal import Decimal as D
 
 import pytest

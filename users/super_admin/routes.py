@@ -318,7 +318,7 @@ def users_export():
 
 # Activity Logs: the centralized record of the operational work of every user in every role (Administrators,
 # officers, the Super Administrator). Sign-in, sign-out and other security events are not listed here: they
-# belong to Security Monitoring (superadmin/security.py). Both read the same audit table, so each entry is
+# belong to Security Monitoring (users/super_admin/security_monitoring.py). Both read the same audit table, so each entry is
 # stored once and shown in exactly one of the two places.
 SECURITY_CATEGORIES = ("SECURITY",)
 

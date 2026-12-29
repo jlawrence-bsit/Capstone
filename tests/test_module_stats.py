@@ -1,4 +1,4 @@
-"""The Procurement and IT Assets & Laboratories figures of the Administrator's dashboard (services/module_stats.py).
+"""The Procurement and IT Assets & Laboratories figures of the Administrator's dashboard (services/admin/module_stats.py).
 Only reads the configured database."""
 
 from clients import app  # noqa: F401 - fixture

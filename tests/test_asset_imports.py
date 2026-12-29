@@ -1,5 +1,5 @@
 """IT Asset imports: each file keeps its own display, while its rows are connected to the same physical assets
-(services/asset_imports.py).
+(services/lab_custodian/asset_imports.py).
 
 The page tests run against the configured database but leave nothing in it: each runs in one transaction that is
 rolled back; kept files go to a temporary folder."""

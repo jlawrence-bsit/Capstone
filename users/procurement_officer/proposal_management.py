@@ -34,7 +34,7 @@ STATUS_FILTERS = {"in_progress": "In Progress", "follow_up": "Needs Follow-Up", 
 
 
 def proposal_follow_up_count():
-    """Proposals that stayed in one office too long (services/proposal_reminders.py): the red count beside "Proposal
+    """Proposals that stayed in one office too long (services/procurement_officer/proposal_reminders.py): the red count beside "Proposal
     Management" in the sidebar and beside the panel title."""
     try:
         return proposal_reminders.follow_up_count()

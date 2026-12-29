@@ -270,7 +270,7 @@
   }
 }
 
-/* Procurement and IT Assets & Laboratories (services/module_stats.py) */
+/* Procurement and IT Assets & Laboratories (services/admin/module_stats.py) */
 .mod-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

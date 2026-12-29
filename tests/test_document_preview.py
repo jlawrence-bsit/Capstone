@@ -1,4 +1,4 @@
-"""The read-only preview of Word, Excel and CSV record files (services/document_preview.py and ?preview=1)."""
+"""The read-only preview of Word, Excel and CSV record files (services/shared/document_preview.py and ?preview=1)."""
 
 import io
 import re

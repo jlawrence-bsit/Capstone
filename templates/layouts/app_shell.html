@@ -240,7 +240,7 @@
 {% block role_dialogs %}{% endblock %}
 
 {% if current_user.is_authenticated and current_user.is_approved %}
-{# Terms and Conditions update notice (static/js/terms_notice.js, services/terms_notice.py) #}
+{# Terms and Conditions update notice (static/js/terms_notice.js, services/shared/terms_notice.py) #}
 <dialog class="reminder-dialog terms-notice" id="terms-notice" data-urgency="none" role="alertdialog" tabindex="-1"
         aria-labelledby="terms-notice-title" aria-describedby="terms-notice-body"
         data-url="{{ url_for('account.terms_update') }}"

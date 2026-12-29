@@ -2,7 +2,7 @@
    Pop-up notifications (toasts): success, error, warning and information
    --------------------------------------------------------------------------
    One look for every pop-up notification in the system, on the sign-in pages and inside the app.
-   Loaded last by both page layouts (templates/layouts/app_shell.html and templates/auth_base.html),
+   Loaded last by both page layouts (templates/layouts/app_shell.html and templates/auth/base.html),
    after the older toast rules in layout.css, components.css and auth/common.css, which used !important;
    the rules here therefore use !important too, so this file is the one that decides the look.
 

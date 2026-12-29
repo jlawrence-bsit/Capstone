@@ -2,7 +2,7 @@
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row %}
 
-{# One distribution, also from the Archive (archived: records/routes.py), read-only. #}
+{# One distribution, also from the Archive (archived: users/shared/officer_records.py), read-only. #}
 {% block page_heading %}{{ 'Archive' if archived else 'Supply Distribution' }}{% endblock %}
 {% block content %}
 {% set used = record.items|selectattr('stock_taken')|list %}

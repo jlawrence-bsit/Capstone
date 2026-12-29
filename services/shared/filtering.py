@@ -9,7 +9,7 @@ from sqlalchemy import String, and_, cast, func, literal, union_all
 
 from database.connection import db
 
-BLANK = "none"  # the value of "No Office", "No Condition", ... (never a real value: services.it_assets.BLANK_WORDS)
+BLANK = "none"  # the value of "No Office", "No Condition", ... (never a real value: services.lab_custodian.it_assets.BLANK_WORDS)
 
 
 def fold(value):

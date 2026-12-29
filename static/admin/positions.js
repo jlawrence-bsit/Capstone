@@ -1,6 +1,6 @@
 /* Registration positions: the picker, the color code and the suggested colors of a position follow each other, and its
    card shows the color before it is saved. A color that would be refused is explained in its card right away: the rules
-   are those of color_problem in services/positions.py, which checks them again when the colors are saved. */
+   are those of color_problem in services/shared/positions.py, which checks them again when the colors are saved. */
 (function () {
     "use strict";
 

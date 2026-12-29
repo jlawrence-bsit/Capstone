@@ -3,8 +3,8 @@
 Delivery stage: the Notice of Delivery and the Expected Items List are uploaded, read, reviewed and corrected, and saved
 as a Delivery Record with its expected items and the original files. Acquisition stage: the Delivered Items List of a
 record is uploaded, read, reviewed, compared with what is expected, and confirmed. The steps are in
-services/delivery_flow.py, the reading in services/delivery_reading.py, the comparison in services/delivery_compare.py
-and the record rules (status, archive) in services/delivery.py. Deleted records go to the Archive (records/routes.py).
+services/property_manager/delivery_flow.py, the reading in services/property_manager/delivery_reading.py, the comparison in services/property_manager/delivery_compare.py
+and the record rules (status, archive) in services/property_manager/delivery.py. Deleted records go to the Archive (users/shared/officer_records.py).
 Records made before (typed, with their purchase order files and proofs) stay viewable, and take acquisitions too.
 """
 
@@ -45,7 +45,7 @@ def _delivery_sidebar_counts():
     return {"delivery_attention_counts": rules.attention_counts}
 
 
-# ------------------------------------------------------------------ shared with the Archive (records/routes.py)
+# ------------------------------------------------------------------ shared with the Archive (users/shared/officer_records.py)
 def render_delivery_list(page_template, **extra):
     """The full page, or only the results when the live filters ask for them (X-Requested-With: fetch)."""
     partial = request.headers.get("X-Requested-With") == "fetch"

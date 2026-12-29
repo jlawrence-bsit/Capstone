@@ -3,7 +3,7 @@
 {% import "shared/_import_cell.html" as typed %}
 
 {# The preview of an imported file in its own columns: each row says which asset it belongs to. The Remarks and the Condition (added when the file has none) are typed in place; the rest is read only. Nothing is saved before Confirm Import.
-   Context: records/assets.py (review_it_asset_import) and services/asset_imports.py (build_plan). #}
+   Context: users/lab_custodian/it_assets.py (review_it_asset_import) and services/lab_custodian/asset_imports.py (build_plan). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">

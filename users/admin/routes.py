@@ -1208,7 +1208,7 @@ def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, acto
 def _activity_options(filters, positions=(), members=None, **scope):
     """The choices of the dropdowns of one log (scope: the same limits as its _activity_query), with the entries each
     one has under the other filters in use: {"action", "position", "alerts", "user"}. One query counts them all.
-    members: {user id: name} for the log of a position (admin/team_activity.py)."""
+    members: {user id: name} for the log of a position (users/shared/team_activity.py)."""
     log, actor, searched = AdminActivityLog, _ACTOR, _activity_search(filters)
     shown = func.count().filter(and_(*searched)) if searched else func.count()
     rows = (_activity_query(dict.fromkeys(filters, ""), **scope).order_by(None)

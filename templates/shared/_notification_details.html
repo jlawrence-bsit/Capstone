@@ -1,8 +1,8 @@
 {# One notification in full; shared by every panel's notification details page.
-   Needs: item (Notification), details (services.notification_view.details), back_url, back_label,
-   read_url (mark read/unread), status (services.notification_urgency.status: action and urgency) with
+   Needs: item (Notification), details (services.shared.notification_view.details), back_url, back_label,
+   read_url (mark read/unread), status (services.shared.notification_urgency.status: action and urgency) with
    urgency_url (its live update), and optionally delete_url with delete_text (omit to offer no Delete).
-   archived: set on the page of a deleted notification (procurement/archive.py). #}
+   archived: set on the page of a deleted notification (users/procurement_officer/archive.py). #}
 {% import "shared/macros.html" as m %}
 {% set rel = details.related %}
 {% set urgency = status.urgency %}

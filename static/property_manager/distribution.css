@@ -1,5 +1,5 @@
-/* Supply Distribution (templates/property_officer/distribution*.html). The forms and tables are those of
-   lab_custodian/maintenance.css. */
+/* Supply Distribution (templates/property_manager/distribution*.html). The forms and tables are those of
+   css/maintenance.css. */
 .pill.sd-trend { white-space: nowrap; }
 .sd-trend.is-up { background: #fdf3e1; color: #8a5300; }
 .sd-trend.is-down { background: #e7f0fd; color: #1d4ed8; }
