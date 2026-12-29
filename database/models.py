@@ -2118,7 +2118,7 @@ class PropertyRecord(db.Model):
 
 class TransferHistory(db.Model):
     """One file imported to or exported from the system (services/transfer_history.py). role: whose history it is in.
-    The file is kept in uploads/transfer_history under stored_name. filters: those an exported list had, as
+    The file is kept in TransferFile, and in uploads/transfer_history under stored_name. filters: those an exported list had, as
     [[label, value], ...]. Never edited or deleted."""
 
     __tablename__ = "transfer_history"
@@ -2146,6 +2146,17 @@ class TransferHistory(db.Model):
         Index("idx_transfer_history_role", func.lower(role), done_at.desc()),
         Index("idx_transfer_history_at", done_at.desc()),
     )
+
+
+class TransferFile(db.Model):
+    """The file of a TransferHistory, in the database so that every device can download it. A table of its own: the lists
+    never read it."""
+
+    __tablename__ = "transfer_files"
+
+    transfer_id = db.Column(db.BigInteger, db.ForeignKey("transfer_history.transfer_id", ondelete="CASCADE"), primary_key=True,
+                            autoincrement=False)
+    body = db.Column(db.LargeBinary, nullable=False)
 
 
 class DeletedRecord(db.Model):

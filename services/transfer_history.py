@@ -3,9 +3,11 @@
 
 imported() and exported() are called once the import or the export is done, and never get in its way: when the history
 cannot be written (its table is not there yet, no room for the file, ...) the user still gets the import or the file, and
-only the history misses it. The file is kept as it was, in uploads/transfer_history under a name of its own.
+only the history misses it. The file is kept as it was, in the database (transfer_files) so that every device can download
+it, and in uploads/transfer_history of this computer under a name of its own.
 Nothing is edited or deleted here.
 """
+import os
 import uuid
 from datetime import datetime, time, timedelta
 from pathlib import Path
@@ -13,10 +15,11 @@ from pathlib import Path
 from flask import current_app
 from flask_login import current_user
 from sqlalchemy import func, text
+from sqlalchemy.dialects.postgresql import insert
 from werkzeug.http import parse_options_header
 
 from database.connection import db
-from database.models import TransferHistory
+from database.models import TransferFile, TransferHistory
 
 from . import filtering, listing, search
 from .activity_text import MANILA, short_date
@@ -43,7 +46,16 @@ def ready():
     return True
 
 
-_READY = []
+def files_ready():
+    """Whether migrations/manual/39_transfer_files.sql was run. Without it a file is only on the computer that made it."""
+    if not _FILES_READY:
+        if db.session.execute(text("SELECT to_regclass('transfer_files')")).scalar() is None:
+            return False
+        _FILES_READY.append(True)
+    return True
+
+
+_READY, _FILES_READY = [], []
 
 
 def folder():
@@ -70,10 +82,14 @@ def _keep(kind, page, file_name, body, **values):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(body)
         filters = values.pop("filters", ())
-        db.session.add(TransferHistory(
+        item = TransferHistory(
             kind=kind, role=role_of(current_user)[:100], page=page[:100], file_name=name[-255:], stored_name=path.name if path else None,
             file_size=len(body) if body else None, filters=[[label, str(value)] for label, value in (filters() if callable(filters) else filters)],
-            done_by=current_user.id, done_by_name=current_user.full_name[:255], **values))
+            done_by=current_user.id, done_by_name=current_user.full_name[:255], **values)
+        db.session.add(item)
+        if body and files_ready():
+            db.session.flush()
+            db.session.add(TransferFile(transfer_id=item.transfer_id, body=body))
         db.session.commit()
     except Exception:  # noqa: BLE001 - the import or export itself is already done
         db.session.rollback()
@@ -174,7 +190,50 @@ def records_text(item):
     return f"{item.total_rows:,} record{'' if item.total_rows == 1 else 's'}"
 
 
+def _local(item):
+    return folder() / Path(item.stored_name).name if item.stored_name else None
+
+
+def kept(items):
+    """The transfer_id of each of these whose file can be downloaded here."""
+    found = {item.transfer_id for item in items if item.stored_name and _local(item).is_file()}
+    others = [item.transfer_id for item in items if item.stored_name and item.transfer_id not in found]
+    if others and files_ready():
+        found.update(db.session.scalars(db.select(TransferFile.transfer_id).where(TransferFile.transfer_id.in_(others))))
+    return found
+
+
 def file_path(item):
-    """The kept file, or None when it is not there (any more)."""
-    path = folder() / Path(item.stored_name).name if item.stored_name else None
-    return path if path is not None and path.is_file() else None
+    """The kept file, or None when there is none. One that another computer made is first copied here from the database."""
+    path = _local(item)
+    if path is None or path.is_file():
+        return path
+    body = db.session.scalar(db.select(TransferFile.body).where(TransferFile.transfer_id == item.transfer_id)) if files_ready() else None
+    if body is None:
+        return None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(f"{path.name}.{uuid.uuid4().hex}.part")  # never seen half written
+    try:
+        partial.write_bytes(body)
+        os.replace(partial, path)
+    finally:
+        partial.unlink(missing_ok=True)
+    return path
+
+
+def share():
+    """Adds to the database the files that only this computer has: those kept before transfer_files was there."""
+    try:
+        if not folder().is_dir() or not files_ready():
+            return
+        T, F = TransferHistory, TransferFile
+        missing = db.session.query(T.transfer_id, T.stored_name).outerjoin(F, F.transfer_id == T.transfer_id).filter(
+            T.stored_name.isnot(None), F.transfer_id.is_(None)).all()
+        for item in missing:
+            path = _local(item)
+            if path.is_file():
+                db.session.execute(insert(F).values(transfer_id=item.transfer_id, body=path.read_bytes()).on_conflict_do_nothing())
+                db.session.commit()
+    except Exception:  # noqa: BLE001 - the page still opens; tried again the next time
+        db.session.rollback()
+        current_app.logger.exception("The files of the history could not be added to the database.")

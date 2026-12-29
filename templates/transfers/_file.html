@@ -2,7 +2,7 @@
    files. Context: tables, sheet, problem (services/file_table.py). #}
 {% macro contents(kept) %}
 {% if not kept %}
-<p class="transfer-none">The file was not kept.</p>
+<p class="transfer-none">This file is not available.</p>
 {% elif problem %}
 <p class="transfer-none">{{ problem }}</p>
 {% else %}

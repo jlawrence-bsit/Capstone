@@ -34,3 +34,33 @@ def test_the_records_of_an_import_and_of_an_export():
     (dict(is_super_admin=False, is_admin=False, position=" Procurement Officer "), "Procurement Officer")])
 def test_whose_history_it_is(user, role):
     assert history.role_of(SimpleNamespace(**user)) == role
+
+
+@pytest.fixture
+def other_computer(tmp_path, monkeypatch):
+    """A computer without the file; the database gives b"sheet" for it."""
+    session = SimpleNamespace(scalar=lambda query: b"sheet", scalars=lambda query: [1])
+    monkeypatch.setattr(history, "db", SimpleNamespace(select=history.db.select, session=session))
+    monkeypatch.setattr(history, "folder", lambda: tmp_path / "transfer_history")
+    monkeypatch.setattr(history, "files_ready", lambda: True)
+    return session
+
+
+def test_a_file_of_another_computer_can_be_downloaded(other_computer):
+    item = SimpleNamespace(transfer_id=1, stored_name="a.xlsx")
+    assert history.kept([item]) == {1}
+    path = history.file_path(item)
+    assert path.read_bytes() == b"sheet" and [p.name for p in path.parent.iterdir()] == ["a.xlsx"]
+    other_computer.scalar = None  # from here on it is read from this computer
+    assert history.file_path(item) == path
+
+
+def test_a_file_that_was_never_kept_cannot_be_downloaded(other_computer):
+    item = SimpleNamespace(transfer_id=2, stored_name=None)
+    assert history.kept([item]) == set() and history.file_path(item) is None
+
+
+def test_a_file_that_is_nowhere_cannot_be_downloaded(other_computer):
+    other_computer.scalar, other_computer.scalars = lambda query: None, lambda query: []
+    item = SimpleNamespace(transfer_id=3, stored_name="b.xlsx")
+    assert history.kept([item]) == set() and history.file_path(item) is None

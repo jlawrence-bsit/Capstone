@@ -18,8 +18,8 @@
                 <td class="col-actions">
                     <div class="row-actions">
                         {{ m.view_button(url_for(ns ~ '.transfer_details', transfer_id=item.transfer_id, back=request.query_string.decode('latin-1') or None), item.file_name) }}
-                        {% if file_kept(item) %}{{ m.download_button(url_for(ns ~ '.transfer_file', transfer_id=item.transfer_id), item.file_name) }}
-                        {% else %}<a class="schedule-btn btn-icon" role="link" aria-disabled="true" title="The file was not kept" aria-label="Download {{ item.file_name }}: the file was not kept">{{ m.icon('download', 15) }}</a>{% endif %}
+                        {% if item.transfer_id in kept %}{{ m.download_button(url_for(ns ~ '.transfer_file', transfer_id=item.transfer_id), item.file_name) }}
+                        {% else %}<a class="schedule-btn btn-icon" role="link" aria-disabled="true" title="This file is not available" aria-label="Download {{ item.file_name }}: this file is not available">{{ m.icon('download', 15) }}</a>{% endif %}
                     </div>
                 </td>
             </tr>

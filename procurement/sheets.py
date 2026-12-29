@@ -5,6 +5,7 @@ An import adds and updates, and never deletes. A row with an ID updates that rec
 Nothing is saved until the preview is confirmed, and then everything is saved together or not at all. The values go
 through the same rules as the form (services/delivery.parse_form).
 """
+import base64
 import hashlib
 import json
 from datetime import date
@@ -466,12 +467,13 @@ def _page(kind, plan=None, token=None, file_name=None, status_code=200):
     ), status_code
 
 
-def _preview(kind, rows, file_name, problems=()):
+def _preview(kind, rows, file_name, problems=(), body=""):
+    """body: the uploaded file in base64, kept for Import & Export History."""
     plan = KINDS[kind]["plan"](rows)
     plan.errors[:0] = problems
     token = None
     if plan.entries and not plan.errors:
-        token = sheets.hold(current_user.id, kind, {"rows": rows, "name": file_name, "digest": plan.digest()})
+        token = sheets.hold(current_user.id, kind, {"rows": rows, "name": file_name, "digest": plan.digest(), "body": body})
     return _page(kind, plan, token, file_name, 400 if plan.errors else 200)
 
 
@@ -489,7 +491,8 @@ def _import(kind):
     except sheets.SheetError as error:
         flash(str(error), "error")
         return _page(kind, status_code=400)
-    return _preview(kind, rows, storage.filename[-120:], problems)
+    storage.stream.seek(0)
+    return _preview(kind, rows, storage.filename[-120:], problems, base64.b64encode(storage.stream.read()).decode("ascii"))
 
 
 def _confirm(kind):
@@ -504,7 +507,7 @@ def _confirm(kind):
         if plan.errors or plan.digest() != held["digest"]:
             db.session.rollback()
             flash("Some records changed after the preview. Nothing was saved yet. Check the updated preview below.", "warning")
-            return _preview(kind, held["rows"], held["name"])
+            return _preview(kind, held["rows"], held["name"], body=held.get("body", ""))
         added, updated = plan.count("add"), plan.count("update")
         info["save"](plan)
         done = " and ".join(filter(None, (added and f"added {_count(added, info['noun'])}",
@@ -517,7 +520,7 @@ def _confirm(kind):
         current_app.logger.exception("Unable to import %s.", kind)
         flash("Unable to import the file. Nothing was saved. Please try again.", "error")
         return redirect(url_for(info["start"]))
-    transfer_history.imported(info["heading"], held["name"], None, len(held["rows"]), added, updated, plan.count("same"))
+    transfer_history.imported(info["heading"], held["name"], base64.b64decode(held.get("body", "")), len(held["rows"]), added, updated, plan.count("same"))
     flash(f"Import complete: {done}.", "success")
     return redirect(url_for(info["back"]))
 
