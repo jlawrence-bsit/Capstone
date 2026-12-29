@@ -1090,18 +1090,20 @@
         });
     }
 
-    // The same, with the tab gliding to the chosen page (css/motion.css). The new page may arrive meanwhile.
-    var glides = 0;
-    function glideTo(url) {
-        if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { markActive(url); return; }
-        var root = document.documentElement;
-        glides++;
-        root.classList.add("nav-glide");
-        function over() { if (!--glides) root.classList.remove("nav-glide"); }
-        var glide = document.startViewTransition(function () { markActive(url); });
-        glide.ready.catch(function () { /* a newer click took over */ });
-        glide.finished.then(over, over);
-    }
+    // The tabs of the page on screen. When Back brings a page as it was left, its sidebar shows that page again, not the
+    // one that was clicked there.
+    var settled = [];
+    function noteSettled() { settled = sidebar ? Array.prototype.slice.call(sidebar.querySelectorAll("a.active")) : []; }
+    noteSettled();
+    window.addEventListener("pageshow", function (event) {
+        leaving = null;
+        if (!event.persisted || !sidebar) return;
+        sidebar.querySelectorAll("a.sidebar-link, a.sidebar-sublink").forEach(function (a) {
+            var on = settled.indexOf(a) !== -1;
+            a.classList.toggle("active", on);
+            if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+        });
+    });
 
     // The sidebar and top bar of the new page: active item, open group, badges, page title. Elements are updated, not
     // replaced, so their listeners (group toggles, the mobile menu) keep working.
@@ -1213,7 +1215,7 @@
         var controller = new AbortController();
         request = controller;
         pending = { href: url.href, controller: controller };
-        glideTo(url);
+        markActive(url);
         setBusy(true);
 
         var finished = false;
@@ -1261,6 +1263,7 @@
                 window.clearTimeout(content.enterTimer);
                 content.enterTimer = window.setTimeout(function () { content.classList.remove("page-enter"); }, 260);
                 syncShell(page.doc);
+                noteSettled();
                 if (page.doc.title) document.title = page.doc.title;
 
                 currentPage = options.page || Date.now();
@@ -1315,6 +1318,7 @@
                 request = null;
                 pending = null;
                 noteLeaving(url);
+                markActive(url);
                 return;
             }
 

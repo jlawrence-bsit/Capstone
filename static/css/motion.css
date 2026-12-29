@@ -1,9 +1,9 @@
 /* ==========================================================================
    Moving between pages, for every page of the system, the sign-in ones too (loaded last)
    --------------------------------------------------------------------------
-   One page fades into the next, and the tab of the open page glides along the sidebar. Everything that is on both pages
-   stands still. Menus and pop-ups close as softly as they open. Nothing moves under the pointer (hover.css).
-   A page swapped in place (js/app.js, SIDEBAR NAVIGATION) uses the class "nav-glide": only the tab is animated there.
+   One page fades into the next. In the sidebar the shade of the chosen page fades in, and that of the page before fades
+   out, as soon as it is clicked (js/app.js, markActive): the names never move. Everything that is on both pages stands
+   still. Menus and pop-ups close as softly as they open.
    Browsers without these features, and people who asked their computer for less motion, get plain pages.
    ========================================================================== */
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -12,11 +12,15 @@
   ::view-transition { pointer-events: none; }
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; animation-timing-function: ease; }
 
-  @media (min-width: 801px) {
-    :is(.sidebar-nav > .sidebar-link, .sidebar-sublink).active { view-transition-name: nav-tab; }
-    ::view-transition-group(nav-tab) { animation-duration: .28s; animation-timing-function: cubic-bezier(.3, .7, .2, 1); }
-    ::view-transition-old(nav-tab), ::view-transition-new(nav-tab) { height: 100%; animation-duration: .18s; }
-    :root.nav-glide { view-transition-name: none; }
+  /* The sidebar: one soft fade for the chosen page and for the one under the pointer, whose icon leans in a little. */
+  .sidebar :is(.sidebar-link, .sidebar-sublink, .sidebar-group-heading, .sidebar-admin-profile.is-link, .sidebar-logout button) {
+    transition: background-color .24s ease, border-color .24s ease, box-shadow .24s ease, color .24s ease !important;
+
+    & > svg:first-child { transition: transform .24s ease, opacity .24s ease; }
+  }
+  .sidebar .sidebar-sublink::before { transition: opacity .24s ease; }
+  @media (hover: hover) {
+    .sidebar :is(.sidebar-link:not(.active, [aria-disabled="true"]), .sidebar-sublink:not(.active), .sidebar-group-toggle, .sidebar-logout button):hover > svg:first-child { transform: translateX(2px); }
   }
 
   /* The new page settles in without moving. */
