@@ -12,7 +12,6 @@
     var leadInput = document.getElementById("lead-days");
     var dateInput = document.getElementById("deadline-date");
     var periodLabel = document.getElementById("period-label");
-    var periodStart = document.getElementById("period-start");
     var deadlineOut = document.getElementById("deadline-output");
     var rowsBox = document.getElementById("reminder-rows");
     var template = document.getElementById("reminder-template");
@@ -285,7 +284,6 @@
         var d = deadline();
 
         periodLabel.textContent = p ? periodText(p) : "—";
-        periodStart.textContent = p ? fmt(p.start) : "—";
         deadlineOut.textContent = d ? fmt(d) : "—";
         if (document.activeElement !== dateInput) syncDateFromDays();
 

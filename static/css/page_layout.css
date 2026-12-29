@@ -127,7 +127,7 @@
 @media (min-width: 961px) {
   .event-compact .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .event-compact .field-grid > .field-wide { grid-column: 1 / -1; }
-  .event-compact .deadline-box { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .event-compact .deadline-box { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .event-compact .deadline-box > div { display: block; }
   .event-compact .deadline-box strong { margin-top: 3px; }
 }
