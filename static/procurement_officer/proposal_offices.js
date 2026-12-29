@@ -1,37 +1,43 @@
-/* Proposal offices: Add Office and the pencil of each row open the same dialog, and a row is dragged by its handle. */
+/* Proposal offices, typed in the table itself. A name is saved with Enter or on leaving it, and Escape puts it back; the
+   last row adds an office, and is ready for the next one after each. A name that is refused stays there to be corrected. */
 (function () {
     "use strict";
 
-    var dialog = document.getElementById("office-dialog");
-    if (!dialog) return;
+    var KEY = "newOffice";
+    var added = document.querySelector("[data-office-new]");
+    if (!added) return;
+    var box = added.elements.office_name;
 
-    var form = dialog.querySelector("form");
-    var name = form.elements.office_name;
-    var starting = form.elements.is_default;
+    function keep(value) { try { sessionStorage.setItem(KEY, value); } catch (e) { /* storage off: nothing to put back */ } }
 
-    function open(title, url, value, choice) {
-        dialog.querySelector("h3").textContent = title;
-        form.action = url;
-        name.value = value;
-        starting.checked = choice.checked;
-        starting.disabled = choice.disabled;
-        dialog.querySelector("[data-office-default]").hidden = choice.hidden;
-        dialog.showModal();
-        name.focus();
-        name.select();
-    }
-
-    document.addEventListener("click", function (event) {
-        var edit = event.target.closest("[data-office-edit]");
-        if (edit) {
-            var current = edit.hasAttribute("data-default");
-            open("Edit Office", edit.dataset.url, edit.dataset.name,
-                { checked: current, disabled: current, hidden: false });
-        } else if (event.target.closest("[data-office-add]")) {
-            open("Add Office", form.dataset.addUrl, "", { checked: false, disabled: true, hidden: true });
-        } else if (event.target.closest("[data-office-close]")) {
-            dialog.close();
+    try {
+        var typed = sessionStorage.getItem(KEY);
+        sessionStorage.removeItem(KEY);
+        if (typed !== null) {
+            if (document.querySelector(".flash-error")) box.value = typed;
+            box.focus();
         }
+    } catch (e) { /* storage off */ }
+
+    document.addEventListener("submit", function (event) {
+        if (event.target === added) keep(box.value);
+    });
+
+    document.addEventListener("change", function (event) {
+        var form = event.target.closest("[data-office-rename]");
+        if (!form) return;
+        var name = event.target;
+        if (!name.value.trim() || name.value.trim() === name.defaultValue) name.value = name.defaultValue;  // nothing new
+        else form.requestSubmit();
+    });
+
+    document.addEventListener("keydown", function (event) {
+        var form = event.target.closest && event.target.closest("[data-office-rename]");
+        if (!form) return;
+        if (event.key === "Escape") event.target.value = event.target.defaultValue;
+        if (event.key !== "Escape" && event.key !== "Enter") return;
+        event.preventDefault();
+        event.target.blur();  // saves it, when it changed
     });
 })();
 
@@ -71,7 +77,7 @@
     /* The neighbours move around the row, never the row itself, so its handle keeps the focus and the pointer. */
     function step(row, down) {
         var other = down ? row.nextElementSibling : row.previousElementSibling;
-        if (!other || isLocked(other)) return false;
+        if (!other || !other.hasAttribute("data-office") || isLocked(other)) return false;
         row.parentNode.insertBefore(other, down ? row : row.nextElementSibling);
         number(row.parentNode);
         return true;
@@ -87,7 +93,7 @@
             return fetch(grip.dataset.url, { method: "POST", body: body, credentials: "same-origin" });
         }).then(function (response) {
             if (response.status !== 204) throw new Error("not saved");
-            if (status) status.textContent = row.querySelector(".office-name").textContent + " is now number " + place + ".";
+            if (status) status.textContent = row.querySelector(".office-name").value + " is now number " + place + ".";
         }).catch(function () {
             window.showToast("error", "Unable to save the order. Please reload the page and try again.");
         });

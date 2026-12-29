@@ -11,23 +11,20 @@
 {% block page_heading %}Proposal Management{% endblock %}
 
 {% block content %}
-<div class="schedule-page">
+<div class="schedule-page offices-page">
     <header class="page-head">
         {{ m.back_button(url_for('procurement.proposal_management'), 'Proposal Management') }}
         <div class="page-head-text">
             <h2>Offices</h2>
             <p>Routing order of proposals. The last office is the final office.</p>
         </div>
-        <div class="page-head-actions">
-            <button type="button" class="schedule-btn schedule-btn-primary" data-office-add aria-haspopup="dialog">{{ m.icon('plus', 15) }} Add Office</button>
-        </div>
     </header>
 
 <section class="schedule-panel" aria-label="Offices">
     <div class="panel-body">
     <div class="table-wrap">
-        <table class="event-table schedule-table offices-table card-table" data-csrf="{{ csrf_token() }}">
-            <thead><tr><th>Order</th><th>Office</th><th>Actions</th></tr></thead>
+        <table class="event-table schedule-table offices-table" data-own-columns data-csrf="{{ csrf_token() }}">
+            <thead><tr><th>Order</th><th>Office</th><th>Action</th></tr></thead>
             <tbody>
                 {% for o in offices %}
                     <tr data-office>
@@ -39,13 +36,15 @@
                             <span data-office-place>{{ loop.index }}</span>
                         </div></td>
                         <td data-label="Office"><div class="office-cell">
-                            <strong class="office-name">{{ o.office_name }}</strong>
+                            {# The name is typed over right here; it is saved with Enter or on leaving it (proposal_offices.js). #}
+                            <form method="post" action="{{ url_for('procurement.update_office', office_id=o.office_id) }}" data-office-rename>
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input class="office-name" type="text" name="office_name" value="{{ o.office_name }}" maxlength="{{ max_length }}" required autocomplete="off" title="Click to change the name" aria-label="Name of office {{ loop.index }}">
+                            </form>
                             {% if o.is_default %}<span class="pill pill-info">Starting office</span>{% endif %}
                         </div></td>
                         <td class="col-actions">
                             <div class="row-actions">
-                                <button type="button" class="schedule-btn btn-icon" title="Edit" aria-label="Edit {{ o.office_name }}" aria-haspopup="dialog" data-office-edit
-                                        data-url="{{ url_for('procurement.update_office', office_id=o.office_id) }}" data-name="{{ o.office_name }}" {{ 'data-default' if o.is_default }}>{{ m.icon('edit', 15) }}</button>
                                 <form method="post" action="{{ url_for('procurement.delete_office', office_id=o.office_id) }}"
                                       data-confirm="&ldquo;{{ o.office_name }}&rdquo; will be removed from the routing. Proposals that went through it keep it in their history." data-confirm-title="Delete office?" data-confirm-label="Delete">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -54,9 +53,16 @@
                             </div>
                         </td>
                     </tr>
-                {% else %}
-                    <tr><td colspan="3" class="empty">No offices are configured.</td></tr>
                 {% endfor %}
+                {# The last row adds an office: type its name and press Enter or the plus button. #}
+                <tr class="office-new">
+                    <td></td>
+                    <td><form method="post" action="{{ url_for('procurement.create_office') }}" id="office-new" data-office-new>
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input class="office-name" type="text" name="office_name" maxlength="{{ max_length }}" placeholder="Type a new office" required autocomplete="off" aria-label="Name of the new office">
+                    </form></td>
+                    <td class="col-actions"><div class="row-actions"><button type="submit" form="office-new" class="schedule-btn btn-icon" title="Add" aria-label="Add the office">{{ m.icon('plus', 15) }}</button></div></td>
+                </tr>
             </tbody>
         </table>
     </div>
@@ -64,26 +70,6 @@
     </div>
 </section>
 </div>
-
-{# One dialog for Add Office and Edit Office: proposal_offices.js fills it. #}
-<dialog class="logout-dialog confirm-dialog office-dialog" id="office-dialog" aria-labelledby="office-dialog-title">
-    <form method="post" action="{{ url_for('procurement.create_office') }}" data-add-url="{{ url_for('procurement.create_office') }}" class="logout-dialog-content">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <h3 id="office-dialog-title">Add Office</h3>
-        <label class="office-field">
-            <span>Office name</span>
-            <input class="office-name-input" type="text" name="office_name" maxlength="{{ max_length }}" required autocomplete="off">
-        </label>
-        <label class="office-check" data-office-default>
-            <input type="checkbox" name="is_default" value="1">
-            <span>Starting office for new proposals</span>
-        </label>
-        <div class="logout-dialog-actions">
-            <button type="button" class="logout-cancel" data-office-close>Cancel</button>
-            <button type="submit" class="logout-confirm" data-loading-text="Saving...">Save</button>
-        </div>
-    </form>
-</dialog>
 
 {% endblock %}
 
