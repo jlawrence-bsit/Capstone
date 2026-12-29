@@ -172,15 +172,28 @@
 {%- endmacro %}
 
 
-{# The page bar under every list: <, "Page 1 of 3", >. Keeps every active filter; a button with nowhere to go stays in
-   place, greyed out. Not there while everything fits on one page (services/shared/listing.py: 25 rows). #}
+{# How many rows a page has, at the right of the page bar (static/js/app.js chooseRows). #}
+{% macro page_size_menu(size) -%}
+<div class="pager-size">
+    <select data-menu data-page-size aria-label="Rows per page">
+        {% for n in page_sizes %}<option value="{{ n }}"{{ ' selected' if n == size }}>{{ n }} rows</option>{% endfor %}
+    </select>
+</div>
+{%- endmacro %}
+
+{# The page bar under every list: <, "Page 1 of 3", >, and the rows per page. Keeps every active filter; a button with
+   nowhere to go stays in place, greyed out. Only there for more than 25 records (services/shared/listing.py); when the
+   rows chosen show all of them at once, only the rows per page stay. #}
 {% macro pager(pagination, endpoint, label="Pages", within={}) -%}
-{% if pagination.pages > 1 %}
-<nav class="pager" aria-label="{{ label }}">
+{% if pagination.total > rows_per_page %}
+<div class="pager-bar" data-from-server>
+{% if pagination.pages > 1 %}<nav class="pager" aria-label="{{ label }}">
     {% if pagination.has_prev %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.prev_num, **within)) }}" rel="prev" aria-label="Previous page" title="Previous page">{{ icon('chevron-left', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-left', 16) }}</span>{% endif %}
     <span class="pager-now">Page {{ pagination.page }} of {{ pagination.pages }}</span>
     {% if pagination.has_next %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.next_num, **within)) }}" rel="next" aria-label="Next page" title="Next page">{{ icon('chevron-right', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-right', 16) }}</span>{% endif %}
-</nav>
+</nav>{% endif %}
+{{ page_size_menu(pagination.per_page) }}
+</div>
 {% endif %}
 {%- endmacro %}
 
@@ -188,12 +201,15 @@
 {# The same bar for the tables whose rows are all on the page: static/js/table_pages.js adds it by itself to any table with
    more rows than one page (layouts/app_shell.html has this once, for every page). #}
 {% macro table_pager_template() -%}
-<template id="table-pager" data-rows="{{ rows_per_page }}">
+<template id="table-pager" data-rows="{{ rows_per_page }}" data-cookie="{{ rows_cookie() }}">
+    <div class="pager-bar">
     <nav class="pager" aria-label="Pages of the table">
         <button type="button" data-page-step="-1" aria-label="Previous page" title="Previous page">{{ icon('chevron-left', 16) }}</button>
         <span class="pager-now" aria-live="polite"></span>
         <button type="button" data-page-step="1" aria-label="Next page" title="Next page">{{ icon('chevron-right', 16) }}</button>
     </nav>
+    {{ page_size_menu(chosen_rows()) }}
+    </div>
 </template>
 {%- endmacro %}
 

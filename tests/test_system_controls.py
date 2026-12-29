@@ -129,6 +129,7 @@ def test_the_same_problem_adds_to_its_open_incident():
 
 
 def test_too_many_failing_pages_open_an_incident():
+    performance.reset()  # the pages that other tests opened
     for number in range(30):
         performance.record("/page", 10, number < 10)
     summary, bars = performance.summary()

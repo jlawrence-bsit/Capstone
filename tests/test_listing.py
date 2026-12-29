@@ -1,4 +1,5 @@
-"""Every list shows 25 records a page, and the page bar only when there are more (services/shared/listing.py)."""
+"""Every list shows 25 records a page, or as many as the user chose; the page bar and the choices are only there for more
+than 25 (services/shared/listing.py)."""
 import re
 from pathlib import Path
 
@@ -15,8 +16,8 @@ PAGER = '{% import "shared/macros.html" as m %}{{ m.pager(page, "procurement.pro
 def shown():
     from app import app
 
-    def show(total, address="/records"):
-        with app.test_request_context(address):
+    def show(total, address="/records", chosen=None):
+        with app.test_request_context(address, headers={"Cookie": f"rows-={chosen}"} if chosen else None):
             page = listing.page_of(list(range(total)))
             return page, render_template_string(PAGER, page=page)
     return show
@@ -44,6 +45,21 @@ def test_a_page_that_is_not_there(shown, asked, number):
 
 def test_an_old_address_cannot_ask_for_more_rows(shown):
     assert len(shown(60, "/records?per_page=100")[0].items) == 25
+
+
+@pytest.mark.parametrize("total, chosen, rows, bar", [
+    (60, 10, 10, "Page 1 of 6"), (60, 50, 50, "Page 1 of 2"), (60, 100, 60, None), (60, 7, 25, "Page 1 of 3"), (60, "x", 25, "Page 1 of 3")])
+def test_the_rows_the_user_chose(shown, total, chosen, rows, bar):
+    page, html = shown(total, chosen=chosen)
+    assert len(page.items) == rows
+    assert re.findall(r'<option value="(\d+)"', html) == ["10", "25", "50", "100"]
+    assert (bar in html) if bar else ("Page 1" not in html)  # all of them at once: the choices stay, to go back
+
+
+@pytest.mark.parametrize("total", [11, 25])
+def test_no_choices_up_to_25_records(shown, total):
+    page, html = shown(total, "/records?page=2", chosen=10)
+    assert len(page.items) == total and "pager" not in html
 
 
 def test_no_list_has_a_page_size_of_its_own():

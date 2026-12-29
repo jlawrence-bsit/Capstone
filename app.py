@@ -945,7 +945,8 @@ def create_app(config_class=Config) -> Flask:
         return f"{parsed:%b} {parsed.day}, {parsed.year}"
 
     app.jinja_env.globals["range_date_label"] = range_date_label
-    app.jinja_env.globals["rows_per_page"] = listing.ROWS_PER_PAGE
+    app.jinja_env.globals.update(rows_per_page=listing.ROWS_PER_PAGE, page_sizes=listing.PAGE_SIZES,
+                                 chosen_rows=listing.chosen_rows, rows_cookie=listing.rows_cookie)
     app.jinja_env.globals["past_presets"] = date_filters.past_presets
     app.jinja_env.globals["today_iso"] = lambda: date_filters.today().isoformat()
     # A record opened from a notification's details page: its Back returns to that message.

@@ -145,6 +145,8 @@ html { scroll-padding-bottom: 84px; }  /* a field being typed in is never behind
   .filter-toolbar > .filter-search { flex-basis: 100% !important; }
   .filter-toolbar > noscript { display: none; }
   .filter-toolbar .sort-field .smenu { max-width: none; }
+  .pager-bar { grid-template-columns: auto auto; justify-content: space-between; }
+  .pager-bar .pager { grid-column: 1; gap: 10px; }
   .filter-toolbar .smenu-trigger, .filter-toolbar .range-trigger { width: 100%; }
 
   .page-head-text { flex: 1 1 0; }

@@ -197,7 +197,7 @@ table tbody tr:has(td.empty):hover {
 .content.is-updating .table-wrap,
 .content.is-updating table,
 .content.is-updating .notification-list,
-.content.is-updating .pager,
+.content.is-updating :is(.pager, .pager-size),
 .content.is-updating .empty-panel,
 .content.is-updating .reference-empty {
   opacity: .55;

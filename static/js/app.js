@@ -617,6 +617,7 @@
             if (!flying.length) send();
             else timer = window.setTimeout(function () { if (flying.length < MOST) send(); }, GAP);
         }
+        document.addEventListener("rows-chosen", function () { kept.clear(); });   // they have the other number of rows
         return { typed: typed, stop: stop };
     };
 
@@ -921,6 +922,23 @@
         if (!clear || event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault();
         clear.click();
+    });
+
+    /* Rows per page: one choice for every list, kept in this browser for the user who is signed in
+       (services/shared/listing.py reads it). A list the server cut into pages loads again from its first page. */
+    window.chooseRows = function (size) {
+        var name = document.getElementById("table-pager").dataset.cookie;
+        document.cookie = name + "=" + size + "; path=/; max-age=31536000; samesite=lax" + (window.location.protocol === "https:" ? "; secure" : "");
+        document.dispatchEvent(new CustomEvent("rows-chosen", { detail: +size }));
+    };
+    document.addEventListener("change", function (event) {
+        var menu = event.target.closest("select[data-page-size]");
+        if (!menu) return;
+        window.chooseRows(menu.value);
+        if (document.querySelector("[data-live-filters]")) return;  // live_filters.js loads it
+        var url = new URL(window.location.href);
+        url.searchParams.delete("page");
+        softLoad(url, { mode: "replace" });
     });
 
     if (canSoftLoad) {

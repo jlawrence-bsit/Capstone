@@ -1,7 +1,7 @@
 /* Live list filters: <form data-live-filters data-results="<id>"> reloads only the results element in place
    (the server answers X-Requested-With: fetch with just the results). Used by Archive and Delivery and Acquisition.
    - A select left on its first option is its default and is left out of the URL.
-   - Fields marked data-not-a-filter (sort, rows per page) are kept by "Clear" and do not make it appear.
+   - Fields marked data-not-a-filter (sort) are kept by "Clear" and do not make it appear.
    Any problem falls back to a normal page load. */
 (function () {
   "use strict";
@@ -106,6 +106,7 @@
   }
   function refresh() { load(query()); }
 
+  document.addEventListener("rows-chosen", function () { if (form.isConnected) { refresh(); } });
   form.addEventListener("submit", function (e) { e.preventDefault(); refresh(); });
   form.addEventListener("change", refresh);
   form.addEventListener("input", function (e) {
