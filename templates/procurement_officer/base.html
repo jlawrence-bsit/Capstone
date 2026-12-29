@@ -29,15 +29,6 @@
                 {{ m.follow_up_badge(proposal_follow_up_count()) }}
             </a>
 
-            <a
-                href="{{ url_for('procurement.offices') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'proposal_offices' else '' }}"
-                {% if nav|default('') == 'proposal_offices' %}aria-current="page"{% endif %}
-            >
-                {{ m.icon('building', 18) }}
-                <span>Proposal Offices</span>
-            </a>
-
             <p class="sidebar-section">Records</p>
             <a
                 href="{{ url_for('procurement.activity') }}"
@@ -64,6 +55,16 @@
             >
                 {{ m.icon('archive', 18) }}
                 <span>Archive</span>
+            </a>
+
+            <p class="sidebar-section">Procurement Setup</p>
+            <a
+                href="{{ url_for('procurement.offices') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'proposal_offices' else '' }}"
+                {% if nav|default('') == 'proposal_offices' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('building', 18) }}
+                <span>Proposal Offices</span>
             </a>
 
             <p class="sidebar-section">Account</p>
