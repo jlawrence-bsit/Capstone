@@ -60,6 +60,7 @@
             var next = cells.slice(cells.indexOf(cell) + 1).find(function (other) {
                 return other.dataset.edit === cell.dataset.edit && !other.closest("tr").hidden;
             });
+            if (next && window.tablePages) window.tablePages.reveal(next);  // it can be on the next page
             if (next) next.focus(); else cell.blur();
         }
     });

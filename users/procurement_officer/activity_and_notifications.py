@@ -18,7 +18,6 @@ from services.shared import notification_urgency, notification_view
 
 from . import procurement_bp, excel_files as sheets
 
-NOTIFICATIONS_PER_PAGE = 15
 
 
 # ------------------------------------------------------------------ activity logs
@@ -91,7 +90,7 @@ def _back():
 @procurement_bp.route("/notifications")
 @procurement_officer_required
 def notifications():
-    inbox = notification_view.inbox(_base_query(), request.args, NOTIFICATIONS_PER_PAGE)
+    inbox = notification_view.inbox(_base_query(), request.args)
     return render_template(
         "shared/notifications.html",
         nav="notifications",

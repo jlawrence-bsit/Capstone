@@ -84,8 +84,7 @@ def _live(page, results, **values):
 @lab_custodian_required
 def maintenance():
     filters = rules.plan_filters(request.args)
-    pagination = rules.plans_query(filters).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
+    pagination = listing.page_of(rules.plans_query(filters))
     return _live("maintenance", "_maintenance_results", pagination=pagination, filters=filters,
                  has_filters=any(filters[k] for k in ("q", "status", "unit", "every")), options=rules.plan_options(filters))
 
@@ -124,8 +123,7 @@ def export_maintenance():
 def maintenance_details(schedule_id):
     plan, total, late, next_due, last = rules.plans_query(schedule_id=schedule_id).first() or abort(404)
     filters = rules.list_filters(request.args, schedule_id)
-    pagination = rules.items_query(filters).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
+    pagination = listing.page_of(rules.items_query(filters))
     return _live("maintenance_details", "_maintenance_items", plan=plan, total=total, late=int(late), next_due=next_due, last=last,
                  pagination=pagination, filters=filters, has_filters=any(filters[k] for k in ("q", "status", "condition", "location", "lab")),
                  located=rules.any_location(schedule_id), options=rules.item_options(filters), here=url_for("records.maintenance_details", schedule_id=schedule_id))
@@ -293,8 +291,7 @@ def delete_maintenance_schedule(schedule_id):
 @lab_custodian_required
 def maintenance_records():
     filters = rules.record_filters(request.args)
-    pagination = rules.records_query(filters).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
+    pagination = listing.page_of(rules.records_query(filters))
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _render("_maintenance_records_results" if partial else "maintenance_records", pagination=pagination, filters=filters,
                        has_filters=any(filters[k] for k in ("q", "schedule", "by", "from", "to", "asset")),

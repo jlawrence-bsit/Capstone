@@ -923,15 +923,6 @@
         clear.click();
     });
 
-    // Rows per page sits beside the page number; the filter bar holds the value, so it goes with every filter.
-    document.addEventListener("change", function (event) {
-        var size = event.target.closest("select[data-page-size]");
-        var field = size && document.querySelector(".filter-toolbar input[name=per_page]");
-        if (!field) return;
-        field.value = size.value;
-        field.dispatchEvent(new Event("change", { bubbles: true }));
-    });
-
     if (canSoftLoad) {
         // Tabs, list pages and the filter bar's "Clear" of the same screen.
         content.addEventListener("click", function (event) {
@@ -1001,7 +992,7 @@
 
     // Loaded by the shell on every page (some only when they have something to show once). A script of
     // layouts/app_shell.html that is missing here makes every page load in full (tests/test_page_moves.py).
-    var SHELL_SCRIPTS = ["js/app.js", "js/file_viewer.js", "js/table_columns.js", "js/table_rows.js", "js/import_send.js", "js/floating.js", "js/select_menu.js", "js/date_range.js",
+    var SHELL_SCRIPTS = ["js/app.js", "js/file_viewer.js", "js/table_pages.js", "js/table_columns.js", "js/table_rows.js", "js/import_send.js", "js/floating.js", "js/select_menu.js", "js/date_range.js",
         "js/notification_urgency.js", "js/notification_popup.js", "js/terms_notice.js"];
     // Page scripts that can stay loaded for the next page: they only listen on the document, or act once on opening.
     var KEEPABLE_SCRIPTS = ["js/unsaved.js", "procurement_officer/reminder_popup.js"];

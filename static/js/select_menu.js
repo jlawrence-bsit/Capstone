@@ -117,14 +117,14 @@
       if (!list.hidden || select.disabled) { return; }
       document.querySelectorAll(".smenu.is-open .smenu-trigger").forEach(function (t) { if (t !== trigger) { t.click(); } });
       list.hidden = false; wrap.classList.add("is-open"); trigger.setAttribute("aria-expanded", "true");
-      if (!window.floatOpen || !window.floatOpen(list, trigger, wrap.closest(".sort-field, .pager-size"))) { placeInPage(); }
+      if (!window.floatOpen || !window.floatOpen(list, trigger, wrap.closest(".sort-field"))) { placeInPage(); }
       setActive(select.selectedIndex >= 0 ? select.selectedIndex : 0);
       if (find) { find.focus({ preventScroll: true }); }
     }
     function placeInPage() {
       var rect = trigger.getBoundingClientRect(), need = list.offsetHeight + 14;
       wrap.classList.toggle("opens-up", window.innerHeight - rect.bottom < need && rect.top > window.innerHeight - rect.bottom);
-      wrap.classList.toggle("opens-left", !wrap.closest(".sort-field, .pager-size") && list.getBoundingClientRect().right > document.documentElement.clientWidth - 8);
+      wrap.classList.toggle("opens-left", !wrap.closest(".sort-field") && list.getBoundingClientRect().right > document.documentElement.clientWidth - 8);
     }
     function close() {
       if (list.hidden) { return; }

@@ -7,7 +7,7 @@
 <p class="transfer-none">{{ problem }}</p>
 {% else %}
 {% set shown = tables[sheet] %}
-{% set long = shown.rows|length > page_sizes[0] %}{# a few rows need no search, count or pages #}
+{% set long = shown.rows|length > 10 %}{# a few rows need no search or count #}
 {% if tables|length > 1 %}
 <nav class="tabs ws-tabs" aria-label="Sheets of the file">
     {% for table in tables %}<a href="{{ url_for(ns ~ '.transfer_details', transfer_id=item.transfer_id, sheet=loop.index if loop.index > 1 else None, back=back or None) }}"{% if loop.index0 == sheet %} class="active" aria-current="page"{% endif %}>{{ table.name }} <b>{{ '{:,}'.format(table.rows|length) }}</b></a>{% endfor %}
@@ -27,7 +27,6 @@
     </table>
 </div>
 <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-{% if long %}{{ m.table_pager(shown.rows|length, 'Pages of rows') }}
-<div data-find-none hidden>{{ m.no_match('rows', searched=True) }}</div>{% endif %}
+{% if long %}<div data-find-none hidden>{{ m.no_match('rows', searched=True) }}</div>{% endif %}
 {% endif %}
 {% endmacro %}

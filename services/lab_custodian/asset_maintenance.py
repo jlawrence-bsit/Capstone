@@ -122,7 +122,6 @@ def list_filters(args, schedule_id):
         "location": args.get("location", "").strip()[:255],
         "schedule": schedule_id,
         "lab": args.get("lab", type=int),
-        "per_page": listing.page_size(args, default=25),
     }
 
 
@@ -218,7 +217,7 @@ def items_on(schedule_id):
 def plan_filters(args):
     status, unit = args.get("status", ""), args.get("unit", "")
     return {"q": args.get("q", "").strip()[:100], "status": status if status in PLAN_STATES else "",
-            "unit": unit if unit in UNITS else "", "every": args.get("every", type=int), "per_page": listing.page_size(args)}
+            "unit": unit if unit in UNITS else "", "every": args.get("every", type=int)}
 
 
 def _all_plans():
@@ -564,7 +563,7 @@ def record_filters(args):
     sort = args.get("sort", "newest")
     return {"q": args.get("q", "").strip()[:100], "from": start, "to": end, "asset": args.get("asset", type=int),
             "schedule": args.get("schedule", "").strip()[:150], "by": args.get("by", "").strip()[:255],
-            "sort": sort if sort in RECORD_SORTS else "newest", "per_page": listing.page_size(args, default=25)}
+            "sort": sort if sort in RECORD_SORTS else "newest"}
 
 
 def _record_conditions(filters):

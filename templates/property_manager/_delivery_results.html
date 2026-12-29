@@ -56,7 +56,7 @@
         </tbody>
     </table>
 </div>
-{{ m.pager(pagination, list_endpoint, 'Pages of delivery records', sizes=True) }}
+{{ m.pager(pagination, list_endpoint, 'Pages of delivery records') }}
 {% elif has_filters %}
 {{ m.no_match('deliveries') }}
 {% else %}

@@ -15,7 +15,7 @@
     {% set next = desc if filters.sort == asc else asc %}
     {% set args = filters_query.copy() %}{% set _ = args.pop('sort', None) %}
     <th aria-sort="{{ ('ascending' if filters.sort == asc else 'descending') if active else 'none' }}">
-        <a class="sort-link {{ 'is-active' if active }}" href="{{ url_for(ns ~ '.users', sort=next, per_page=filters.per_page, **args) }}">
+        <a class="sort-link {{ 'is-active' if active }}" href="{{ url_for(ns ~ '.users', sort=next, **args) }}">
             {{ label }}<span class="sort-arrow" aria-hidden="true">{{ ('↑' if filters.sort == asc else '↓') if active else '↕' }}</span>
         </a>
     </th>
@@ -117,7 +117,7 @@
     </form>
     {% endif %}
 
-    {{ m.pager(pagination, ns ~ '.users', 'User list pagination', sizes=True) }}
+    {{ m.pager(pagination, ns ~ '.users', 'User list pagination') }}
 
 </section>
 

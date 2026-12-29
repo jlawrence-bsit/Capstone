@@ -172,46 +172,29 @@
 {%- endmacro %}
 
 
-{# The page bar under every list: <, "Page 1 of 3", >. Keeps every active filter.
-   Shown whenever there are rows; a button with nowhere to go stays in place, greyed out.
-   sizes adds the rows-per-page menu at the right, once there is more than one page of the smallest size
-   (static/js/app.js passes the choice to the per_page field of the filter bar). #}
-{% macro pager(pagination, endpoint, label="Pages", sizes=False, within={}) -%}
-{% if pagination.total %}
-{%- set sizes = page_sizes if sizes and pagination.total > page_sizes[0] %}
-{% if sizes %}<div class="pager-bar">{% endif %}
+{# The page bar under every list: <, "Page 1 of 3", >. Keeps every active filter; a button with nowhere to go stays in
+   place, greyed out. Not there while everything fits on one page (services/shared/listing.py: 25 rows). #}
+{% macro pager(pagination, endpoint, label="Pages", within={}) -%}
+{% if pagination.pages > 1 %}
 <nav class="pager" aria-label="{{ label }}">
     {% if pagination.has_prev %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.prev_num, **within)) }}" rel="prev" aria-label="Previous page" title="Previous page">{{ icon('chevron-left', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-left', 16) }}</span>{% endif %}
     <span class="pager-now">Page {{ pagination.page }} of {{ pagination.pages }}</span>
     {% if pagination.has_next %}<a href="{{ url_for(endpoint, **dict(request.args.to_dict(), page=pagination.next_num, **within)) }}" rel="next" aria-label="Next page" title="Next page">{{ icon('chevron-right', 16) }}</a>{% else %}<span class="pager-off" aria-hidden="true">{{ icon('chevron-right', 16) }}</span>{% endif %}
 </nav>
-{% if sizes %}
-    <div class="pager-size">
-        <select data-menu data-page-size aria-label="Rows per page">
-            {% for n in sizes %}<option value="{{ n }}"{{ ' selected' if n == pagination.per_page }}>{{ n }} rows</option>{% endfor %}
-        </select>
-    </div>
-</div>
-{% endif %}
 {% endif %}
 {%- endmacro %}
 
 
-{# The same pager for a table whose rows are all on the page (data-filter-table): static/js/table_filter.js shows one page
-   of the rows that match and moves between them. total: how many rows the table has. #}
-{% macro table_pager(total, label="Pages") -%}
-<div class="pager-bar" data-table-pager hidden>
-    <nav class="pager" aria-label="{{ label }}">
+{# The same bar for the tables whose rows are all on the page: static/js/table_pages.js adds it by itself to any table with
+   more rows than one page (layouts/app_shell.html has this once, for every page). #}
+{% macro table_pager_template() -%}
+<template id="table-pager" data-rows="{{ rows_per_page }}">
+    <nav class="pager" aria-label="Pages of the table">
         <button type="button" data-page-step="-1" aria-label="Previous page" title="Previous page">{{ icon('chevron-left', 16) }}</button>
         <span class="pager-now" aria-live="polite"></span>
         <button type="button" data-page-step="1" aria-label="Next page" title="Next page">{{ icon('chevron-right', 16) }}</button>
     </nav>
-    {% if total > page_sizes[0] %}<div class="pager-size">
-        <select data-menu data-table-size aria-label="Rows per page">
-            {% for n in page_sizes %}<option value="{{ n }}"{{ ' selected' if n == 25 }}>{{ n }} rows</option>{% endfor %}
-        </select>
-    </div>{% endif %}
-</div>
+</template>
 {%- endmacro %}
 
 {# ---------- Workspace pieces (static/css/workspace.css): Procurement Officer and delivery pages ---------- #}
@@ -237,11 +220,10 @@
    "Clear" sits inside the search box, so the filters (and an open menu) do not move when it appears.
    The filters are the block: {% call m.filter_bar(url, "Filter events", has_filters, ...) %}{{ m.select_filter(...) }}{% endcall %}
    search: what the search box looks through, for screen readers (leave out for a list without one).
-   sorts: {key: label}; the first one is the usual order. Sort and rows per page are not filters: "Clear" keeps them.
+   sorts: {key: label}; the first one is the usual order. The sort is not a filter: "Clear" keeps it.
    results: the id of the element that static/js/live_filters.js reloads; without it the page is updated by static/js/app.js. #}
 {% macro filter_bar(url, label, active, q=None, search=None, sorts=None, sort=None, results=None) -%}
-{%- set keep = {} -%}
-{%- for key in ('sort', 'per_page') if request.args.get(key) -%}{%- set _ = keep.update({key: request.args[key]}) -%}{%- endfor -%}
+{%- set keep = {'sort': request.args.sort} if request.args.get('sort') else {} -%}
 {%- set clear = clear_link(url ~ ('?' ~ keep|urlencode if keep else ''), active) -%}
 <form method="get" action="{{ url }}" class="filter-toolbar" {% if results %}data-live-filters data-results="{{ results }}"{% else %}data-autosubmit{% endif %} role="search" aria-label="{{ label }}">
     {% if search %}
@@ -257,7 +239,6 @@
         </select>
     </div>
     {% endif %}
-    <input type="hidden" name="per_page" value="{{ request.args.get('per_page', '') }}" data-not-a-filter>
     <noscript><button type="submit" class="btn-solid schedule-btn schedule-btn-primary">Apply</button></noscript>
 </form>
 {%- endmacro %}

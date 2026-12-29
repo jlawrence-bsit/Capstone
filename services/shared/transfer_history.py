@@ -148,8 +148,7 @@ def list_filters(args):
     start, end = listing.date_span(args)
     kind = args.get("type", "").upper()
     return {"q": args.get("q", "").strip()[:100], "type": kind if kind in KINDS else "", "page": args.get("module", "").strip()[:100],
-            "role": args.get("role", "").strip()[:100] if current_user.is_super_admin else "", "from": start, "to": end,
-            "per_page": listing.page_size(args)}
+            "role": args.get("role", "").strip()[:100] if current_user.is_super_admin else "", "from": start, "to": end}
 
 
 def _conditions(filters):

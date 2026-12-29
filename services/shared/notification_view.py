@@ -16,7 +16,7 @@ from sqlalchemy import and_, func, or_, true
 
 from database.connection import db
 from database.models import Notification, ProcurementProposal, ProgramEvent, User
-from services.shared import event_ids
+from services.shared import event_ids, listing
 from services.shared.filtering import listed
 
 # event_trigger -> what kind of notification it is (shown as "Type").
@@ -283,7 +283,7 @@ def _matching(text):
     return found
 
 
-def inbox(base, source, per_page):
+def inbox(base, source):
     """What the Inbox page shows of `base`, the user's own notifications: one page that matches the tab, the type and
     the search. The counts of the tabs and types follow the others; `has_unread` and `has_read` are about every notification, because
     "Mark All as Read" and "Delete Read" act on all of them."""
@@ -309,9 +309,7 @@ def inbox(base, source, per_page):
     if state:
         shown = shown.filter(N.is_read.is_(state == "read"))
     shown = shown.order_by(N.created_at.desc(), N.notification_id.desc())
-    pagination = shown.paginate(page=args["page"] or 1, per_page=per_page, error_out=False)
-    if not pagination.items and pagination.total:  # the last page was emptied: show the one before it
-        pagination = shown.paginate(page=pagination.pages, per_page=per_page, error_out=False)
+    pagination = listing.page_of(shown)
     return {
         "pagination": pagination, "state": state, "q": text, "kind": kind, "total": sum(tabs.values()), "unread": tabs[False],
         "kinds": listed("All Types", choices, {value: sum(types.get(code, 0) for code in KINDS[value][1]) for value in choices}),

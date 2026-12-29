@@ -70,7 +70,7 @@
                     </tbody>
                 </table>
             </div>
-            {{ m.pager(pagination, 'procurement.proposal_management', 'Pages of proposals', sizes=True) }}
+            {{ m.pager(pagination, 'procurement.proposal_management', 'Pages of proposals') }}
             {% elif has_filters %}
             {{ m.no_match('proposals') }}
             {% else %}

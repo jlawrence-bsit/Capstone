@@ -19,7 +19,7 @@ from werkzeug.utils import secure_filename
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
 from services.lab_custodian import asset_maintenance
-from services.shared import audit, import_reply, sheets, transfer_history
+from services.shared import audit, import_reply, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports as imports
 from services.lab_custodian import it_assets as rules
 from services.lab_custodian import laboratories as lab_rules
@@ -28,7 +28,6 @@ from services.shared.sheets import Column
 from users.shared.records_blueprint import records_bp
 
 POSITION = "Laboratory Custodian"
-IMPORTS_PER_PAGE = 15
 PREVIEW_SHOWN = 300
 
 
@@ -128,8 +127,7 @@ def all_it_assets():
     """Every asset of the inventory, from all the imports, with search, filters and sorting."""
     filters = rules.list_filters(request.args)
     on = rules.today()
-    pagination = rules.assets_query(filters, on).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
+    pagination = listing.page_of(rules.assets_query(filters, on))
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _no_store(render_template(
         "lab_custodian/_it_asset_results.html" if partial else "lab_custodian/it_assets.html",
@@ -430,8 +428,7 @@ def confirm_it_asset_import(token):
 @lab_custodian_required
 def it_asset_imports():
     filters = imports.history_filters(request.args)
-    pagination = imports.history_query(filters).order_by(ItAssetImport.imported_at.desc(), ItAssetImport.import_id.desc()).paginate(
-        page=request.args.get("page", 1, type=int), per_page=IMPORTS_PER_PAGE, error_out=False)
+    pagination = listing.page_of(imports.history_query(filters).order_by(ItAssetImport.imported_at.desc(), ItAssetImport.import_id.desc()))
     return _no_store(render_template("lab_custodian/it_asset_imports.html", nav="it_assets", pagination=pagination,
                                      filters=filters, has_filters=any(filters.values()), options=imports.history_options(filters),
                                      reference=imports.reference, removed_count=lambda r: len(rules.removed_entries(r))))

@@ -436,7 +436,6 @@ def _user_filters():
         "date_from": date_from,
         "date_to": date_to,
         "sort": sort if sort in USER_SORTS else "newest",
-        "per_page": listing.page_size(args),
     }
 
 
@@ -606,13 +605,9 @@ def _rejection_reviews(user_ids):
 @staff_required
 def users():
     filters = _user_filters()
-    pagination = _filtered_users(filters).options(
+    pagination = listing.page_of(_filtered_users(filters).options(
         selectinload(User.account_status_record), selectinload(User.authentication_record),
-    ).paginate(
-        page=request.args.get("page", 1, type=int),
-        per_page=filters["per_page"],
-        error_out=False,
-    )
+    ))
 
     return render_template(
         "admin/users.html",
@@ -625,7 +620,7 @@ def users():
         options=_user_options(_registered_users(), filters, [p.name for p in RegistrationPosition.query.order_by(
             RegistrationPosition.sort_order, RegistrationPosition.name)]),
         has_filters=any(filters[k] for k in ("q", "status", "verification", "position", "range")),
-        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
+        filters_query={k: v for k, v in filters.items() if v},
         range_presets=RANGE_PRESETS,
     )
 
@@ -1122,7 +1117,6 @@ def _activity_filters(allow_alerts=False, all_categories=False):
         "range": date_range,
         "date_from": date_from,
         "date_to": date_to,
-        "per_page": listing.page_size(args, default=25),
     }
 
 
@@ -1245,11 +1239,7 @@ def _activity_position_options(include_super_admin):
 @admin_required
 def activity():
     filters = _activity_filters()
-    pagination = _activity_query(filters, exclude=ACTIVITY_HIDDEN_CATEGORIES, hide_super_admin=True).paginate(
-        page=request.args.get("page", 1, type=int),
-        per_page=filters["per_page"],
-        error_out=False,
-    )
+    pagination = listing.page_of(_activity_query(filters, exclude=ACTIVITY_HIDDEN_CATEGORIES, hide_super_admin=True))
     return render_template(
         "admin/activity.html",
         nav="activity",
@@ -1260,7 +1250,7 @@ def activity():
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         has_filters=any(filters[k] for k in ("q", "position", "action", "alerts", "range")),
-        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
+        filters_query={k: v for k, v in filters.items() if v},
         range_presets=RANGE_PRESETS,
     )
 

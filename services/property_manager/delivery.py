@@ -121,7 +121,6 @@ def list_filters(args):
         "status": status if status in STATUS_FILTERS else "",
         "date_from": start,
         "date_to": end,
-        "per_page": listing.page_size(args),
     }
 
 
@@ -182,8 +181,7 @@ def list_context(args):
     filters = list_filters(args)
     on = today()
     return dict(
-        pagination=records_query(filters).options(selectinload(DeliveryRecord.items)).paginate(
-            page=args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False),
+        pagination=listing.page_of(records_query(filters).options(selectinload(DeliveryRecord.items))),
         filters=filters, has_filters=has_filters(filters),
         attention=attention_counts(), date_presets=date_presets(on), options=filter_options(filters),
         status_label=status_label, status_class=status_class,

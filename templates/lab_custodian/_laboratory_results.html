@@ -32,7 +32,7 @@
         </tbody>
     </table>
 </div>
-{{ m.pager(pagination, 'records.laboratories', 'Pages of laboratories', sizes=True) }}
+{{ m.pager(pagination, 'records.laboratories', 'Pages of laboratories') }}
 {% elif has_filters %}
 {{ m.no_match('laboratories') }}
 {% else %}

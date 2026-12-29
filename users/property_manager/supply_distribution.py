@@ -6,7 +6,7 @@ from flask_login import current_user
 from auth.authentication import property_officer_required
 from database.connection import db
 from database.models import SupplyDistribution
-from services.shared import audit, sheets, transfer_history
+from services.shared import audit, listing, sheets, transfer_history
 from services.property_manager import supply_distribution as rules
 from services.shared.sheets import Column
 
@@ -38,8 +38,7 @@ def _not_ready():
 @property_officer_required
 def supply_distribution():
     filters, ready = rules.list_filters(request.args), rules.ready()
-    pagination = rules.list_query(filters).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False) if ready else None
+    pagination = listing.page_of(rules.list_query(filters)) if ready else None
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _render("_distribution_results" if partial else "distributions", ready=ready, pagination=pagination, filters=filters,
                        has_filters=rules.has_filters(filters), options=rules.list_options(filters) if ready else {})

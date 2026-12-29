@@ -36,7 +36,7 @@
     </table>
 </div>
 <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-{{ m.pager(pagination, 'property.' ~ section.nav, 'Pages of records', sizes=True) }}
+{{ m.pager(pagination, 'property.' ~ section.nav, 'Pages of records') }}
 {% elif view.has_filters %}
 {{ m.no_match('records') }}
 {% else %}

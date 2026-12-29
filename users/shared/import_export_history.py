@@ -2,7 +2,7 @@
 Logs of the officers are shared by users/shared/team_activity.py. Each role's own routes only check who may open them."""
 from flask import abort, make_response, render_template, request, send_from_directory
 
-from services.shared import file_table
+from services.shared import file_table, listing
 from services.shared import transfer_history as history
 
 def _render(template, **context):
@@ -19,8 +19,7 @@ def page(layout):
         return _render("transfers/history.html", layout=layout, ready=False)
     history.share()
     filters = history.list_filters(request.args)
-    pagination = history.query(filters).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
+    pagination = listing.page_of(history.query(filters))
     partial = request.headers.get("X-Requested-With") == "fetch"
     return _render("transfers/_results.html" if partial else "transfers/history.html", layout=layout, ready=True,
                    pagination=pagination, kept=history.kept(pagination.items), filters=filters, options=history.options(filters),

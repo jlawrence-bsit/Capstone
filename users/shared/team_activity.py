@@ -8,7 +8,7 @@ from flask_login import current_user
 from sqlalchemy import func
 
 from database.models import User, UserAccountStatus
-from services.shared import activity_text, audit, reports
+from services.shared import activity_text, audit, listing, reports
 
 from users.admin import routes
 
@@ -37,8 +37,7 @@ def _scope(members):
 def page():
     members = _members()
     filters = _filters(members)
-    pagination = routes._activity_query(filters, **_scope(members)).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
+    pagination = listing.page_of(routes._activity_query(filters, **_scope(members)))
     return render_template(
         "shared/activity.html",
         nav="activity",
@@ -49,7 +48,7 @@ def page():
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         has_filters=any(filters[k] for k in ("q", "user", "action", "range")),
-        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
+        filters_query={k: v for k, v in filters.items() if v},
         range_presets=routes.RANGE_PRESETS,
     )
 

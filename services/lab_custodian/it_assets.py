@@ -29,7 +29,6 @@ from sqlalchemy import func
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, SystemColor
-from services.shared import listing
 from services.shared.filtering import count, equals, found, listed
 from services.shared.search import matches
 
@@ -212,7 +211,6 @@ def list_filters(args):
         # One acquisition year (from a shelf life reminder's "View items").
         "acquired": args.get("acquired", type=int) if hasattr(args, "getlist") else None,
         "sort": sort if sort in SORTS else "property",
-        "per_page": listing.page_size(args, default=25),
     }
 
 

@@ -16,7 +16,6 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.lab_custodian import it_assets as assets
-from services.shared import listing
 from services.shared.filtering import count, equals, found, listed
 from services.shared.search import matches
 
@@ -67,7 +66,6 @@ def list_filters(args):
         "q": args.get("q", "").strip()[:100],
         "building": args.get("building", "").strip()[:255],
         "state": state if state in STATES else "",
-        "per_page": listing.page_size(args, default=25),
     }
 
 

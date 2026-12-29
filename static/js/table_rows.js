@@ -123,6 +123,8 @@
     });
   }).observe(document.body, { childList: true, subtree: true });
 
+  document.addEventListener("page-change", function (event) { if (event.target.matches("table")) later(event.target); });
+
   /* ---- Open a row in place, and close it again ---- */
   function toggle(cell) {
     var row = cell.parentElement, open = row.classList.toggle("is-open");

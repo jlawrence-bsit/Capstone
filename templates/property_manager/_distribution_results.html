@@ -20,7 +20,7 @@
         </tbody>
     </table>
 </div>
-{{ m.pager(pagination, 'property.supply_distribution', 'Pages of distributions', sizes=True) }}
+{{ m.pager(pagination, 'property.supply_distribution', 'Pages of distributions') }}
 {% elif has_filters %}
 {{ m.no_match('distributions') }}
 {% else %}

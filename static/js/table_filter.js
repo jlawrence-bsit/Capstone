@@ -6,8 +6,8 @@
      numbers of one item are left to the search box. Another file, with other columns, gets other filters.
    - data-filter-skip on the table names a column that gets no filter; "all": the search box only.
    - A cell can name its value for the filter with data-filter; a field in it counts by what is typed.
-   - With table_pager() in the page, the rows that match are shown a page at a time; the search, the filters and the
-     counts are always about all the rows.
+   - table_pages.js shows the rows that match 25 at a time; the search, the filters and the counts are always about all
+     the rows.
    - How many rows each choice has follows the other filters. The choices come back when the user returns from a record. */
 (function () {
     "use strict";
@@ -26,8 +26,6 @@
     var none = document.querySelector("[data-find-none]");
     var count = document.querySelector("[data-find-count]");
     var columns = [];
-    var pager = document.querySelector("[data-table-pager]"), page = 1;
-    var sizes = pager && pager.querySelector("[data-table-size]"), usual = sizes ? sizes.value : "";
 
     function tidy(text) { return (text || "").replace(/\s+/g, " ").trim(); }
     function cellText(row, at) {
@@ -221,28 +219,15 @@
         }
         return choicesOf(row, column).indexOf(column.select.value) !== -1;
     }
-    // Of the rows that match, only those of the page.
-    function paginate(found) {
-        var size = sizes ? +sizes.value : found.length || 1, pages = Math.max(1, Math.ceil(found.length / size));
-        page = Math.min(Math.max(1, page), pages);
-        found.forEach(function (row, i) {
-            var hide = i < (page - 1) * size || i >= page * size;
-            if (row.hidden !== hide) row.hidden = hide;
-        });
-        pager.hidden = !found.length;
-        pager.querySelector(".pager-now").textContent = "Page " + page.toLocaleString("en-US") + " of " + pages.toLocaleString("en-US");
-        pager.querySelector("[data-page-step='-1']").disabled = page === 1;
-        pager.querySelector("[data-page-step='1']").disabled = page === pages;
-    }
     function apply() {
-        var wanted = tidy(search.value).toLowerCase(), words = wanted.split(" "), shown = 0, found = [];
+        var wanted = tidy(search.value).toLowerCase(), words = wanted.split(" "), shown = 0;
         var tally = columns.map(function () { return {}; });
         rows.forEach(function (row) {
             var base = !wanted || words.every(function (word) { return about(row).text.indexOf(word) !== -1; });
             var misses = base ? columns.filter(function (column) { return !fits(row, column); }) : [];
             var hide = !base || misses.length > 0;
-            if (!hide) { shown += 1; found.push(row); }
-            if (pager ? hide && !row.hidden : row.hidden !== hide) row.hidden = hide;
+            if (!hide) shown += 1;
+            if (row.hidden !== hide) row.hidden = hide;
             if (!base || misses.length > 1) return;
             // A row counts for a dropdown when every other filter lets it through.
             columns.forEach(function (column, i) {
@@ -250,7 +235,6 @@
                 choicesOf(row, column).forEach(function (value) { tally[i][value] = (tally[i][value] || 0) + 1; });
             });
         });
-        if (pager) paginate(found);
         columns.forEach(function (column, i) {
             if (column.dates) return;
             Array.prototype.forEach.call(column.select.options, function (option) {
@@ -273,15 +257,17 @@
             else if (!shown) count.hidden = true;
             else if (!count.hasAttribute("data-only-filtered")) count.hidden = false;
         }
-        remember(used);
+        if (window.tablePages) window.tablePages.refresh(table);
+        remember();
     }
 
     /* Opening a record of the list and coming back keeps the filters; opening the page afresh starts without any. */
     var STORE = "table-filter:" + window.location.pathname;
-    function remember(used) {
+    function remember() {
+        var page = window.tablePages ? window.tablePages.current(table) : 1;
         try {
-            if (!used && page === 1 && (!sizes || sizes.value === usual)) { sessionStorage.removeItem(STORE); return; }
-            var state = { q: search.value, picks: {}, page: page, size: sizes ? sizes.value : "" };
+            if (clear.hidden && page === 1) { sessionStorage.removeItem(STORE); return; }
+            var state = { q: search.value, picks: {}, page: page };
             columns.forEach(function (column) {
                 if (inUse(column)) state.picks[column.name] = column.dates ? [column.from.value, column.to.value] : column.select.value;
             });
@@ -298,38 +284,28 @@
         } catch (e) { state = null; }
         if (!state) return;
         search.value = state.q || "";
-        page = state.page || 1;
-        if (sizes && state.size) { sizes.value = state.size; sizes.dispatchEvent(new Event("menu-sync")); }
         columns.forEach(function (column) {
             var value = (state.picks || {})[column.name];
             if (column.dates) { if (Array.isArray(value)) setDates(column, value[0], value[1]); return; }
             if (value && Array.prototype.some.call(column.select.options, function (o) { return o.value === value; })) column.select.value = value;
         });
+        return state.page;
     }
 
     // The bar can stand inside a form (Edit Laboratory): choosing a filter is not a change to save.
     ["input", "change"].forEach(function (type) {
-        bar.addEventListener(type, function (event) { event.stopPropagation(); page = 1; apply(); });
+        bar.addEventListener(type, function (event) { event.stopPropagation(); apply(); });
     });
     search.addEventListener("keydown", function (event) { if (event.key === "Enter") event.preventDefault(); });
     clear.addEventListener("click", function () {
         search.value = "";
         columns.forEach(function (column) { if (column.dates) setDates(column, "", ""); else column.select.value = ""; });
-        page = 1;
         apply();
         search.focus();
     });
-    if (pager) {
-        pager.addEventListener("click", function (event) {
-            var step = event.target.closest("[data-page-step]");
-            if (!step) return;
-            page += +step.getAttribute("data-page-step");
-            apply();
-            if (bar.getBoundingClientRect().top < 0) bar.scrollIntoView({ block: "center" });  // the first rows of the new page
-        });
-        pager.addEventListener("change", function () { page = 1; apply(); });
-    }
 
-    restore();
+    var opened = restore();
     apply();
+    if (opened > 1 && window.tablePages) window.tablePages.go(table, opened);
+    table.addEventListener("page-change", remember);
 })();

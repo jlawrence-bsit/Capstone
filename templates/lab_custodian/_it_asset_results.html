@@ -50,7 +50,7 @@
     </table>
 </div>
 <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-{{ m.pager(pagination, 'records.all_it_assets', 'Pages of assets', sizes=True) }}
+{{ m.pager(pagination, 'records.all_it_assets', 'Pages of assets') }}
 {% elif has_filters %}
 {{ m.no_match('assets') }}
 {% else %}

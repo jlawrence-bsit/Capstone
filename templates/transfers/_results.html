@@ -27,7 +27,7 @@
         </tbody>
     </table>
 </div>
-{{ m.pager(pagination, ns ~ '.transfers', 'Pages of files', sizes=True) }}
+{{ m.pager(pagination, ns ~ '.transfers', 'Pages of files') }}
 {% elif has_filters %}
 {{ m.no_match('files') }}
 {% else %}

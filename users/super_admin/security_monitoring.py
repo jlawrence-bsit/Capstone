@@ -21,7 +21,7 @@ from users.admin.routes import (
 from auth.authentication import keep_this_session, super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, User, utcnow
-from services.shared import audit, reports, system_controls
+from services.shared import audit, listing, reports, system_controls
 from services.shared.date_filters import MANILA
 from services.shared.notification_service import as_utc
 from services.shared import activity_text
@@ -62,9 +62,7 @@ def _hourly(since):
 @super_admin_required
 def security():
     filters = _activity_filters(allow_alerts=True)
-    pagination = _activity_query(filters, only="SECURITY").paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
-    )
+    pagination = listing.page_of(_activity_query(filters, only="SECURITY"))
 
     since = utcnow() - timedelta(hours=24)
     # Alerts already marked as reviewed no longer count in the status; the figures and the log keep them.
@@ -139,7 +137,7 @@ def security():
         threshold=SUSPICIOUS_THRESHOLD,
         event_tones=EVENT_TONES,
         has_filters=any(filters[k] for k in ("q", "position", "action", "alerts", "range")),
-        filters_query={k: v for k, v in filters.items() if v and k not in ("per_page", "category")},
+        filters_query={k: v for k, v in filters.items() if v and k != "category"},
         range_presets=RANGE_PRESETS,
         blocked=[(address, entry, system_controls.moment(entry["at"]), system_controls.moment(entry["until"]))
                  for address, entry in system_controls.blocked_addresses()],

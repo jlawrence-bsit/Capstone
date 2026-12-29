@@ -16,7 +16,6 @@ from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 
-from flask_sqlalchemy.pagination import Pagination
 from sqlalchemy import func, text
 
 from database.connection import db
@@ -273,8 +272,6 @@ class View:
         self.chosen = {key: (args.get(f"c_{key}") or "").strip()[:100] for key, _ in self.columns}
         costs = _cost_columns(found.headers) if section.slug == "property-mooe" else []
         self.type = args.get("type") if costs and args.get("type") in TYPES else ""
-        self.per_page = listing.page_size(args)
-        self.page = max(1, args.get("page", 1, type=int) or 1)
         self.has_filters = bool(self.q or self.type or any(self.chosen.values()))
 
         words = self.q.lower().split()
@@ -324,16 +321,7 @@ class View:
         return types + [(f"c_{key}", readable(self.found.headers[key]), self.options[f"c_{key}"], self.chosen[key]) for key, _ in self.columns]
 
     def pagination(self):
-        return _Pages(page=self.page, per_page=self.per_page, error_out=False, records=self.records)
-
-
-class _Pages(Pagination):
-    def _query_items(self):
-        start = (self.page - 1) * self.per_page
-        return self._query_args["records"][start:start + self.per_page]
-
-    def _query_count(self):
-        return len(self._query_args["records"])
+        return listing.page_of(self.records)
 
 
 def is_amount(found, key):

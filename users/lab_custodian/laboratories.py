@@ -18,7 +18,7 @@ from sqlalchemy.orm import selectinload
 
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
-from services.shared import audit, deleted_records, sheets, transfer_history
+from services.shared import audit, deleted_records, listing, sheets, transfer_history
 from services.lab_custodian import shelf_life_reminders
 from services.lab_custodian import it_assets as asset_rules
 from services.lab_custodian import laboratories as rules
@@ -74,8 +74,7 @@ def _sidebar_counts():
 @lab_custodian_required
 def laboratories():
     filters = rules.list_filters(request.args)
-    pagination = rules.labs_query(filters).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
+    pagination = listing.page_of(rules.labs_query(filters))
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _no_store(render_template(
         "lab_custodian/_laboratory_results.html" if partial else "lab_custodian/laboratories.html",

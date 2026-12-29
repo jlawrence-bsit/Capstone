@@ -108,8 +108,7 @@ def school_years(chosen=""):
 def list_filters(args):
     served, semester = args.get("served", "").upper(), args.get("semester", "").upper()
     return {"q": args.get("q", "").strip()[:100], "served": served if served in SERVED else "",
-            "year": args.get("year", "").strip()[:9], "semester": semester if semester in SEMESTERS else "",
-            "per_page": listing.page_size(args)}
+            "year": args.get("year", "").strip()[:9], "semester": semester if semester in SEMESTERS else ""}
 
 
 def has_filters(filters):

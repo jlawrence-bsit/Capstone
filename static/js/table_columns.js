@@ -59,7 +59,7 @@
       chosen.forEach(function (row) {
         var twin = row.cloneNode(true);
         twin.hidden = false;
-        twin.classList.remove("is-open", "col-sizer");
+        twin.classList.remove("is-open", "col-sizer", "off-page");
         body.append(twin);
       });
       copy.append(body);

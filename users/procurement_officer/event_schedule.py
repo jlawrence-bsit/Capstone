@@ -360,7 +360,6 @@ def _list_filters():
         "date_to": date_to.isoformat() if date_to else "",
         "status": status if status in STATUS_FILTERS else "",
         "sort": sort if sort in SORTS else "deadline_asc",
-        "per_page": listing.page_size(args),
     }
 
 
@@ -422,9 +421,7 @@ def _list_query(filters):
 def schedule_list():
     """The main page; served by routes.program_activity_schedule."""
     filters = _list_filters()
-    pagination = _list_query(filters).options(selectinload(ProgramEvent.notification_schedules)).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
-    )
+    pagination = listing.page_of(_list_query(filters).options(selectinload(ProgramEvent.notification_schedules)))
     sent = event_reminders.sent_before({
         e.event_id: rules.submission_deadline(e.start_date, e.proposal_lead_days)
         for e in pagination.items if e.submission_status != STATUS_SUBMITTED})

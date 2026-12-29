@@ -39,7 +39,6 @@ def _filters():
         "date_from": start,
         "date_to": end,
         "sort": sort if sort in SORTS else "newest",
-        "per_page": listing.page_size(request.args),
     }
 
 
@@ -58,10 +57,7 @@ def archive():
     filters = _filters()
     as_of = datetime.now(timezone.utc)
     query = archive_service.unified_query(current_user, filters, KINDS.values())
-    page = request.args.get("page", 1, type=int)
-    pagination = query.paginate(page=page, per_page=filters["per_page"], error_out=False)
-    if not pagination.items and pagination.total:  # the last page was emptied: show the one before it
-        pagination = query.paginate(page=pagination.pages, per_page=filters["per_page"], error_out=False)
+    pagination = listing.page_of(query)
     context = dict(
         nav="archive",
         pagination=pagination,

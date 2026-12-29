@@ -1,6 +1,5 @@
 """Backup & Recovery: backups, checks, restore and backup reports."""
 from collections import Counter
-from types import SimpleNamespace
 
 from flask import abort, current_app, flash, redirect, render_template, request, send_file, session, url_for
 from flask_login import current_user, logout_user
@@ -10,7 +9,7 @@ from auth.authentication import clear_remember_cookie, super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, User
 from extensions import limiter
-from services.shared import audit, reports, system_controls
+from services.shared import audit, listing, reports, system_controls
 from services.super_admin import auto_backup, backup_service, system_health
 from services.super_admin.backup_service import BackupError
 from services.shared.filtering import listed
@@ -30,7 +29,6 @@ from . import superadmin_bp
 
 RESTORE_PHRASE = "RESTORE"
 KEEP_CHOICES = (3, 7, 14, 30)  # automatic backups kept
-BACKUPS_PER_PAGE = 10
 # Backup History: an icon and a colour for each kind of entry
 HISTORY_TONES = {
     "BACKUP_CREATED": ("ok", "database"), "BACKUP_VERIFIED": ("ok", "check"),
@@ -68,16 +66,6 @@ def _filtered_backups(filters, backups):
     return items
 
 
-def _page_of(items, page):
-    """One page of a list, with the fields the pager macro reads."""
-    pages = max(1, -(-len(items) // BACKUPS_PER_PAGE))
-    page = min(max(1, page), pages)
-    return SimpleNamespace(
-        items=items[(page - 1) * BACKUPS_PER_PAGE: page * BACKUPS_PER_PAGE], total=len(items), page=page, pages=pages,
-        has_prev=page > 1, prev_num=page - 1, has_next=page < pages, next_num=page + 1,
-    )
-
-
 @superadmin_bp.route("/maintenance")
 @super_admin_required
 def maintenance():
@@ -99,7 +87,7 @@ def maintenance():
         status=system_health.backup_check(backups),
         manual_total=sum(1 for b in backups if b["kind"] != "pre-restore"),
         safety_total=sum(1 for b in backups if b["kind"] == "pre-restore"),
-        pagination=_page_of(_filtered_backups(filters, backups), request.args.get("page", 1, type=int)),
+        pagination=listing.page_of(_filtered_backups(filters, backups)),
         filters=filters,
         options={"kind": listed("All Backups", KIND_FILTERS, Counter(
             b["kind"] for b in _filtered_backups({**filters, "kind": ""}, backups)))},

@@ -32,7 +32,6 @@
                     </tbody>
                 </table>
             </div>
-            {{ m.table_pager(items|length, 'Pages of items') }}
             <div data-find-none hidden>{{ m.no_match('items', searched=True) }}</div>
             {% else %}
             {% call m.empty_state('activity', 'No usage yet') %}It is worked out from the distributions you record.{% endcall %}

@@ -60,7 +60,6 @@ def _filters():
         "date_from": start,
         "date_to": end,
         "office": office if office and office > 0 else None,
-        "per_page": listing.page_size(request.args),
     }
 
 
@@ -121,9 +120,7 @@ def _query(filters):
 @procurement_officer_required
 def proposal_management():
     filters = _filters()
-    pagination = _query(filters).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
-    )
+    pagination = listing.page_of(_query(filters))
     return render_template(
         "procurement_officer/proposal_management.html",
         nav="proposal_management",

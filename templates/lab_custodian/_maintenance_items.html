@@ -50,7 +50,7 @@
         </tbody>
     </table>
 </div>
-{{ m.pager(pagination, 'records.maintenance_details', 'Pages of items', sizes=True, within={'schedule_id': plan.schedule_id}) }}
+{{ m.pager(pagination, 'records.maintenance_details', 'Pages of items', within={'schedule_id': plan.schedule_id}) }}
 {% elif has_filters %}
 {{ m.no_match('items') }}
 {% else %}

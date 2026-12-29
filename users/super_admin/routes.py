@@ -9,7 +9,7 @@ from sqlalchemy.orm import aliased, selectinload
 from auth.authentication import super_admin_required
 from database.connection import db
 from database.models import AdminActivityLog, Notification, User, utcnow
-from services.shared import audit, module_access, system_controls
+from services.shared import audit, listing, module_access, system_controls
 from services.super_admin import incidents, system_health
 from services.admin import module_stats
 from services.shared import activity_text
@@ -254,11 +254,9 @@ def _position_totals():
 @super_admin_required
 def users():
     filters = _user_filters()
-    pagination = _filtered(filters).options(
+    pagination = listing.page_of(_filtered(filters).options(
         selectinload(User.account_status_record), selectinload(User.authentication_record),
-    ).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
-    )
+    ))
 
     names = [p.name for p in RegistrationPosition.query.order_by(
         RegistrationPosition.sort_order, RegistrationPosition.name).all()]
@@ -278,7 +276,7 @@ def users():
         sorts=_admin.USER_SORTS,
         range_presets=_admin.RANGE_PRESETS,
         has_filters=any(filters[k] for k in ("q", "status", "verification", "position", "range")),
-        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
+        filters_query={k: v for k, v in filters.items() if v},
     )
 
 
@@ -326,9 +324,7 @@ SECURITY_CATEGORIES = ("SECURITY",)
 @super_admin_required
 def activity():
     filters = _admin._activity_filters(all_categories=True)
-    pagination = _admin._activity_query(filters, exclude=SECURITY_CATEGORIES).paginate(
-        page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False
-    )
+    pagination = listing.page_of(_admin._activity_query(filters, exclude=SECURITY_CATEGORIES))
     return render_template(
         "super_admin/activity.html",
         nav="activity",
@@ -339,7 +335,7 @@ def activity():
         action_label=audit.action_label,
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         has_filters=any(filters[k] for k in ("q", "position", "action", "range")),
-        filters_query={k: v for k, v in filters.items() if v and k != "per_page"},
+        filters_query={k: v for k, v in filters.items() if v},
         range_presets=_admin.RANGE_PRESETS,
     )
 

@@ -7,7 +7,6 @@ from database.connection import db
 from database.models import Notification, utcnow
 from services.shared import notification_urgency, notification_view
 
-PER_PAGE = 15
 
 
 def _own(notification_id):
@@ -38,7 +37,7 @@ from .routes import admin_bp  # noqa: E402  (blueprint defined before this modul
 @admin_bp.route("/notifications")
 @admin_required
 def notifications():
-    inbox = notification_view.inbox(_base_query(), request.args, PER_PAGE)
+    inbox = notification_view.inbox(_base_query(), request.args)
     return render_template(
         "admin/notifications.html",
         nav="notifications",

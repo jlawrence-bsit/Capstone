@@ -34,7 +34,6 @@ LAYOUTS = {
     "Laboratory Custodian": "lab_custodian/base.html",
     "Supply and Property Officer": "property_manager/base.html",
 }
-NOTIFICATIONS_PER_PAGE = 15
 SORTS = {"newest": "Newest first", "oldest": "Oldest first"}
 KIND = "notifications"  # the kind of record every one of these roles can delete
 
@@ -116,7 +115,7 @@ def _list_url(source):
 @records_bp.route("/notifications")
 @records_user_required
 def notifications():
-    inbox = notification_view.inbox(_base_query(), request.args, NOTIFICATIONS_PER_PAGE)
+    inbox = notification_view.inbox(_base_query(), request.args)
     statuses = notification_urgency.for_items(inbox["pagination"].items)
     return render_template(
         "shared/notifications.html",
@@ -238,7 +237,6 @@ def _archive_filters():
         "date_from": start,
         "date_to": end,
         "sort": sort if sort in SORTS else "newest",
-        "per_page": listing.page_size(request.args),
     }
 
 
@@ -284,10 +282,7 @@ def archive():
     filters = _archive_filters()
     kinds = _kinds()
     query = archive_service.unified_query(current_user, filters, kinds.values())
-    pagination = query.paginate(page=request.args.get("page", 1, type=int), per_page=filters["per_page"],
-                                error_out=False)
-    if not pagination.items and pagination.total:
-        pagination = query.paginate(page=pagination.pages, per_page=filters["per_page"], error_out=False)
+    pagination = listing.page_of(query)
     filtered = bool(filters["type_key"] or filters["q"] or filters["date_from"] or filters["date_to"])
     several = len(kinds) > 1
     context = dict(
