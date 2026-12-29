@@ -1,26 +1,30 @@
-{% extends base_template %}
+{# Proposal Offices: the offices a proposal goes through, in order (users/procurement_officer/proposal_offices.py). #}
+{% extends "procurement_officer/base.html" %}
 {% import "shared/macros.html" as m %}
 
-{% set nav = 'settings' %}
-{% set sub_nav = 'offices' %}
-
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/offices.css') }}">{% endblock %}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/proposal_offices.css') }}">
+{% endblock %}
 {% block title %}Proposal Offices{% endblock %}
+{% block page_heading %}Proposal Offices{% endblock %}
 
 {% block content %}
-
-<section class="panel">
-    <div class="page-header">
-        <div>
-            <h2>Offices <span class="count-badge" aria-label="{{ offices|length }} {{ 'office' if offices|length == 1 else 'offices' }}">{{ offices|length }}</span></h2>
+<div class="schedule-page">
+<section class="schedule-panel">
+    <div class="panel-header">
+        <div class="panel-heading">
+            <h3>Offices</h3>
             <p class="offices-hint">Routing order of proposals. The last active office is the final office.</p>
         </div>
-        <div class="page-actions">
-            <button type="button" class="btn-sm btn-main" data-office-add aria-haspopup="dialog">{{ m.icon('plus', 15) }} Add Office</button>
+        <div class="panel-actions">
+            <button type="button" class="schedule-btn schedule-btn-primary" data-office-add aria-haspopup="dialog">{{ m.icon('plus', 15) }} Add Office</button>
         </div>
     </div>
 
-    {% call m.filter_bar(url_for(ns ~ '.offices'), 'Filter offices', has_filters, q=filters.q, search='office name') %}
+    <div class="panel-body">
+    {% call m.filter_bar(url_for('procurement.offices'), 'Filter offices', has_filters, q=filters.q, search='office name') %}
         {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
     {% endcall %}
 
@@ -28,7 +32,7 @@
     {{ m.no_match('offices') }}
     {% else %}
     <div class="table-wrap">
-        <table class="offices-table card-table" data-csrf="{{ csrf_token() }}">
+        <table class="event-table schedule-table offices-table card-table" data-csrf="{{ csrf_token() }}">
             <thead><tr><th>Order</th><th>Office</th><th>Current Proposals</th><th>Total Received</th><th>Last Received</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
                 {% for o in offices %}
@@ -37,7 +41,7 @@
                         <td data-label="Order"><div class="office-order">
                             {% if not has_filters and offices|length > 1 %}
                             <button type="button" class="office-grip" {% if o.is_default %}title="The starting office stays first" aria-label="{{ o.office_name }} is the starting office and stays first." data-office-locked="{{ o.office_name }} is the starting office and stays first."{% else %}title="Drag to reorder" aria-label="Reorder {{ o.office_name }}. Use the up and down arrow keys."{% endif %} data-office-grip
-                                    data-url="{{ url_for(ns ~ '.move_office', office_id=o.office_id) }}">{{ m.icon('grip', 18) }}</button>
+                                    data-url="{{ url_for('procurement.move_office', office_id=o.office_id) }}">{{ m.icon('grip', 18) }}</button>
                             {% endif %}
                             <span data-office-place>{{ positions[o.office_id] }}</span>
                         </div></td>
@@ -51,12 +55,12 @@
                         <td data-label="Status"><span class="office-status {{ 'on' if o.is_active else 'off' }}">{{ 'Active' if o.is_active else 'Inactive' }}</span></td>
                         <td class="col-actions">
                             <div class="row-actions">
-                                <button type="button" class="btn-sm btn-view btn-icon" title="Edit" aria-label="Edit {{ o.office_name }}" aria-haspopup="dialog" data-office-edit
-                                        data-url="{{ url_for(ns ~ '.update_office', office_id=o.office_id) }}" data-name="{{ o.office_name }}" {{ 'data-default' if o.is_default }} {{ 'data-active' if o.is_active }}>{{ m.icon('edit', 15) }}</button>
-                                <form method="post" action="{{ url_for(ns ~ '.toggle_office', office_id=o.office_id) }}"
+                                <button type="button" class="schedule-btn btn-icon" title="Edit" aria-label="Edit {{ o.office_name }}" aria-haspopup="dialog" data-office-edit
+                                        data-url="{{ url_for('procurement.update_office', office_id=o.office_id) }}" data-name="{{ o.office_name }}" {{ 'data-default' if o.is_default }} {{ 'data-active' if o.is_active }}>{{ m.icon('edit', 15) }}</button>
+                                <form method="post" action="{{ url_for('procurement.toggle_office', office_id=o.office_id) }}"
                                       {% if o.is_active %}data-confirm="&ldquo;{{ o.office_name }}&rdquo; will no longer be available for proposals." data-confirm-title="Deactivate office?" data-confirm-label="Deactivate"{% endif %}>
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn-sm btn-view office-toggle" {% if o.is_default %}disabled title="The starting office cannot be deactivated"{% endif %}>{{ 'Deactivate' if o.is_active else 'Activate' }}</button>
+                                    <button type="submit" class="schedule-btn office-toggle" {% if o.is_default %}disabled title="The starting office cannot be deactivated"{% endif %}>{{ 'Deactivate' if o.is_active else 'Activate' }}</button>
                                 </form>
                             </div>
                         </td>
@@ -69,16 +73,18 @@
     </div>
     {% endif %}
     <p class="visually-hidden" role="status" data-office-status></p>
+    </div>
 </section>
+</div>
 
-{# One dialog for Add Office and Edit Office: offices.js fills it. #}
+{# One dialog for Add Office and Edit Office: proposal_offices.js fills it. #}
 <dialog class="logout-dialog confirm-dialog office-dialog" id="office-dialog" aria-labelledby="office-dialog-title">
-    <form method="post" action="{{ url_for(ns ~ '.create_office') }}" data-add-url="{{ url_for(ns ~ '.create_office') }}" class="logout-dialog-content">
+    <form method="post" action="{{ url_for('procurement.create_office') }}" data-add-url="{{ url_for('procurement.create_office') }}" class="logout-dialog-content">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <h3 id="office-dialog-title">Add Office</h3>
         <label class="office-field">
             <span>Office name</span>
-            <input class="config-input" type="text" name="office_name" maxlength="{{ max_length }}" required autocomplete="off">
+            <input class="office-name-input" type="text" name="office_name" maxlength="{{ max_length }}" required autocomplete="off">
         </label>
         <label class="office-check" data-office-default>
             <input type="checkbox" name="is_default" value="1">
@@ -94,5 +100,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script src="{{ url_for('static', filename='admin/offices.js') }}"></script>
+<script src="{{ url_for('static', filename='procurement_officer/proposal_offices.js') }}"></script>
 {% endblock %}

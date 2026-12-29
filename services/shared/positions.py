@@ -32,7 +32,8 @@ NAVIGATION = {
         _ACCOUNT,
     ),
     "Procurement Officer": (
-        ("Procurement", (("calendar-days", "Program & Activity Schedule"), ("file-text", "Proposal Management"))),
+        ("Procurement", (("calendar-days", "Program & Activity Schedule"), ("file-text", "Proposal Management"),
+                         ("building", "Proposal Offices"))),
         ("Records", (("clipboard-list", "Activity Logs"), ("transfer", "Import & Export History"), ("archive", "Archive"))),
         _ACCOUNT,
     ),

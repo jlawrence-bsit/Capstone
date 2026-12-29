@@ -7,7 +7,7 @@ Once a proposal has been at every active office, the Procurement Officer confirm
 (complete_proposal). A completed proposal can no longer be moved, and needs no follow-up, until the completion is
 undone (reopen_proposal).
 
-Routing follows the office sequence (route_plan): the active offices in the order set in System Configuration, the
+Routing follows the office sequence (route_plan): the active offices in the order set in Proposal Offices, the
 starting office first. The last office of that order is the final one. A proposal goes forward only to the next office
 of the sequence, or back to an office it has already been at (its tracking history); at the final office it goes no
 further.
@@ -68,7 +68,7 @@ def default_office():
 
 
 def _office_order():
-    """The starting office always comes first; the others follow in the order set in System Configuration."""
+    """The starting office always comes first; the others follow in the order set in Proposal Offices."""
     return ProcurementOffice.is_default.desc(), ProcurementOffice.sort_order, ProcurementOffice.office_name
 
 

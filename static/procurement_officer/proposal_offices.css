@@ -1,6 +1,6 @@
-/* Administrator: proposal offices */
+/* Proposal Offices of the Procurement Officer */
 
-.panel .offices-table { table-layout: fixed; width: 100%; }
+.offices-table { table-layout: fixed; width: 100%; }
 .offices-table th:nth-child(1) { width: 8%; }   /* Order */
 .offices-table th:nth-child(2) { width: 29%; }  /* Office */
 .offices-table th:nth-child(3) { width: 13%; }  /* Current Proposals */
@@ -8,10 +8,10 @@
 .offices-table th:nth-child(5) { width: 12%; }  /* Last Received */
 .offices-table th:nth-child(6) { width: 9%; }   /* Status */
 .offices-table th:nth-child(7) { width: 17%; }  /* Actions */
-.panel .offices-table th { line-height: 1.35; white-space: normal; }
+.offices-table th { line-height: 1.35; white-space: normal; }
 .offices-table td { vertical-align: middle; }
 .offices-table tbody tr td { padding-top: 10px; padding-bottom: 10px; overflow-wrap: anywhere; }
-.panel .offices-table tr.is-inactive :is(td, .office-name) { color: #8793a5; }
+.offices-table tr.is-inactive :is(td, .office-name) { color: #8793a5; }
 /* The name, with the Starting office label under it */
 .office-cell { display: grid; justify-items: center; gap: 4px; }
 .offices-table td .pill { margin: 0; padding: 2px 9px; font-size: 11px; }
@@ -55,5 +55,8 @@
   .office-grip { width: 38px; height: 36px; margin-left: -10px; }
 }
 
-/* The order of the list is the routing order of proposals (services/proposals.route_plan). */
-.offices-hint { margin: 4px 0 0; color: #64748b; font-size: 13px; }
+/* The order of the list is the routing order of proposals (services/procurement_officer/proposals.py route_plan). */
+.panel-heading .offices-hint { margin: 4px 0 0; color: #64748b; font-size: 13px; font-weight: 400; }
+
+.office-name-input { box-sizing: border-box; width: 100%; min-height: 38px; padding: 0 12px; border: 1px solid #d5deea; border-radius: 9px; background: #fff; color: var(--ws-ink); font: inherit; font-weight: 400; }
+.office-name-input:focus { outline: none; border-color: var(--theme-primary, #000034); }

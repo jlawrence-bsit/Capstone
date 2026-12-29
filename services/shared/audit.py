@@ -258,10 +258,6 @@ ACTION_FILTER = {
         "Registration positions": (
             "POSITION_CREATED", "POSITION_UPDATED", "POSITION_DEACTIVATED", "POSITION_ACTIVATED", "POSITION_DELETED",
         ),
-        "Proposal offices": (
-            "OFFICE_CREATED", "OFFICE_RENAMED", "OFFICE_ACTIVATED", "OFFICE_DEACTIVATED", "OFFICE_MOVED",
-            "OFFICE_DEFAULT_CHANGED",
-        ),
         "Terms & Conditions": ("TERMS_DRAFT_SAVED", "TERMS_VERSION_PUBLISHED", "TERMS_VERSION_RESTORED"),
         "IT asset shelf life": ("SHELF_LIFE_SETTINGS_UPDATED",),
     },
@@ -294,6 +290,10 @@ ACTION_FILTER = {
     "Proposals": {
         "Proposal created": ("PROCUREMENT_PROPOSAL_CREATED",),
         "Proposal office updated": ("PROCUREMENT_PROPOSAL_OFFICE_UPDATED", "PROCUREMENT_PROPOSAL_REVIEWED"),
+        "Proposal offices": (
+            "OFFICE_CREATED", "OFFICE_RENAMED", "OFFICE_ACTIVATED", "OFFICE_DEACTIVATED", "OFFICE_MOVED",
+            "OFFICE_DEFAULT_CHANGED",
+        ),
         "Proposal archived or deleted": ("PROCUREMENT_PROPOSAL_ARCHIVED", "PROCUREMENT_PROPOSAL_PURGED"),
         "Proposal restored": ("PROCUREMENT_PROPOSAL_RESTORED",),
         "Proposal exported": ("PROCUREMENT_PROPOSAL_EXPORTED",),
