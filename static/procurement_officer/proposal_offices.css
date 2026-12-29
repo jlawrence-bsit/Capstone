@@ -8,12 +8,10 @@
 .offices-table th { line-height: 1.35; white-space: normal; }
 .offices-table td { vertical-align: middle; }
 .offices-table tbody tr td { padding-top: 10px; padding-bottom: 10px; overflow-wrap: anywhere; }
-.offices-table tr.is-inactive :is(td, .office-name) { color: #8793a5; }
 /* The name, with the Starting office label under it */
 .office-cell { display: grid; justify-items: center; gap: 4px; }
 .offices-table td .pill { margin: 0; padding: 2px 9px; font-size: 11px; }
 .offices-table .row-actions { flex-wrap: nowrap; }
-.office-toggle { width: 96px; }
 
 .office-order { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
 .office-grip { display: grid; place-items: center; width: 28px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 7px; background: none; color: #a3aec0; cursor: grab; touch-action: none; }
@@ -45,7 +43,6 @@
 .office-check:has(:disabled) { color: var(--ws-soft); cursor: default; }
 
 @media (max-width: 640px) {
-  .offices-table .office-toggle { width: 100%; }
   /* Short cards while dragging: only the place and the name */
   .is-reordering .offices-table.card-table tbody tr td:nth-child(n+3) { display: none; }
   .office-cell { justify-items: start; }

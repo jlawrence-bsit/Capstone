@@ -9,7 +9,7 @@ TEMPLATES = Path(__file__).resolve().parents[1] / "templates" / "procurement_off
 
 def test_only_the_procurement_officer_has_proposal_offices():
     rules = {rule.endpoint: rule.rule for rule in app.url_map.iter_rules()}
-    for name in ("offices", "create_office", "update_office", "move_office", "toggle_office"):
+    for name in ("offices", "create_office", "update_office", "move_office", "delete_office"):
         assert rules[f"procurement.{name}"].startswith("/procurement-officer/proposal-offices")
         assert f"admin.{name}" not in rules and f"superadmin.{name}" not in rules
     client = app.test_client()

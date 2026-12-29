@@ -12,11 +12,11 @@ from services.shared import audit
 from . import procurement_bp
 
 
-# Offices a proposal can be routed to. Added, renamed, ordered and switched on or off here; nothing is hard-coded.
-# Deactivating an office only stops it being chosen: proposals already there and the history keep it.
+# Offices a proposal can be routed to. Added, renamed, ordered and deleted here; nothing is hard-coded.
+# A deleted office can no longer be chosen; proposals already there and the history keep it (proposals.py delete_office).
 def _get_office(office_id):
     office = db.session.get(ProcurementOffice, office_id)
-    if office is None:
+    if office is None or not office.is_active:  # deleted
         abort(404)
     return office
 
@@ -27,7 +27,7 @@ def offices():
     return render_template(
         "procurement_officer/proposal_offices.html",
         nav="proposal_management",
-        offices=proposal_service.all_offices(),
+        offices=proposal_service.office_choices(),
         max_length=proposal_service.MAX_OFFICE_LENGTH,
     )
 
@@ -37,7 +37,8 @@ def offices():
 def create_office():
     name = proposal_service.normalize_office_name(request.form.get("office_name"))
     problem = proposal_service.office_name_error(name)
-    if not problem and proposal_service.find_office_by_name(name):
+    same = None if problem else proposal_service.find_office_by_name(name)
+    if same is not None and same.is_active:
         problem = f"An office named \"{name}\" already exists."
     if problem:
         flash(problem, "error")
@@ -45,7 +46,10 @@ def create_office():
 
     next_order = (db.session.query(func.coalesce(func.max(ProcurementOffice.sort_order), 0)).scalar() or 0) + 1
     try:
-        db.session.add(ProcurementOffice(office_name=name, sort_order=next_order))
+        if same is not None:  # deleted before, but still named by older proposals: the same office comes back
+            same.office_name, same.is_active, same.sort_order, same.updated_at = name, True, next_order, utcnow()
+        else:
+            db.session.add(ProcurementOffice(office_name=name, sort_order=next_order))
         audit.log_event("OFFICE_CREATED", category="USER", remarks=f"Office added: {name}")
         db.session.commit()
     except Exception:  # noqa: BLE001
@@ -70,10 +74,10 @@ def update_office(office_id):
     problem = None
     if name != office.office_name:
         problem = proposal_service.office_name_error(name)
-        if not problem and proposal_service.find_office_by_name(name, exclude_id=office.office_id):
-            problem = f"An office named \"{name}\" already exists."
-    if not problem and make_default and not office.is_active:
-        problem = "Activate the office before new proposals can start there."
+        same = None if problem else proposal_service.find_office_by_name(name, exclude_id=office.office_id)
+        if same is not None:
+            problem = (f"An office named \"{name}\" already exists." if same.is_active else
+                       f"\"{name}\" is a deleted office that older proposals still name. Use Add Office to bring it back.")
     if problem:
         flash(problem, "error")
         return redirect(url_for("procurement.offices"))
@@ -112,22 +116,22 @@ def move_office(office_id):
     return "", 204
 
 
-@procurement_bp.route("/proposal-offices/<int:office_id>/status", methods=["POST"])
+@procurement_bp.route("/proposal-offices/<int:office_id>/delete", methods=["POST"])
 @procurement_officer_required
-def toggle_office(office_id):
+def delete_office(office_id):
     office = _get_office(office_id)
-    if office.is_active and office.is_default:
-        flash(f"\"{office.office_name}\" is where new proposals start, so it cannot be deactivated.", "error")
+    name = office.office_name
+    if office.is_default:
+        flash(f"\"{name}\" is where new proposals start, so it cannot be deleted.", "error")
+        return redirect(url_for("procurement.offices"))
+    try:
+        proposal_service.delete_office(office)
+        audit.log_event("OFFICE_DELETED", category="USER", remarks=f"Office: {name}")
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        flash("Unable to delete the office. Please try again.", "error")
         return redirect(url_for("procurement.offices"))
 
-    office.is_active = not office.is_active
-    office.updated_at = utcnow()
-    audit.log_event("OFFICE_ACTIVATED" if office.is_active else "OFFICE_DEACTIVATED", category="USER", remarks=f"Office: {office.office_name}")
-    db.session.commit()
-
-    flash(
-        f"\"{office.office_name}\" activated." if office.is_active
-        else f"\"{office.office_name}\" deactivated.",
-        "success",
-    )
+    flash(f"Office \"{name}\" deleted.", "success")
     return redirect(url_for("procurement.offices"))

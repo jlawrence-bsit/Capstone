@@ -962,6 +962,7 @@ RENDERERS = {
     "OFFICE_RENAMED": _office("renamed"),
     "OFFICE_ACTIVATED": _office("activated"),
     "OFFICE_DEACTIVATED": _office("deactivated"),
+    "OFFICE_DELETED": _office("deleted"),
     "OFFICE_MOVED": _office_moved,
     "OFFICE_DEFAULT_CHANGED": _office_default,
     "TERMS_DRAFT_SAVED": _terms_draft,

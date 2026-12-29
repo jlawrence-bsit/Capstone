@@ -26,7 +26,7 @@
         if (edit) {
             var current = edit.hasAttribute("data-default");
             open("Edit Office", edit.dataset.url, edit.dataset.name,
-                { checked: current, disabled: current, hidden: !edit.hasAttribute("data-active") });
+                { checked: current, disabled: current, hidden: false });
         } else if (event.target.closest("[data-office-add]")) {
             open("Add Office", form.dataset.addUrl, "", { checked: false, disabled: true, hidden: true });
         } else if (event.target.closest("[data-office-close]")) {

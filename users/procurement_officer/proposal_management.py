@@ -91,7 +91,7 @@ def _conditions(filters):
 def _filter_options(filters):
     """The choices of the list's dropdowns, with the proposals each one has."""
     n = count(_every(), _conditions(filters), {"office": ProcurementProposal.office_id, "status": _status_conditions()})
-    offices = {o.office_id: o.office_name + ("" if o.is_active else " (inactive)") for o in proposal_rules.all_offices()}
+    offices = {o.office_id: o.office_name + ("" if o.is_active else " (deleted)") for o in proposal_rules.all_offices()}
     return {"office": listed("All Offices", offices, n["office"]), "status": listed("All Proposals", STATUS_FILTERS, n["status"])}
 
 

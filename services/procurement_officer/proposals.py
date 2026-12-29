@@ -17,6 +17,7 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import or_
 
 from database.connection import db
 from database.models import (
@@ -81,6 +82,7 @@ def office_choices():
 
 
 def all_offices():
+    """Every office, also the deleted ones that proposals went through (is_active is False; see delete_office)."""
     return ProcurementOffice.query.order_by(*_office_order()).all()
 
 
@@ -89,7 +91,7 @@ def move_office(office, place):
     already there. The starting office keeps the first place, so nothing goes above it. The caller commits."""
     if office.is_default:
         return None
-    order = all_offices()
+    order = office_choices()
     place = max(place, 2 if order[0].is_default else 1)
     old = next(i for i, row in enumerate(order) if row.office_id == office.office_id)
     new = min(max(place - 1, 0), len(order) - 1)
@@ -99,6 +101,20 @@ def move_office(office, place):
     for number, row in enumerate(order, start=1):
         row.sort_order = number
     return old + 1
+
+
+def delete_office(office):
+    """Take an office out of the list and the routing. One that no proposal ever went to is erased; any other is kept,
+    marked as not active, because those proposals and their history name it. The caller commits."""
+    T = ProcurementProposalTracking
+    used = (
+        db.session.query(ProcurementProposal.proposal_id).filter_by(office_id=office.office_id).first()
+        or db.session.query(T.tracking_id).filter(or_(T.new_office_id == office.office_id, T.previous_office_id == office.office_id)).first()
+    )
+    if used:
+        office.is_active = False
+    else:
+        db.session.delete(office)
 
 
 def set_default_office(office):

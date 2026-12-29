@@ -79,6 +79,7 @@ ACTION_LABELS = {
     "OFFICE_RENAMED": "Office renamed",
     "OFFICE_ACTIVATED": "Office activated",
     "OFFICE_DEACTIVATED": "Office deactivated",
+    "OFFICE_DELETED": "Office deleted",
     "OFFICE_MOVED": "Office order changed",
     "OFFICE_DEFAULT_CHANGED": "Starting office changed",
     "TERMS_DRAFT_SAVED": "Terms and Conditions draft saved",
@@ -291,7 +292,7 @@ ACTION_FILTER = {
         "Proposal created": ("PROCUREMENT_PROPOSAL_CREATED",),
         "Proposal office updated": ("PROCUREMENT_PROPOSAL_OFFICE_UPDATED", "PROCUREMENT_PROPOSAL_REVIEWED"),
         "Proposal offices": (
-            "OFFICE_CREATED", "OFFICE_RENAMED", "OFFICE_ACTIVATED", "OFFICE_DEACTIVATED", "OFFICE_MOVED",
+            "OFFICE_CREATED", "OFFICE_RENAMED", "OFFICE_ACTIVATED", "OFFICE_DEACTIVATED", "OFFICE_DELETED", "OFFICE_MOVED",
             "OFFICE_DEFAULT_CHANGED",
         ),
         "Proposal archived or deleted": ("PROCUREMENT_PROPOSAL_ARCHIVED", "PROCUREMENT_PROPOSAL_PURGED"),

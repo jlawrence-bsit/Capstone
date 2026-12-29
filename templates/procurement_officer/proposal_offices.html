@@ -30,7 +30,7 @@
             <thead><tr><th>Order</th><th>Office</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
                 {% for o in offices %}
-                    <tr class="{{ '' if o.is_active else 'is-inactive' }}" data-office>
+                    <tr data-office>
                         <td data-label="Order"><div class="office-order">
                             {% if offices|length > 1 %}
                             <button type="button" class="office-grip" {% if o.is_default %}title="The starting office stays first" aria-label="{{ o.office_name }} is the starting office and stays first." data-office-locked="{{ o.office_name }} is the starting office and stays first."{% else %}title="Drag to reorder" aria-label="Reorder {{ o.office_name }}. Use the up and down arrow keys."{% endif %} data-office-grip
@@ -46,11 +46,11 @@
                         <td class="col-actions">
                             <div class="row-actions">
                                 <button type="button" class="schedule-btn btn-icon" title="Edit" aria-label="Edit {{ o.office_name }}" aria-haspopup="dialog" data-office-edit
-                                        data-url="{{ url_for('procurement.update_office', office_id=o.office_id) }}" data-name="{{ o.office_name }}" {{ 'data-default' if o.is_default }} {{ 'data-active' if o.is_active }}>{{ m.icon('edit', 15) }}</button>
-                                <form method="post" action="{{ url_for('procurement.toggle_office', office_id=o.office_id) }}"
-                                      {% if o.is_active %}data-confirm="&ldquo;{{ o.office_name }}&rdquo; will no longer be available for proposals." data-confirm-title="Deactivate office?" data-confirm-label="Deactivate"{% endif %}>
+                                        data-url="{{ url_for('procurement.update_office', office_id=o.office_id) }}" data-name="{{ o.office_name }}" {{ 'data-default' if o.is_default }}>{{ m.icon('edit', 15) }}</button>
+                                <form method="post" action="{{ url_for('procurement.delete_office', office_id=o.office_id) }}"
+                                      data-confirm="&ldquo;{{ o.office_name }}&rdquo; will be removed from the routing. Proposals that went through it keep it in their history." data-confirm-title="Delete office?" data-confirm-label="Delete">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="schedule-btn office-toggle" {% if o.is_default %}disabled title="The starting office cannot be deactivated"{% endif %}>{{ 'Deactivate' if o.is_active else 'Activate' }}</button>
+                                    {{ m.delete_button('Delete ' ~ o.office_name, disabled='The starting office cannot be deleted' if o.is_default) }}
                                 </form>
                             </div>
                         </td>
