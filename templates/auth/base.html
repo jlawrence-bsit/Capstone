@@ -60,8 +60,6 @@
         </span>
       </div>
 
-      {% if not preview %}{{ m.flashes() }}{% endif %}
-
       {% block content %}{% endblock %}
 
     </div>
@@ -73,6 +71,9 @@
   </main>
 
 </div>
+
+{# Outside the card: the card moves in when the page opens, and would carry the message with it. #}
+{% if not preview %}{{ m.flashes() }}{% endif %}
 
 {% if not preview %}<script src="{{ url_for('static', filename='js/auth.js') }}"></script>{% endif %}
 

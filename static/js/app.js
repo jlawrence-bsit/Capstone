@@ -120,8 +120,8 @@
                 }
             }
 
-            notification.addEventListener("animationend", finishRemoval, {
-                once: true
+            notification.addEventListener("animationend", function (event) {
+                if (!event.pseudoElement) finishRemoval();  // not the time-left bar
             });
 
             setTimeout(function () {

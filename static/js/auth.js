@@ -900,8 +900,8 @@
           }
         }
 
-        toast.addEventListener("animationend", finishRemoval, {
-          once: true
+        toast.addEventListener("animationend", function (event) {
+          if (!event.pseudoElement) finishRemoval();  // not the time-left bar
         });
 
         setTimeout(function () {
