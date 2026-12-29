@@ -12,7 +12,8 @@
   white-space: pre-line; overflow-wrap: break-word;
 }
 .budget-sheet tr > :first-child { border-left: 0 !important; }
-.budget-sheet thead th { border-top: 0 !important; background: #eef2f7; color: #475569; font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.budget-sheet thead th { border-top: 0 !important; background: #eef2f7;  font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.sheet.budget-sheet > thead > tr > th { color: #000 !important; }  /* black, not the theme colour of css/look.css */
 .budget-sheet > :last-child > tr:last-child > td { border-bottom: 0 !important; }
 .budget-sheet thead th:last-child { border-right: 0 !important; }
 
