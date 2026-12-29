@@ -409,9 +409,9 @@
 
 {# Status of a proposal: Completed, Needs Follow-Up (red mark) or In Progress, the same words as the Status filter. #}
 {% macro proposal_status(completed, waiting) -%}
-{%- if completed %}<span class="pill pill-approved">Completed</span>
-{%- elif waiting %}<span class="pill pill-due" title="No office update for {{ waiting }} working days"><span class="due-today-dot" aria-hidden="true"></span>Needs Follow-Up</span>
-{%- else %}<span class="pill pill-info">In Progress</span>{% endif -%}
+{%- if completed %}<span class="pill proposal-status is-completed">Completed</span>
+{%- elif waiting %}<span class="pill proposal-status is-follow-up" title="No office update for {{ waiting }} working days"><span class="due-today-dot" aria-hidden="true"></span>Needs Follow-Up</span>
+{%- else %}<span class="pill proposal-status is-in-progress">In Progress</span>{% endif -%}
 {%- endmacro %}
 
 {# Status of an event: Pending (grey), Due Soon (amber mark), Due and Overdue (red mark) or Submitted (row from users/procurement_officer/event_schedule.py _row). #}
