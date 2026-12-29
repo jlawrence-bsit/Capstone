@@ -563,8 +563,6 @@ def _render_details(event, values=None, archived=None, open_edit=False, from_pro
         max_mb=MAX_DOCUMENT_BYTES // (1024 * 1024),
         max_files=MAX_FILES_PER_UPLOAD,
         max_total=MAX_DOCUMENTS_PER_EVENT,
-        proposals=proposal_rules.event_proposals(event.event_id),
-        stamp=proposal_rules.format_stamp,
         from_proposal=from_proposal,
         **_form_context(values or _event_values(event), event.start_date),
     )

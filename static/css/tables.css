@@ -35,7 +35,6 @@ table :is(th, td) .row-form {
 .proposal-list-table,
 .archive-table,
 .doc-files-table,
-.doc-proposals-table,
 .doc-reminders-table,
 .offices-table,
 .delivery-table,
@@ -104,10 +103,6 @@ table :is(th, td) .row-form {
 .doc-files-table th:nth-child(3) { width: 21%; }  /* Date uploaded */
 .doc-files-table th:nth-child(4) { width: 21%; }  /* Actions */
 .doc-files-table .doc-name { max-width: none; }
-.doc-proposals-table th:nth-child(1) { width: 22.5%; }  /* PROP ID */
-.doc-proposals-table th:nth-child(2) { width: 27%; }  /* Current office */
-.doc-proposals-table th:nth-child(3) { width: 29.5%; }  /* Last update */
-.doc-proposals-table th:nth-child(4) { width: 21%; }  /* Actions */
 .doc-reminders-table th:nth-child(1) { width: 20%; }  /* Reminder */
 .doc-reminders-table th:nth-child(2) { width: 22%; }  /* Scheduled for */
 .doc-reminders-table th:nth-child(3) { width: 14%; }  /* Status */

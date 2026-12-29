@@ -218,36 +218,6 @@
         </div>
     </section>
 
-    <!-- PROPOSALS: created from the documents when the event was submitted -->
-    {% if proposals %}
-    <section class="schedule-panel" id="proposals">
-        <div class="panel-header">
-            <div class="panel-heading">
-                <h3>Proposals</h3>
-            </div>
-            <span class="reference-count">{{ proposals|length }} {{ 'PROP NO.' if proposals|length == 1 else 'PROP NOs.' }}</span>
-        </div>
-
-        <div class="panel-body">
-            <div class="table-wrap">
-                <table class="doc-table doc-proposals-table card-table">
-                    <thead><tr><th>PROP NO.</th><th>Current Office</th><th>Last Update</th><th class="col-actions">Actions</th></tr></thead>
-                    <tbody>
-                        {% for proposal, office in proposals %}
-                        <tr>
-                            <td data-label="PROP NO.">{{ proposal.proposal_code }}</td>
-                            <td data-label="Office"><div>{% if proposal.proposal_status == 'ACCEPTED' %}<span class="pill pill-approved proposal-done">Completed</span>{% else %}{{ office.office_name }}{% endif %}</div></td>
-                            <td class="nowrap" data-label="Last Update">{{ stamp(proposal.tracked_at) }}</td>
-                            <td class="col-actions">{% if proposal.is_deleted %}<span class="muted">Deleted</span>{% else %}{{ m.view_button(url_for('procurement.proposal_details', proposal_id=proposal.proposal_id), 'PROP NO. ' ~ proposal.proposal_code) }}{% endif %}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </section>
-    {% endif %}
-
     <!-- REMINDER HISTORY -->
     {% if history %}
     <section class="schedule-panel">
