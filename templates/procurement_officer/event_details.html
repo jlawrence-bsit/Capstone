@@ -71,7 +71,6 @@
                     <dt>Status</dt>
                     <dd>
                         {{ status(row) }}
-                        {% if row.deadline and row.state_text and not (row.due_today or row.overdue) %}<span class="deadline-note {{ row.state_class }}">{{ row.state_text }}</span>{% endif %}
                         {% if row.submitted %}
                             <span class="muted">{{ event.submitted_at.astimezone().strftime('%b %d, %Y at %I:%M %p') }}{% if submitter %} by {{ submitter.full_name }}{% endif %}</span>
                         {% endif %}
@@ -83,6 +82,8 @@
                         {% if row.deadline %}{{ row.deadline.strftime('%B %d, %Y') }}{% else %}Not set.{{ ' Set a lead time below.' if can_edit }}{% endif %}
                     </dd>
                 </div>
+                {#- Due today and overdue: the status itself says it. #}
+                {% if row.deadline and not (row.submitted or row.due_today or row.overdue) %}<div><dt>Days Remaining</dt><dd>{{ row.state_text|replace(' remaining', '') }}</dd></div>{% endif %}
                 <div><dt>Lead Time</dt><dd>{{ (event.proposal_lead_days ~ ' calendar days') if event.proposal_lead_days is not none else 'Not set' }}</dd></div>
                 {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
             </dl>
