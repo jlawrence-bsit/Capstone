@@ -164,46 +164,32 @@
             {% endif %}
 
             {% if documents %}
-            <div class="table-wrap">
-                <table class="doc-table doc-files-table card-table">
-                    <thead><tr><th>Proposal No.</th><th>File Name</th><th>Date Uploaded</th><th class="col-actions">Actions</th></tr></thead>
-                    <tbody>
-                        {% for d in documents %}
-                        <tr>
-                            <td data-label="Proposal No.">
-                                {#- Verified before the upload and fixed after it (it becomes the PROP NO. on Submit). Only a document without one can be given it here. #}
-                                {% if can_edit and not d.link.proposal_number %}
-                                <form method="post" class="doc-number-form" action="{{ url_for('procurement.set_document_number', event_id=event.event_id, event_document_id=d.link.event_document_id) }}">
-                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <input type="text" name="proposal_number" value="" maxlength="50" required
-                                           pattern="[A-Za-z0-9]+([\.\/\-][A-Za-z0-9]+)*" placeholder="Required" autocomplete="off" spellcheck="false"
-                                           aria-label="Proposal No. of {{ d.document.file_name }}" class="is-missing"
-                                           title="Letters, digits, hyphens, slashes and periods (e.g. 2027-CCSFP-03)">
-                                    <button type="submit" class="schedule-btn" data-number-save hidden>Save</button>
-                                </form>
-                                {% else %}{{ d.link.proposal_number or '—' }}{% endif %}
-                            </td>
-                            <td class="doc-name" data-label="File Name">{{ d.document.file_name }}</td>
-                            <td class="nowrap" data-label="Date Uploaded">{{ d.document.uploaded_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</td>
-                            <td class="col-actions">
-                                <div class="doc-actions row-actions">
-                                    {#- Every row has the same buttons: View (the file viewer), Download, then Delete. #}
-                                    {% set file_url = url_for('procurement.view_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) %}
-                                    {{ m.view_file_button(file_url, d.document.file_name, d.size if d.size != '—' else None, 'Uploaded ' ~ d.document.uploaded_at.astimezone().strftime('%b %d, %Y')) }}
-                                    {{ m.download_button(file_url ~ '?download=1', d.document.file_name) }}
-                                    {% if can_edit %}
-                                    <form method="post" action="{{ url_for('procurement.delete_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) }}"
-                                          data-confirm="&ldquo;{{ d.document.file_name }}&rdquo; will be removed from this event." data-confirm-title="Delete document?" data-confirm-label="Delete">
-                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                        {{ m.delete_button('Delete ' ~ d.document.file_name) }}
-                                    </form>
-                                    {% endif %}
-                                </div>
-                            </td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
+            <div class="file-entries">
+                {% for d in documents %}
+                {% set file_url = url_for('procurement.view_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) %}
+                {# Shown like the document of a proposal, with its Proposal No. first. #}
+                {% call(place) m.file_entry(file_url, d.document.file_name, d.size if d.size != '—' else None,
+                                            'Uploaded ' ~ d.document.uploaded_at.astimezone().strftime('%b %d, %Y'),
+                                            number='Proposal No. ' ~ d.link.proposal_number if d.link.proposal_number) %}
+                    {% if place == 'before' and can_edit and not d.link.proposal_number %}
+                    {# Verified before the upload and fixed after it (it becomes the PROP NO. on Submit). Only a document without one can be given it here. #}
+                    <form method="post" class="doc-number-form" action="{{ url_for('procurement.set_document_number', event_id=event.event_id, event_document_id=d.link.event_document_id) }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <input type="text" name="proposal_number" value="" maxlength="50" required
+                               pattern="[A-Za-z0-9]+([\.\/\-][A-Za-z0-9]+)*" placeholder="Proposal No. required" autocomplete="off" spellcheck="false"
+                               aria-label="Proposal No. of {{ d.document.file_name }}" class="is-missing"
+                               title="Letters, digits, hyphens, slashes and periods (e.g. 2027-CCSFP-03)">
+                        <button type="submit" class="schedule-btn" data-number-save hidden>Save</button>
+                    </form>
+                    {% elif place == 'after' and can_edit %}
+                    <form method="post" action="{{ url_for('procurement.delete_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) }}"
+                          data-confirm="&ldquo;{{ d.document.file_name }}&rdquo; will be removed from this event." data-confirm-title="Delete document?" data-confirm-label="Delete">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {{ m.delete_button('Delete ' ~ d.document.file_name) }}
+                    </form>
+                    {% endif %}
+                {% endcall %}
+                {% endfor %}
             </div>
             {% else %}
                 <p class="empty-line">No documents uploaded{{ ' yet' if can_edit }}.</p>

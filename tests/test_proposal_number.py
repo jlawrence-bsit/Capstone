@@ -204,8 +204,8 @@ def _base(event_id):
 def test_event_page_asks_for_the_proposal_no(officer, pending_event):
     html = officer.get(f"/procurement-officer/events/{pending_event}/details").get_data(as_text=True)
     assert "data-read-numbers=" in html and "data-check-numbers=" in html
-    if "doc-files-table" in html:
-        assert "<th>Proposal No.</th>" in html and 'name="proposal_number"' in html
+    if 'class="file-entry"' in html:
+        assert "Proposal No. " in html
 
 
 def test_numbers_are_read_and_checked_for_duplicates(app, officer, pending_event):

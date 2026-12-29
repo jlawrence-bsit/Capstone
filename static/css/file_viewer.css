@@ -295,6 +295,28 @@ html.file-viewer-open {
   font-size: .76rem;
 }
 
+/* Several files, one under the other. */
+.file-entries {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 640px) {
+  .file-entries .file-entry { flex-wrap: wrap; }
+  .file-entries .file-entry-info { flex-basis: calc(100% - 60px); }
+  .file-entries .file-entry-name { overflow-wrap: anywhere; white-space: normal; }
+  .file-entries .file-entry-actions { flex-wrap: wrap; width: 100%; }
+}
+
+.file-entry-number {
+  color: #44546a;
+  font-weight: 600;
+}
+
+.file-entry-actions form {
+  margin: 0;
+}
+
 .file-entry-missing {
   color: #b42318;
 }

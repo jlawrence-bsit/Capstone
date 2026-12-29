@@ -495,20 +495,23 @@ href="{{ url }}" target="_blank" rel="noopener" aria-haspopup="dialog" data-file
 {%- endmacro %}
 
 {# One file shown on its own: badge, name (opens the file viewer), details, then View and Download.
-   `available`: False when the stored file is gone; the name and details stay, without the buttons. #}
-{% macro file_entry(url, name, size=None, meta=None, available=True) -%}
+   `available`: False when the stored file is gone; the name and details stay, without the buttons.
+   `number`: a reference shown before the details, e.g. "Proposal No. 2027-CCSFP-03".
+   With a call(place) block, what the caller gives for "before" and "after" goes around the buttons. #}
+{% macro file_entry(url, name, size=None, meta=None, available=True, number=None) -%}
 <div class="file-entry">
     {{ file_badge(name) }}
     <div class="file-entry-info">
         {% if available %}<a class="file-entry-name" {{ file_attrs(url, name, size, meta) }} title="View {{ name }}">{{ name }}</a>
         {%- else %}<span class="file-entry-name">{{ name }}</span>{% endif %}
         <span class="file-entry-meta">
+            {%- if number %}<span class="file-entry-number">{{ number }}</span>{{ ' · ' if size or meta }}{% endif %}
             {%- if size %}{{ size|filesize if size is number else size }}{% endif %}
             {%- if size and meta %} &middot; {% endif %}{{ meta or '' }}
             {%- if not available %}{{ ' · ' if size or meta }}<span class="file-entry-missing">File no longer available</span>{% endif -%}
         </span>
     </div>
-    {% if available %}<div class="file-entry-actions">{{ view_file_button(url, name, size, meta) }}{{ download_button(url ~ ('&' if '?' in url else '?') ~ 'download=1', name) }}</div>{% endif %}
+    {% if available %}<div class="file-entry-actions">{{ caller('before') if caller }}{{ view_file_button(url, name, size, meta) }}{{ download_button(url ~ ('&' if '?' in url else '?') ~ 'download=1', name) }}{{ caller('after') if caller }}</div>{% endif %}
 </div>
 {%- endmacro %}
 

@@ -394,22 +394,6 @@
   text-transform: uppercase;
 }
 
-.doc-name {
-  max-width: 320px;
-  font-weight: 650;
-  overflow-wrap: anywhere;
-}
-
-.doc-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.doc-actions form {
-  margin: 0;
-}
-
 /* Keeps the place of a View button a file type does not have, so the buttons of every row line up. */
 
 .schedule-btn-danger {
@@ -912,11 +896,6 @@
 .event-compact .field-grid,
 .event-compact .overview,
 .event-compact .deadline-box { grid-template-columns: minmax(0, 1fr); }
-/* Files table: everything, Delete included, fits the column; long names and the date wrap. */
-.event-compact .doc-files-table th,
-.event-compact .doc-files-table td { padding: 10px 6px; }
-.event-compact .doc-files-table .nowrap { white-space: normal; }
-.event-compact .doc-files-table .doc-name { overflow-wrap: anywhere; }
 .event-compact .reminder-list { flex-direction: column; }
 .event-compact .schedule-note { margin-top: 12px; }
 

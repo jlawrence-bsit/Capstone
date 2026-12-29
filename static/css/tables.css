@@ -34,7 +34,6 @@ table :is(th, td) .row-form {
 .own-activity-table,
 .proposal-list-table,
 .archive-table,
-.doc-files-table,
 .doc-reminders-table,
 .offices-table,
 .delivery-table,
@@ -97,12 +96,7 @@ table :is(th, td) .row-form {
 .archive-table th:nth-child(6) { width: 15%; }  /* Deleted by */
 .archive-table th:nth-child(7) { width: 13.5%; }  /* Actions */
 
-/* Event details: documents, proposals and SMS reminder history. */
-.doc-files-table th:nth-child(1) { width: 24%; }  /* Proposal No. */
-.doc-files-table th:nth-child(2) { width: 34%; }  /* File name */
-.doc-files-table th:nth-child(3) { width: 21%; }  /* Date uploaded */
-.doc-files-table th:nth-child(4) { width: 21%; }  /* Actions */
-.doc-files-table .doc-name { max-width: none; }
+/* Event details: SMS reminder history. */
 .doc-reminders-table th:nth-child(1) { width: 20%; }  /* Reminder */
 .doc-reminders-table th:nth-child(2) { width: 22%; }  /* Scheduled for */
 .doc-reminders-table th:nth-child(3) { width: 14%; }  /* Status */
@@ -160,7 +154,6 @@ table :is(th, td) .row-form {
 .table-wrap .proposal-list-table { min-width: 890px; }
 .table-wrap .own-activity-table { min-width: 890px; }
 .table-wrap .transfers-table { min-width: 950px; }
-.table-wrap .doc-files-table { min-width: 680px; }
 .table-wrap .doc-reminders-table { min-width: 650px; }
 .table-wrap .offices-table { min-width: 860px; }
 .table-wrap .delivery-table { min-width: 740px; }
