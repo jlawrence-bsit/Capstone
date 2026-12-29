@@ -23,8 +23,8 @@
 .mini-section { padding: calc(10 * var(--u)) calc(12 * var(--u)) calc(3 * var(--u)); font-size: calc(12 * var(--u)); font-weight: 500; }
 .mini-link, .mini-logout { display: flex; align-items: center; gap: calc(10 * var(--u)); min-height: calc(42 * var(--u)); padding: 0 calc(12 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 500; letter-spacing: -.03em; white-space: nowrap; }
 .mini-link.is-off { opacity: .6; }
-/* The open page: a straight white row with its accent edge */
-.mini-link.is-open { background: linear-gradient(var(--theme-accent, #8b0000) 0 0) left / calc(4 * var(--u)) 100% no-repeat, #fff; color: var(--ink); font-weight: 600; }
+/* The open page: a lighter box with its accent edge */
+.mini-link.is-open { border-radius: calc(8 * var(--u)); background: rgb(255 255 255 / 13%); box-shadow: inset 2px 0 0 var(--theme-accent, #8b0000), inset 0 0 0 1px color-mix(in srgb, var(--on) 20%, transparent); font-weight: 600; }
 .mini-foot { margin-top: auto; padding-top: calc(14 * var(--u)); }
 .mini-user { display: flex; align-items: center; gap: calc(11 * var(--u)); padding: calc(13 * var(--u)) calc(9 * var(--u)); }
 .mini-user, .mini-logout { border-top: 1px solid color-mix(in srgb, var(--on) 42%, transparent); }
