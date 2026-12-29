@@ -1,12 +1,13 @@
-{#- IT Asset Shelf Life: for the Administrator and the Super Administrator (System Configuration) and the Procurement Officer
-    (Settings); users/shared/shelf_life.py. The values apply to IT Asset Management and Laboratories at once. -#}
+{#- IT Asset Shelf Life (System Configuration): for the Administrator and the Super
+    Administrator (save_url). The values apply to IT Asset Management and Laboratories at once. -#}
 {% extends base_template %}
 {% import "shared/macros.html" as m %}
 
-{% block page_css %}{% if nav == 'shelf_life' %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_panel.css') }}">
-{% endif %}<link rel="stylesheet" href="{{ url_for('static', filename='css/shelf_life.css') }}">{% endblock %}
+{% set nav = 'settings' %}
+{% set sub_nav = 'shelf_life' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/shelf_life.css') }}">{% endblock %}
 {% block title %}IT Asset Shelf Life{% endblock %}
-{% block page_heading %}IT Asset Shelf Life{% endblock %}
 
 {% block content %}
 <div class="shelf-settings">
@@ -150,5 +151,5 @@
 {% endblock %}
 
 {% block page_scripts %}
-<script src="{{ url_for('static', filename='js/config_forms.js') }}"></script>
+<script src="{{ url_for('static', filename='admin/config_forms.js') }}"></script>
 {% endblock %}
