@@ -1,12 +1,10 @@
 {% extends "procurement_officer/base.html" %}
 {% import "shared/macros.html" as m %}
-{% from "procurement_officer/_proposal_offices.html" import office_dialogs with context %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/proposals.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/proposal_offices.css') }}">
 {% endblock %}
 {% block title %}Proposal Management{% endblock %}
 {% block page_heading %}Proposal Management{% endblock %}
@@ -21,7 +19,7 @@
             </div>
             <div class="panel-actions">
                 {% if procurement_exports %}<a class="schedule-btn" href="{{ url_for('procurement.export_proposals') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the proposals as an Excel file">{{ m.icon('download', 15) }} Export</a>{% endif %}
-                <button type="button" class="schedule-btn" data-offices-open aria-haspopup="dialog">{{ m.icon('building', 15) }} Offices</button>
+                <a class="schedule-btn" href="{{ url_for('procurement.offices') }}">{{ m.icon('building', 15) }} Offices</a>
             </div>
         </div>
 
@@ -81,9 +79,7 @@
         </div>
     </section>
 </div>
-{{ office_dialogs(offices, max_office_length) }}
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='js/open_row.js') }}"></script>
-<script src="{{ url_for('static', filename='procurement_officer/proposal_offices.js') }}"></script>{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/open_row.js') }}"></script>{% endblock %}
 

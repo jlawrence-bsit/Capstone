@@ -1,4 +1,4 @@
-"""Proposal Offices belongs to the Procurement Officer: a pop-up of Proposal Management
+"""Proposal Offices belongs to the Procurement Officer: a page opened from Proposal Management
 (users/procurement_officer/proposal_offices.py)."""
 from pathlib import Path
 
@@ -17,5 +17,5 @@ def test_only_the_procurement_officer_has_proposal_offices():
 
 
 def test_the_offices_open_from_proposal_management_and_not_from_the_sidebar():
-    assert "data-offices-open" in (TEMPLATES / "proposal_management.html").read_text(encoding="utf-8")
+    assert "procurement.offices" in (TEMPLATES / "proposal_management.html").read_text(encoding="utf-8")
     assert "procurement.offices" not in (TEMPLATES / "base.html").read_text(encoding="utf-8")
