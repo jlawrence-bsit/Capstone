@@ -22,7 +22,7 @@ from database.models import (
     User,
 )
 from services.shared import audit, listing, record_print
-from services.procurement_officer import proposal_reminders
+from services.procurement_officer import budget_tables, proposal_reminders
 from services.procurement_officer import proposals as proposal_rules
 from services.shared.date_filters import MANILA
 
@@ -152,13 +152,14 @@ def _document(proposal):
     if link is None or link.document is None:
         return None
     try:
-        size = _stored_file(link.document)[2].stat().st_size
-        available = True
+        path = _stored_file(link.document)[2]
+        size, available, budget = path.stat().st_size, True, budget_tables.saved(path)
     except (NotFound, OSError):
-        size, available = None, False
+        size, available, budget = None, False, None
     uploaded = link.document.uploaded_at
     url = url_for("procurement.view_event_document", event_id=proposal.event_id, event_document_id=link.event_document_id)
     return {"name": link.document.file_name, "url": url, "available": available, "size": size,
+            "budget": budget,  # its Procurement and Non-Procurement tables; None until they are read (proposal_budget)
             "meta": "Uploaded " + uploaded.astimezone().strftime("%b %d, %Y") if uploaded else None}
 
 
@@ -195,6 +196,22 @@ def _contents(proposal, event):
         "stamp": proposal_rules.format_stamp,
         "latest_stamp": proposal_rules.format_stamp(history[-1].created_at if history else proposal.tracked_at),
     }
+
+
+@procurement_bp.route("/proposals/<int:proposal_id>/budget")
+@procurement_officer_required
+def proposal_budget(proposal_id):
+    """The Procurement and Non-Procurement tables of the proposal's document, for its page (budget_sheet.js). Also for a
+    proposal in the Archive."""
+    proposal = db.session.get(ProcurementProposal, proposal_id)
+    if proposal is None or proposal.purged_at is not None or not proposal.event_document_id:
+        abort(404)
+    link = db.session.get(ProcurementEventDocument, proposal.event_document_id)
+    if link is None or link.document is None:
+        abort(404)
+    name, path = link.document.file_name, _stored_file(link.document)[2]
+    db.session.rollback()  # a scan takes long to read: the database connection is not kept meanwhile
+    return render_template("procurement_officer/_proposal_budget.html", budget=budget_tables.read(path, name))
 
 
 @procurement_bp.route("/proposals/<int:proposal_id>")

@@ -1,0 +1,35 @@
+{# The Procurement and Non-Procurement tables read from the proposal's document
+   (services/procurement_officer/budget_tables.py), as spreadsheets with the columns and merged cells of the file.
+   Needs: budget. #}
+{% if budget.sections %}
+{% for section in budget.sections %}
+{% set columns = section.columns|length %}
+<div class="budget-part">
+    <div class="budget-title"><h4 id="budget-{{ loop.index }}">{{ section.name }}</h4><span class="reference-count">{{ section['items'] }} item{{ '' if section['items'] == 1 else 's' }}</span></div>
+    <div class="budget-wrap" tabindex="0" role="region" aria-labelledby="budget-{{ loop.index }}">
+        <table class="sheet budget-sheet" data-own-columns aria-labelledby="budget-{{ loop.index }}">
+            <thead><tr><th class="budget-no" scope="col">#</th>{% for c in section.columns %}<th scope="col" class="budget-{{ c.key or 'other' }}">{{ c.label }}</th>{% endfor %}</tr></thead>
+            <tbody>
+                {% set count = namespace(n=0) %}
+                {% for row in section.rows %}
+                {% if row.kind == 'item' %}{% set count.n = count.n + 1 %}{% endif %}
+                <tr class="is-{{ row.kind }}">
+                    <td class="budget-no">{{ count.n if row.kind == 'item' }}</td>
+                    {% for cell in row.cells %}<td{% if cell.number %} class="budget-number"{% endif %}{% if cell.rows > 1 %} rowspan="{{ cell.rows }}"{% endif %}{% if cell.columns > 1 %} colspan="{{ cell.columns }}"{% endif %}>{{ cell.text }}</td>{% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+            {% if section.total %}
+            {% set at = section.columns|map(attribute='key')|list %}
+            {% set place = at.index('total') if 'total' in at else columns - 1 %}
+            <tfoot><tr><td class="budget-no"></td><td colspan="{{ place }}">Total {{ section.name }}</td><td class="budget-number">{{ section.total }}</td>{% if columns - place - 1 %}<td colspan="{{ columns - place - 1 }}"></td>{% endif %}</tr></tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+{% endfor %}
+{% if budget.grand_total %}<p class="budget-grand"><span>Grand Total Budgetary Requirement</span><strong>{{ budget.grand_total }}</strong></p>{% endif %}
+{% for note in budget.notes %}<p class="budget-note">{{ note }}</p>{% endfor %}
+{% else %}
+<p class="empty-line">{{ budget.message }}</p>
+{% endif %}

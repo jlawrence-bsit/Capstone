@@ -183,22 +183,27 @@ def _hash(parts):
 
 
 def _extract(parts):
+    method, rows = read_rows(parts)
+    return method, _parse(rows)
+
+
+def read_rows(parts):
+    """(method, stream): every row of the file, before any table is looked for."""
     extension = extension_of(parts[0][0])
     if extension in IMAGE_EXTENSIONS:
         pages = [page for name, data in parts for page in _image_pages(name, data)]
-        return "photo (OCR)", _parse(ocr_pages(pages))
+        return "photo (OCR)", ocr_pages(pages)
     name, data = parts[0]
     if extension == "docx":
-        return "Word table", _parse(docx_rows(data))
+        return "Word table", docx_rows(data)
     if extension in ("doc", "odt", "rtf"):
-        return f"{extension.upper()} via LibreOffice", _parse(docx_rows(convert_to_docx(name, data)))
+        return f"{extension.upper()} via LibreOffice", docx_rows(convert_to_docx(name, data))
     if extension == "pdf":
-        method, rows = pdf_rows(data)
-        return method, _parse(rows)
+        return pdf_rows(data)
     if extension == "xlsx":
-        return "Excel sheet", _parse(xlsx_rows(data))
+        return "Excel sheet", xlsx_rows(data)
     if extension == "csv":
-        return "CSV", _parse(csv_rows(data))
+        return "CSV", csv_rows(data)
     raise ProposalError(f"{extension.upper() or 'this'} files are not supported.")
 
 

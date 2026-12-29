@@ -82,8 +82,8 @@
   }
 
   function mark(table) {
-    if (!table.matches(".acq-form .sheet:not(.sheet-view), .is-measuring")) fit(table);
-    if (table.closest("dialog") || table.matches(".acq-form .sheet:not(.sheet-view)")) return;
+    if (!table.matches(".budget-sheet, .acq-form .sheet:not(.sheet-view), .is-measuring")) fit(table);
+    if (table.closest("dialog") || table.matches(".budget-sheet, .acq-form .sheet:not(.sheet-view)")) return;
     var cells = Array.from(table.querySelectorAll(CELLS)).filter(function (cell) { return !cell.parentElement.classList.contains("is-open"); });
     var cuts = cells.map(function (cell) { return wide.matches && !cell.querySelector("input:not([type=hidden]), select, textarea") ? cutOff(cell) : ""; });
     cells.forEach(function (cell, i) {

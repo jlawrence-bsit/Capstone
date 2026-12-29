@@ -1,0 +1,28 @@
+/* The Procurement and Non-Procurement tables of a proposal (templates/procurement_officer/_proposal_budget.html):
+   spreadsheets whose columns and rows grow with what the file has. On narrow screens each one scrolls sideways. */
+.budget-part + .budget-part { margin-top: 18px; }
+.budget-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+.budget-title h4 { margin: 0; color: #172033; font-size: 14px; font-weight: 700; }
+.budget-wrap { overflow-x: auto; border: 1px solid #cfd6e1; border-radius: 8px; background: #fff; }
+.budget-wrap:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
+
+.budget-sheet { width: 100%; min-width: 960px; border-collapse: collapse; table-layout: auto; color: #172033; font-size: 13px; }
+.record-view .budget-sheet.budget-sheet :is(th, td) {
+  height: 34px; padding: 7px 11px; border: 1px solid #dde3eb; line-height: 1.45; text-align: center; vertical-align: middle;
+  white-space: pre-line; overflow-wrap: break-word;
+}
+.budget-sheet tr > :first-child { border-left: 0 !important; }
+.budget-sheet thead th { border-top: 0 !important; background: #eef2f7; color: #475569; font-size: 12px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+.budget-sheet > :last-child > tr:last-child > td { border-bottom: 0 !important; }
+.budget-sheet thead th:last-child { border-right: 0 !important; }
+
+.budget-sheet .budget-particulars { width: 34%; min-width: 220px; }
+.budget-sheet .budget-number { font-variant-numeric: tabular-nums; }
+.record-view .budget-sheet.budget-sheet .budget-no { width: 44px; min-width: 40px; padding-inline: 4px; background: #eef2f7; color: #64748b; font-size: 12px; text-align: center; }
+.record-view .budget-sheet.budget-sheet td.budget-number { white-space: pre; }  /* a price stays on one line */
+.budget-sheet .is-heading td, .budget-sheet .is-total td, .budget-sheet tfoot td { background: #f8fafc; font-weight: 700; }
+
+.budget-grand { display: flex; justify-content: space-between; gap: 16px; margin: 14px 0 0; padding: 12px 14px; border-radius: 8px; background: var(--tint, #f3f6fd); font-size: 14px; }
+.budget-grand strong { font-variant-numeric: tabular-nums; }
+.budget-note { margin: 10px 0 0; color: #b54708; font-size: 13px; }
+.budget-loading { margin: 0; color: #64748b; font-size: 13px; }

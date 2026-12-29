@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/proposals.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/budget_sheet.css') }}">
 {% endblock %}
 {% block title %}Proposal No. {{ proposal.proposal_code }}{% endblock %}
 {% block page_heading %}{{ 'Archive' if archived else 'Proposal Management' }}{% endblock %}
@@ -50,6 +51,19 @@
     {% include "procurement_officer/_proposal_information.html" %}
     {% include "procurement_officer/_proposal_document.html" %}
 
+    {% if document and document.available %}
+    <section class="schedule-panel" aria-labelledby="sec-budget">
+        <div class="panel-header">
+            <div class="panel-heading"><h3 id="sec-budget">Detailed Budgetary Requirements</h3></div>
+        </div>
+        {% if document.budget %}
+        {% set budget = document.budget %}
+        <div class="panel-body">{% include "procurement_officer/_proposal_budget.html" %}</div>
+        {% else %}
+        <div class="panel-body" data-budget-url="{{ url_for('procurement.proposal_budget', proposal_id=proposal.proposal_id) }}" aria-live="polite" aria-busy="true"><p class="budget-loading">Reading the tables of the document&hellip;</p></div>
+        {% endif %}
+    </section>
+    {% endif %}
 
     <section class="schedule-panel" aria-labelledby="sec-tracking">
         <div class="panel-header">
@@ -63,3 +77,4 @@
 </div>
 {% endblock %}
 
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/budget_sheet.js') }}"></script>{% endblock %}

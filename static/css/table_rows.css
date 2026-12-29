@@ -21,7 +21,7 @@
 }
 
 @media screen and (min-width: 761px) {
-  table:not([role="presentation"], .acq-form .sheet:not(.sheet-view)) > tbody > tr:not(.log-day) > td:not(.empty, [colspan]) {
+  table:not([role="presentation"], .budget-sheet, .acq-form .sheet:not(.sheet-view)) > tbody > tr:not(.log-day) > td:not(.empty, [colspan]) {
     box-sizing: border-box;
     height: var(--row-height) !important;
     padding-block: 6px !important;
