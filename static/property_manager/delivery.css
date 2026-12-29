@@ -221,7 +221,7 @@
 .sheet-tag { position: absolute; top: 50%; right: 8px; transform: translateY(-50%); max-width: 40%; overflow: hidden; padding: 1px 7px; border-radius: 999px; background: #eef2f7; color: #475569; font-size: 11px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
 .sheet-tag[hidden] { display: none; }
 .sheet-items td.sheet-particulars:has(.sheet-tag:not([hidden])) { padding-right: 76px; }  /* room for the tag */
-.sheet-view .sheet-tag { position: static; display: inline-block; margin-left: 8px; transform: none; vertical-align: 1px; }
+.sheet-view .sheet-tag { position: static; display: inline-block; max-width: 100%; margin-left: 8px; transform: none; vertical-align: 1px; }
 
 /* An imported row to check (its warning is the row's tooltip): a light amber tint. */
 .sheet-edit tbody tr.is-flagged td:not(.sheet-no):not(.sheet-fixed) { background: #fffaeb; }

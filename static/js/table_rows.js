@@ -19,7 +19,70 @@
     return found;
   }
 
+  /* ---- Nothing is shown in halves ---- */
+  var MARKS = '.pill, [class*="tag"], [class*="badge"], [class*="chip"]';  // the same as in table_rows.css
+
+  // A mark that runs out of the side of its cell goes on a line of its own, under the text.
+  function marksOut(cell) {
+    var marks = cell.querySelectorAll(MARKS);
+    if (!marks.length) return false;
+    var edge = cell.getBoundingClientRect().right - parseFloat(getComputedStyle(cell).paddingRight) + 1;
+    return Array.from(marks).some(function (one) { return one.getClientRects().length && one.getBoundingClientRect().right > edge; });
+  }
+
+  // Anything drawn as a box (a background or a border), whatever its class.
+  function drawn(one) {
+    var look = getComputedStyle(one);
+    return look.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(look.borderBottomWidth) > 0;
+  }
+
+  // The height that ends after the last whole line or mark of a block that is taller than its row (0: it fits).
+  function wholeLines(block) {
+    if (block.scrollHeight <= block.clientHeight + 1) return 0;
+    var box = block.getBoundingClientRect(), end = box.bottom, lines = [], range = document.createRange();
+    var walk = document.createTreeWalker(block, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT), node;
+    while ((node = walk.nextNode())) {
+      if (node.nodeType === 1) {
+        if (drawn(node)) lines.push([node.getBoundingClientRect(), 1]);
+      } else if (node.data.trim()) {
+        range.selectNodeContents(node);
+        Array.from(range.getClientRects()).forEach(function (rect) { lines.push([rect, 4]); });  // 4: the empty space under the letters
+      }
+    }
+    lines.sort(function (a, b) { return b[0].bottom - a[0].bottom; }).forEach(function (line) {
+      if (line[0].height && line[0].bottom > end + line[1] && line[0].top < end) end = line[0].top;
+    });
+    return end > box.top + 8 && end < box.bottom ? Math.floor(end - box.top) : 0;
+  }
+
+  function fit(table) {
+    table.querySelectorAll(".has-marks-below").forEach(function (cell) { cell.classList.remove("has-marks-below"); cell.style.removeProperty("--mark-side"); });
+    table.querySelectorAll("[data-fits]").forEach(function (block) { block.style.removeProperty("--row-fits"); delete block.dataset.fits; });
+    table.querySelectorAll("[data-drawn]").forEach(function (block) { delete block.dataset.drawn; });
+    table.querySelectorAll(".is-long-mark").forEach(function (one) { one.classList.remove("is-long-mark"); });
+    if (!wide.matches) return;
+    var cells = Array.from(table.querySelectorAll(CELLS)).filter(function (cell) {
+      return !cell.parentElement.classList.contains("is-open") && !cell.querySelector("input:not([type=hidden]), select, textarea");
+    });
+    cells.filter(marksOut).forEach(function (cell) {
+      if (/center/.test(getComputedStyle(cell).textAlign)) cell.style.setProperty("--mark-side", "auto");
+      cell.classList.add("has-marks-below");
+    });
+    var blocks = cells.reduce(function (all, cell) { return all.concat(Array.from(cell.querySelectorAll(":scope > :is(div, p, ul)"))); }, []);
+    cells.forEach(function (cell) {
+      cell.querySelectorAll(MARKS).forEach(function (one) { if (one.clientWidth && one.scrollWidth > one.clientWidth + 1 && !one.querySelector("[class*=name]")) one.classList.add("is-long-mark"); });
+    });
+    blocks.filter(function (block) {
+      return block.scrollHeight > block.clientHeight + 1 && Array.from(block.querySelectorAll("*")).some(drawn);
+    }).forEach(function (block) { block.dataset.drawn = ""; });
+    var heights = blocks.map(wholeLines);
+    blocks.forEach(function (block, i) {
+      if (heights[i]) { block.style.setProperty("--row-fits", heights[i] + "px"); block.dataset.fits = ""; }
+    });
+  }
+
   function mark(table) {
+    if (!table.matches(".acq-form .sheet:not(.sheet-view), .is-measuring")) fit(table);
     if (table.closest("dialog") || table.matches(".acq-form .sheet:not(.sheet-view)")) return;
     var cells = Array.from(table.querySelectorAll(CELLS)).filter(function (cell) { return !cell.parentElement.classList.contains("is-open"); });
     var cuts = cells.map(function (cell) { return wide.matches && !cell.querySelector("input:not([type=hidden]), select, textarea") ? cutOff(cell) : ""; });
@@ -64,7 +127,7 @@
   function toggle(cell) {
     var row = cell.parentElement, open = row.classList.toggle("is-open");
     row.querySelectorAll("[data-cut-title]").forEach(function (one) { one.title = open ? LESS : MORE; });
-    if (!open) later(row.closest("table"));
+    later(row.closest("table"));
   }
 
   /* Links, buttons and boxes in a cell keep doing what they do; so does a row that opens its record (the Archive). */
