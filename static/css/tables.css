@@ -34,7 +34,6 @@ table :is(th, td) .row-form {
 .own-activity-table,
 .proposal-list-table,
 .archive-table,
-.doc-reminders-table,
 .offices-table,
 .delivery-table,
 .delivery-history-table { table-layout: fixed; width: 100%; }
@@ -69,12 +68,13 @@ table :is(th, td) .row-form {
 .event-list-table th:nth-child(6) { width: 11.9%; }  /* Actions */
 
 /* Proposal Management. */
-.proposal-list-table th:nth-child(1) { width: 15.5%; }  /* Proposal No. */
-.proposal-list-table th:nth-child(2) { width: 13.5%; }  /* Event ID */
-.proposal-list-table th:nth-child(3) { width: 23%; }  /* Proposal name */
-.proposal-list-table th:nth-child(4) { width: 15%; }  /* Last update */
-.proposal-list-table th:nth-child(5) { width: 16.2%; }  /* Office */
-.proposal-list-table th:nth-child(6) { width: 16.8%; }  /* Actions */
+.proposal-list-table th:nth-child(1) { width: 14%; }  /* Proposal No. */
+.proposal-list-table th:nth-child(2) { width: 12%; }  /* Event ID */
+.proposal-list-table th:nth-child(3) { width: 21%; }  /* Proposal name */
+.proposal-list-table th:nth-child(4) { width: 13%; }  /* Last update */
+.proposal-list-table th:nth-child(5) { width: 14%; }  /* Office */
+.proposal-list-table th:nth-child(6) { width: 13%; }  /* Status */
+.proposal-list-table th:nth-child(7) { width: 13%; }  /* Actions */
 .proposal-list-table td { overflow-wrap: anywhere; }
 
 /* Import & Export History. */
@@ -144,7 +144,7 @@ table :is(th, td) .row-form {
 /* Below these widths the shares would squeeze cells too thin: the table keeps this minimum and its
    .table-wrap scrolls sideways instead (small laptops, tablets, phones). */
 .table-wrap .activity-log-table { min-width: 950px; }
-.table-wrap .proposal-list-table { min-width: 890px; }
+.table-wrap .proposal-list-table { min-width: 980px; }
 .table-wrap .own-activity-table { min-width: 890px; }
 .table-wrap .transfers-table { min-width: 950px; }
 .table-wrap .doc-reminders-table { min-width: 650px; }

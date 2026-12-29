@@ -93,9 +93,6 @@
 .archive-table .archive-actions .schedule-btn { width: auto; padding: 0 10px; font-size: 12.5px; }
 .archive-table .archive-actions .btn-icon-restore { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; min-width: 38px; padding: 0; }
 
-/* A completed proposal: "Completed" beside its office (Proposal Management, an event's Proposals). */
-.proposal-done { white-space: nowrap; }  /* shown in place of the office once the proposal is completed */
-
 /* Nothing to show. */
 .empty-line { margin: 16px 0 4px; color: var(--ws-soft); font-size: 13px; text-align: center; }
 .schedule-panel .empty-panel { margin: 14px auto; padding: 34px 28px; border: 0; box-shadow: none; }

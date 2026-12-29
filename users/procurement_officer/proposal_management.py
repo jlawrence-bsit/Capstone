@@ -4,7 +4,7 @@ from datetime import datetime, time, timedelta
 
 from flask import abort, current_app, flash, g, make_response, redirect, render_template, request, url_for
 from flask_login import current_user
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, not_, or_
 from werkzeug.exceptions import NotFound
 
 from auth.authentication import procurement_officer_required
@@ -64,8 +64,9 @@ def _filters():
 
 
 def _status_conditions():
-    P = ProcurementProposal
-    return {"in_progress": P.proposal_status != proposal_rules.COMPLETED_STATUS, "follow_up": proposal_reminders.needs_follow_up(),
+    """The Status column of the list: each proposal has one of the three."""
+    P, follow_up = ProcurementProposal, proposal_reminders.needs_follow_up()
+    return {"in_progress": and_(P.proposal_status != proposal_rules.COMPLETED_STATUS, not_(follow_up)), "follow_up": follow_up,
             "completed": P.proposal_status == proposal_rules.COMPLETED_STATUS}
 
 
