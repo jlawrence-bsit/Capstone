@@ -782,11 +782,6 @@ body.admin-body {
   background: var(--red);
 }
 
-.card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 12px 25px rgba(15,35,65,.085);
-}
-
 .card strong {
   color: color-mix(in srgb, var(--theme-primary, #000034) 70%, #18385f);
   font-size: 1.9rem;

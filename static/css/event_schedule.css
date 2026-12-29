@@ -222,10 +222,14 @@
   flex: 0 0 120px;
 }
 
-.input-suffix input {
+.field .input-suffix input:not([type="checkbox"]) {
   width: 100%;
-  padding-right: 44px;
+  padding-right: 44px !important;
+  appearance: textfield;  /* no arrows: they would cover the unit (the arrow keys still work) */
+  -moz-appearance: textfield;
 }
+.input-suffix input::-webkit-outer-spin-button,
+.input-suffix input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 
 /* Lead time under the standard 90 days: allowed, but marked. */
 .field .input-suffix.is-short input:not([type="checkbox"]) { border-color: #d92d20; }

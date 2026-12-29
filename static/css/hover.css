@@ -1,15 +1,11 @@
-/* Hover, for every role (loaded last by app_shell.html). Nothing moves: a panel or tile under the pointer gets a thin edge
-   in the role's colour and a soft shadow, and buttons and menu items only change their shade (their own stylesheets). */
+/* Hover, for every role (loaded last by app_shell.html). Only what can be clicked reacts to the pointer: a panel, section or
+   tile that only shows something, or only holds fields and buttons, stays as it is. A card that is a link gets a thin edge in
+   the role's colour and a soft shadow; buttons and menu items change their shade (their own stylesheets). Nothing moves. */
 @media (hover: hover) {
-  :is(.panel, .schedule-panel, .event-hero, .section-card, .activity-card, .summary-card, .card, .settings-card, .acct-card, .profile-card,
-      .notification-panel, .reg-panel, .notif-panel, .appearance-panel, .hl-banner, .asset-edit-form > .form-actions,
-      .mod-tile, .service-tile, .hl-item, .hl-channel, .reg-cell, .shelf-next, .shelf-stats, .file-entry, .reminders, .deadline-box, .position-card) {
+  :is(a[href], button) > .card, :is(a[href], button):is(.card, .reg-cell) {
     transition: box-shadow .2s ease, border-color .2s ease, background-color .2s ease;
 
-    &:hover {
-      box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-primary, #000034) 22%, transparent), 0 6px 18px rgba(15, 23, 42, .10) !important;
-      transform: none !important;
-    }
+    &:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-primary, #000034) 22%, transparent), 0 6px 18px rgba(15, 23, 42, .10) !important; }
   }
 
   :is(.btn-solid, .btn-primary, .appearance-back-button):hover:not(:active) { transform: none !important; }

@@ -1,6 +1,6 @@
 /* Site-wide refinement: loaded last by the application shell, so it applies to every role's pages.
    A plainer, institutional look: a light grey page with white, softly rounded panels, thin borders instead of shadows,
-   quieter table headings, and a soft hover on every panel and control. Colours still come from the theme variables,
+   quieter table headings, and a soft hover on what can be clicked (hover.css). Colours still come from the theme variables,
    and no page layout is changed here. */
 
 :root {
@@ -79,37 +79,6 @@ body.admin-body,
 .notification-panel {
   border-radius: var(--radius-lg) !important;
   box-shadow: none !important;
-}
-
-/* Hover: every panel and card lifts its edge with a soft shadow. */
-.panel,
-.schedule-panel,
-.event-hero,
-.section-card,
-.activity-card,
-.summary-card,
-.card,
-.settings-card,
-.acct-card,
-.profile-card,
-.notification-panel,
-.position-card {
-  transition: box-shadow var(--dur, .22s) var(--ease, ease), transform var(--dur, .22s) var(--ease, ease);
-}
-
-.panel:hover,
-.schedule-panel:hover,
-.event-hero:hover,
-.section-card:hover,
-.activity-card:hover,
-.summary-card:hover,
-.card:hover,
-.settings-card:hover,
-.acct-card:hover,
-.profile-card:hover,
-.notification-panel:hover,
-.position-card:hover {
-  box-shadow: 0 6px 18px rgba(15, 23, 42, .08) !important;
 }
 
 .panel-header,

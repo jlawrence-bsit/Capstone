@@ -151,11 +151,11 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
       .sidebar-link:not(.active), .sidebar-sublink:not(.active), .admin-avatar, .sidebar-logout button) { color: var(--on-fill) !important; }
   .sidebar-section { font-size: 12px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important; }
   .sidebar-link, .sidebar-group-heading { font-size: 13px; font-weight: 500; letter-spacing: -.03em; }
-  .sidebar :is(.sidebar-link:not(.active), .sidebar-sublink:not(.active), .sidebar-logout button, .sidebar-admin-profile.is-link):hover { background: var(--hover) !important; }
+  .sidebar :is(.sidebar-link:not(.active, [aria-disabled="true"]), .sidebar-sublink:not(.active), .sidebar-logout button, .sidebar-admin-profile.is-link):hover { background: var(--hover) !important; }
   .sidebar-subnav { border-left-color: var(--line); }
   .sidebar :is(.sidebar-link:not(.active), .sidebar-sublink:not(.active), .sidebar-admin-profile, button):focus-visible { outline-color: var(--on-fill) !important; }
   .sidebar-link:not(.active) .nav-badge, .sidebar-sublink .nav-badge { box-shadow: 0 0 0 1px color-mix(in srgb, #fff 55%, transparent); }  /* seen on a red or orange cover too */
-  .sidebar-link[aria-disabled="true"] { opacity: .6; background: none !important; cursor: not-allowed; }  /* a panel that is not open yet */
+  .sidebar-link[aria-disabled="true"] { opacity: .6; border-color: transparent !important; background: none !important; cursor: not-allowed; }  /* a panel that is not open yet */
   .sidebar-link { transition: background-color .18s ease, color .18s ease; }
   .sidebar-sublink:hover { transform: none; }
 
@@ -258,13 +258,13 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
     background: var(--tint) !important;
     color: var(--brand-ink) !important;
 
-    &:hover { background: color-mix(in srgb, var(--brand) 10%, #fff) !important; box-shadow: none !important; }
+    &:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 10%, #fff) !important; box-shadow: none !important; }
   }
   table :is(.btn-icon-delete, .btn-icon.btn-danger, .btn-icon.schedule-btn-danger) {
     border-color: transparent !important;
     background: #fdf0f1 !important;
 
-    &:hover { background: #fbe7e9 !important; box-shadow: none !important; }
+    &:hover:not(:disabled) { background: #fbe7e9 !important; box-shadow: none !important; }
   }
   :is(.btn, .btn-sm, .btn-solid, .btn-ghost, .btn-outline, .schedule-btn, .smenu-trigger, .range-trigger):not(.sidebar *, :disabled):hover { box-shadow: none !important; }
   .appearance-back-button.appearance-back-button { border: 0; border-radius: 50%; box-shadow: var(--sheet-edge); }
