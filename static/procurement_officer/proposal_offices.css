@@ -59,19 +59,22 @@ dialog.offices-dialog.offices-dialog { box-sizing: border-box; width: min(720px,
 .office-check input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--theme-primary, #000034); }
 .office-check:has(:disabled) { color: var(--ws-soft); cursor: default; }
 
-/* A phone: the same four columns, with the two buttons of a row under each other */
+/* A narrow window or a phone: the same four columns, only tighter, so that every office shows without sliding */
 @media (max-width: 640px) {
-  .offices-dialog :is(.offices-head, .offices-foot) { padding-inline: 16px; }
-  .offices-list { margin-inline: 12px; }
-  .offices-dialog .offices-table :is(th, td) { padding-inline: 4px !important; }
-  .offices-table th:nth-child(1) { width: 19%; }
-  .offices-table th:nth-child(2) { width: 32%; }
-  .offices-table th:nth-child(3) { width: 21%; }
-  .offices-table th:nth-child(4) { width: 28%; }
-  .offices-table .row-actions { flex-direction: column; align-items: center; gap: 6px; }
-  .office-toggle { width: 86px; padding-inline: 0; font-size: 12px; }
-  .office-order { gap: 2px; }
-  .office-status { padding-inline: 8px; }
+  .offices-dialog :is(.offices-head, .offices-foot) { padding: 14px 14px 10px; }
+  .offices-list { margin-inline: 10px; }
+  .offices-dialog .offices-table :is(th, td) { padding: 6px 2px !important; }
+  .offices-dialog .offices-table th { font-size: 12px; }
+  .offices-table th:nth-child(1) { width: 15%; }
+  .offices-table th:nth-child(2) { width: 30%; }
+  .offices-table th:nth-child(3) { width: 19%; }
+  .offices-table th:nth-child(4) { width: 36%; }
+  .offices-dialog .row-actions { justify-content: center; gap: 4px; }
+  .offices-dialog .row-actions .btn-icon { flex: none; width: 30px !important; min-width: 30px !important; padding: 0 !important; }
+  .offices-dialog .office-toggle { width: 70px; min-width: 0 !important; padding-inline: 0 !important; font-size: 11.5px !important; letter-spacing: -.01em; }
+  .office-order { gap: 0; }
+  .office-grip { width: 26px; }
+  .office-status { padding-inline: 7px; font-size: 11.5px; }
 }
 
 /* The order of the list is the routing order of proposals (services/procurement_officer/proposals.py route_plan). */
