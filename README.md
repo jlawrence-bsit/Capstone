@@ -17,7 +17,7 @@ A web application for CCSFP personnel to manage accounts, procurement events, pr
 
 **Administrator** (`/admin`)
 - Dashboard, User Management (operational users), Activity Logs, Notifications and My Profile.
-- **System Configuration** with sub-pages in the sidebar: Appearance & Branding (system name with a browser-tab preview, theme colours, logo, login background), Registration Positions (accounts, modules and colour per position) and Proposal Offices (add, rename, order, choose the starting office, activate or deactivate).
+- **System Configuration** with sub-pages in the sidebar: Appearance & Branding (system name with a browser-tab preview, theme colours, logo, login background; the two images are kept in the database, so every device shows them), Registration Positions (accounts, modules and colour per position) and Proposal Offices (add, rename, order, choose the starting office, activate or deactivate).
 
 **Procurement Officer** (`/procurement-officer`)
 - **Program & Activity Schedule:** events with a period picked on a two-month calendar, a lead time (90 days or more), and SMS reminders before, on or after the submission deadline (deadline = period start minus lead days). Saving an event that starts in fewer than 90 calendar days asks for confirmation first. Upload proposal documents (drag and drop, 20 MB each) and submit.
@@ -75,7 +75,7 @@ DATABASE_URL=postgresql+psycopg2://postgres:YOUR_DATABASE_PASSWORD@localhost:543
 
 `schema.sql` is the source of truth. At start-up the application checks that the required tables and columns exist and stops with a clear message if not.
 
-**Existing databases.** If your database was created from an older copy of this project, back it up and run the scripts in `migrations/manual` in numbered order (`01_` to `39_`). Every script is safe to run more than once, so you can run all of them. A database created from the current `schema.sql` does not need them. The same changes are available as Alembic revisions in `migrations/versions` (`flask db upgrade`).
+**Existing databases.** If your database was created from an older copy of this project, back it up and run the scripts in `migrations/manual` in numbered order (`01_` to `40_`). Every script is safe to run more than once, so you can run all of them. A database created from the current `schema.sql` does not need them. The same changes are available as Alembic revisions in `migrations/versions` (`flask db upgrade`).
 
 After `11_remove_calendar_reference.sql` you may delete the old `uploads/institutional_calendars` folder.
 

@@ -43,7 +43,7 @@ from database.models import (
     utcnow,
 )
 from services.shared import audit, document_preview, email_service, reports, sms_service
-from services.shared import activity_text, date_filters, listing, transfer_history
+from services.shared import activity_text, appearance_images, date_filters, listing, transfer_history
 from services.shared.date_filters import MANILA
 
 
@@ -1401,6 +1401,7 @@ def upload_background():
 
     try:
         settings.background_image_path = relative_path
+        appearance_images.keep(appearance_images.BACKGROUND, relative_path, new_file.read_bytes())
         settings.updated_by = current_user.id
         settings.updated_at = utcnow()
 
@@ -1470,6 +1471,7 @@ def upload_logo():
 
     try:
         settings.logo_image_path = relative_path
+        appearance_images.keep(appearance_images.LOGO, relative_path, new_file.read_bytes())
         settings.updated_by = current_user.id
         settings.updated_at = utcnow()
 
@@ -1530,6 +1532,7 @@ def reset_logo():
 
     try:
         settings.logo_image_path = None
+        appearance_images.remove(appearance_images.LOGO)
         settings.updated_by = current_user.id
         settings.updated_at = utcnow()
 
@@ -1586,6 +1589,7 @@ def reset_background():
 
     try:
         settings.background_image_path = None
+        appearance_images.remove(appearance_images.BACKGROUND)
         settings.updated_by = current_user.id
         settings.updated_at = utcnow()
 

@@ -40,7 +40,7 @@ from database.models import (
 )
 from services.shared.audit import record_event, register_request_audit
 from services.shared.formatting import duration, filesize
-from services.shared import activity_text, date_filters, document_preview, listing
+from services.shared import activity_text, appearance_images, date_filters, document_preview, listing
 from services.lab_custodian import asset_imports, it_assets
 from services.shared import notification_popups
 from services.super_admin import auto_backup, error_log, performance
@@ -133,8 +133,8 @@ def get_system_theme():
     return {
         "primary_color": settings.primary_color,
         "secondary_color": settings.secondary_color,
-        "background_image_path": settings.background_image_path,
-        "logo_image_path": settings.logo_image_path,
+        "background_image_path": appearance_images.shown(appearance_images.BACKGROUND, settings.background_image_path),
+        "logo_image_path": appearance_images.shown(appearance_images.LOGO, settings.logo_image_path),
         "theme_mode": settings.theme_mode,
         "system_name": settings.system_name,
     }

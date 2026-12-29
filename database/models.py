@@ -518,6 +518,20 @@ class SystemColor(db.Model):
     updater = db.relationship("User", foreign_keys=[updated_by])
 
 
+class AppearanceImage(db.Model):
+    """The uploaded system logo or login background itself, in the database so that every device shows it
+    (services/shared/appearance_images.py). path: as in SystemColor. A table of its own: the pages never read it."""
+
+    __tablename__ = "appearance_images"
+
+    kind = db.Column(db.String(20), primary_key=True)
+    path = db.Column(db.String(500), nullable=False)
+    body = db.Column(db.LargeBinary, nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+
+    __table_args__ = (CheckConstraint("kind IN ('logo', 'background')", name="ck_appearance_image_kind"),)
+
+
 class Department(db.Model):
     __tablename__ = "departments"
 
