@@ -79,7 +79,7 @@
 
 .users-table .sort-link:hover,
 .users-table .sort-link.is-active {
-  color: var(--theme-primary);
+  color: var(--ink);
 }
 
 .users-table .sort-arrow {

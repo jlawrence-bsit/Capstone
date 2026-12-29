@@ -7,12 +7,12 @@
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 28px; margin: 0; }
 .facts > div { min-width: 0; }
 .facts dt { margin-bottom: 5px; color: #7b8798; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.facts dd { margin: 0; color: #172033; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.facts dd { margin: 0; color: var(--ink); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .facts-wide { grid-column: span 2; }
 .facts-full { grid-column: 1 / -1; }
 
 .office-pill { display: inline-block; padding: 4px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
-  background: color-mix(in srgb, var(--theme-primary, #1d4ed8) 10%, #fff); color: var(--theme-primary, #1d4ed8); }
+  background: color-mix(in srgb, var(--theme-primary, #1d4ed8) 10%, #fff); color: var(--ink); }
 
 
 .office-current + .tracking-timeline { margin-top: 20px; }
@@ -23,7 +23,7 @@
 .office-form { display: flex; flex-direction: column; gap: 18px; }
 .office-current { padding: 12px 14px; border-radius: 10px; background: #f8fafc; border: 1px solid #e3e8ef; }
 .office-current span { display: block; margin-bottom: 3px; color: #7b8798; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.office-current strong { font-size: 15.5px; color: #172033; }
+.office-current strong { font-size: 15.5px; color: var(--ink); }
 .office-field { display: flex; flex-direction: column; gap: 7px; }
 .office-field label { color: #475569; font-size: 13px; font-weight: 600; }
 
@@ -32,7 +32,7 @@
 .tracking-timeline li:last-child { padding-bottom: 0; }
 .tracking-timeline li::before { content: ""; position: absolute; left: -32px; top: 4px; width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid #b6c2d3; }
 .tracking-timeline li.is-latest::before { background: var(--theme-primary, #1d4ed8); border-color: var(--theme-primary, #1d4ed8); box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-primary, #1d4ed8) 15%, transparent); }
-.tracking-move { font-weight: 700; color: #172033; }
+.tracking-move { font-weight: 700; color: var(--ink); }
 .tracking-word { color: #7b8798; font-weight: 500; }
 .tracking-na { color: #7b8798; font-weight: 600; }
 .tracking-meta { display: flex; flex-wrap: wrap; gap: 3px 16px; margin-top: 3px; color: #6b7686; font-size: 13px; }
@@ -45,7 +45,7 @@
 
 /* ---- Styled dropdown (select[data-menu]) ---- */
 
-.proposal-name { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: #172033; }
+.proposal-name { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--ink); }
 .id-cell { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 
@@ -54,14 +54,14 @@
 .routing-heading { min-width: 0; }
 .routing-heading h3 { margin: 0; }
 .routing-status { margin: 3px 0 0; color: #64748b; font-size: 13px; }
-.routing-status strong { color: #0f172a; font-weight: 600; }
+.routing-status strong { color: var(--ink); font-weight: 600; }
 /* The moves sit on the line between offices (_routing_steps.html): Return before the current office, Forward after it.
    The footer is their narrow-screen place, and the place when the current office is no longer in the routing. */
 .routing-actions { display: none; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 22px; border-top: 1px solid #edf0f4; background: #fafbfc; }
 .routing-actions.is-always { display: flex; }
 .routing-gap-btn { position: absolute; top: 14px; left: 0; z-index: 1; transform: translate(-50%, -50%);
   display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 999px; white-space: nowrap; cursor: pointer;
-  border: 1px solid color-mix(in srgb, var(--theme-primary, #1d4ed8) 30%, #dce1e9); background: #fff; color: var(--theme-primary, #1d4ed8);
+  border: 1px solid color-mix(in srgb, var(--theme-primary, #1d4ed8) 30%, #dce1e9); background: #fff; color: var(--ink);
   font-family: inherit; font-size: 11px; font-weight: 600; line-height: 1; box-shadow: 0 1px 2px rgba(15, 23, 42, .06);
   transition: background .15s ease, border-color .15s ease, box-shadow .15s ease; }
 .routing-gap-btn:hover { background: color-mix(in srgb, var(--theme-primary, #1d4ed8) 7%, #fff); border-color: var(--theme-primary, #1d4ed8); box-shadow: 0 2px 6px rgba(15, 23, 42, .1); }
@@ -87,13 +87,13 @@
 .routing-step.is-done .routing-marker { border-color: var(--theme-primary, #1d4ed8); background: var(--theme-primary, #1d4ed8); color: #fff; }
 .routing-step.is-current .routing-marker { border-color: var(--theme-primary, #1d4ed8); background: var(--theme-primary, #1d4ed8); color: #fff;
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-primary, #1d4ed8) 16%, transparent); }
-.routing-step.is-next .routing-marker { border-color: var(--theme-primary, #1d4ed8); color: var(--theme-primary, #1d4ed8); }
+.routing-step.is-next .routing-marker { border-color: var(--theme-primary, #1d4ed8); color: var(--ink); }
 .routing-name { max-width: 128px; color: #64748b; font-size: 13px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
-.routing-step.is-done .routing-name { color: #334155; }
-.routing-step.is-current .routing-name { color: #0f172a; font-weight: 700; }
-.routing-step.is-next .routing-name { color: #0f172a; font-weight: 600; }
+.routing-step.is-done .routing-name { color: var(--ink); }
+.routing-step.is-current .routing-name { color: var(--ink); font-weight: 700; }
+.routing-step.is-next .routing-name { color: var(--ink); font-weight: 600; }
 .routing-note-small { min-height: 15px; margin-top: -8px; color: #94a3b8; font-size: 11.5px; }
-.routing-step.is-current .routing-note-small, .routing-step.is-next .routing-note-small { color: var(--theme-primary, #1d4ed8); font-weight: 600; }
+.routing-step.is-current .routing-note-small, .routing-step.is-next .routing-note-small { color: var(--ink); font-weight: 600; }
 
 @media (max-width: 720px) {
   .routing-actions { display: flex; padding: 12px 14px; }

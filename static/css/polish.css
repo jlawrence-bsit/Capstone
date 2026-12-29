@@ -213,7 +213,7 @@ select[data-menu]:not(.smenu-native) {
   border: 1px solid #d5dde8;
   border-radius: 10px;
   background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%237b8798' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;
-  color: #172033;
+  color: var(--ink);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -272,7 +272,7 @@ dialog.reminder-dialog {
   --rm-accent: #f59e0b; --rm-soft: #fef3c7; --rm-ink: #b45309; --rm-button: #d97706;
   width: min(440px, calc(100% - 32px)); max-width: 440px; padding: 0;
   border: 1px solid #e3e6ec; border-top: 3px solid var(--rm-accent); border-radius: 12px;
-  background: #fff; color: #1f2937; font-family: "Inter", sans-serif;
+  background: #fff; color: var(--ink); font-family: "Inter", sans-serif;
   box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 18px 48px rgba(15, 23, 42, .18);
 }
 dialog.reminder-dialog:is([data-urgency="urgent"], [data-urgency="today"], [data-urgency="overdue"]) { --rm-accent: #dc2626; --rm-button: #dc2626; --rm-soft: #fef2f2; --rm-ink: #b91c1c; }
@@ -280,7 +280,7 @@ dialog.reminder-dialog[data-urgency="soon"] { --rm-accent: #ea580c; --rm-button:
 dialog.reminder-dialog[data-urgency="none"] {
   --rm-accent: var(--theme-primary, #000034);
   --rm-soft: color-mix(in srgb, var(--theme-primary, #000034) 8%, #fff);
-  --rm-ink: var(--theme-primary, #000034);
+  --rm-ink: #000;
   --rm-button: var(--theme-primary, #000034);
 }
 dialog.reminder-dialog:focus { outline: none; }
@@ -293,7 +293,7 @@ dialog.reminder-dialog[open] { animation: rpop-in .18s ease-out; }
 .rpop-badge { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: var(--rm-soft); color: var(--rm-accent); }
 .rpop-heading { flex: 1; min-width: 0; }
 .rpop-eyebrow { display: block; margin-bottom: 3px; color: #6b7280; font-size: .7rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
-.reminder-dialog h3 { margin: 0; color: #111827; font-size: 1.02rem; font-weight: 650; line-height: 1.3; }
+.reminder-dialog h3 { margin: 0; color: var(--ink); font-size: 1.02rem; font-weight: 650; line-height: 1.3; }
 .rpop-count { flex: none; padding: 3px 9px; border-radius: 999px; background: #f3f4f6; color: #4b5563; font-size: .72rem; font-weight: 600; white-space: nowrap; }
 
 .rpop-body { margin: 12px 22px 0; color: #4b5563; font-size: .85rem; line-height: 1.55; }
@@ -302,13 +302,13 @@ dialog.reminder-dialog[open] { animation: rpop-in .18s ease-out; }
 .rpop-row { display: grid; grid-template-columns: 104px 1fr; gap: 12px; align-items: baseline; padding: 9px 0; }
 .rpop-row + .rpop-row { border-top: 1px solid #eceef2; }
 .rpop-row dt { color: #6b7280; font-size: .76rem; font-weight: 500; }
-.rpop-row dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; min-width: 0; color: #111827; font-size: .83rem; font-weight: 500; overflow-wrap: anywhere; }
+.rpop-row dd { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; min-width: 0; color: var(--ink); font-size: .83rem; font-weight: 500; overflow-wrap: anywhere; }
 #reminder-event { font-weight: 600; }
 .rpop-status { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--rm-soft); color: var(--rm-ink); font-size: .7rem; font-weight: 600; white-space: nowrap; }
 
 .rpop-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; padding: 14px 22px; border-top: 1px solid #eef0f3; background: #fcfcfd; border-radius: 0 0 12px 12px; }
 .rpop-dismiss, .rpop-open { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 16px; border-radius: 8px; font: inherit; font-size: .82rem; font-weight: 600; text-decoration: none; cursor: pointer; transition: background-color .15s, border-color .15s, filter .15s; }
-.rpop-dismiss { border: 1px solid #d6d9e0; background: #fff; color: #374151; }
+.rpop-dismiss { border: 1px solid #d6d9e0; background: #fff; color: var(--ink); }
 .rpop-dismiss:hover { background: #f3f4f6; border-color: #c7cbd3; }
 .rpop-open { border: 1px solid var(--rm-button, var(--rm-accent)); background: var(--rm-button, var(--rm-accent)); color: #fff; }
 .rpop-open:hover { filter: brightness(1.2); }
@@ -362,7 +362,7 @@ dialog.reminder-dialog.terms-notice.is-reading { width: min(640px, calc(100% - 3
 dialog.terms-notice[open] { display: flex; flex-direction: column; }
 .terms-notice-document {
   flex: 1 1 auto; min-height: 120px; max-height: min(46vh, 420px); overflow-y: auto; margin: 16px 22px 0; padding: 14px 16px;
-  border: 1px solid #eceef2; border-radius: 8px; background: #fff; color: #1f2937; font-size: .84rem; line-height: 1.6;
+  border: 1px solid #eceef2; border-radius: 8px; background: #fff; color: var(--ink); font-size: .84rem; line-height: 1.6;
   white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .terms-notice-document:focus-visible { outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 40%, transparent); outline-offset: 2px; }
@@ -371,10 +371,10 @@ dialog.terms-notice[open] { display: flex; flex-direction: column; }
 
 /* Password-protected PDF (static/js/pdf_password.js): the reminder pop-up's look, with a password field. */
 .pdf-password-dialog form { margin: 0; }
-.pdfpw-file { margin: 12px 22px 0; padding: 8px 12px; border: 1px solid #eceef2; border-radius: 8px; background: #f9fafb; color: #111827; font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
+.pdfpw-file { margin: 12px 22px 0; padding: 8px 12px; border: 1px solid #eceef2; border-radius: 8px; background: #f9fafb; color: var(--ink); font-size: .82rem; font-weight: 600; overflow-wrap: anywhere; }
 .pdfpw-field { display: grid; gap: 6px; margin: 14px 22px 0; }
-.pdfpw-field > label:first-child { color: #374151; font-size: .78rem; font-weight: 600; }
-.pdfpw-field input[type="password"], .pdfpw-field input[type="text"] { min-height: 38px; padding: 0 12px; border: 1px solid #d6d9e0; border-radius: 8px; background: #fff; color: #111827; font: inherit; font-size: .88rem; }
+.pdfpw-field > label:first-child { color: var(--ink); font-size: .78rem; font-weight: 600; }
+.pdfpw-field input[type="password"], .pdfpw-field input[type="text"] { min-height: 38px; padding: 0 12px; border: 1px solid #d6d9e0; border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: .88rem; }
 .pdfpw-field input[type="password"]:focus, .pdfpw-field input[type="text"]:focus { border-color: var(--rm-accent); outline: 2px solid color-mix(in srgb, var(--theme-primary, #000034) 25%, transparent); outline-offset: 0; }
 .pdfpw-field input[aria-invalid="true"] { border-color: #dc2626; }
 .pdfpw-error { margin: 0; color: #b91c1c; font-size: .78rem; font-weight: 500; }

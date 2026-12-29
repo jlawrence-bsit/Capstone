@@ -163,7 +163,7 @@ th {
 
 td {
   padding: 15px 14px;
-  color: #46566d;
+  color: var(--ink);
   font-size: .8rem;
   line-height: 1.5;
   border-bottom-color: #edf1f6;
@@ -178,7 +178,7 @@ tbody tr:hover td {
 }
 
 td strong {
-  color: color-mix(in srgb, var(--theme-primary, #000034) 70%, #18385f);
+  color: var(--ink);
   font-weight: 700;
 }
 
@@ -195,7 +195,7 @@ summary:focus-visible {
 :root {
   --teal: var(--theme-primary, #000034);
   --teal-soft: color-mix(in srgb, var(--theme-primary, #000034) 6%, #fff);
-  --ink: #171725;
+  --ink: #000;
   --muted: #737386;
   --line: #e7e7ee;
   --bg: #ffffff;
@@ -242,7 +242,7 @@ textarea:focus-visible {
 }
 
 a {
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
 }
 
 button:focus-visible,

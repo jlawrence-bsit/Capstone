@@ -12,7 +12,7 @@
 .mt-table { width: 100%; }
 .mt-table :is(th, td) { vertical-align: middle; }
 .mt-table .pick-cell { width: 46px; min-width: 46px; padding-inline: 0; text-align: center; }
-.mt-table .mt-item strong { color: #172033; font-weight: 700; }
+.mt-table .mt-item strong { color: var(--ink); font-weight: 700; }
 .mt-desc, .mt-clip { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .mt-desc { -webkit-line-clamp: 3; margin-top: 2px; color: #64748b; font-size: 12.5px; line-height: 1.4; }
 .mt-table td.mt-work { white-space: pre-line; }
@@ -39,13 +39,13 @@
 .mt-form .field { margin: 0; }
 .mt-form.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .mt-form.is-four .smenu { min-width: 0; }
-.mt-form .field > label { display: block; margin: 0 0 6px; color: #334155; font-size: 13px; font-weight: 600; }
+.mt-form .field > label { display: block; margin: 0 0 6px; color: var(--ink); font-size: 13px; font-weight: 600; }
 .mt-form :is(input[type="text"], input[type="number"], select, textarea, .range-trigger, .smenu, .smenu-trigger, .range-field) { box-sizing: border-box; width: 100%; max-width: none; }
 .mt-form :is(input[type="text"], input[type="number"], select, .range-trigger) { height: 42px; }
 .mt-form textarea { padding: 9px 11px; line-height: 1.5; resize: vertical; }
 .mt-form .field-help { display: block; margin-top: 6px; color: #64748b; font-size: 12px; }
 .mt-none { margin: 0; font-size: 13.5px; }
-.mt-none a { color: var(--theme-primary, #0f766e); font-weight: 600; }
+.mt-none a { color: var(--ink); font-weight: 600; }
 
 @media (max-width: 1000px) { .mt-form, .mt-form.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .mt-table :is(th, td).pick-cell { width: auto; min-width: 0; text-align: left; } :is(.mt-chosen, .mt-pick) { max-height: none; } .mt-hint { display: none; } }

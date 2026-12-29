@@ -72,7 +72,7 @@ table .btn-sm, .notification .row-actions .btn-sm, .task .btn-sm { min-height: 3
 .card-red .card-icon { --tone: #b4232f; }
 .head-note { color: var(--ws-soft); font-size: 12.5px; font-weight: 600; }
 .panel-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 0; color: var(--ws-soft); font-size: 12.5px; }
-.panel-note a { color: var(--theme-primary, #000034); font-weight: 600; text-decoration: none; }
+.panel-note a { color: var(--ink); font-weight: 600; text-decoration: none; }
 .panel-note a:hover { text-decoration: underline; }
 .dash-grid, .dash-col { gap: var(--ws-gap); }
 .dash-col .panel { --hdr-bar-min-height: 58px; }
@@ -133,7 +133,7 @@ table .btn-sm, .notification .row-actions .btn-sm, .task .btn-sm { min-height: 3
 }
 
 /* File name that opens the file (appointment certificate) */
-.file-link { max-width: 100%; padding: 0; border: 0; background: none; color: var(--theme-primary, #000034); font: inherit; font-weight: 600; text-align: left; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; }
+.file-link { max-width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; text-decoration: none; overflow-wrap: anywhere; cursor: pointer; }
 .file-link:hover { text-decoration: underline; }
 .file-link:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; border-radius: 3px; }
 

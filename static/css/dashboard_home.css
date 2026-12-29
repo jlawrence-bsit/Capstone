@@ -225,7 +225,7 @@
 }
 
 .hbar-head a:hover strong {
-  color: var(--theme-primary);
+  color: var(--ink);
   text-decoration: underline;
 }
 

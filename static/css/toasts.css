@@ -111,7 +111,7 @@
 
 .flash-message a,
 .flash a {
-  color: var(--theme-primary, #000034) !important;
+  color: var(--ink) !important;
   font-weight: 600;
 }
 

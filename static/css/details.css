@@ -69,7 +69,7 @@
     border-color: transparent !important;
     background: var(--tint) !important;
     box-shadow: none !important;
-    color: var(--brand-ink) !important;
+    color: var(--ink) !important;
 
     &:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 10%, #fff) !important; }
   }

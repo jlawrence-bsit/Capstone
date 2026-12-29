@@ -404,7 +404,7 @@ body.admin-body {
 }
 
 .btn-ghost:hover {
-  color: var(--navy);
+  color: var(--ink);
   background: #f7f9fc;
 }
 
@@ -783,7 +783,7 @@ body.admin-body {
 }
 
 .card strong {
-  color: color-mix(in srgb, var(--theme-primary, #000034) 70%, #18385f);
+  color: var(--ink);
   font-size: 1.9rem;
   letter-spacing: -.055em;
 }
@@ -854,7 +854,7 @@ body.admin-body {
 }
 
 .pill-navy {
-  color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #244d7d);
+  color: var(--ink);
   background: #edf3fb;
 }
 
@@ -904,13 +904,13 @@ body.admin-body {
 }
 
 .btn-view {
-  color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #244d7d);
+  color: var(--ink);
   border-color: #cbd9e9;
   background: #f8fbff;
 }
 
 .btn-view:hover {
-  color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #244d7d);
+  color: var(--ink);
   background: #edf4fc;
   border-color: #aebfd5;
 }
@@ -919,7 +919,7 @@ body.admin-body {
   min-height: 36px;
   align-items: center;
   gap: 7px;
-  color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #244d7d);
+  color: var(--ink);
 }
 
 .details-grid {
@@ -949,7 +949,7 @@ body.admin-body {
 }
 
 .logout-dialog h3 {
-  color: color-mix(in srgb, var(--theme-primary, #000034) 70%, #18385f);
+  color: var(--ink);
   font-size: 1.08rem;
 }
 
@@ -1256,7 +1256,7 @@ button.btn-primary:hover {
 
 .users-tab:hover,
 .back {
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
 }
 
 .card-navy {
@@ -1607,7 +1607,7 @@ button.btn-primary:hover {
 }
 
 .appearance-reset-button:hover {
-  color: var(--navy);
+  color: var(--ink);
   background: #f7f9fc;
   border-color: #b9c6d6;
 }
@@ -1785,7 +1785,7 @@ button.btn-primary:hover {
 
 .primary-preview-hex,
 .accent-preview-hex {
-  color: #394154;
+  color: var(--ink);
   font-size: 6px;
   white-space: nowrap;
 }
@@ -2207,7 +2207,7 @@ button.btn-primary:hover {
 }
 
 .terms-admin-page .btn-secondary {
-  color: #34445b;
+  color: var(--ink);
   background: #fff;
   border-color: #d5deea;
 }
@@ -2224,7 +2224,7 @@ button.btn-primary:hover {
   overflow: auto;
   margin: 10px 0 0;
   padding: 13px 14px;
-  color: #35445a;
+  color: var(--ink);
   background: #f7f9fc;
   border: 1px solid #e4eaf2;
   border-radius: 8px;
@@ -2430,7 +2430,7 @@ button.btn-primary:hover {
 }
 
 .flash-info .flash-title {
-  color: color-mix(in srgb, var(--theme-primary, #000034) 45%, #244d7d) !important;
+  color: var(--ink) !important;
 }
 
 @keyframes notification-enter {

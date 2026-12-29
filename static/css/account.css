@@ -4,7 +4,7 @@
 
 .acct-page {
   --acct-accent: var(--theme-primary, #1010CA);
-  --acct-ink: #1b2433;
+  --acct-ink: var(--ink);
   --acct-muted: #66748a;
   --acct-line: #e6ebf2;
   display: flex;
@@ -59,7 +59,7 @@
   transition: background .15s ease, border-color .15s ease, color .15s ease;
 }
 
-.acct-back:hover { border-color: color-mix(in srgb, var(--acct-accent) 35%, var(--acct-line)); background: color-mix(in srgb, var(--acct-accent) 6%, #fff); color: var(--acct-accent); }
+.acct-back:hover { border-color: color-mix(in srgb, var(--acct-accent) 35%, var(--acct-line)); background: color-mix(in srgb, var(--acct-accent) 6%, #fff); color: var(--ink); }
 .acct-back:focus-visible { outline: 3px solid color-mix(in srgb, var(--acct-accent) 22%, transparent); outline-offset: 1px; }
 .acct-page:not(.is-enhanced) .acct-back { display: none; }
 
@@ -98,7 +98,7 @@
   padding: 2px 9px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--acct-accent) 12%, #fff);
-  color: color-mix(in srgb, var(--acct-accent) 70%, #1b2433);
+  color: var(--ink);
   font-size: .72rem;
   font-weight: 700;
 }
@@ -183,7 +183,7 @@ form.acct-section-aside { margin-bottom: 0; }
 .acct-card.acct-card-compact { width: 100%; max-width: 560px; }
 
 .acct-field label,
-.acct-verify-form label { color: #3c4a5e; font-size: .78rem; font-weight: 600; }
+.acct-verify-form label { color: var(--ink); font-size: .78rem; font-weight: 600; }
 
 .acct-page input[type=text],
 .acct-page input[type=email],

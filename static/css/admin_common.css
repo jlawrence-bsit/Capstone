@@ -16,7 +16,7 @@
 
 .decision label,
 .dialog-form label {
-  color: #42546d;
+  color: var(--ink);
   font-size: .78rem;
   font-weight: 650;
 }

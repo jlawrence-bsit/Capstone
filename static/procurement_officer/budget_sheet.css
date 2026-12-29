@@ -2,11 +2,11 @@
    spreadsheets whose columns and rows grow with what the file has. On narrow screens each one scrolls sideways. */
 .budget-part + .budget-part { margin-top: 18px; }
 .budget-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
-.budget-title h4 { margin: 0; color: #172033; font-size: 14px; font-weight: 700; }
+.budget-title h4 { margin: 0; color: var(--ink); font-size: 14px; font-weight: 700; }
 .budget-wrap { overflow-x: auto; border: 1px solid #cfd6e1; border-radius: 8px; background: #fff; }
 .budget-wrap:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
 
-.budget-sheet { width: 100%; min-width: 960px; border-collapse: collapse; table-layout: auto; color: #172033; font-size: 13px; }
+.budget-sheet { width: 100%; min-width: 960px; border-collapse: collapse; table-layout: auto; color: var(--ink); font-size: 13px; }
 .record-view .budget-sheet.budget-sheet :is(th, td) {
   height: 34px; padding: 7px 11px; border: 1px solid #dde3eb; line-height: 1.45; text-align: center; vertical-align: middle;
   white-space: pre-line; overflow-wrap: break-word;
@@ -28,4 +28,4 @@
 .budget-note { margin: 10px 0 0; color: #b54708; font-size: 13px; }
 .budget-loading { margin: 0; color: #64748b; font-size: 13px; }
 .budget-locked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px; border-radius: 8px; background: var(--tint, #f3f6fd); }
-.budget-locked p { margin: 0; color: #44546a; font-size: 13px; }
+.budget-locked p { margin: 0; color: var(--ink); font-size: 13px; }

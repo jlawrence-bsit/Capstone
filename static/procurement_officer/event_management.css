@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: 16px;
   width: 100%;
-  color: #172033;
+  color: var(--ink);
   font-size: 13px;
 }
 
@@ -41,7 +41,7 @@
 
 .event-hero h2 {
   margin: 0 0 7px;
-  color: #111827;
+  color: var(--ink);
   font-size: 21px;
   font-weight: 750;
 }
@@ -60,7 +60,7 @@
   padding: 5px 9px;
   border-radius: 20px;
   background: #f1f2f8;
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
@@ -86,7 +86,7 @@
 }
 
 .meta-value {
-  color: #263247;
+  color: var(--ink);
   font-weight: 650;
 }
 
@@ -135,7 +135,7 @@
 .btn-outline {
   border-color: #d8dce4;
   background: #fff;
-  color: #374151;
+  color: var(--ink);
 }
 
 .btn-outline:hover {
@@ -166,7 +166,7 @@
 }
 
 .form-group label {
-  color: #374151;
+  color: var(--ink);
   font-size: 11px;
   font-weight: 650;
 }
@@ -180,7 +180,7 @@
   border: 1px solid #dce1e8;
   border-radius: 7px;
   background: #fff;
-  color: #263247;
+  color: var(--ink);
   font: inherit;
   font-size: 11px;
   box-sizing: border-box;
@@ -248,7 +248,7 @@
 
 .activity-card h4 {
   margin: 0 0 5px;
-  color: #172033;
+  color: var(--ink);
   font-size: 14px;
 }
 
@@ -297,7 +297,7 @@
 }
 
 .activity-details strong {
-  color: #374151;
+  color: var(--ink);
 }
 
 .subsection {
@@ -308,7 +308,7 @@
 
 .subsection-title {
   margin: 0 0 10px;
-  color: #374151;
+  color: var(--ink);
   font-size: 11px;
   font-weight: 750;
 }
@@ -344,7 +344,7 @@
 .workspace-table td {
   padding: 11px 10px;
   border-bottom: 1px solid #edf0f3;
-  color: #374151;
+  color: var(--ink);
   font-size: 11px;
   vertical-align: top;
 }
@@ -420,7 +420,7 @@
 
 .history-content strong {
   display: block;
-  color: #374151;
+  color: var(--ink);
   font-size: 11px;
 }
 
@@ -457,7 +457,7 @@
 
 details > summary {
   cursor: pointer;
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
   font-size: 11px;
   font-weight: 700;
 }
@@ -511,7 +511,7 @@ details[open] > summary {
 }
 
 .notification-panel summary {
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
   font-size: 11px;
   font-weight: 750;
 }
@@ -527,7 +527,7 @@ details[open] > summary {
   display: flex;
   align-items: flex-start;
   gap: 8px;
-  color: #374151;
+  color: var(--ink);
   font-size: 11px;
   line-height: 1.5;
 }
@@ -545,7 +545,7 @@ details[open] > summary {
 }
 
 .notification-field label {
-  color: #374151;
+  color: var(--ink);
   font-size: 11px;
   font-weight: 650;
 }

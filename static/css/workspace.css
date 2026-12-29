@@ -60,8 +60,8 @@
 .bulk-bar.is-active { border-color: color-mix(in srgb, var(--theme-primary, #000034) 35%, #fff); background: color-mix(in srgb, var(--theme-primary, #000034) 7%, #fff); }
 .bulk-bar [hidden] { display: none; }
 .bulk-count { margin: 0; color: #526077; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.bulk-bar.is-active .bulk-count { color: #172033; }
-.bulk-clear { padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--theme-primary, #000034); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.bulk-bar.is-active .bulk-count { color: var(--ink); }
+.bulk-clear { padding: 4px 6px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .bulk-clear:hover { text-decoration: underline; }
 .bulk-clear:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
 .bulk-group { display: flex; gap: 8px; margin-left: auto; }
@@ -73,7 +73,7 @@
 .ws-tabs a { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 13px; border-radius: 8px; color: var(--ws-text); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; transition: background-color .15s ease, color .15s ease; }
 .ws-tabs a:hover { background: #f1f5fa; }
 .ws-tabs b { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #e9eef5; color: var(--ws-text); font-size: 11.5px; font-weight: 700; line-height: 1.5; text-align: center; font-variant-numeric: tabular-nums; }
-.ws-tabs a.active { background: color-mix(in srgb, var(--theme-primary, #000034) 12%, #fff); color: color-mix(in srgb, var(--theme-primary, #000034) 62%, #0b1526); }
+.ws-tabs a.active { background: color-mix(in srgb, var(--theme-primary, #000034) 12%, #fff); color: var(--ink); }
 .ws-tabs a.active b { background: #fff; }
 
 /* ---------------------------------------------------------------- tables */

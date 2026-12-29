@@ -19,7 +19,7 @@
 .terms-admin-page label {
   display: block;
   margin-bottom: 8px;
-  color: #39465a;
+  color: var(--ink);
   font-size: .79rem;
   font-weight: 700;
 }
@@ -51,7 +51,7 @@
 }
 
 .terms-admin-page .btn-secondary:hover:not(:disabled) {
-  color: var(--navy);
+  color: var(--ink);
   background: #f5f8fc;
   border-color: #b9c9dc;
 }
@@ -185,7 +185,7 @@
 }
 
 .terms-status strong {
-  color: var(--navy);
+  color: var(--ink);
   font-weight: 800;
 }
 
@@ -323,7 +323,7 @@
 .doc-editor #terms-toolbar .ql-picker {
   float: none;
   height: 32px;
-  color: #1e293b;
+  color: var(--ink);
   font-size: .8rem;
   font-weight: 600;
 }
@@ -345,7 +345,7 @@
 }
 
 .doc-editor #terms-toolbar .ql-picker:not(.ql-color-picker) .ql-picker-label:hover {
-  color: var(--navy);
+  color: var(--ink);
   border-color: #b5c3d6;
 }
 
@@ -360,7 +360,7 @@
 }
 
 .doc-editor #terms-toolbar .ql-picker.ql-expanded:not(.ql-color-picker) .ql-picker-label {
-  color: var(--navy);
+  color: var(--ink);
   border-color: color-mix(in srgb, var(--navy) 38%, #d9e1ec);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--navy) 7%, transparent);
 }
@@ -383,11 +383,11 @@
 
 .doc-editor #terms-toolbar .ql-picker-item:hover {
   background: #f1f5f9;
-  color: var(--navy);
+  color: var(--ink);
 }
 
 .doc-editor #terms-toolbar .ql-picker:not(.ql-color-picker) .ql-picker-item.ql-selected {
-  color: var(--navy);
+  color: var(--ink);
   background: color-mix(in srgb, var(--navy) 7%, #fff);
 }
 
@@ -478,7 +478,7 @@
   height: auto;
   overflow: visible;
   padding: 36px clamp(22px, 5cqi, 56px) 44px;
-  color: #1f2937;
+  color: var(--ink);
   line-height: 1.75;
 }
 
@@ -494,7 +494,7 @@
 .doc-canvas #terms-editor .ql-editor h2,
 .doc-canvas #terms-editor .ql-editor h3 {
   margin: 1.3em 0 .55em;
-  color: var(--navy);
+  color: var(--ink);
   font-weight: 800;
   letter-spacing: -.015em;
   line-height: 1.3;

@@ -28,7 +28,7 @@
 }
 
 .reg-head-end { display: inline-flex; align-items: center; flex: none; gap: 10px; }
-.reg-all { color: var(--theme-primary, #000034); font-size: .8rem; font-weight: 600; text-decoration: none; }
+.reg-all { color: var(--ink); font-size: .8rem; font-weight: 600; text-decoration: none; }
 .reg-all:hover { text-decoration: underline; }
 
 /* Information on the left, decision or controls on the right */
@@ -43,7 +43,7 @@
 .control-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; padding: 12px 16px; }
 .control-list li + li { border-top: 1px solid #f0f3f7; }
 .control-list li > div { flex: 1 1 150px; min-width: 0; }
-.control-list strong { display: block; color: #1f2a3d; font-size: .84rem; font-weight: 650; }
+.control-list strong { display: block; color: var(--ink); font-size: .84rem; font-weight: 650; }
 .control-list span { color: #66758c; font-size: .8rem; }
 .control-list form { margin: 0; }
 .control-list button { min-width: 148px; }
@@ -88,7 +88,7 @@
   gap: 4px 10px;
   min-width: 0;
   margin: 0;
-  color: #1f2a3d;
+  color: var(--ink);
   font-size: .86rem;
   font-weight: 500;
   line-height: 1.5;
@@ -105,7 +105,7 @@
 }
 
 .reg-link:hover {
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
   text-decoration: underline;
 }
 
@@ -155,7 +155,7 @@
 .check-list .icon { flex: none; }
 .check-list .is-done .icon { color: #1f8a4c; }
 .check-list .is-open .icon { color: #b7791f; }
-.check-list strong { display: block; color: #1f2a3d; font-size: .84rem; font-weight: 650; }
+.check-list strong { display: block; color: var(--ink); font-size: .84rem; font-weight: 650; }
 .check-list span { color: #66758c; font-size: .8rem; }
 .check-actions, .decision-foot { display: flex; flex-wrap: wrap; gap: 8px; }
 .check-list form, .decision-foot form { margin: 0; }
@@ -185,7 +185,7 @@
 }
 
 .reg-activity-main strong {
-  color: #1f2a3d;
+  color: var(--ink);
   font-size: .84rem;
 }
 

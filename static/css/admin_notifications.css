@@ -70,7 +70,7 @@
 
 .notification-body p {
   margin: 4px 0 6px;
-  color: #3d4f66;
+  color: var(--ink);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }

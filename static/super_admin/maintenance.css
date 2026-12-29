@@ -62,7 +62,7 @@
 /* ---- Backup & Recovery redesign ------------------------------------------------------------------ */
 .hl-banner form { flex: none; margin: 0; }
 
-.backup-kind { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 3px 9px; border-radius: 999px; background: #eef1fb; color: var(--theme-primary, #000034); font-size: .72rem; font-weight: 700; }
+.backup-kind { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 3px 9px; border-radius: 999px; background: #eef1fb; color: var(--ink); font-size: .72rem; font-weight: 700; }
 .backup-kind.is-safety { background: #eef2f6; color: #475569; }
 .backup-date { display: block; color: var(--ws-ink, #14142b); font-weight: 600; }
 .backup-meta { display: block; margin-top: 2px; color: var(--muted); font-size: .74rem; }

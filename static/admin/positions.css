@@ -24,7 +24,7 @@
 .mini-link, .mini-logout { display: flex; align-items: center; gap: calc(10 * var(--u)); min-height: calc(42 * var(--u)); padding: 0 calc(12 * var(--u)); font-size: calc(13 * var(--u)); font-weight: 500; letter-spacing: -.03em; white-space: nowrap; }
 .mini-link.is-off { opacity: .6; }
 /* The tab of the open page, with its accent edge and two inward corners */
-.mini-link.is-open { --r: calc(12 * var(--u)); position: relative; border-radius: calc(10 * var(--u)) 0 0 calc(10 * var(--u)); background: linear-gradient(var(--theme-accent, #8b0000) 0 0) left / calc(4 * var(--u)) 100% no-repeat, #fff; color: color-mix(in srgb, var(--fill) 70%, #0b1020); font-weight: 600; }
+.mini-link.is-open { --r: calc(12 * var(--u)); position: relative; border-radius: calc(10 * var(--u)) 0 0 calc(10 * var(--u)); background: linear-gradient(var(--theme-accent, #8b0000) 0 0) left / calc(4 * var(--u)) 100% no-repeat, #fff; color: var(--ink); font-weight: 600; }
 .mini-link.is-open::before, .mini-link.is-open::after { content: ""; position: absolute; right: 0; bottom: 100%; width: var(--r); height: var(--r); background: radial-gradient(circle at 0 0, transparent calc(var(--r) - .3px), #fff var(--r)); }
 .mini-link.is-open::after { top: 100%; bottom: auto; background: radial-gradient(circle at 0 100%, transparent calc(var(--r) - .3px), #fff var(--r)); }
 .mini-foot { margin: auto calc(15 * var(--u)) 0 0; padding-top: calc(14 * var(--u)); }
@@ -66,7 +66,7 @@
 .position-color { padding: 13px 16px 15px; }
 .position-color-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--ws-ink); font-size: 13px; font-weight: 650; }
 .position-color-label { display: flex; align-items: center; gap: 8px; }
-.position-color-label button { min-height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--theme-primary, #000034); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.position-color-label button { min-height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: inherit; font-size: 12.5px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .position-color-label button:hover { background: #f1f5fa; }
 .position-color-label button[hidden] { display: none; }
 .position-swatches { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }

@@ -161,7 +161,7 @@
 
 .field-label {
   display: block;
-  color: #334155;
+  color: var(--ink);
   font-size: 12px;
   font-weight: 700;
 }
@@ -175,7 +175,7 @@
   border: 1px solid #dce1e9;
   border-radius: 7px;
   background: #fff;
-  color: #172033;
+  color: var(--ink);
   font: inherit;
   font-size: 13px;
 }
@@ -278,7 +278,7 @@
 .deadline-box strong {
   display: block;
   margin-top: 3px;
-  color: #172033;
+  color: var(--ink);
   font-size: 14px;
 }
 
@@ -329,7 +329,7 @@
 
 .overview dd {
   margin: 4px 0 0;
-  color: #172033;
+  color: var(--ink);
   font-size: 14px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -440,7 +440,7 @@
   cursor: pointer;
 }
 
-.period-trigger.has-value { color: #172033; }
+.period-trigger.has-value { color: var(--ink); }
 .period-trigger.is-invalid { border-color: #f1b8bf; background: #fff0f1; }
 .period-trigger:focus-visible,
 .period-trigger[aria-expanded="true"] {
@@ -469,18 +469,18 @@
 .cal-step { margin: 0; color: #64748b; font-size: 12px; font-weight: 600; }
 .cal-nav {
   width: 30px; height: 30px; border: 1px solid #dce1e9; border-radius: 7px;
-  background: #fff; color: #172033; font-size: 18px; line-height: 1; cursor: pointer;
+  background: #fff; color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer;
 }
 .cal-nav:hover { background: #f4f6f9; }
 
 .cal-months { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
-.cal-title { margin: 0 0 6px; text-align: center; font-size: 13px; font-weight: 700; color: #172033; }
+.cal-title { margin: 0 0 6px; text-align: center; font-size: 13px; font-weight: 700; color: var(--ink); }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 2px; }
 .cal-dow { text-align: center; color: #8993a4; font-size: 11px; font-weight: 600; padding: 4px 0; }
 
 .cal-day {
   height: 32px; border: 0; border-radius: 0; background: transparent;
-  color: #172033; font: inherit; font-size: 12.5px; cursor: pointer;
+  color: var(--ink); font: inherit; font-size: 12.5px; cursor: pointer;
 }
 .cal-day:hover:not(:disabled):not(.is-start):not(.is-end) { background: #e3e7ef; border-radius: 6px; }
 .cal-day:disabled { color: #c3c9d4; cursor: not-allowed; }
@@ -497,7 +497,7 @@
   margin-top: 10px; padding-top: 10px; border-top: 1px solid #eef1f6;
   color: #64748b; font-size: 12px;
 }
-.btn-link { border: 0; background: none; color: var(--theme-primary, #000034); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.btn-link { border: 0; background: none; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 
 @media (max-width: 640px) {
   .period-popover { width: 100%; }
@@ -529,7 +529,7 @@
 
 .reminders-head h4 {
   margin: 0;
-  color: var(--hdr-ink);
+  color: var(--ink);
   font-size: var(--hdr-panel-size);
   font-weight: 700;
   letter-spacing: -.012em;
@@ -547,7 +547,7 @@
 
 .reminders-count.has-items {
   background: color-mix(in srgb, var(--theme-primary, #000034) 10%, #fff);
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
 }
 
 .reminder-presets {
@@ -566,7 +566,7 @@
   border: 1px solid #dce3ec;
   border-radius: 999px;
   background: #fff;
-  color: #44546a;
+  color: var(--ink);
   font: inherit;
   font-size: 12.5px;
   font-weight: 600;
@@ -576,13 +576,13 @@
 
 .preset:hover {
   border-color: color-mix(in srgb, var(--theme-primary, #000034) 40%, #dce3ec);
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
 }
 
 .preset[aria-pressed="true"] {
   border-color: var(--theme-primary, #000034);
   background: color-mix(in srgb, var(--theme-primary, #000034) 9%, #fff);
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
 }
 
 .preset[aria-pressed="true"]::before {
@@ -651,11 +651,11 @@
   transition: background .18s ease, color .18s ease, box-shadow .18s ease;
 }
 
-.seg-option:hover { color: #172033; }
+.seg-option:hover { color: var(--ink); }
 
 .seg-option[aria-checked="true"] {
   background: #fff;
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
   box-shadow: 0 1px 3px rgba(15, 35, 65, .14);
 }
 
@@ -692,7 +692,7 @@
 
 .stepper-btn:first-child { border-radius: 8px 0 0 8px; }
 .stepper-btn:last-child { border-radius: 0 8px 8px 0; }
-.stepper-btn:hover { background: #f1f4f9; color: var(--theme-primary, #000034); }
+.stepper-btn:hover { background: #f1f4f9; color: var(--ink); }
 
 .reminder-row .stepper input {
   width: 46px;
@@ -701,7 +701,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  color: #172033;
+  color: var(--ink);
   font: inherit;
   font-size: 14px;
   font-weight: 700;
@@ -731,7 +731,7 @@
   flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
-  color: #334155;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 600;
 }
@@ -778,7 +778,7 @@
   border: 1px dashed #c3cedd;
   border-radius: 9px;
   background: transparent;
-  color: #44546a;
+  color: var(--ink);
   font: inherit;
   font-size: 13px;
   font-weight: 650;
@@ -789,7 +789,7 @@
 .reminder-add:hover:not(:disabled) {
   border-color: var(--theme-primary, #000034);
   background: color-mix(in srgb, var(--theme-primary, #000034) 6%, #fff);
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
 }
 
 .reminder-add:disabled { opacity: .5; cursor: not-allowed; }
@@ -841,9 +841,9 @@
 .dropzone-icon { color: var(--theme-primary, #0f766e); margin-bottom: 6px; transition: transform .18s ease; }
 .dropzone.is-over .dropzone-icon { transform: translateY(-4px); }
 .dropzone p { margin: 0; }
-.dropzone-title { font-size: 15px; color: #172033; }
+.dropzone-title { font-size: 15px; color: var(--ink); }
 .dropzone-sub { font-size: 13px; }
-.dropzone-link { color: var(--theme-primary, #0f766e); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.dropzone-link { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
 .dropzone-hint { margin-top: 8px !important; font-size: 12px; color: #7b8798; }
 .dropzone-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
@@ -859,10 +859,10 @@
 @keyframes queue-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .file-badge {
   flex: 0 0 auto; min-width: 42px; padding: 6px 0; border-radius: 8px; text-align: center;
-  background: #e7f4f2; color: var(--theme-primary, #0f766e); font-size: 11px; font-weight: 700; letter-spacing: .03em;
+  background: #e7f4f2; color: var(--ink); font-size: 11px; font-weight: 700; letter-spacing: .03em;
 }
 .file-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
-.file-name { font-size: 13.5px; font-weight: 600; color: #172033; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-name { font-size: 13.5px; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-size { font-size: 12px; color: #7b8798; }
 .file-remove {
   flex: 0 0 auto; width: 30px; height: 30px; border: 0; border-radius: 50%; background: transparent;
@@ -924,10 +924,10 @@
 .upload-queue li.doc-queue-item { display: grid; gap: 8px; align-items: stretch; }
 .doc-queue-file { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .doc-number { display: grid; grid-template-columns: auto minmax(0, 260px) 1fr; align-items: center; gap: 4px 10px; padding-left: 54px; }
-.doc-number label { font-size: 12.5px; font-weight: 600; color: #44546a; }
+.doc-number label { font-size: 12.5px; font-weight: 600; color: var(--ink); }
 .doc-number input, .doc-number-form input {
   box-sizing: border-box; width: 100%; min-height: 34px; padding: 0 10px; border: 1px solid #cfd8e3; border-radius: 8px;
-  background: #fff; color: #172033; font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  background: #fff; color: var(--ink); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; letter-spacing: .01em;
 }
 .doc-number input:focus, .doc-number-form input:focus { outline: 2px solid color-mix(in srgb, var(--theme-primary, #0f766e) 55%, #fff); outline-offset: 0; border-color: transparent; }
 .doc-number input.is-invalid, .doc-number-form input.is-missing { border-color: #e7a8b3; background: #fff8f9; }

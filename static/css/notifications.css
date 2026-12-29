@@ -103,7 +103,7 @@
 
 .notif-state.is-unread {
   background: color-mix(in srgb, var(--theme-primary, #000034) 10%, #fff);
-  color: var(--theme-primary, #000034);
+  color: var(--ink);
 }
 
 .notif-state.is-read {
@@ -130,7 +130,7 @@
 
 .notif-message {
   margin: 0;
-  color: #1f2a3d;
+  color: var(--ink);
   font-size: .95rem;
   line-height: 1.65;
   white-space: pre-line;
@@ -158,7 +158,7 @@
 
 .notif-facts dd {
   margin: 4px 0 0;
-  color: #172033;
+  color: var(--ink);
   font-size: .88rem;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -210,7 +210,7 @@
 
 .notif-action:hover { filter: brightness(1.08); }
 .notif-action[hidden] { display: none; }
-.notif-action.is-secondary { border: 1px solid #d5dde8; background: #fff; color: var(--theme-primary, #000034); }
+.notif-action.is-secondary { border: 1px solid #d5dde8; background: #fff; color: var(--ink); }
 .notif-action.is-secondary:hover { background: #f5f8fb; filter: none; }
 
 .notif-action:focus-visible {
