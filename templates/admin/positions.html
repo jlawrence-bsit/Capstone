@@ -8,32 +8,65 @@
 {% block title %}Registration Positions{% endblock %}
 
 {% macro count(label, value, name, status=none) %}
-<a href="{{ url_for(ns ~ '.users', position=name, status=status) }}" aria-label="{{ value }} {{ label|lower }}, {{ name }}"><strong>{{ value }}</strong><span>{{ label }}</span></a>
+<a href="{{ url_for(ns ~ '.users', position=name, status=status) }}"{% if status == 'Pending' and value %} class="is-waiting"{% endif %} aria-label="{{ value }} {{ label|lower }}, {{ name }}"><strong>{{ value }}</strong><span>{{ label }}</span></a>
+{% endmacro %}
+
+{# The page of a position in small: its own sidebar (services/positions.py NAVIGATION) with the first page open. #}
+{% macro preview(name, sections) %}
+{% set open = sections[0][1][0][1] %}
+<div class="mini-page" aria-hidden="true">
+    <div class="mini-side">
+        <div class="mini-brand">
+            <img src="{{ url_for('static', filename=system_theme.logo_image_path if system_theme and system_theme.logo_image_path else 'images/ccsfp_logo.png') }}" alt="">
+            <span><b>CCSFP</b><small>Property Management</small></span>
+        </div>
+        {% for section, pages in sections %}
+        {% if section %}<span class="mini-section">{{ section }}</span>{% endif %}
+        {% for icon, page in pages %}
+        <span class="mini-link{{ ' is-open' if page == open }}{{ ' is-off' if page in not_open }}">{{ m.icon(icon, 18) }}<span>{{ page }}</span></span>
+        {% endfor %}
+        {% endfor %}
+        <div class="mini-foot">
+            <div class="mini-user"><i>{{ name[:1] }}</i><span><b>Staff Name</b><small>{{ name }}</small></span></div>
+            <span class="mini-logout">{{ m.icon('log-out', 18) }}<span>Logout</span></span>
+        </div>
+    </div>
+    <div class="mini-main">
+        <div class="mini-top">
+            <b>{{ open }}</b>
+            <span class="mini-bell">{{ m.icon('bell', 20) }}</span>
+            <i>{{ name[:1] }}</i>
+            <span class="mini-account"><b>Staff Name</b><small>{{ name }}</small></span>
+        </div>
+        <div class="mini-panel">
+            <div class="mini-bar"><u></u><em></em></div>
+            {% for _ in range(10) %}<div class="mini-row"><u></u><u></u><u></u></div>{% endfor %}
+        </div>
+    </div>
+</div>
 {% endmacro %}
 
 {% block content %}
 
 <section class="panel">
-    <div class="page-header"><div><h2>Positions <span class="count-badge" aria-label="{{ positions|length }} positions">{{ positions|length }}</span></h2></div></div>
+    <div class="page-header"><div><h2>Positions <span class="count-badge" aria-label="{{ positions|length }} positions">{{ positions|length }}</span></h2><p>The color of a position marks its name across the system and is the main color of its users' pages.</p></div></div>
 
     {# One form for every position: change any number of colors, then save once. The color of a position is also the
-       main color of the pages of its users, which the small page at the top of each card shows. #}
-    <form method="post" action="{{ url_for(ns ~ '.update_positions') }}" data-dirty-form>
+       main color of the pages of its users, which the preview at the top of each card shows. #}
+    <form method="post" action="{{ url_for(ns ~ '.update_positions') }}" data-dirty-form
+          data-min-contrast="{{ min_contrast }}" data-min-distance="{{ min_distance }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
         <div class="position-grid">
             {% for p in positions %}
                 {% set color = values.get(p.position_id, p.color) %}
                 {% set use = usage.get(p.name|lower, {}) %}
-                <article class="position-card" style="--position-color: {{ color }}" data-position-row>
-                    <div class="mini-page" aria-hidden="true">
-                        <div class="mini-side"><i></i><i></i><i></i></div>
-                        <div class="mini-main"><u></u><div><u></u><u></u><b></b></div></div>
-                    </div>
+                <article class="position-card" style="--position-color: {{ color }}" data-position-row data-position-name="{{ p.name }}">
+                    {{ preview(p.name, navigation[p.name]) }}
 
                     <div class="position-body">
                         {{ m.position_badge(p.name) }}
-                        <p class="position-modules">{{ modules.get(p.name, ['Dashboard'])|join(' · ') }}</p>
+                        <p class="position-modules">{{ navigation[p.name][0][1]|map(attribute=1)|reject('in', not_open)|join(' · ') }}</p>
                     </div>
 
                     <div class="position-counts">
@@ -44,16 +77,20 @@
 
                     <div class="position-color">
                         <div class="position-color-head">
-                            <span>Color</span>
+                            <div class="position-color-label">
+                                <span>Color</span>
+                                <button type="button" aria-label="Undo the color change for {{ p.name }}" data-color-undo hidden>Undo</button>
+                            </div>
                             <div class="color-pair">
                                 <input type="color" value="{{ color|lower }}" aria-label="Color for {{ p.name }}" data-color-picker>
                                 <input type="text" name="color_{{ p.position_id }}" value="{{ color }}" data-saved="{{ p.color }}" pattern="#[0-9A-Fa-f]{6}" maxlength="7" required
-                                       title="Six-digit color code, like #0F766E" aria-label="Color code for {{ p.name }}" autocomplete="off" spellcheck="false" data-color-text>
+                                       title="Six-digit color code, like #0F766E" aria-label="Color code for {{ p.name }}" aria-describedby="color-problem-{{ p.position_id }}" autocomplete="off" spellcheck="false" data-color-text>
                             </div>
                         </div>
                         <div class="position-swatches" role="group" aria-label="Suggested colors for {{ p.name }}">
-                            {% for s in suggested %}<button type="button" style="--swatch: {{ s }}" value="{{ s }}" title="{{ s }}" aria-label="{{ s }}" aria-pressed="false" data-swatch></button>{% endfor %}
+                            {% for s, label in suggested.items() %}<button type="button" style="--swatch: {{ s }}" value="{{ s }}" title="{{ label }}" aria-label="{{ label }}" aria-pressed="false" data-swatch></button>{% endfor %}
                         </div>
+                        <p class="field-error position-problem" id="color-problem-{{ p.position_id }}" role="status" data-color-problem></p>
                     </div>
                 </article>
             {% else %}

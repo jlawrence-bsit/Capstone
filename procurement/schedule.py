@@ -36,7 +36,7 @@ from database.models import (
     User,
     utcnow,
 )
-from services import audit, event_reminders, listing, record_print, sms_service
+from services import audit, document_preview, event_reminders, listing, record_print, sms_service
 from services import event_schedule as rules
 from services import proposal_number as number_rules
 from services import proposals as proposal_rules
@@ -48,11 +48,11 @@ MANILA = ZoneInfo("Asia/Manila")
 
 STATUS_PENDING = "PENDING"
 STATUS_SUBMITTED = "SUBMITTED"
-# What people see. Only Submitted is stored. For an event not submitted yet: "Due" when its submission deadline is today
-# or past, "Due Soon" once one of its reminders before the deadline has been triggered or sent
+# What people see. Only Submitted is stored. For an event not submitted yet: "Due" on the day of its submission deadline
+# only, "Overdue" from the day after, "Due Soon" once one of its reminders before the deadline has been triggered or sent
 # (event_reminders.is_due_soon), otherwise "Pending".
-EVENT_STATUSES = {"pending": "Pending", "due_soon": "Due Soon", "due": "Due", "submitted": "Submitted"}
-STATUS_FILTERS = {"overdue": "Overdue", "today": "Due Today", "due_soon": "Due Soon", "pending": "Pending", "submitted": "Submitted"}
+EVENT_STATUSES = {"pending": "Pending", "due_soon": "Due Soon", "due": "Due", "overdue": "Overdue", "submitted": "Submitted"}
+STATUS_FILTERS = {"overdue": "Overdue", "due": "Due", "due_soon": "Due Soon", "pending": "Pending", "submitted": "Submitted"}
 
 SORTS = {
     "deadline_asc": "Deadline: soonest",
@@ -224,10 +224,11 @@ def _get_event(event_id):
 def _row(event, sent=None):
     deadline = rules.submission_deadline(event.start_date, event.proposal_lead_days)
     submitted = event.submission_status == STATUS_SUBMITTED
-    due = deadline is not None and not submitted and deadline <= _today()
-    soon = not due and event_reminders.is_due_soon(event, deadline, sent=sent)
+    waiting = deadline is not None and not submitted
+    due, overdue = waiting and deadline == _today(), waiting and deadline < _today()
+    soon = not due and not overdue and event_reminders.is_due_soon(event, deadline, sent=sent)
     css, text = rules.deadline_state(deadline, _today(), submitted, soon)
-    status = "submitted" if submitted else "due" if due else "due_soon" if soon else "pending"
+    status = "submitted" if submitted else "overdue" if overdue else "due" if due else "due_soon" if soon else "pending"
     return {
         "event": event,
         "period": rules.period_label(event.start_date, event.end_date),
@@ -236,8 +237,8 @@ def _row(event, sent=None):
         "state_text": text,
         "submitted": submitted,
         # Same rules as the red count in the sidebar: deadline today or past, proposal not submitted.
-        "due_today": deadline is not None and not submitted and deadline == _today(),
-        "overdue": deadline is not None and not submitted and deadline < _today(),
+        "due_today": due,
+        "overdue": overdue,
         "status": status,
         "status_label": EVENT_STATUSES[status],
     }
@@ -356,7 +357,7 @@ def _list_filters():
         "q": args.get("q", "").strip()[:100],
         "date_from": date_from.isoformat() if date_from else "",
         "date_to": date_to.isoformat() if date_to else "",
-        "status": status if status in STATUS_FILTERS or status == "due" else "",
+        "status": status if status in STATUS_FILTERS else "",
         "sort": sort if sort in SORTS else "deadline_asc",
         "per_page": listing.page_size(args),
     }
@@ -368,12 +369,11 @@ def _deadline():
 
 
 def _status_conditions():
-    """Every choice of the Status filter, with the rules of the status shown on each row (_row). "due" (today or
-    overdue) is only in older links."""
+    """Every choice of the Status filter, with the rules of the status shown on each row (_row)."""
     E, deadline, today = ProgramEvent, _deadline(), _today()
     waiting = E.submission_status != STATUS_SUBMITTED
     return {
-        "overdue": waiting & (deadline < today), "today": waiting & (deadline == today), "due": waiting & (deadline <= today),
+        "overdue": waiting & (deadline < today), "due": waiting & (deadline == today),
         "due_soon": event_reminders.due_soon_clause(),
         "pending": waiting & or_(deadline.is_(None), deadline > today) & ~event_reminders.due_soon_clause(),
         "submitted": E.submission_status == STATUS_SUBMITTED,
@@ -397,11 +397,10 @@ def _conditions(filters):
 
 def _filter_options(filters):
     """The choices of the list's dropdowns, with the events each one has."""
-    labels = {**({"due": "Due"} if filters["status"] == "due" else {}), **STATUS_FILTERS}
     states = _status_conditions()
     base = ProgramEvent.query.select_from(ProgramEvent).filter(ProgramEvent.is_deleted.is_(False))
-    n = count(base, _conditions(filters), {"status": {key: states[key] for key in labels}})
-    return {"status": listed("All Statuses", labels, n["status"])}
+    n = count(base, _conditions(filters), {"status": states})
+    return {"status": listed("All Statuses", STATUS_FILTERS, n["status"])}
 
 
 def _list_query(filters):
@@ -520,7 +519,7 @@ def _render_details(event, values=None, archived=None, open_edit=False, from_pro
     """archived: what the Archive adds (procurement/archive.py archived_record); the event is then shown read-only.
     values: a form that came back unsaved. open_edit: opened with the edit form showing (Edit in the list).
     from_proposal: the proposal whose View event opened this page; Back then returns to that proposal."""
-    row = _row(event)  # an archived event keeps its status (Due, Due Soon) as it would be today
+    row = _row(event)  # an archived event keeps its status (Due, Overdue, Due Soon) as it would be today
     deadline = row["deadline"]
     submitter = db.session.get(User, event.submitted_by) if event.submitted_by else None
     history = (
@@ -821,7 +820,9 @@ def view_event_document(event_id, event_document_id):
     if link is None or link.event_id != event_id:
         abort(404)
 
-    directory, filename, _ = _stored_file(link.document)
+    directory, filename, path = _stored_file(link.document)
+    if request.args.get("preview") == "1":  # a Word or Excel file from before uploads were PDF only, as a page in the file viewer
+        return document_preview.respond(path, link.document.file_name)
     extension = _extension(filename)
     mimetype = MIME_TYPES.get(extension)
     if mimetype is None:

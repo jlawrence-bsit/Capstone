@@ -157,7 +157,7 @@
 
         <div class="page-actions">
             <details class="menu">
-                <summary>{{ m.icon('download', 16) }} Export Report</summary>
+                <summary>{{ m.icon('download', 16) }} Export</summary>
                 <div class="menu-list">
                     <a href="{{ url_for('superadmin.security_export', format='csv', **filters_query) }}">CSV (.csv)</a>
                     <a href="{{ url_for('superadmin.security_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>
@@ -187,10 +187,8 @@
                         {% set tone, icon = event_tones.get(entry.action, ('info', 'key')) %}
                         <td data-label="Event"><span class="sec-event is-{{ tone }}">{{ m.icon(icon, 13) }} {{ action_label(entry.action) }}</span></td>
                         <td data-label="Account"><div>
-                            {% if actor %}{{ actor.full_name }}<br><span class="muted">{{ actor.email }}</span>
-                                <br>{{ m.user_badge(actor) }}
-                            {% elif target %}{{ target.full_name }}<br><span class="muted">{{ target.email }}</span>
-                                <br>{{ m.user_badge(target) }}
+                            {% if actor %}{{ actor.full_name }} <span class="muted">&middot; {{ actor.email }}</span><br>{{ m.user_badge(actor) }}
+                            {% elif target %}{{ target.full_name }} <span class="muted">&middot; {{ target.email }}</span><br>{{ m.user_badge(target) }}
                             {% else %}<span class="muted">Not signed in</span>{% endif %}
                         </div></td>
                         <td class="nowrap" data-label="IP address">{% if entry.ip_address %}<a class="file-link sec-ip" href="{{ url_for('superadmin.security', q=entry.ip_address) }}" title="Show every event from this address">{{ entry.ip_address }}</a>

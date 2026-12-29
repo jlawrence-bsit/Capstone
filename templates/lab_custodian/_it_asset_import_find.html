@@ -2,4 +2,4 @@
    Context: counts ([(kind, how many)]), kinds, total. #}
 {% import "macros.html" as m %}
 {{ m.table_filter('the rows of this import') }}
-<p class="asset-total"><span data-find-count data-noun="row" aria-live="polite">{{ '{:,}'.format(total) }} row{{ '' if total == 1 else 's' }}</span>{% for kind, count in counts if count %} &middot; {{ kinds[kind][1] }} {{ '{:,}'.format(count) }}{% endfor %}</p>
+{% include "lab_custodian/_import_counts.html" %}

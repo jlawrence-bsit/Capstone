@@ -1,0 +1,33 @@
+{# The whole file as a table (details.html): one sheet at a time, with the search, filters and pages of the other imported
+   files. Context: tables, sheet, problem (services/file_table.py). #}
+{% macro contents(kept) %}
+{% if not kept %}
+<p class="transfer-none">The file was not kept.</p>
+{% elif problem %}
+<p class="transfer-none">{{ problem }}</p>
+{% else %}
+{% set shown = tables[sheet] %}
+{% set long = shown.rows|length > page_sizes[0] %}{# a few rows need no search, count or pages #}
+{% if tables|length > 1 %}
+<nav class="tabs ws-tabs" aria-label="Sheets of the file">
+    {% for table in tables %}<a href="{{ url_for(ns ~ '.transfer_details', transfer_id=item.transfer_id, sheet=loop.index if loop.index > 1 else None, back=back or None) }}"{% if loop.index0 == sheet %} class="active" aria-current="page"{% endif %}>{{ table.name }} <b>{{ '{:,}'.format(table.rows|length) }}</b></a>{% endfor %}
+</nav>
+{% endif %}
+{% if shown.lines %}<p class="transfer-lines">{% for line in shown.lines %}<span>{{ line }}</span>{% endfor %}</p>{% endif %}
+{% if long %}{{ m.table_filter('the rows of this file') }}
+<p class="asset-total" data-find-count data-noun="row" aria-live="polite">{{ '{:,}'.format(shown.rows|length) }} row{{ 's' if shown.rows|length != 1 }}</p>{% endif %}
+<div class="table-wrap" data-hscroll-source>
+    <table class="event-table schedule-table asset-file-table card-table" data-filter-table>
+        <thead><tr>{% for header in shown.headers %}<th>{{ header }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in shown.rows %}
+            <tr>{% for cell in row %}<td data-label="{{ shown.headers[loop.index0] }}"{% if cell|length > 60 %} class="col-wide"{% endif %}><div>{{ cell }}</div></td>{% endfor %}</tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+<div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+{% if long %}{{ m.table_pager(shown.rows|length, 'Pages of rows') }}
+<div data-find-none hidden>{{ m.no_match('rows', searched=True) }}</div>{% endif %}
+{% endif %}
+{% endmacro %}

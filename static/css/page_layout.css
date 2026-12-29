@@ -1,0 +1,179 @@
+/* ==========================================================================
+   Page layout standard
+   --------------------------------------------------------------------------
+   Where things stand and how much room they get, for every role's pages. Loaded last by the application shell
+   (templates/layouts/app_shell.html), after refine.css, which owns colours, corners and states. Only sizes, spacing
+   and columns are set here.
+
+   Screens:  phone      up to 640px
+             tablet     641 - 800px    the sidebar is a menu
+             small      801 - 1150px   the sidebar is narrower and stays in place
+             desktop    from 1151px
+   ========================================================================== */
+
+:root {
+  /* Spacing: steps of 4px */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+
+  /* Page */
+  --page-pad-x: clamp(20px, 2.5vw, 36px);  /* the same for the top bar and the page, so their edges meet */
+  --page-pad-top: var(--space-5);
+  --page-gap: var(--space-4);              /* between any two panels */
+  --scrollbar: 10px;                       /* refine.css: the page keeps this room for its scrollbar */
+
+  /* Fields: as wide as what they hold */
+  --field-sm: 200px;  /* a number, a short choice */
+  --field-md: 320px;  /* a choice */
+  --field-lg: 480px;  /* a name, a sentence, a search standing alone */
+}
+
+/* ---- The page: one top edge, one gap, and a right edge that meets the top bar's ---- */
+.admin-main > .content { gap: var(--page-gap) !important; }
+.content > * { --ws-gap: var(--page-gap); }
+.record-view,
+.schedule-page.record-view.asset-detail,
+.asset-detail .asset-edit-form { --ws-gap: var(--page-gap); gap: var(--page-gap); }
+.record-view:is(.reg-page, .notif-page, .schedule-page) { gap: var(--page-gap); }
+.record-view > .page-head { margin-bottom: 0 !important; }
+.cards { gap: var(--page-gap); }
+.look-grid,
+.dash-grid,
+.dash-col { gap: var(--page-gap); }
+
+@media screen and (min-width: 801px) {
+  .admin-main > .content,
+  .admin-main > .content:has(.asset-detail) {
+    padding-top: var(--page-pad-top) !important;
+    padding-right: calc(var(--page-pad-x) - var(--scrollbar)) !important;
+    padding-left: var(--page-pad-x) !important;
+  }
+  .topbar { padding-inline: var(--page-pad-x) !important; }
+
+  /* The space under the last panel (36px) gives way down to 10px before the page scrolls, so a page that is only a few
+     pixels too tall has no scrollbar. It includes the gap above it. */
+  .admin-main > .content::after {
+    flex-basis: calc(20px + var(--page-gap));
+    min-height: 10px;
+    margin-top: calc(-1 * var(--page-gap));
+  }
+
+  /* A record stands on the same edges as the list it was opened from, on large screens too. */
+  .schedule-page.record-view.asset-detail { max-width: none; }
+}
+
+/* ---- Figures: one row, equal widths and heights, whatever their number ---- */
+.cards > .summary-card-link { display: grid; }
+.cards .card { height: 100%; box-sizing: border-box; }
+@media (min-width: 1151px) {
+  .cards:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
+  .cards .card { min-height: 88px; padding: 13px 12px 13px 15px; }
+  .cards:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  .cards:has(> :nth-child(3):last-child) .card { min-height: 0; }
+  .cards .card-icon { display: none; }  /* decoration only */
+  .cards .card strong { font-size: 1.35rem; }
+  .cards .card .health-word { font-size: 1rem; line-height: 1.6rem; }
+}
+
+/* A figure of a module: its name beside the icon, then the number and its note across the whole tile. */
+.mod-tile { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; align-items: center; gap: 0 10px; }
+.mod-tile > div { display: contents; }
+.mod-tile small { line-height: 1.3; }
+.mod-tile strong { grid-column: 1 / -1; margin-top: var(--space-2); }
+.mod-tile .mod-note { grid-column: 1 / -1; }
+
+/* A state shown in words is read in full. */
+.service-detail { overflow: visible; line-height: 1.4; text-overflow: clip; white-space: normal; }
+.service-tile { align-content: start; }
+
+/* ---- Super Administrator's dashboard: both panels of the first row end together. A long list scrolls in its own panel. ---- */
+@media (min-width: 1101px) {
+  .attention-panel > [data-urgency-scope] {
+    flex: 1 1 0;
+    min-height: 264px;
+    margin-right: -12px;
+    padding-right: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .attention-panel > .task-list { align-content: start; }
+  .attention-panel > .task-list + [data-urgency-scope] { border-top: 1px solid #edf1f6; }
+}
+
+/* ---- Settings: a control is as wide as its value, with Save beside it ---- */
+.panel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--page-gap); }
+.panel-grid > .panel { margin: 0; }
+.panel-grid > .panel:has(.ctl-table) { grid-column: 1 / -1; }  /* a list needs the whole width */
+@media (min-width: 641px) {
+  .content .ctl-form:not(.logout-dialog-content) .field { max-width: var(--field-md); }
+  .content .ctl-form:not(.logout-dialog-content) .field.is-wide { max-width: var(--field-lg); }
+  .content .ctl-form:not(.logout-dialog-content) .field.is-full { max-width: none; }
+}
+@media (max-width: 1150px) { .panel-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- Add Account: the parts of a name in one row, in the order they are read ---- */
+@media (min-width: 1151px) {
+  .user-grid:has(> .user-field:nth-child(4)) { grid-template-columns: repeat(3, minmax(0, 1fr)) 140px; }
+}
+
+/* ---- Add and edit an event: the dates and the lead time side by side, the result under them ---- */
+@media (min-width: 961px) {
+  .event-compact .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .event-compact .field-grid > .field-wide { grid-column: 1 / -1; }
+  .event-compact .deadline-box { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .event-compact .deadline-box > div { display: block; }
+  .event-compact .deadline-box strong { margin-top: 3px; }
+}
+
+/* ---- Details of a record: two columns on a desktop, like the asset pages, so nothing sits alone on an empty line ---- */
+@media (min-width: 1151px) {
+  .record-view.record-view :is(.overview, .notif-facts) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 44px; }
+  .record-view.record-view :is(.overview, .notif-facts) > div { align-content: center; min-height: 32px; padding: 5px 0 !important; box-sizing: border-box; border-bottom: 1px solid #edf0f4; }  /* the first pair stands on one line */
+  .record-view.record-view :is(.overview, .notif-facts) > .overview-wide { grid-column: 1 / -1; }
+  .record-view.record-view .overview > .overview-wide:last-child { border-bottom: 0; }
+  .record-view .reg-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-view .reg-list > .reg-row { border-top: 0; border-bottom: 1px solid #f0f3f7; }
+  .record-view .reg-list:last-child > .reg-row:last-child { border-bottom: 0; }
+}
+
+/* The bar and its percentage stay on one line. */
+.delivery-overall { flex-wrap: nowrap; }
+.delivery-overall > :not(progress) { flex: none; white-space: nowrap; }
+
+/* ---- Lists ---- */
+/* A search with nothing beside it does not run the whole width of the page. */
+@media (min-width: 641px) {
+  .filter-toolbar > .filter-search:only-child { flex: 0 1 var(--field-lg) !important; max-width: var(--field-lg); }
+}
+
+@media (min-width: 761px) {
+  /* The number of a record stays on one line. */
+  .record-table td:has(> div > strong) { min-width: 188px; }
+
+  /* A long heading over an amount ("Acquisition Cost/ Unit Value") takes two lines, not three. */
+  .record-table:has(td.col-amount[data-label*="/"]) .col-amount { min-width: 156px; }
+
+  /* The time and its date never touch the next column. */
+  .activity-log-table :is(th, td) { padding-inline: var(--space-2) !important; }
+}
+
+/* ---- Small screens beside a sidebar: the page gets the room, and the sidebar stays ---- */
+@media screen and (min-width: 801px) and (max-width: 1150px) {
+  :root { --sidebar-width: 232px; --page-pad-x: 18px; --hdr-bar-pad-x: 16px; }
+  :root:has([data-shelf-life-link]) { --sidebar-width: 244px; }
+  .sidebar-link, .sidebar-group-heading { gap: 9px !important; }
+  .panel-body { padding: 14px var(--hdr-bar-pad-x); }
+  .record-view { --rec-x: 16px; --hdr-bar-pad-x: 16px; --rec-label: 160px; }
+
+  /* Columns that were cut or broken: the table scrolls a little further instead. */
+  .table-wrap .offices-table { min-width: 1000px; }
+  .mt-table .mt-work { min-width: 200px; }
+  #tables td[data-label="Size"] { white-space: nowrap; }
+}

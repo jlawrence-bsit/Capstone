@@ -1,0 +1,78 @@
+{% extends layout %}
+{% import "macros.html" as m %}
+{% from "transfers/_file.html" import contents with context %}
+
+{# One import or export: a row of details, then what it did with its whole file as a table.
+   Context: admin/transfer_pages.py (details). #}
+{% set office = ns not in ('admin', 'superadmin') %}
+{% set word = kinds[item.kind] %}
+{% set back_url = url_for(ns ~ '.transfers') ~ ('?' ~ back if back) %}
+{% block page_css %}
+{% if office %}<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/transfers.css') }}">
+{% endblock %}
+{% block title %}{{ item.file_name }} · {{ word }}{% endblock %}
+{% block page_heading %}Import &amp; Export History{% endblock %}
+
+{% macro kind() %}<span class="transfer-kind is-{{ item.kind|lower }}">{{ m.icon('upload' if item.kind == 'IMPORT' else 'download', 13) }}{{ word }}</span>{% endmacro %}
+
+{% macro about() %}
+<dl class="transfer-facts">
+    <div><dt>Page</dt><dd>{{ item.page }}</dd></div>
+    <div><dt>Date &amp; Time</dt><dd>{{ item.done_at|log_datetime }}</dd></div>
+    <div><dt>Done By</dt><dd>{{ item.done_by_name }}{% if ns == 'superadmin' and item.role != item.done_by_name %}<small>{{ item.role }}</small>{% endif %}</dd></div>
+    <div><dt>File Size</dt><dd>{{ item.file_size|filesize if item.file_size else '—' }}</dd></div>
+    {% if item.filters and not from_logs(item) %}<div><dt>Filters Used</dt><dd>{% for label, value in item.filters %}<span>{{ label }}: {{ value }}</span>{% endfor %}</dd></div>{% endif %}
+</dl>
+{% endmacro %}
+
+{# What it did, beside the heading of the file. Unchanged and skipped rows only when there are any. #}
+{% macro outcome() %}
+<ul class="transfer-counts" aria-label="Result">
+    {% if item.kind == 'IMPORT' %}
+    {% if not tables and not from_logs(item) %}<li><b>{{ '{:,}'.format(item.total_rows) }}</b> row{{ 's' if item.total_rows != 1 }}</li>{% endif %}
+    <li><b>{{ '{:,}'.format(item.added_count) }}</b> added</li>
+    <li><b>{{ '{:,}'.format(item.updated_count) }}</b> updated</li>
+    {% if item.unchanged_count %}<li><b>{{ '{:,}'.format(item.unchanged_count) }}</b> unchanged</li>{% endif %}
+    {% if item.skipped_count %}<li><b>{{ '{:,}'.format(item.skipped_count) }}</b> skipped</li>{% endif %}
+    {% else %}
+    <li><b>{{ '{:,}'.format(item.total_rows) }}</b> record{{ 's' if item.total_rows != 1 }}</li>
+    {% endif %}
+</ul>
+{% endmacro %}
+
+{% block content %}
+{% set kept = file_kept(item) %}
+{% if office %}
+<div class="schedule-page event-compact record-view">
+    <header class="page-head">
+        {{ m.back_button(back_url, 'Import & Export History') }}
+        <div class="page-head-text transfer-title"><h2>{{ item.file_name }}</h2>{{ kind() }}</div>
+        {% if kept %}<div class="page-head-actions"><a class="schedule-btn" href="{{ url_for(ns ~ '.transfer_file', transfer_id=item.transfer_id) }}" download>{{ m.icon('download', 15) }} Download File</a></div>{% endif %}
+    </header>
+    <section class="schedule-panel transfer-about" aria-label="{{ word }} details">
+        <div class="panel-body">{{ about() }}</div>
+    </section>
+    <section class="schedule-panel" aria-labelledby="sec-file">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-file">{{ word }}ed File</h3></div>{{ outcome() }}</div>
+        <div class="panel-body">{{ contents(kept) }}</div>
+    </section>
+</div>
+{% else %}
+<div class="transfer-head">
+    {{ m.back_button(back_url, 'Import & Export History') }}
+    <div class="transfer-title"><h2>{{ item.file_name }}</h2>{{ kind() }}</div>
+    {% if kept %}<a class="schedule-btn" href="{{ url_for(ns ~ '.transfer_file', transfer_id=item.transfer_id) }}" download>{{ m.icon('download', 15) }} Download File</a>{% endif %}
+</div>
+<section class="panel transfer-about" aria-label="{{ word }} details">{{ about() }}</section>
+<section class="panel">
+    <div class="page-header transfer-file-head"><div><h2>{{ word }}ed File</h2></div>{{ outcome() }}</div>
+    {{ contents(kept) }}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block page_scripts %}{% if tables %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endif %}{% endblock %}

@@ -1,8 +1,8 @@
 {# Shared by the pages of Asset Maintenance. rules: services/asset_maintenance.py. #}
 {% import "macros.html" as m %}
 
-{% macro status_pill(rules, next_due, no_items='') -%}
-{% set status = rules.status_of(next_due) %}{% set today = status == 'soon' and rules.mark_class(next_due) == 'is-due-today' %}<span class="pill mt-pill is-{{ 'overdue' if today else status }}">{{ 'Due Today' if today else no_items if no_items and status == 'none' else rules.STATUSES[status] }}</span>
+{% macro status_pill(rules, next_due, no_items='', interval=none) -%}
+{% set status = rules.status_of(next_due, interval=interval) %}{% set today = status == 'soon' and rules.mark_class(next_due) == 'is-due-today' %}<span class="pill mt-pill is-{{ 'overdue' if today else status }}">{{ 'Due Today' if today else no_items if no_items and status == 'none' else rules.STATUSES[status] }}</span>
 {%- endmacro %}
 
 {% macro due(rules, day) -%}
@@ -15,8 +15,8 @@
 {%- endmacro %}
 
 {# Delete a maintenance (its row in the list, and its page). #}
-{% macro delete_plan(plan, items, token) -%}
-<form method="post" action="{{ url_for('records.delete_maintenance_schedule', schedule_id=plan.schedule_id) }}" data-confirm="{{ (items ~ (' item' if items == 1 else ' items') ~ ' will have no maintenance schedule. ') if items }}Its maintenance history is retained." data-confirm-title="Delete “{{ plan.name }}”?" data-confirm-label="Delete">
+{% macro delete_plan(plan, items, token, keeps=false) -%}
+<form method="post" action="{{ url_for('records.delete_maintenance_schedule', schedule_id=plan.schedule_id) }}" data-confirm="{{ (items ~ (' item' if items == 1 else ' items') ~ ' will have no maintenance schedule. ') if items }}Its maintenance history is retained.{{ ' It can be restored from the Archive.' if keeps }}" data-confirm-title="Delete “{{ plan.name }}”?" data-confirm-label="Delete">
     <input type="hidden" name="csrf_token" value="{{ token }}">{{ m.delete_button('Delete ' ~ plan.name) }}</form>
 {%- endmacro %}
 
@@ -38,16 +38,17 @@
         <div class="panel-body">
             <div class="table-wrap mt-chosen">
                 <table class="event-table schedule-table mt-table card-table"{{ ' data-pick-table' if pick }}>
-                    <thead><tr>{% if pick %}<th class="pick-cell"><input type="checkbox" data-pick-all aria-label="Select every item"></th>{% endif %}<th class="mt-item">Item</th>{% if located %}<th>Location</th>{% endif %}{% if show_schedule %}<th>Schedule</th>{% endif %}<th>Last Maintenance</th><th>Next Due</th>{% if pick %}<th class="col-actions">Action</th>{% endif %}</tr></thead>
+                    <thead><tr>{% if pick %}<th class="pick-cell"><input type="checkbox" data-pick-all aria-label="Select every item"></th>{% endif %}<th class="mt-number">Property Number</th><th class="mt-item">Description</th>{% if located %}<th>Location</th>{% endif %}{% if show_schedule %}<th>Schedule</th>{% endif %}<th>Last Maintenance</th><th>Next Due</th>{% if pick %}<th class="col-actions">Action</th>{% endif %}</tr></thead>
                     <tbody>{% for asset, item, schedule, last in items %}
                         <tr>
                             {% if pick %}<td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}"{{ ' checked' if asset.asset_id in chosen }} aria-label="Select property {{ asset.property_number }}"></td>{% endif %}
-                            <td data-label="Item" class="mt-item"><div><strong>{{ asset.property_number }}</strong><span class="mt-desc" data-desc-tip>{{ asset.description or 'No description' }}</span></div></td>
+                            <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
+                            <td data-label="Description" class="mt-item"><span class="mt-clip" data-desc-tip>{{ asset.description or '—' }}</span></td>
                             {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
                             {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ schedule.name }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
                             <td data-label="Last Maintenance">{{ rules.day_text(last) or 'None yet' }}</td>
                             <td data-label="Next Due"><div>{{ due(rules, item.next_due if item else none) }}</div></td>
-                            {% if pick %}<td class="col-actions"><div class="row-actions"><button type="submit" class="schedule-btn mt-one" name="only" value="{{ asset.asset_id }}" title="Save for this item only" data-loading-text="Saving..." aria-label="Save the record of property {{ asset.property_number }} only">Save This Item</button></div></td>{% endif %}
+                            {% if pick %}<td class="col-actions"><div class="row-actions"><button type="submit" class="schedule-btn mt-one" name="only" value="{{ asset.asset_id }}" title="Record the maintenance of this item only" data-loading-text="Saving..." aria-label="Mark as done: property {{ asset.property_number }} only">Mark as Done</button></div></td>{% endif %}
                         </tr>{% endfor %}
                     </tbody>
                 </table>

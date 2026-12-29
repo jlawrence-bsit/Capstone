@@ -1,0 +1,2 @@
+{# How many rows an imported file has, and how many of each status. Context: counts ([(kind, how many)]), kinds, total. #}
+<p class="asset-total"><span data-find-count data-noun="row" aria-live="polite">{{ '{:,}'.format(total) }} row{{ '' if total == 1 else 's' }}</span>{% for kind, count in counts if count %} &middot; {{ kinds[kind][1] }} {{ '{:,}'.format(count) }}{% endfor %}</p>

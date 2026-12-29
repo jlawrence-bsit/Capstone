@@ -1,4 +1,5 @@
-{# Records and Account links of the Laboratory Custodian and the Supply and Property Officer (records/routes.py). #}
+{# Records and Account links of the Laboratory Custodian and the Supply and Property Officer (records/routes.py).
+   role_records: the links only one of them has, below Activity Logs. #}
 {% import "macros.html" as m %}
             <p class="sidebar-section">Records</p>
             <a
@@ -8,6 +9,17 @@
             >
                 {{ m.icon('clipboard-list', 18) }}
                 <span>Activity Logs</span>
+            </a>
+
+            {{ role_records|default('') }}
+
+            <a
+                href="{{ url_for('records.transfers') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'transfers' else '' }}"
+                {% if nav|default('') == 'transfers' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('transfer', 18) }}
+                <span>Import &amp; Export History</span>
             </a>
 
             <a

@@ -19,8 +19,20 @@ def test_the_next_date_is_the_same_day_some_months_later(day, months, expected):
     assert maintenance.add_months(day, months) == expected
 
 
+@pytest.mark.parametrize("interval, expected", [
+    (-1, date(2027, 1, 4)), (-2, date(2027, 1, 11)), (-10, date(2027, 3, 8)), (1, date(2027, 1, 28))])
+def test_the_next_date_of_weeks_and_of_months(interval, expected):
+    assert maintenance.next_date(TODAY, interval) == expected
+
+
+def test_a_short_interval_is_due_soon_later():
+    assert [maintenance.soon_days(n) for n in (None, 1, 6, -1, -2, -4, -20)] == [30, 30, 30, 2, 4, 9, 30]
+    due = TODAY + timedelta(days=7)
+    assert (maintenance.status_of(due, TODAY, -1), maintenance.status_of(due, TODAY, 1)) == ("ok", "soon")
+
+
 @pytest.mark.parametrize("months, expected", [
-    (1, "Every month"), (3, "Every 3 months"), (12, "Every year"), (18, "Every 18 months"), (24, "Every 2 years"),
+    (-1, "Every week"), (-2, "Every 2 weeks"), (1, "Every month"), (3, "Every 3 months"), (12, "Every year"), (18, "Every 18 months"), (24, "Every 2 years"),
 ])
 def test_an_interval_reads_naturally(months, expected):
     assert maintenance.every(months) == expected

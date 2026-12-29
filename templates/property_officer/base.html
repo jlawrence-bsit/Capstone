@@ -31,9 +31,15 @@
                 class="sidebar-link {{ 'active' if nav|default('') == 'common_use_supplies' else '' }}"
                 {% if nav|default('') == 'common_use_supplies' %}aria-current="page"{% endif %}
             >
-                {{ m.icon('shopping-cart', 18) }}
+                {{ m.icon('office-supplies', 18) }}
                 <span>Common-Use Supplies</span>
             </a>
+
+            {# Not open yet. To open it: make this a link again, like the ones above (property.supply_distribution). #}
+            <span class="sidebar-link" aria-disabled="true">
+                {{ m.icon('users', 18) }}
+                <span>Supply Distribution</span>
+            </span>
 
             {% include "_records_nav.html" %}
 {% endblock %}

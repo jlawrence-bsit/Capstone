@@ -19,7 +19,9 @@
             say("");
             dialog.showModal();
             input.focus();
-            if (input.value) input.select();
+            // A mobile number keeps its +63: only what follows it is selected.
+            if (input.hasAttribute("data-phone-mask")) input.setSelectionRange(4, input.value.length);
+            else if (input.value) input.select();
         });
         close.addEventListener("click", function () { dialog.close(); });
         dialog.addEventListener("cancel", function (event) { if (sending) event.preventDefault(); });

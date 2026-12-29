@@ -350,8 +350,7 @@ dialog.reminder-dialog[open] { animation: rpop-in .18s ease-out; }
 .topbar-account.is-link:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 2px; }
 
 .sidebar-admin-profile.is-link { border-radius: 8px; }
-.sidebar-admin-profile.is-link:hover,
-.sidebar-admin-profile.is-current { background: rgba(255,255,255,.1); }
+.sidebar-admin-profile.is-link:hover { background: rgba(255,255,255,.1); }
 .sidebar-admin-profile.is-link:focus-visible { outline: 2px solid rgba(255,255,255,.7); outline-offset: 2px; }
 /* Always open the proposal reminder in the centre of the screen, whatever other dialog rules say. */
 dialog.reminder-dialog[open] { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: calc(100dvh - 32px); z-index: 1000; }

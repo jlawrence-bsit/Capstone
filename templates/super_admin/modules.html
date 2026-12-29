@@ -8,6 +8,7 @@
 {% block title %}Module Access{% endblock %}
 
 {% block content %}
+<div class="panel-grid">
 {% for item in items %}
 <section class="panel module-panel" id="{{ item.key }}">
     <div class="page-header">
@@ -20,7 +21,7 @@
     <form method="post" action="{{ url_for('superadmin.update_module', module=item.key) }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="state-{{ item.key }}">Access</label>
-            <select id="state-{{ item.key }}" name="state" data-module-state>
+            <select data-menu id="state-{{ item.key }}" name="state" data-module-state>
                 {% for value, words in states.items() if not (item.key == 'registration' and value == 'view') %}<option value="{{ value }}" {{ 'selected' if item.state == value }}>{{ {'open': 'Open', 'view': 'View only', 'closed': 'Closed'}[value] }}</option>{% endfor %}
             </select></div>
         <div class="field is-wide"><label for="message-{{ item.key }}">Message to Users (Optional)</label>
@@ -29,6 +30,7 @@
     </form>
 </section>
 {% endfor %}
+</div>
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

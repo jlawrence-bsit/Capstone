@@ -23,6 +23,9 @@
     trigger.setAttribute("aria-haspopup", "listbox"); trigger.setAttribute("aria-expanded", "false"); trigger.setAttribute("aria-controls", id + "-list");
     var label = select.getAttribute("aria-label");
     if (label) { trigger.setAttribute("aria-label", label); }
+    // A field with a written label: the label names the button, and a click on it goes there.
+    var named = !label && select.id && document.querySelector('label[for="' + select.id + '"]');
+    if (named) { trigger.id = select.id + "-button"; named.htmlFor = trigger.id; }
     var value = document.createElement("span"); value.className = "smenu-value";
     var chev = document.createElement("span"); chev.className = "smenu-chevron"; chev.setAttribute("aria-hidden", "true");
     chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
@@ -114,16 +117,20 @@
       if (!list.hidden || select.disabled) { return; }
       document.querySelectorAll(".smenu.is-open .smenu-trigger").forEach(function (t) { if (t !== trigger) { t.click(); } });
       list.hidden = false; wrap.classList.add("is-open"); trigger.setAttribute("aria-expanded", "true");
+      if (!window.floatOpen || !window.floatOpen(list, trigger, wrap.closest(".sort-field, .pager-size"))) { placeInPage(); }
+      setActive(select.selectedIndex >= 0 ? select.selectedIndex : 0);
+      if (find) { find.focus({ preventScroll: true }); }
+    }
+    function placeInPage() {
       var rect = trigger.getBoundingClientRect(), need = list.offsetHeight + 14;
       wrap.classList.toggle("opens-up", window.innerHeight - rect.bottom < need && rect.top > window.innerHeight - rect.bottom);
       wrap.classList.toggle("opens-left", !wrap.closest(".sort-field, .pager-size") && list.getBoundingClientRect().right > document.documentElement.clientWidth - 8);
-      setActive(select.selectedIndex >= 0 ? select.selectedIndex : 0);
-      if (find) { find.focus({ preventScroll: true }); }
     }
     function close() {
       if (list.hidden) { return; }
       if (find && find.value) { find.value = ""; narrow(); }
       if (find && document.activeElement === find) { trigger.focus({ preventScroll: true }); }
+      if (window.floatClose) { window.floatClose(list); }
       list.hidden = true; wrap.classList.remove("is-open"); trigger.setAttribute("aria-expanded", "false"); trigger.removeAttribute("aria-activedescendant");
     }
     function choose(i) {

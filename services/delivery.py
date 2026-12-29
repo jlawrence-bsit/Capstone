@@ -40,7 +40,6 @@ UNIT_SUGGESTIONS = ("Piece", "Unit", "Set", "Box", "Pack", "Ream", "Bottle", "Ca
 HISTORY_LABELS = {"RECEIVED": "Delivery", "CONFIRMED": "Delivery", "CORRECTED": "Correction", "REVERSED": "Reversal"}
 REVERSIBLE = ("RECEIVED", "CONFIRMED")
 
-SORTS = {"recent": "Recently updated", "expected": "Expected delivery: soonest", "id": "Delivery ID: newest"}
 MAX_QUANTITY = 1_000_000
 MAX_UNIT_COST = Decimal("999999999.99")  # delivery_items.unit_cost is NUMERIC(14, 2)
 MAX_ROWS = 100
@@ -114,15 +113,14 @@ def attention_counts():
 
 # ------------------------------------------------------------------ list
 def list_filters(args):
-    """Search, filters, sort and page size from the query string; unknown values fall back to the defaults."""
-    status, sort = args.get("status", ""), args.get("sort", "recent")
+    """Search, filters and page size from the query string; unknown values fall back to the defaults."""
+    status = args.get("status", "")
     start, end = listing.date_span(args)
     return {
         "q": args.get("q", "").strip()[:100],
         "status": status if status in STATUS_FILTERS else "",
         "date_from": start,
         "date_to": end,
-        "sort": sort if sort in SORTS else "recent",
         "per_page": listing.page_size(args),
     }
 
@@ -166,11 +164,7 @@ def filter_options(filters):
 
 def records_query(filters):
     R = DeliveryRecord
-    return R.query.filter(active(), *_conditions(filters).values()).order_by(*{
-        "recent": (R.updated_at.desc(), R.record_id.desc()),
-        "expected": (R.expected_date.asc().nulls_last(), R.record_id.desc()),
-        "id": (R.delivery_code.desc(),),
-    }[filters["sort"]])
+    return R.query.filter(active(), *_conditions(filters).values()).order_by(R.updated_at.desc(), R.record_id.desc())
 
 
 def date_presets(on):
@@ -191,7 +185,7 @@ def list_context(args):
         pagination=records_query(filters).options(selectinload(DeliveryRecord.items)).paginate(
             page=args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False),
         filters=filters, has_filters=has_filters(filters),
-        attention=attention_counts(), date_presets=date_presets(on), options=filter_options(filters), sorts=SORTS,
+        attention=attention_counts(), date_presets=date_presets(on), options=filter_options(filters),
         status_label=status_label, status_class=status_class,
         is_expected_today=lambda record: is_expected_today(record, on), is_overdue=lambda record: is_overdue(record, on),
     )

@@ -1,0 +1,82 @@
+/* ==========================================================================
+   One style of details, labels and settings, for every position (after look.css)
+   --------------------------------------------------------------------------
+   The Laboratory Custodian's and the Property Officer's record pages set it: small bold headings, a quiet label with its
+   value beside it, one thin line between two columns, and no boxes inside a panel. The other positions follow it here.
+   Markup:  .ad-split > .ad-side > .ad-group + dl.ad-rows > div > dt + dd
+   ========================================================================== */
+:root { --sidebar-width: 282px; }  /* the longest name of a page stays on one line */
+@media screen and (min-width: 801px) and (max-width: 1150px) { :root { --sidebar-width: 244px; } }
+
+/* ---- Details ---- */
+.ad-split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ad-side:only-child { grid-column: 1 / -1; }
+.ad-side:first-child:not(:only-child) { padding-right: 32px; }
+.ad-side + .ad-side { padding-left: 32px; border-left: 1px solid var(--hairline); }
+.ad-group { margin: 0 0 10px; color: var(--ink); font-size: 13.5px; font-weight: 700; line-height: 1.35; }
+.ad-group-next { margin-top: 18px; }
+.ad-rows { margin: 0; }
+.ad-rows > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: baseline; gap: 20px; padding: 7px 0; border-top: 1px solid var(--hairline); }
+.ad-rows > div:first-child { padding-top: 0; border-top: 0; }
+.ad-rows > div:last-child { padding-bottom: 0; }
+.ad-rows dd { display: block; min-width: 0; margin: 0; white-space: normal; overflow-wrap: anywhere; }
+.ad-rows dd .muted { margin-left: 4px; }
+.ad-rows .deadline-note { display: inline; margin: 0 0 0 8px; }
+.ad-rows .reg-chip { margin-left: 6px; }
+.ad-rows dd .due-today-tag { display: inline-flex; margin: 0 0 0 6px; vertical-align: middle; }
+.asset-detail .ad-rows dd { white-space: pre-line; }
+.ad-rows .ad-with-action { align-items: center; padding-block: 3px; }
+.ad-rows .ad-with-action dd { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.reg-panel > .ad-split { padding: 6px var(--rec-x, 16px) 16px; }
+
+/* The same words everywhere: a quiet label, and a value that is not bold. */
+:is(.ad-rows, .overview, .notif-facts, .ctl-facts, .hl-facts, .reg-list) dt { color: #59657a !important; font-size: 12.5px !important; font-weight: 500 !important; line-height: 1.4; letter-spacing: 0 !important; text-transform: none !important; }
+:is(.ad-rows, .overview, .notif-facts, .ctl-facts, .hl-facts, .reg-list) dd { color: var(--ink); font-size: 14px; font-weight: 500; line-height: 1.5; }
+.ad-rows dd :is(.muted, .reg-muted, .reg-meta), .notif-facts .notif-muted { font-weight: 500; }
+.reminder-list strong { font-weight: 500; }
+.ad-rows dd .reg-link { font-weight: 500; }
+.ad-split + .schedule-note { margin-top: 16px; }
+.reminder-list { margin: 0; }
+.ctl-facts > div, .hl-facts > div { align-items: baseline; padding: 7px 0; border-color: var(--hairline); }
+.ctl-facts > div:first-child { padding-top: 0; }
+.ctl-facts > div:last-child { padding-bottom: 0; }
+
+/* Headings of a part of a panel are bold words, not bands of capitals. */
+:is(.hl-group-title, .terms-editor-label) { color: var(--ink) !important; font-size: 13.5px !important; font-weight: 700 !important; letter-spacing: 0 !important; text-transform: none !important; }
+.shelf-next small, .shelf-next-label { letter-spacing: 0 !important; text-transform: none !important; }
+
+/* ---- Labels are flat ---- */
+:is(.reg-chip, .sec-event, .office-status, .range-chip, .trend-change, .shelf-rule-chip, .shelf-next-in, .shelf-next-to, .shelf-status, .reg-count, .notif-deleted, .notif-type, .notif-state,
+    .reminders-count, .reference-count, .terms-status, .backup-kind, .backup-contents span, .preset) { border-radius: 6px !important; }
+
+/* ---- No boxes inside a panel: a tint, or a thin line ---- */
+@media screen {
+  :is(.file-entry, .deadline-box, .shelf-next, .office-current) { border-color: transparent !important; background: var(--tint) !important; }
+  .reminders { padding: 0 !important; border: 0 !important; border-top: 1px solid var(--hairline) !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; }
+  .reminders > * { margin-inline: 0 !important; }
+  .reminders-head { margin-top: 0 !important; padding: 14px 0 6px !important; border: 0 !important; background: none !important; }
+  .backup-contents span { border-color: transparent !important; background: var(--tint) !important; }
+  .form-foot, .decision-foot { border-top-color: var(--hairline) !important; background: #fff !important; }
+
+  /* ---- Buttons in a row with words are tinted like the ones with an icon ---- */
+  table :is(.btn-sm.btn-view, .btn-small, .schedule-btn):not(.btn-icon, .btn-danger, .btn-main, .schedule-btn-primary, .schedule-btn-danger, .btn-icon-delete),
+  :is(.task, .notification) :is(.btn-sm.btn-view, .view-btn):not(.btn-danger) {
+    border-color: transparent !important;
+    background: var(--tint) !important;
+    box-shadow: none !important;
+    color: var(--brand-ink) !important;
+
+    &:hover:not(:disabled) { background: color-mix(in srgb, var(--brand) 10%, #fff) !important; }
+  }
+
+  /* ---- Settings: the dropdown of the system, as wide as its field ---- */
+  .field > .smenu { display: block; width: 100%; min-width: 0; max-width: none; }
+  .field > .smenu > .smenu-trigger { min-height: 40px; font-size: 13.5px; font-weight: 500; }
+}
+
+@media (max-width: 900px) {
+  .ad-split { grid-template-columns: minmax(0, 1fr); }
+  .ad-side:first-child:not(:only-child) { padding-right: 0; }
+  .ad-side + .ad-side { margin-top: 18px; padding: 16px 0 0; border-top: 1px solid var(--hairline); border-left: 0; }
+}
+@media (max-width: 640px) { .ad-rows > div { grid-template-columns: 120px minmax(0, 1fr); gap: 12px; } .ad-rows .reg-chip { margin-left: 0; } }

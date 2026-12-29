@@ -18,7 +18,7 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services import asset_maintenance, audit, sheets
+from services import asset_maintenance, audit, import_reply, sheets, transfer_history
 from services import asset_imports as imports
 from services import it_assets as rules
 from services import laboratories as lab_rules
@@ -160,7 +160,7 @@ def export_latest_it_assets():
         return redirect(url_for("records.export_it_assets"))
     record, shown = latest[0], imports.with_edits(*latest)
     if len(shown["rows"]) > sheets.MAX_ROWS:
-        flash(f"The import has more than {sheets.MAX_ROWS:,} rows. Download its file from Import History instead.", "warning")
+        flash(f"The import has more than {sheets.MAX_ROWS:,} rows. Download its file from Import & Export History instead.", "warning")
         return redirect(url_for("records.it_assets"))
     columns = [Column(str(n), header, "long" if any(len(r["cells"][n]) > 60 for r in shown["rows"]) else "text",
                       width=44 if any(len(r["cells"][n]) > 60 for r in shown["rows"]) else 22)
@@ -169,7 +169,7 @@ def export_latest_it_assets():
     body = sheets.workbook("IT Assets", columns, rows)
     audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"laboratory IT assets (XLSX), {len(rows)} record(s)")
     db.session.commit()
-    return sheets.download(body, "it-assets")
+    return transfer_history.exported(sheets.download(body, "it-assets"), "IT Asset Management", len(rows))
 
 
 @records_bp.route("/it-assets/export")
@@ -189,7 +189,8 @@ def export_it_assets():
     body = sheets.workbook("IT Assets", ASSET_SHEET_COLUMNS, rows)
     audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"laboratory IT assets (XLSX), {len(rows)} record(s)")
     db.session.commit()
-    return sheets.download(body, "it-assets")
+    return transfer_history.exported(sheets.download(body, "it-assets"), "IT Asset Management", len(rows),
+                                     lambda: transfer_history.used(filters, rules.filter_options(filters)))
 
 
 def _back_to_list():
@@ -309,28 +310,25 @@ def edit_it_asset(asset_id):
 @records_bp.route("/it-assets/import", methods=["GET", "POST"])
 @lab_custodian_required
 def import_it_assets():
-    """The file chosen with Import File: read it and open its preview. A refused file goes back to where it was chosen."""
+    """The file chosen with Import: read it and open its preview. A refused file goes back to where it was chosen."""
     if request.method == "GET":
         return redirect(url_for("records.it_assets"))
-    back = redirect(url_for("records.it_asset_imports" if request.form.get("back") == "imports" else "records.it_assets"))
+    back = url_for("records.it_asset_imports" if request.form.get("back") == "imports" else "records.it_assets")
     storage = request.files.get("file")
     if storage is None or not storage.filename:
-        flash("Choose the Excel, PDF or CSV file to import.", "error")
-        return back
+        return import_reply.refused("Choose the Excel, PDF or CSV file to import.", back)
     name = Path(storage.filename).name[-200:]
-    body = storage.stream.read(rules.MAX_FILE_BYTES + 1)
+    body = storage.stream.read(imports.MAX_FILE_BYTES + 1)
     try:
         table = imports.read_import(name, body)
         mapping = imports.map_columns(table["headers"], table["rows"])
     except rules.ImportError_ as error:
-        flash(str(error), "error")
-        return back
+        return import_reply.refused(str(error), back)
     except Exception:  # noqa: BLE001
         current_app.logger.exception("An inventory file could not be read.")
-        flash("The file could not be read. It may be damaged.", "error")
-        return back
+        return import_reply.refused("The file could not be read. It may be damaged.", back)
     token = rules.hold(current_user.id, name, body, table, mapping)
-    return redirect(url_for("records.review_it_asset_import", token=token))
+    return import_reply.opened(url_for("records.review_it_asset_import", token=token))
 
 
 def _held_or_restart(token):
@@ -344,7 +342,7 @@ def _held_or_restart(token):
 @lab_custodian_required
 def review_it_asset_import(token):
     """The preview of a file in its own columns, before Confirm. Its sheets and columns are recognized
-    automatically; only the Condition can be edited."""
+    automatically; only the Remarks and the Condition can be edited."""
     data = _held_or_restart(token)
     if data is None:
         return redirect(url_for("records.it_assets"))
@@ -365,15 +363,16 @@ def cancel_it_asset_import(token):
 @records_bp.route("/it-assets/import/<token>/confirm", methods=["POST"])
 @lab_custodian_required
 def confirm_it_asset_import(token):
+    review = url_for("records.review_it_asset_import", token=token)
     data = _held_or_restart(token)
     if data is None:
-        return redirect(url_for("records.it_assets"))
+        return import_reply.opened(url_for("records.it_assets"))
     plan = imports.build_plan(data, lock=True)
     if plan.digest() != request.form.get("digest"):
         db.session.rollback()
         flash("The inventory changed after the preview, so nothing was saved yet. Check the updated preview, "
               f"{'type your changes again ' if request.form.get('edits') else ''}and confirm again.", "warning")
-        return redirect(url_for("records.review_it_asset_import", token=token))
+        return import_reply.opened(review)
     edits = imports.read_edits(request.form.get("edits"), plan)
     if edits:
         plan = imports.build_plan(data, lock=True, edits=edits)
@@ -381,11 +380,17 @@ def confirm_it_asset_import(token):
     if claimed is None:
         db.session.rollback()
         flash("This import was already saved.", "warning")
-        return redirect(url_for("records.it_asset_imports"))
+        return import_reply.opened(url_for("records.it_assets"))
     _, upload = claimed
 
     stored = f"{uuid.uuid4().hex}{Path(data['file_name']).suffix.lower()}"
     target = rules.import_folder() / stored
+
+    def keep_preview():
+        if target.exists():
+            target.replace(upload)
+        rules.restore(token, data)
+
     try:
         again = imports.same_as_last(upload)
         upload.replace(target)
@@ -396,15 +401,17 @@ def confirm_it_asset_import(token):
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
-        target.unlink(missing_ok=True)
-        flash("Another import added some of these Property Numbers at the same time. Nothing was saved. Import the file again.", "error")
-        return redirect(url_for("records.it_assets"))
+        keep_preview()
+        return import_reply.refused("Another import added some of these Property Numbers at the same time. Nothing was "
+                                    "saved. Confirm again to see the updated preview.", review)
     except Exception:  # noqa: BLE001
         db.session.rollback()
-        target.unlink(missing_ok=True)
+        keep_preview()
         current_app.logger.exception("Unable to import an inventory file.")
-        flash("Unable to import the file. Nothing was saved. Please try again.", "error")
-        return redirect(url_for("records.it_assets"))
+        return import_reply.refused("Unable to import the file. Nothing was saved. Please try again.", review)
+    transfer_history.imported("IT Asset Management", data["file_name"], target.read_bytes() if target.is_file() else None,
+                              len(plan.rows), plan.count("add"), plan.count("update"), plan.count("same"),
+                              plan.count("check", "repeat"))
     message = f"{data['file_name']} imported, {len(plan.rows):,} row{'' if len(plan.rows) == 1 else 's'}."
     if again:
         changed = plan.count("add", "update")
@@ -414,7 +421,7 @@ def confirm_it_asset_import(token):
     if apart:
         message += f" {apart:,} row{' is' if apart == 1 else 's are'} not connected to an asset."
     flash(message, "success")
-    return redirect(url_for("records.it_assets"))
+    return import_reply.opened(url_for("records.it_assets"))
 
 
 # ------------------------------------------------------------------ import history

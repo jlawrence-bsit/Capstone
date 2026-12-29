@@ -2,8 +2,9 @@
 
 The same pages as the Procurement Officer's (procurement/activity.py, procurement/archive.py), with the same
 templates, for the roles that have no records of their own to delete: their Activity Logs are the work of every
-account in their position, their Notifications are the in-system notifications sent to them, and their Archive holds the notifications they deleted
-(and, for the Supply and Property Officer, the deleted delivery records of Delivery and Acquisition).
+account in their position, their Notifications are the in-system notifications sent to them, and their Archive holds the notifications they deleted,
+with the deleted delivery records of Delivery and Acquisition (Supply and Property Officer) or the deleted laboratories, maintenance
+and maintenance records (Laboratory Custodian, services/deleted_records.py).
 """
 from datetime import datetime, timezone
 from functools import wraps
@@ -13,10 +14,10 @@ from flask_login import current_user
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 
-from admin import team_activity
+from admin import team_activity, transfer_pages
 from database.connection import db
-from database.models import DeliveryRecord, Notification, utcnow
-from services import audit, listing, notification_urgency, notification_view
+from database.models import DeletedRecord, DeliveryRecord, Notification, SupplyDistribution, utcnow
+from services import asset_maintenance, audit, deleted_records, listing, maintenance_reminders, notification_urgency, notification_view, shelf_life_reminders, supply_distribution
 from services import archive as archive_service
 from services import delivery as delivery_rules
 from services import proposals as proposal_rules
@@ -72,6 +73,25 @@ def activity():
 @records_user_required
 def activity_export():
     return team_activity.export()
+
+
+# ------------------------------------------------------------------ import and export history
+@records_bp.route("/import-export-history")
+@records_user_required
+def transfers():
+    return transfer_pages.page(LAYOUTS[_position()])
+
+
+@records_bp.route("/import-export-history/<int:transfer_id>")
+@records_user_required
+def transfer_details(transfer_id):
+    return transfer_pages.details(LAYOUTS[_position()], transfer_id)
+
+
+@records_bp.route("/import-export-history/<int:transfer_id>/file")
+@records_user_required
+def transfer_file(transfer_id):
+    return transfer_pages.file(transfer_id)
 
 
 # ------------------------------------------------------------------ notifications
@@ -183,16 +203,24 @@ def bulk_notifications():
 
 
 # ------------------------------------------------------------------ archive
-# What each role's Archive holds: everyone's own deleted notifications, and the Supply and Property Officer's deleted
-# delivery records (Delivery and Acquisition, shared by every Supply and Property Officer).
+# What each role's Archive holds: everyone's own deleted notifications, the Supply and Property Officer's deleted delivery
+# records, and the Laboratory Custodian's deleted laboratories and maintenance (each shared by everyone in the position).
 PROPERTY_OFFICER = "Supply and Property Officer"
-ARCHIVE_KINDS = {"deliveries": archive_service.DELIVERY, KIND: archive_service.NOTIFICATION}
-HOMES = {"deliveries": "Delivery and Acquisition", KIND: "Notifications"}
+CUSTODIAN_KINDS = {"laboratories": archive_service.LABORATORY, "maintenance": archive_service.MAINTENANCE,
+                   "maintenance-records": archive_service.MAINTENANCE_RECORD}
+OFFICER_KINDS = {"deliveries": archive_service.DELIVERY, "distributions": archive_service.DISTRIBUTION}
+HOMES = {"deliveries": "Delivery and Acquisition", "laboratories": "Laboratory Management", "maintenance": "Asset Maintenance",
+         "maintenance-records": "Maintenance History", "distributions": "Supply Distribution", KIND: "Notifications"}
+PLURALS = {"deliveries": "Deliveries", "laboratories": "Laboratories", "maintenance": "Maintenance",
+           "maintenance-records": "Maintenance Records", "distributions": "Supply Distributions", KIND: "Notifications"}
 
 
 def _kinds():
     """{route kind: record type} of this user's Archive."""
-    return ARCHIVE_KINDS if _position() == PROPERTY_OFFICER else {KIND: archive_service.NOTIFICATION}
+    own = OFFICER_KINDS if _position() == PROPERTY_OFFICER else CUSTODIAN_KINDS if deleted_records.ready() else {}
+    if "distributions" in own and not supply_distribution.ready():
+        own = {kind: record_type for kind, record_type in own.items() if kind != "distributions"}
+    return {**own, KIND: archive_service.NOTIFICATION}
 
 
 def _archive_filters():
@@ -229,6 +257,10 @@ def _find(kind, record_id):
             notification_id=record_id, recipient_user_id=current_user.id, channel="IN_SYSTEM").first()
     elif kind == "deliveries" and kind in _kinds():
         row = db.session.get(DeliveryRecord, record_id)
+    elif kind == "distributions" and kind in _kinds():
+        row = db.session.get(SupplyDistribution, record_id)
+    elif kind in CUSTODIAN_KINDS and kind in _kinds():
+        row = DeletedRecord.query.filter_by(deleted_id=record_id, kind=CUSTODIAN_KINDS[kind]).first()
     if row is None or not row.is_deleted:
         abort(404)
     return row
@@ -237,6 +269,10 @@ def _find(kind, record_id):
 def _label(kind, row):
     if kind == "deliveries":
         return f"Delivery {delivery_rules.archive_label(row)}"
+    if kind == "distributions":
+        return supply_distribution.label(row)
+    if kind in CUSTODIAN_KINDS:
+        return deleted_records.label(row)
     return f"Notification \"{row.title}\""
 
 
@@ -272,9 +308,9 @@ def archive():
         stamp=proposal_rules.format_short,
         route_kinds={record_type: kind for kind, record_type in kinds.items()},
         homes={kind: HOMES[kind] for kind in kinds},
-        options={"type": archive_service.type_options(current_user, filters, kinds, {
-            "deliveries": "Deliveries", KIND: "Notifications"})} if several else {},
-        empty_text="Deleted delivery records and notifications appear here." if several else None,
+        options={"type": archive_service.type_options(current_user, filters, kinds, {kind: PLURALS[kind] for kind in kinds})} if several else {},
+        empty_text="Deleted notifications appear here." if not several else "Deleted delivery records, supply distributions and notifications appear here."
+        if _position() == PROPERTY_OFFICER else "Deleted laboratories, maintenance, maintenance records and notifications appear here.",
     )
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = make_response(render_template(
@@ -291,8 +327,8 @@ def archived_record(kind, record_id):
     row = _find(kind, record_id)
     back, home = request.args.get("next", ""), _archive_url()
     archived = {
-        "kind": kind, "id": record_id, "label": "Delivery" if kind == "deliveries" else "Notification",
-        "home": HOMES[kind], "title": row.delivery_code if kind == "deliveries" else row.title,
+        "kind": kind, "id": record_id, "label": archive_service.TYPE_LABELS[_kinds()[kind]],
+        "home": HOMES[kind], "title": row.delivery_code if kind == "deliveries" else supply_distribution.title(row) if kind == "distributions" else row.title,
         "back_url": back if back.startswith(home + "?") else home,
         "deleted": proposal_rules.format_stamp(row.deleted_at), "deleted_by": row.deleted_by_name,
     }
@@ -302,6 +338,17 @@ def archived_record(kind, record_id):
             back_url=archived["back_url"], back_label="Archive",
             proof_endpoint="records.archived_delivery_proof", po_file_endpoint="records.archived_delivery_po_file",
             record_endpoint="records.archived_delivery_record", document_endpoint="records.archived_delivery_document")
+    if kind == "distributions":
+        response = make_response(render_template(
+            "property_officer/distribution.html", nav="archive", record=row, rules=supply_distribution, archived=archived,
+            back_url=archived["back_url"]))
+        response.headers["Cache-Control"] = "no-store"
+        return response
+    if kind in CUSTODIAN_KINDS:
+        response = make_response(render_template("lab_custodian/archived_record.html", nav="archive", row_created=row.created_at, row_deleted=row.deleted_at, data=row.data, archived=archived,
+                                                 back_url=archived["back_url"], rules=asset_maintenance, iso_date=listing.iso_date))
+        response.headers["Cache-Control"] = "no-store"
+        return response
     return render_template(
         "procurement_officer/notification_details.html", nav="archive", item=row, archived=archived,
         details=notification_view.details(row, "records"), status=notification_urgency.status(row),
@@ -346,6 +393,12 @@ def _restore(kind, row):
     if kind == "deliveries":
         delivery_rules.restore_record(row)
         audit.log_event("PROCUREMENT_DELIVERY_RESTORED", category="USER", remarks=_label(kind, row))
+    elif kind == "distributions":
+        supply_distribution.restore(row, current_user)  # logged there
+    elif kind in CUSTODIAN_KINDS:
+        note = deleted_records.restore(row, current_user)  # logged there
+        if note:
+            g.setdefault("restore_notes", []).append(note)
     else:
         archive_service.restore_notification(row)
         audit.log_event("PROCUREMENT_NOTIFICATION_RESTORED", category="USER", remarks=_label(kind, row))
@@ -361,9 +414,21 @@ def _purge(kind, row):
         audit.log_event("PROCUREMENT_DELIVERY_PURGED", category="USER", remarks=label)
         return ([_proof_directory() / name for name in proofs] + [_po_directory() / name for name in po_files]
                 + [delivery_flow.documents_directory() / name for name in documents])
+    if kind == "distributions":
+        return supply_distribution.purge(row)  # logged there
+    if kind in CUSTODIAN_KINDS:
+        return deleted_records.purge(row)  # logged there
     archive_service.purge_notification(row)
     audit.log_event("PROCUREMENT_NOTIFICATION_PURGED", category="USER", remarks=label)
     return []
+
+
+def _refresh_reminders(kinds):
+    """The maintenance and shelf life notifications follow what came back."""
+    if "laboratories" in kinds:
+        shelf_life_reminders.refresh(current_user)
+    if kinds & {"maintenance", "maintenance-records"}:
+        maintenance_reminders.refresh(current_user)
 
 
 def _one(kind, record_id, change, done_text, failed_text):
@@ -383,7 +448,8 @@ def _one(kind, record_id, change, done_text, failed_text):
         flash(failed_text, "error")
         return back
     archive_service.remove_files(paths)
-    flash(f"{label} was {done_text}.", "success")
+    _refresh_reminders({kind})
+    flash(" ".join([f"{label} was {done_text}.", *g.get("restore_notes", [])]), "success")
     return back
 
 
@@ -459,7 +525,8 @@ def bulk_archive():
     archive_service.remove_files(paths)
     verb = "restored" if action == "restore" else "permanently deleted"
     if done:
-        flash(f"{done} record{'s were' if done != 1 else ' was'} {verb}.", "success")
+        _refresh_reminders({kind for kind, _ in records})
+        flash(" ".join([f"{done} record{'s were' if done != 1 else ' was'} {verb}.", *g.get("restore_notes", [])]), "success")
     elif gone and not problems:
         flash("Those records are no longer in the Archive.", "info")
     if problems:

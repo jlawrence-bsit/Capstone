@@ -3,6 +3,8 @@
 A list describes its filters as {name: SQL condition} (only those in use). The number beside a choice follows every other
 filter and the search, but not its own filter, so it is what choosing it would show. One query counts a whole page.
 """
+from collections import Counter
+
 from sqlalchemy import String, and_, cast, func, literal, union_all
 
 from database.connection import db
@@ -10,11 +12,16 @@ from database.connection import db
 BLANK = "none"  # the value of "No Office", "No Condition", ... (never a real value: services.it_assets.BLANK_WORDS)
 
 
+def fold(value):
+    """What a value counts as: "IRENE  Pineda " and "Irene Pineda" are the same choice, whatever the capitals and spaces."""
+    return " ".join(str(value).split()).lower()
+
+
 def equals(column, value):
-    """The records with this text, whatever its capitals; BLANK: those without any."""
+    """The records with this text, whatever its capitals and spaces; BLANK: those without any."""
     if value.lower() == BLANK:
         return func.coalesce(func.btrim(column), "") == ""
-    return func.lower(column) == value.lower()
+    return func.lower(func.btrim(func.regexp_replace(column, r"\s+", " ", "g"))) == fold(value)
 
 
 def count(base, conditions, groups):
@@ -42,24 +49,27 @@ def count(base, conditions, groups):
 
 def listed(every, labels, counted):
     """Choices with fixed names: [("", every), (value, text, records), ...]. labels: {value: text}, or the names alone."""
-    known = {str(value).lower(): n for value, n in counted.items()}
+    known = Counter()
+    for value, n in counted.items():
+        known[fold(value)] += n
     pairs = labels.items() if isinstance(labels, dict) else [(name, name) for name in labels]
-    return [("", every)] + [(value, text, known.get(str(value).lower(), 0)) for value, text in pairs]
+    return [("", every)] + [(value, text, known[fold(value)]) for value, text in pairs]
 
 
 def found(every, counted, chosen="", blank=None, key=str.lower, reverse=False, text=str):
-    """Choices from the values in use, each once whatever its capitals. blank: the name of the choice for the records
+    """Choices from the values in use, each once whatever its capitals and spaces. blank: the name of the choice for the records
     without a value; it is there only when some have one. chosen: kept in the list even when no record has it any more."""
     merged = {}
     for value, n in counted.items():
-        if value:
-            spelling, total = merged.get(value.lower(), (value, 0))
-            merged[value.lower()] = (min(spelling, value), total + n)
+        if str(value or "").strip():
+            value = " ".join(str(value).split())
+            spelling, total = merged.get(fold(value), (value, 0))
+            merged[fold(value)] = (min(spelling, value), total + n)
     choices = [("", every)] + [(value, text(value), n) for value, n in
                                sorted(merged.values(), key=lambda pair: key(pair[0]), reverse=reverse)]
     if blank and merged and "" in counted:
         choices.append((BLANK, blank, counted[""]))
-    if chosen and str(chosen).lower() not in {str(choice[0]).lower() for choice in choices}:
+    if chosen and fold(chosen) not in {fold(choice[0]) for choice in choices}:
         choices.append((chosen, blank if blank and str(chosen).lower() == BLANK else text(chosen), 0))
     return choices
 

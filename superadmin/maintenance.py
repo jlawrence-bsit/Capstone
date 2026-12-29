@@ -306,7 +306,7 @@ def restore_backup(filename):
 @super_admin_required
 def maintenance_export():
     filters = _backup_filters()
-    items = _filtered_backups(filters)[: reports.MAX_ROWS]
+    items = _filtered_backups(filters, backup_service.list_backups())[: reports.MAX_ROWS]
     rows = [[
         item["filename"], KINDS.get(item["kind"], "Manual backup"),
         item["created_at"] or item["modified_at"], item["created_by"] or "", round(item["size"] / 1024, 1),

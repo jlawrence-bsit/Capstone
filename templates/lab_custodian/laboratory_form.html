@@ -47,14 +47,14 @@
             {#- The stations file: chosen, or dropped anywhere on this side, then listed in its row (laboratory_form.js); the
                 stations of a new laboratory are counted from its PC rows. -#}
             <div class="ad-side lab-file-field" data-lab-zone>
-                <h4 class="ad-group">Station Records</h4>
+                <h4 class="ad-group">PC Records</h4>
                 <input type="file" name="file" id="lab-file" class="proof-input" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
                        aria-labelledby="lab-file-label" aria-describedby="lab-file-hint" data-lab-file data-max-mb="{{ max_mb }}"
                        data-count-url="{{ url_for('records.count_lab_stations') }}">
                 <dl class="ad-rows">
-                    <div><dt>Stations</dt><dd{% if not lab %} data-lab-count{% endif %}>{{ lab.stations|length if lab else '—' }}</dd></div>
+                    <div><dt>PCs</dt><dd{% if not lab %} data-lab-count{% endif %}>{{ lab.stations|length if lab else '—' }}</dd></div>
                     {#- On Edit, the file its records were last imported from. Replace or Choose File: the chosen one is then listed here. -#}
-                    <div class="lab-file-row"><dt id="lab-file-label">Stations File</dt><dd>
+                    <div class="lab-file-row"><dt id="lab-file-label">PC File</dt><dd>
                         <span class="lab-imported" data-lab-imported>{% if imported %}<span class="file-name">{{ imported.name }}</span>{% endif %}
                             <button type="button" class="lab-file-act" data-lab-replace>{{ m.icon('upload', 13) }} {{ 'Replace' if imported else 'Choose File' }}</button>
                             <span class="{{ 'visually-hidden' if imported else 'lab-file-hint' }}" id="lab-file-hint">Excel (.xlsx) or CSV, up to {{ max_mb }} MB</span></span>
@@ -70,7 +70,7 @@
     {#- Hidden while it has nothing to show (Add Laboratory, before a file is chosen). -#}
     <section class="schedule-panel asset-panel lab-stations" aria-labelledby="sec-stations">
         {% if lab %}{% include "lab_custodian/_lab_stations_head.html" %}
-        {% else %}<div class="panel-header"><div class="panel-heading"><h3 id="sec-stations">Stations</h3></div></div>{% endif %}
+        {% else %}<div class="panel-header"><div class="panel-heading"><h3 id="sec-stations">PCs</h3></div></div>{% endif %}
         <div class="panel-body">
                 {#- What the file holds, read as soon as it is chosen (laboratory_form.js): its own columns and rows. -#}
                 <div class="lab-file-preview" data-lab-preview hidden>

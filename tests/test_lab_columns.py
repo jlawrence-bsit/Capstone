@@ -34,7 +34,7 @@ def test_columns_typed_keep_their_kind_and_new_ones_get_their_own_key():
     assert columns == [("system_unit", "CPU"), ("monitor", "Monitor"), ("ups", "UPS / AVR"),
                        ("c_headset", "Headset"), ("c_web_camera", "Web Camera")]
     assert all(re.fullmatch(r"[a-z0-9_]{1,20}", key) for key, _ in columns)  # what the database check allows
-    assert rules.columns_from_text("")[1] == ["Enter at least one station column."]
+    assert rules.columns_from_text("")[1] == ["Enter at least one PC column."]
     assert any("once" in p for p in rules.columns_from_text("Monitor, monitor")[1])
     assert any("at most" in p for p in rules.columns_from_text(", ".join(f"C{n}" for n in range(25)))[1])
 
@@ -43,7 +43,7 @@ def test_a_column_with_items_cannot_be_removed():
     station = SimpleNamespace(name="PC-01", assets=[_asset("HEADSET (A4TECH)", "c_headset")])
     lab = _lab([{"key": "monitor", "label": "Monitor"}, {"key": "c_headset", "label": "Headset"}], [station])
     columns, problems = rules.columns_from_text("Monitor", lab)
-    assert problems and "Headset has items at 1 station" in problems[0]
+    assert problems and "Headset has items at 1 PC" in problems[0]
     columns, problems = rules.columns_from_text("Headset, LCD Monitor, Monitor", lab)
     assert problems == [] and columns[0] == ("c_headset", "Headset") and ("monitor", "Monitor") in columns
     assert columns[1][0] not in ("monitor", "c_headset")  # a new column, its own key
@@ -88,7 +88,7 @@ def test_a_text_column_is_kept_with_its_kind():
     with_head = rules.saved_columns(rules.SLOTS, station="PC #")
     assert with_head == [{"key": "station", "label": "PC #", "kind": "station"}]
     assert rules.station_label(_lab(with_head)) == "PC #" and rules.columns_of(_lab(with_head)) == list(rules.SLOTS)
-    assert rules.station_label(_lab()) == "Station"
+    assert rules.station_label(_lab()) == "PC"
 
 
 def test_the_usual_columns_with_nothing_at_them_give_way_to_the_files():
@@ -253,7 +253,7 @@ def test_the_edit_page_shows_the_records_under_the_file_field(app, custodian, au
     assert 'name="columns"' not in form and "Station Columns" not in form
     assert 'name="file"' in form and "data-lab-current" in form
     assert form.index('name="file"') < form.index("data-lab-current")
-    assert form.count("<tr>") >= count + 1 if count else "No stations yet" in form
+    assert form.count("<tr>") >= count + 1 if count else "No PCs yet" in form
     token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
     version = re.search(r'name="version" value="([^"]*)"', form).group(1)
     base = {"csrf_token": token, "version": version, "name": name, "room": "", "building": ""}

@@ -1,4 +1,4 @@
-/* IT Asset Management, Import File: the button opens the device's file picker and the chosen file is sent at once to
+/* IT Asset Management, Import: the button opens the device's file picker and the chosen file is sent at once to
    be read; its review opens next (nothing is saved before Confirm Import). */
 (function () {
     "use strict";
@@ -14,10 +14,21 @@
         });
 
         input.addEventListener("change", function () {
-            if (!input.files || !input.files[0]) return;
+            var file = input.files && input.files[0];
+            if (!file) return;
+            var maxMb = parseInt(input.getAttribute("data-max-mb"), 10) || 50;  // asset_imports.MAX_FILE_BYTES
+            if (file.size > maxMb * 1024 * 1024) {  // said at once, before a long upload
+                input.value = "";
+                window.showToast("error", "“" + file.name + "” is larger than " + maxMb + " MB. Split it into smaller files.");
+                return;
+            }
             button.disabled = true;
             label.textContent = "Reading file...";
-            form.submit();
+            window.sendImport(form, function () {
+                input.value = "";
+                button.disabled = false;
+                label.textContent = "Import";
+            });
         });
     });
 
@@ -25,7 +36,7 @@
     window.addEventListener("pageshow", function () {
         document.querySelectorAll("[data-asset-upload]").forEach(function (form) {
             form.querySelector("[data-asset-pick]").disabled = false;
-            form.querySelector("[data-asset-label]").textContent = "Import File";
+            form.querySelector("[data-asset-label]").textContent = "Import";
         });
     });
 

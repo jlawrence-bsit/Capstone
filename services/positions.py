@@ -11,12 +11,40 @@ from database.models import RegistrationPosition, User, UserAccountStatus
 HEX_COLOR = re.compile(r"^#[0-9A-Fa-f]{6}$")
 FALLBACK_COLOR = "#475569"
 
-# The modules each position works in, as named in its sidebar (shown in Registration Positions).
-MODULES = {
-    "Laboratory Custodian": ("IT Asset Management", "Laboratory Management", "Notifications", "Activity Logs", "Archive"),
-    "Supply and Property Officer": ("Delivery and Acquisition", "Property and MOOE", "Common-Use Supplies"),
-    "Procurement Officer": ("Program & Activity Schedule", "Proposal Management"),
+# Limits of a position color. positions.js checks the same ones while a color is being chosen.
+MIN_CONTRAST = 3.0  # against white
+MIN_DISTANCE = 60   # between two positions (Euclidean RGB distance)
+
+# The sidebar of each position: (section, ((icon, page), ...)). Registration Positions shows it as a small preview. The
+# sidebars themselves are in templates/<role>/base.html; tests/test_position_preview.py checks that both are the same.
+_ACCOUNT = ("Account", (("bell", "Notifications"), ("user", "My Profile")))
+NAVIGATION = {
+    "Laboratory Custodian": (
+        ("Inventory", (("monitor", "IT Asset Management"), ("wrench", "Asset Maintenance"), ("building", "Laboratory Management"))),
+        ("Records", (("clipboard-list", "Activity Logs"), ("clock", "Maintenance History"),
+                     ("transfer", "Import & Export History"), ("archive", "Archive"))),
+        _ACCOUNT,
+    ),
+    "Supply and Property Officer": (
+        ("Supply and Property", (("package-check", "Delivery and Acquisition"), ("boxes", "Property and MOOE"),
+                                 ("office-supplies", "Common-Use Supplies"), ("users", "Supply Distribution"))),
+        ("Records", (("clipboard-list", "Activity Logs"), ("transfer", "Import & Export History"), ("archive", "Archive"))),
+        _ACCOUNT,
+    ),
+    "Procurement Officer": (
+        ("Procurement", (("calendar-days", "Program & Activity Schedule"), ("file-text", "Proposal Management"))),
+        ("Records", (("clipboard-list", "Activity Logs"), ("transfer", "Import & Export History"), ("archive", "Archive"))),
+        _ACCOUNT,
+    ),
 }
+NOT_OPEN = ("Supply Distribution",)  # shown in the sidebar, but it cannot be opened yet
+
+
+def navigation(name, procurement_transfers=True):
+    """The sidebar of a position, as its users see it now. A position without its own pages has the general one."""
+    sections = NAVIGATION.get(name, (("", (("layout-dashboard", "Dashboard"), ("user", "My Profile"))),))
+    hidden = "Import & Export History" if name == "Procurement Officer" and not procurement_transfers else None
+    return [(section, [(icon, page) for icon, page in pages if page != hidden]) for section, pages in sections]
 
 # The two administrative roles are not registration positions, but the Activity Logs and Security Monitoring
 # colour-code them alongside the positions. A registration position of the same name would take precedence.
@@ -113,7 +141,7 @@ def contrast_with_white(value):
     return 1.05 / (luminance + 0.05)
 
 
-def colors_similar(first, second, threshold=60):
+def colors_similar(first, second, threshold=MIN_DISTANCE):
     """True when two colours are too close to tell apart at a glance (Euclidean RGB distance)."""
     a, b = _rgb(first), _rgb(second)
     return sum((x - y) ** 2 for x, y in zip(a, b)) ** 0.5 < threshold
@@ -124,7 +152,7 @@ def color_problem(value, others):
     `others` is the (name, color) of every other position, as they will be once saved."""
     if not valid_color(value):
         return "Choose a valid color."
-    if contrast_with_white(value) < 3.0:
+    if contrast_with_white(value) < MIN_CONTRAST:
         return "This color is too light to read on white. Choose a darker one."
     for name, color in others:
         if colors_similar(value, color):
@@ -132,7 +160,10 @@ def color_problem(value, others):
     return None
 
 
-SUGGESTED_COLORS = ("#0F766E", "#B45309", "#1D4ED8", "#7C3AED", "#BE123C", "#15803D", "#0E7490", "#A16207", "#9D174D", "#4338CA")
+SUGGESTED_COLORS = {
+    "#0F766E": "Teal", "#B45309": "Orange", "#1D4ED8": "Blue", "#7C3AED": "Violet", "#BE123C": "Red",
+    "#15803D": "Green", "#0E7490": "Cyan", "#A16207": "Gold", "#9D174D": "Magenta", "#4338CA": "Indigo",
+}
 
 
 def suggest_color():

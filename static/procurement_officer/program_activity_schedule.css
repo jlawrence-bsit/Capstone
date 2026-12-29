@@ -407,7 +407,7 @@
 }
 
 .form-required {
-  color: var(--theme-accent, #8B0000);
+  color: var(--danger);
 }
 
 .form-actions {

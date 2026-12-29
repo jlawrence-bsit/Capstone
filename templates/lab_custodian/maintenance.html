@@ -8,14 +8,14 @@
     <div class="panel-header">
         <div class="panel-heading"><h3>Maintenance {{ m.attention_tags(maintenance_attention()) }}</h3></div>
         <div class="panel-actions">
-            <a class="schedule-btn" href="{{ url_for('records.maintenance_records') }}" title="Every maintenance done">{{ m.icon('clock', 15) }} History</a>
             <a class="schedule-btn" href="{{ url_for('records.export_maintenance') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
             <a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.edit_maintenance_schedule') }}">{{ m.icon('plus', 15) }} Add Maintenance</a>
         </div>
     </div>
     <div class="panel-body">
-        {% call m.filter_bar(url_for('records.maintenance'), 'Filter maintenance', has_filters, q=filters.q, search='maintenance name, work to do, or the property number or description of an item', sorts=rules.PLAN_SORTS, sort=filters.sort, results='maintenance-results') %}
+        {% call m.filter_bar(url_for('records.maintenance'), 'Filter maintenance', has_filters, q=filters.q, search='maintenance name, work to do, or the property number or description of an item', results='maintenance-results') %}
             {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
+            {{ m.select_filter('unit', options.unit, filters.unit, 'Filter by Weeks or Months') }}
             {% if options.every|length > 2 or filters.every %}{{ m.select_filter('every', options.every, filters.every, 'Filter by Interval') }}{% endif %}
         {% endcall %}
         <div id="maintenance-results" class="live-results" aria-live="polite">

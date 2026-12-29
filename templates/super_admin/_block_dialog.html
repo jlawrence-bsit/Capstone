@@ -9,7 +9,7 @@
         </div>
         <div class="field">
             <label for="block-minutes">Block for</label>
-            <select id="block-minutes" name="minutes">{% for value, words in durations %}<option value="{{ value }}" {{ 'selected' if value == 1440 }}>{{ words }}</option>{% endfor %}</select>
+            <select data-menu id="block-minutes" name="minutes">{% for value, words in durations %}<option value="{{ value }}" {{ 'selected' if value == 1440 }}>{{ words }}</option>{% endfor %}</select>
         </div>
         <div class="field">
             <label for="block-reason">Reason (optional)</label>

@@ -84,7 +84,8 @@ a.asset-number:hover { text-decoration: underline; }
   .skipped-table { table-layout: auto; }
   .asset-fields { grid-template-columns: minmax(0, 1fr); }
 }
-.import-number { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.import-number { display: flex; flex-direction: column; align-items: center; justify-content: safe center !important; gap: 2px; }
+.import-number > * { flex-shrink: 0; }  /* a closed row cuts whole lines, it does not squeeze them */
 .import-number strong, .import-number .asset-number { white-space: nowrap; }
 
 /* Import changes: one column per field, scrolling sideways when the file has many */
@@ -284,7 +285,8 @@ a.asset-number:hover { text-decoration: underline; }
 /* ---------------------------------------------------------------- an import's preview and display (its own columns) */
 .schedule-page .import-notice { margin: 0 0 14px; }
 .asset-file-table th .col-note { display: block; margin-top: 2px; color: #64748b; font-size: 11px; font-weight: 500; }
-.import-source { margin: 3px 0 0; color: var(--ws-soft, #64748b); font-size: 12.5px; overflow-wrap: anywhere; }
+.panel-heading:has(> .import-source) { margin-block: -4px; }  /* the heading stays as tall as without the file's name */
+.import-source { margin: 1px 0 0; color: var(--ws-soft, #64748b); font-size: 12.5px; overflow-wrap: anywhere; }
 .asset-file-table .row-actions { flex-wrap: nowrap; justify-content: center; }
 @media (min-width: 761px) {
   .asset-file-table :is(th, td).col-actions { position: sticky; right: 0; z-index: 1; width: 104px; min-width: 104px; padding-left: 10px; padding-right: 10px; background: #fff; box-shadow: -1px 0 0 #eef1f5; }
@@ -300,9 +302,11 @@ a.asset-number:hover { text-decoration: underline; }
 .import-file-name { overflow-wrap: anywhere; }
 .asset-file-table td .import-change { display: block; margin-top: 2px; }
 /* The Condition in the preview: plain text until pointed at or typed in */
-.asset-file-table input.cell-edit { display: block; width: 100%; min-width: 110px; height: 30px; margin: 0; padding: 4px 6px; border: 0; border-radius: 5px; background: transparent; box-shadow: none; color: inherit; font: inherit; text-align: center; cursor: text; }
-.asset-file-table input.cell-edit:hover { background: #eef6f5; }
-.asset-file-table input.cell-edit:focus { background: #fff; outline: 2px solid var(--theme-primary, #0f766e); }
+.asset-file-table .cell-edit { display: block; width: 100%; min-width: 110px; height: 30px; margin: 0; padding: 4px 6px; border: 0; border-radius: 5px; background: transparent; box-shadow: none; color: inherit; font: inherit; text-align: center; cursor: text; }
+.asset-file-table textarea.cell-edit { min-width: 180px; height: auto; min-height: 30px; max-height: 160px; line-height: 1.45; resize: none; field-sizing: content; }  /* Remarks: as tall as what it holds */
+@media (max-width: 760px) { .asset-file-table :is(input, textarea).cell-edit { min-width: 0; padding-inline: 0; text-align: left; } }
+.asset-file-table .cell-edit:hover { background: #eef6f5; }
+.asset-file-table .cell-edit:focus { background: #fff; outline: 2px solid var(--theme-primary, #0f766e); }
 .col-edit { color: #64748b; vertical-align: -1px; }
 
 /* "3 days overdue" beside the date in the rows of a panel (Asset Maintenance, and the asset's own page). */

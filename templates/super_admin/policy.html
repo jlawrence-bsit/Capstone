@@ -8,6 +8,7 @@
 {% block title %}Security Policy{% endblock %}
 
 {% block content %}
+<div class="panel-grid">
 <!-- ACCOUNT LOCKOUT -->
 <section class="panel" id="lockout">
     <div class="page-header"><div>
@@ -17,10 +18,10 @@
     <form method="post" action="{{ url_for('superadmin.update_policy', part='lockout') }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="lock-attempts">Lock after</label>
-            <select id="lock-attempts" name="lock_attempts"><option value="0">Off</option>
+            <select data-menu id="lock-attempts" name="lock_attempts"><option value="0">Off</option>
                 {% for n in lock_attempts %}<option value="{{ n }}" {{ 'selected' if policy.lock_attempts == n }}>{{ n }} failed sign-ins</option>{% endfor %}</select></div>
         <div class="field"><label for="lock-minutes">For</label>
-            <select id="lock-minutes" name="lock_minutes">{% for n in lock_minutes %}<option value="{{ n }}" {{ 'selected' if policy.lock_minutes == n }}>{{ {60: '1 hour', 1440: '24 hours'}.get(n, n ~ ' minutes') }}</option>{% endfor %}</select></div>
+            <select data-menu id="lock-minutes" name="lock_minutes">{% for n in lock_minutes %}<option value="{{ n }}" {{ 'selected' if policy.lock_minutes == n }}>{{ {60: '1 hour', 1440: '24 hours'}.get(n, n ~ ' minutes') }}</option>{% endfor %}</select></div>
         <button type="submit" class="btn-sm btn-main">Save</button>
     </form>
     {% if locked %}
@@ -49,14 +50,14 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field">
             <label for="auto-attempts">Block after</label>
-            <select id="auto-attempts" name="attempts">
+            <select data-menu id="auto-attempts" name="attempts">
                 <option value="0">Off</option>
                 {% for n in auto_attempts %}<option value="{{ n }}" {{ 'selected' if auto_block.attempts == n }}>{{ n }} failed sign-ins</option>{% endfor %}
             </select>
         </div>
         <div class="field">
             <label for="auto-minutes">For</label>
-            <select id="auto-minutes" name="minutes">
+            <select data-menu id="auto-minutes" name="minutes">
                 {% for value, words in durations %}<option value="{{ value }}" {{ 'selected' if auto_block.minutes == value }}>{{ words }}</option>{% endfor %}
             </select>
         </div>
@@ -74,7 +75,7 @@
     <form method="post" action="{{ url_for('superadmin.update_policy', part='idle') }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="idle-minutes">Sign out after</label>
-            <select id="idle-minutes" name="idle_minutes"><option value="0">Off</option>
+            <select data-menu id="idle-minutes" name="idle_minutes"><option value="0">Off</option>
                 {% for n in idle_minutes %}<option value="{{ n }}" {{ 'selected' if policy.idle_minutes == n }}>{{ {60: '1 hour', 120: '2 hours'}.get(n, n ~ ' minutes') }}</option>{% endfor %}</select></div>
         <button type="submit" class="btn-sm btn-main">Save</button>
     </form>
@@ -89,12 +90,13 @@
     <form method="post" action="{{ url_for('superadmin.update_policy', part='password') }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="password-length">Shortest length</label>
-            <select id="password-length" name="password_length">{% for n in password_lengths %}<option value="{{ n }}" {{ 'selected' if policy.password_length == n }}>{{ n }} characters</option>{% endfor %}</select></div>
+            <select data-menu id="password-length" name="password_length">{% for n in password_lengths %}<option value="{{ n }}" {{ 'selected' if policy.password_length == n }}>{{ n }} characters</option>{% endfor %}</select></div>
         <div class="field"><label for="password-symbol">Symbol, such as ! or #</label>
-            <select id="password-symbol" name="password_symbol"><option value="0">Not needed</option><option value="1" {{ 'selected' if policy.password_symbol }}>Needed</option></select></div>
+            <select data-menu id="password-symbol" name="password_symbol"><option value="0">Not needed</option><option value="1" {{ 'selected' if policy.password_symbol }}>Needed</option></select></div>
         <button type="submit" class="btn-sm btn-main">Save</button>
     </form>
 </section>
+</div>
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

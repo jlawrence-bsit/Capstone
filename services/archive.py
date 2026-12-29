@@ -1,4 +1,5 @@
 """Archive Management: soft delete, restore and permanent delete of events, proposals, deliveries and notifications.
+The Laboratory Custodian's deleted laboratories and maintenance are listed here too; services/deleted_records.py keeps them.
 
 Archiving only flags a row (is_deleted, deleted_at, deleted_by), so its id, codes and links are untouched and
 restoring it brings back exactly the same record. Every function here changes the session only; the caller
@@ -14,6 +15,7 @@ from services.filtering import listed
 from services.search import matches
 from database.connection import db
 from database.models import (
+    DeletedRecord,
     DeliveryRecord,
     ProgramEvent,
     Notification,
@@ -22,11 +24,15 @@ from database.models import (
     ProcurementProposal,
     ProcurementProposalTracking,
     SharedDocument,
+    SupplyDistribution,
     utcnow,
 )
 
 EVENT, PROPOSAL, DELIVERY, NOTIFICATION = "EVENT", "PROPOSAL", "DELIVERY", "NOTIFICATION"
-TYPE_LABELS = {EVENT: "Event", PROPOSAL: "Proposal", DELIVERY: "Delivery", NOTIFICATION: "Notification"}
+DISTRIBUTION = "DISTRIBUTION"
+LABORATORY, MAINTENANCE, MAINTENANCE_RECORD = "LABORATORY", "MAINTENANCE", "MAINTENANCE_RECORD"
+TYPE_LABELS = {EVENT: "Event", PROPOSAL: "Proposal", DELIVERY: "Delivery", DISTRIBUTION: "Supply Distribution", LABORATORY: "Laboratory", MAINTENANCE: "Maintenance",
+               MAINTENANCE_RECORD: "Maintenance Record", NOTIFICATION: "Notification"}
 TYPE_FILTERS = {"events": EVENT, "proposals": PROPOSAL, "deliveries": DELIVERY, "notifications": NOTIFICATION}
 MANILA = "Asia/Manila"
 
@@ -189,12 +195,12 @@ def type_options(user, filters, kinds, labels):
     return listed("All Types", labels, {key: counted.get(kind, 0) for key, kind in kinds.items()})
 
 
-def unified_query(user, filters, kinds=None):
+def unified_query(user, filters, kinds):
     """All archived records in one list: (record_type, record_id, title, code, details, created_at, deleted_at, deleted_by,
     trigger); trigger is what kind of notification it is (empty for the others).
 
-    Notifications are the user's own; events and proposals are shared by every Procurement Officer, deliveries by
-    every Supply and Property Officer. kinds: the record types this Archive holds (by default all of them).
+    Notifications are the user's own; events and proposals are shared by every Procurement Officer, deliveries and supply distributions by
+    every Supply and Property Officer, laboratories and maintenance by every Laboratory Custodian. kinds: the record types this Archive holds.
     """
     E, P, N, R = ProgramEvent, ProcurementProposal, Notification, DeliveryRecord
     D, O = SharedDocument, ProcurementOffice
@@ -233,6 +239,18 @@ def unified_query(user, filters, kinds=None):
             literal("").label("trigger"),
         ).filter(R.is_deleted.is_(True))
     )
+    G = SupplyDistribution
+    whom = case((G.served == "STUDENTS", "Students"), else_="Employees")
+    distributions = (
+        db.session.query(
+            literal(DISTRIBUTION).label("record_type"), G.distribution_id.label("record_id"),
+            (literal("Distribution of ") + func.to_char(G.distributed_on, "Mon FMDD, YYYY")).label("title"),
+            case((G.group_name != "", whom + literal(" · ") + G.group_name), else_=whom).label("code"),
+            (G.school_year + literal(" ") + G.remarks).label("details"),
+            G.created_at.label("created_at"), G.deleted_at.label("deleted_at"), G.deleted_by_name.label("deleted_by"),
+            literal("").label("trigger"),
+        ).filter(G.is_deleted.is_(True))
+    )
     notifications = (
         db.session.query(
             literal(NOTIFICATION).label("record_type"), N.notification_id.label("record_id"), N.title.label("title"),
@@ -242,9 +260,21 @@ def unified_query(user, filters, kinds=None):
         ).filter(N.is_deleted.is_(True), N.recipient_user_id == user.id, N.channel == "IN_SYSTEM")
     )
 
+    X = DeletedRecord
+
+    def kept(kind):
+        return db.session.query(
+            literal(kind).label("record_type"), X.deleted_id.label("record_id"), X.title.label("title"),
+            X.summary.label("code"), X.details.label("details"),
+            X.created_at.label("created_at"), X.deleted_at.label("deleted_at"), X.deleted_by_name.label("deleted_by"),
+            literal("").label("trigger"),
+        ).filter(X.kind == kind)
+
     kind = filters.get("type")
-    selected = {EVENT: events, PROPOSAL: proposals, DELIVERY: deliveries, NOTIFICATION: notifications}
-    allowed = [k for k in (EVENT, PROPOSAL, DELIVERY, NOTIFICATION) if kinds is None or k in kinds]
+    selected = {EVENT: events, PROPOSAL: proposals, DELIVERY: deliveries, DISTRIBUTION: distributions,
+                NOTIFICATION: notifications,
+                **{k: kept(k) for k in (LABORATORY, MAINTENANCE, MAINTENANCE_RECORD)}}
+    allowed = [k for k in selected if k in set(kinds)]
     queries = [selected[kind]] if kind in allowed else [selected[k] for k in allowed]
     sub = (queries[0].subquery() if len(queries) == 1
            else union_all(*[q.statement for q in queries]).subquery())

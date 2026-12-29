@@ -125,6 +125,22 @@
         body.replaceChildren(box);
     }
 
+    /* A frame cannot tell that its file is gone or damaged: ask the server, and say so instead of leaving it blank. */
+    function check(url, ext) {
+        if (/^(blob|data):/.test(url)) return;
+        var shown = current;
+        fetch(url, {method: "HEAD", credentials: "same-origin"}).then(function (response) {
+            if (response.ok || current !== shown) return;
+            zoomBar.hidden = true;
+            note.hidden = true;
+            viewer.querySelectorAll("[data-fv-open]").forEach(function (a) { a.hidden = true; });
+            current.kind = null;
+            unavailable("This file could not be shown.", response.status === 422
+                ? "It could not be read for a preview. Download it to open it."
+                : "It may have been moved or removed. Try downloading it instead.", ext);
+        }).catch(function () { /* offline: the frame shows the browser's own message */ });
+    }
+
     function open(link) {
         var url = link.getAttribute("href");
         var name = link.getAttribute("data-file-name") || "File";
@@ -166,12 +182,14 @@
             body.appendChild(img);
         } else if (preview === "pdf") {
             applyZoom();
+            check(url, ext);
         } else if (preview === "page") {
             var frame = el("iframe");
             frame.title = name;
             frame.setAttribute("sandbox", "");  // the preview has no script; nothing in it may run
             frame.src = page;
             body.appendChild(frame);
+            check(page, ext);
         } else {
             unavailable("No preview for this file type", kind[0] + " files cannot be shown in the browser. Download the file to open it.", ext);
         }

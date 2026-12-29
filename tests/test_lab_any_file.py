@@ -65,10 +65,10 @@ def test_the_pc_number_column_is_found(headers, station):
 def test_an_import_is_worded_as_one_entry():
     from services.activity_text import _labs_imported
     assert _labs_imported("Imported “13.xlsx” into Laboratory 1: 35 updated; columns added: RAM, STORAGE; 2 items taken off",
-                          None) == ("The file “13.xlsx” was imported into “Laboratory 1”: 35 stations updated. "
+                          None) == ("The file “13.xlsx” was imported into “Laboratory 1”: 35 PCs updated. "
                                     "Columns added: RAM, STORAGE. 2 items taken off.")
     assert _labs_imported("Imported “a.csv” as the new laboratory LAB 2: 1 new", None) == \
-        "Laboratory “LAB 2” was added from the file “a.csv”: 1 station added."
+        "Laboratory “LAB 2” was added from the file “a.csv”: 1 PC added."
     assert _labs_imported("Imported “a.csv”: 3 new, 2 updated", None).endswith("3 rows added and 2 rows updated.")
 
 

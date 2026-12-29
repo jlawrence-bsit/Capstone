@@ -1,0 +1,203 @@
+/* ==========================================================================
+   Table rows: one height for every table of every role (loaded by app_shell.html; new tables follow it on their own)
+   --------------------------------------------------------------------------
+   A row has room for two short lines (a name and its e-mail, an item and its description). A line that is too long
+   ends in "..." and never makes the row taller; a click on it
+   opens the row in place, as tall as its full text, and another click closes it (js/table_rows.js).
+   Only what is shown is shortened: the page, the exports and the printed records keep the full text.
+   Not included: sheets being filled in (.acq-form), whose cells grow with what is typed, and phones, where a row is
+   shown as a card with every value in full.
+   To change the height or the widest column, change the values here.
+   ========================================================================== */
+:root {
+  --row-height: 60px;
+  --row-lines: 46px;       /* the two lines */
+  --cell-widest: 240px;
+  --cell-widest-text: 340px;  /* descriptions, details and remarks */
+}
+
+@media screen and (min-width: 761px) {
+  table:not([role="presentation"], .acq-form .sheet:not(.sheet-view)) > tbody > tr:not(.log-day) > td:not(.empty, [colspan]) {
+    box-sizing: border-box;
+    height: var(--row-height) !important;
+    padding-block: 6px !important;
+    line-height: 1.4 !important;
+    vertical-align: middle !important;
+
+    /* A column that holds text: one line for each value */
+    &:not(.col-actions, .pick-cell, :has(input:not([type="hidden"]), select, textarea, .range-field, .smenu)) {
+      max-width: var(--cell-widest) !important;
+
+      &:is(.col-desc, .col-wide, .col-remarks, .details-cell, .mt-item, .mt-work) { max-width: var(--cell-widest-text) !important; }
+      & .log-more { display: none; }  /* the "..." of the cell itself opens it */
+    }
+    &:not(.col-actions, .pick-cell, :has(input:not([type="hidden"]), select, textarea, .range-field, .smenu), .is-open > td) {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap !important;
+
+      & * { white-space: nowrap !important; }
+      & > :is(div, p, ul) { max-width: 100%; max-height: var(--row-lines); overflow: hidden; text-overflow: ellipsis; }
+      & :is(.mt-desc, .mt-clip, .asset-desc) { display: block; margin-top: 0; -webkit-line-clamp: unset; }
+      & > :is(.asset-desc, .mt-clip) { overflow: hidden; text-overflow: ellipsis; }
+      & > div > * { max-width: 100%; }
+      & > div > :is(span, small, p, div, strong, a, time):not(.pill, [class*="badge"], [class*="tag"]) { overflow: hidden; text-overflow: ellipsis; }
+      & > div > :is(span, small, strong, a, time) { vertical-align: bottom; }
+    }
+  }
+
+  /* An open row: every value in full. The columns keep their widths. */
+  table > tbody > tr.is-open > td:not(.col-actions, .pick-cell) {
+    padding-block: 12px !important;
+    white-space: normal !important;
+    overflow-wrap: break-word;
+
+    & *:not(.pill, [class*="badge"]) { white-space: normal !important; overflow-wrap: break-word; }
+    &:is(.mt-work), & .mt-clip { white-space: pre-line !important; }
+    & :is(.mt-desc, .mt-clip, .asset-desc) { display: block; overflow: visible; -webkit-line-clamp: unset; }
+    & .log-rest { display: inline !important; }
+  }
+
+  /* A name with a badge under it fits in the two lines. */
+  .admin-activity-table .log-actor { margin-bottom: 2px; }
+  .admin-activity-table .log-tags { flex-wrap: nowrap; margin-top: 2px; }
+
+  .security-log-table :is(th, td) { padding-inline: 7px !important; }  /* room for the longest event */
+
+  /* The items of a delivery: the name of the item gets the room. */
+  .sheet-view:not(.acq-items-flex, .acq-notice-view, .acq-compare) {
+    & th:nth-child(1) { width: 4%; }
+    & th:nth-child(2) { width: 22%; }
+    & th:nth-child(3) { width: 6%; }
+    & th:nth-child(4) { width: 7%; }
+    & th:is(:nth-child(5), :nth-child(6), :nth-child(7)) { width: 11%; }
+  }
+
+  /* Imported tables (IT assets, Property and MOOE, Supplies): each column is as wide as what it holds and the description
+     takes the room that is left, so the table scrolls sideways only when its columns really do not fit. */
+  :is(.asset-changes-table, .asset-table):not(.station-table, .lab-preview-table) {
+    --cell-widest: 170px;
+    --cell-widest-text: 170px;
+    width: 100% !important;
+
+    & > * > tr > :is(th, td):not(.col-actions, .pick-cell) { width: auto !important; min-width: 0 !important; padding-inline: 7px !important; }
+    & > * > tr > :is(th, td):is(.col-desc, .col-wide) { width: 30% !important; }
+    & > thead > tr > th { padding-block: 6px !important; overflow-wrap: normal; white-space: normal; }
+  }
+
+  /* Too many columns for the page (nine or more): they are given room instead of being squeezed together, and the table
+     slides sideways. Tables with fewer columns are not touched, so they have no slide bar. */
+  :is(.asset-changes-table, .asset-table):not(.station-table, .lab-preview-table):has(> thead > tr > th:nth-child(9)) {
+    --cell-widest: 260px;
+    --cell-widest-text: 340px;
+    width: max-content !important;
+    min-width: 100% !important;
+
+    & > * > tr > :is(th, td):not(.col-actions, .pick-cell) { min-width: 96px !important; padding-inline: 14px !important; }
+    & > * > tr > :is(th, td):is(.col-desc, .col-wide) { width: auto !important; min-width: 340px !important; }
+    & > thead > tr > th { max-width: 210px; padding-block: 10px !important; }
+  }
+  .table-wrap .imports-table { min-width: 1280px; }
+
+  /* The actions stay in view, with a soft edge where the other columns pass under them. */
+  :is(.asset-changes-table, .asset-table, .imports-table, .mt-items):has(> thead > tr > th:nth-child(9)) > * > tr > .col-actions {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: -10px 0 12px -10px rgb(16 24 40 / 22%);
+  }
+  :is(.imports-table, .mt-items) > tbody > tr > td.col-actions { background: #fff; }
+  .imports-table > thead > tr > th.col-actions { background: #fafbfc; }
+  .mt-items > thead > tr > th.col-actions { background: inherit; }
+  .sheet.sheet-view:not(.acq-expected, .acq-compare, .acq-notice-view, .acq-items-flex):has(th:nth-child(9)) { min-width: 1280px; }
+  .table-wrap > .mt-items { min-width: 1020px; }
+
+  /* The columns keep their widths from one page of a list to the next: they never depend on the records shown.
+     Lists with columns of their own (from a file): rows that are not shown still count for the widths. */
+  .col-sizer { visibility: collapse; }
+  [data-filter-table] > tbody > tr[hidden] { display: table-row !important; visibility: collapse; }
+
+  /* Lists with the same columns always */
+  :is(.event-list-table, .security-log-table, .backups-table, .mt-plans, .mt-records, .mt-items, .lab-table) { table-layout: fixed; width: 100%; }
+  .table-wrap > :is(.mt-plans, .mt-records, .lab-table) { min-width: 860px; }
+  .table-wrap > .mt-records { min-width: 970px; }
+  .mt-plans th:nth-child(1) { width: 27% !important; }
+  .mt-plans th:nth-child(2) { width: 12% !important; }
+  .mt-plans th:nth-child(3) { width: 11% !important; }
+  .mt-plans th:nth-child(4) { width: 13% !important; }
+  .mt-plans th:nth-child(5) { width: 14% !important; }
+  .mt-plans th:nth-child(6) { width: 9.5% !important; }
+  .mt-plans th:nth-child(7) { width: 13.5% !important; }
+  .mt-records th:nth-child(1) { width: 11% !important; }
+  .mt-records th:nth-child(2) { width: 16% !important; }
+  .mt-records th:nth-child(3) { width: 26% !important; }
+  .mt-records th:nth-child(4) { width: 16% !important; }
+  .mt-records th:nth-child(5) { width: 11% !important; }
+  .mt-records th:nth-child(6) { width: 12% !important; }
+  .mt-records th:nth-child(7) { width: 8% !important; }
+  .lab-table th:nth-child(1) { width: 27% !important; }
+  .lab-table th:nth-child(2) { width: 14% !important; }
+  .lab-table th:nth-child(3) { width: 17% !important; }
+  .lab-table th:nth-child(4) { width: 8% !important; }
+  .lab-table th:nth-child(5) { width: 17.5% !important; }
+  .lab-table th:nth-child(6) { width: 16.5% !important; }
+  .asset-table.asset-table.asset-table.asset-table[data-csrf] { table-layout: fixed; width: 100% !important; min-width: 2274px !important; }  /* All IT assets */
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(1) { width: 8.80% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(2) { width: 5.63% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(3) { width: 14.95% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(4) { width: 5.63% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(5) { width: 8.80% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(6) { width: 5.80% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(7) { width: 6.60% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(8) { width: 6.60% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(9) { width: 5.63% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(10) { width: 5.63% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(11) { width: 5.98% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(12) { width: 14.95% !important; }
+  .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(13) { width: 5.01% !important; }
+  .mt-items th.mt-number { width: 15% !important; }
+  .mt-items th:nth-last-child(1) { width: 14.2% !important; }
+  .mt-items th:nth-last-child(2) { width: 9.5% !important; }
+  .mt-items th:nth-last-child(3) { width: 10.5% !important; }
+  .mt-items th:nth-last-child(4) { width: 11.5% !important; }
+  .mt-items th:nth-last-child(5) { width: 10% !important; }
+  .mt-items th:nth-last-child(6):not(.mt-item) { width: 8.5% !important; }
+
+  /* The actions that stay in view take the shade of their row. */
+  :is(.asset-file-table, .imports-table, .mt-items) tbody tr:hover > td.col-actions { background: #f8fafd; }
+
+  /* Every table whose widths js/table_columns.js sets: the same space between its columns (half of its GAP on each side) */
+  table.is-balanced.is-balanced.is-balanced.is-balanced.is-balanced > * > tr > :is(th, td):not(.pick-cell, [colspan]) { min-width: 0 !important; padding-inline: 16px !important; }
+  table.is-balanced.is-balanced.is-balanced.is-balanced.is-balanced > * > tr > .pick-cell { padding-inline: 0 !important; }
+
+  /* Wider than the page: the actions of each record stay in view while the other columns slide under them. */
+  table.is-sliding.is-sliding.is-sliding:has(> tbody > tr > td.col-actions) > * > tr > :is(td.col-actions, th:last-child) {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: -10px 0 12px -10px rgb(16 24 40 / 22%);
+  }
+  table.is-sliding.is-sliding.is-sliding > tbody > tr > td.col-actions { background: #fff; }
+  table.is-sliding.is-sliding.is-sliding > tbody > tr:hover > td.col-actions { background: #f8fafd; }
+
+  /* The copy of a table that js/table_columns.js measures: never seen, each value on one line, as wide as it needs */
+  table.is-measuring.is-measuring.is-measuring.is-measuring.is-measuring {
+    --cell-widest: none !important; --cell-widest-text: none !important;
+    position: absolute !important; top: 0; left: 0; visibility: hidden !important; pointer-events: none;
+    table-layout: auto !important; width: max-content !important; min-width: 0 !important; max-width: none !important;
+
+    & > * > tr > :is(th, td) { width: auto !important; min-width: 0 !important; max-width: none !important; white-space: nowrap !important; }
+    & > * > tr > :is(th, td):not(.pick-cell) { padding-inline: 0 !important; }  /* the space between columns is added there */
+    &.is-wrapping > thead > tr > th { width: 1px !important; white-space: normal !important; overflow-wrap: normal !important; word-break: normal !important; }
+    & > thead.is-flat > tr > th { font-size: 0 !important; padding-inline: 0 !important; }
+    & > thead.is-flat > tr > th * { display: none !important; }
+  }
+
+  /* Shortened (set by table_rows.js): it can be opened */
+  td.is-cut { cursor: pointer; }
+  td.is-cut:hover { text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+  td.is-cut:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: -3px; border-radius: 6px; }
+  td.is-cut-below { position: relative; }  /* more than two lines */
+  tr:not(.is-open) > td.is-cut-below::after { content: "\2026"; position: absolute; right: 8px; bottom: 6px; padding-left: 4px; background: inherit; font-weight: 700; line-height: 1; }
+}
+@media not screen, screen and (max-width: 760px) { .col-sizer, .col-sizer * { display: none !important; } }

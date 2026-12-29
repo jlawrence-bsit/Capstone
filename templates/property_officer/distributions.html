@@ -1,0 +1,36 @@
+{% extends "property_officer/_distribution_base.html" %}
+{% import "macros.html" as m %}
+
+{# Every distribution of common-use supplies. Context: property_office/distributions.py. #}
+{% block content %}
+<div class="schedule-page">
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-list">
+        <div class="panel-header">
+            <div class="panel-heading"><h3 id="sec-list">Distributions</h3></div>
+            {% if ready %}<div class="panel-actions">
+                <a class="schedule-btn" href="{{ url_for('property.supply_usage') }}">{{ m.icon('activity', 15) }} Usage Trends</a>
+                <a class="schedule-btn" href="{{ url_for('property.plan_distribution') }}">{{ m.icon('clipboard-list', 15) }} Plan Next Distribution</a>
+                <a class="schedule-btn" href="{{ url_for('property.export_distributions') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
+                <a class="schedule-btn schedule-btn-primary" href="{{ url_for('property.new_distribution') }}">{{ m.icon('plus', 15) }} New Distribution</a>
+            </div>{% endif %}
+        </div>
+        <div class="panel-body">
+            {% if ready %}
+            {% call m.filter_bar(url_for('property.supply_distribution'), 'Filter distributions', has_filters, q=filters.q, search='item, office, group, remarks or who recorded it', results='distribution-results') %}
+                {{ m.select_filter('served', options.served, filters.served, 'Filter by Who Was Served') }}
+                {{ m.select_filter('year', options.year, filters.year, 'Filter by School Year') }}
+                {{ m.select_filter('semester', options.semester, filters.semester, 'Filter by Semester') }}
+            {% endcall %}
+            <div id="distribution-results" class="live-results" aria-live="polite">
+                {% include "property_officer/_distribution_results.html" %}
+            </div>
+            {% else %}
+            {% call m.empty_state('users', 'Not available yet') %}The database has to be updated first.{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

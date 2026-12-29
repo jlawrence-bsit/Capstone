@@ -126,7 +126,7 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--theme-accent, #8b0000);
+  background: var(--danger, #b91c1c);  /* a count to act on: always red */
   color: #ffffff;
   font-size: 0.68rem;
   font-weight: 700;
@@ -499,13 +499,6 @@ button.is-loading {
 
 .filter-search input::placeholder { color: #8592a6; }
 .filter-search input::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
-.filter-search input:not(:placeholder-shown) { padding-right: 78px; }
-/* "× Clear" inside the box, looking like the filter bar's Clear. */
-.search-clear { position: absolute; top: 50%; right: 5px; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; color: #53647c; font: inherit; font-size: .78rem; font-weight: 650; white-space: nowrap; cursor: pointer; transform: translateY(-50%); }
-.search-clear:hover { background: #f1f4f8; color: var(--theme-primary, #000034); }
-.search-clear:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 1px; }
-.filter-search input:placeholder-shown ~ .search-clear { display: none; }
-.filter-search .search-clear > svg { position: static; color: inherit; transform: none; }
 
 .filter-search input:focus {
   outline: none;

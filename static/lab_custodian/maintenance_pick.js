@@ -1,3 +1,34 @@
+/* Date Equivalent of a maintenance schedule: today plus the interval, as services/asset_maintenance.py counts it. Another
+   date can be picked; a new interval counts it again. */
+(function () {
+    "use strict";
+    var field = document.querySelector("[data-equivalent]");
+    if (!field) return;
+    var length = document.getElementById("ms-length"), unit = document.getElementById("ms-unit");
+    var picker = field.querySelector("[data-date-single]"), picked = field.querySelector("[data-date-value]");
+
+    function equivalent() {
+        var count = Number(length.value);
+        if (!Number.isInteger(count) || count < 1 || count > Number(length.max)) return "";
+        var from = field.dataset.today.split("-").map(Number), day;
+        if (unit.value === "weeks") day = new Date(Date.UTC(from[0], from[1] - 1, from[2] + count * 7));
+        else {  // The last day of a shorter month: Jan 31 + 1 month is Feb 28.
+            var last = new Date(Date.UTC(from[0], from[1] + count, 0)).getUTCDate();
+            day = new Date(Date.UTC(from[0], from[1] - 1 + count, Math.min(from[2], last)));
+        }
+        return day.toISOString().slice(0, 10);
+    }
+    function show() {
+        picker.setAttribute("data-expected", equivalent());
+        picker.dispatchEvent(new Event("range-sync"));
+    }
+    function changed() { picked.value = ""; show(); }
+    length.addEventListener("input", changed);
+    unit.addEventListener("change", changed);
+    window.addEventListener("pageshow", show);
+    show();
+})();
+
 /* The items of a maintenance schedule: ticks stay while the list is searched or filtered (static/js/table_filter.js).
    The box in the heading ticks only the rows that are shown. */
 (function () {

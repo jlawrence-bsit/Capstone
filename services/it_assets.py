@@ -805,6 +805,11 @@ def claim(user_id, token):
     return data, upload
 
 
+def restore(token, data):
+    """Hold a claimed file again: saving it failed, so its preview can still be confirmed."""
+    _paths(token)[0].write_text(json.dumps(data), encoding="utf-8")
+
+
 def discard(user_id, token):
     if held(user_id, token) is None:
         return

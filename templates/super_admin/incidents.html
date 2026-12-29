@@ -56,7 +56,7 @@
         <h3 id="incident-title">New incident</h3>
         <div class="field"><label for="in-title">Title</label><input id="in-title" name="title" type="text" minlength="5" maxlength="160" autocomplete="off" required></div>
         <div class="field"><label for="in-severity">Severity</label>
-            <select id="in-severity" name="severity">{% for value, words in severities.items() %}<option value="{{ value }}" {{ 'selected' if value == 'medium' }}>{{ words }}</option>{% endfor %}</select></div>
+            <select data-menu id="in-severity" name="severity">{% for value, words in severities.items() %}<option value="{{ value }}" {{ 'selected' if value == 'medium' }}>{{ words }}</option>{% endfor %}</select></div>
         <div class="field"><label for="in-details">What happened</label><textarea id="in-details" name="details" rows="4" maxlength="2000"></textarea></div>
         <div class="logout-dialog-actions">
             <button type="button" class="logout-cancel" data-close-dialog>Cancel</button>

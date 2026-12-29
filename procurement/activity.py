@@ -8,7 +8,7 @@ in-system channel of the shared notifications table. Neither needs a schema chan
 from flask import abort, flash, g, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 
-from admin import team_activity
+from admin import team_activity, transfer_pages
 from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import Notification, utcnow
@@ -16,7 +16,7 @@ from services import archive as archive_service
 from services import audit
 from services import notification_urgency, notification_view
 
-from . import procurement_bp
+from . import procurement_bp, sheets
 
 NOTIFICATIONS_PER_PAGE = 15
 
@@ -32,6 +32,33 @@ def activity():
 @procurement_officer_required
 def activity_export():
     return team_activity.export()
+
+
+# ------------------------------------------------------------------ import and export history
+def _history_shown():
+    if not sheets.EXPORTS_SHOWN:  # nothing to import or export: no history either
+        abort(404)
+
+
+@procurement_bp.route("/import-export-history")
+@procurement_officer_required
+def transfers():
+    _history_shown()
+    return transfer_pages.page("procurement_officer/base.html")
+
+
+@procurement_bp.route("/import-export-history/<int:transfer_id>")
+@procurement_officer_required
+def transfer_details(transfer_id):
+    _history_shown()
+    return transfer_pages.details("procurement_officer/base.html", transfer_id)
+
+
+@procurement_bp.route("/import-export-history/<int:transfer_id>/file")
+@procurement_officer_required
+def transfer_file(transfer_id):
+    _history_shown()
+    return transfer_pages.file(transfer_id)
 
 
 # ------------------------------------------------------------------ notifications

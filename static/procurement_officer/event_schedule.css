@@ -279,7 +279,7 @@
 }
 
 .deadline-main strong {
-  color: var(--theme-accent, #8b0000);
+  color: var(--danger);
   font-size: 16px;
 }
 

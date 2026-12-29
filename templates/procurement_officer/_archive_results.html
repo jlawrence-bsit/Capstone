@@ -47,7 +47,7 @@
             {# The full name or title the record had when it was deleted, e.g. "Proposal overdue: Institute Day",
                with a quiet line below that says which record it is. #}
             {% set name = r.title %}
-            {% if kind in ('events', 'deliveries') %}{% set ref = r.code %}
+            {% if kind in ('events', 'deliveries', 'laboratories', 'maintenance', 'maintenance-records', 'distributions') %}{% set ref = r.code %}
             {% elif kind == 'proposals' %}{% set ref = 'PROP NO. ' ~ r.code %}
             {% else %}{% set ref = notice_labels.get(r.trigger) or ((r.trigger or 'Notification')|replace('_', ' ')|capitalize) %}{% endif %}
             {# The whole row opens the record (archive.js); the name is the link for the keyboard. #}

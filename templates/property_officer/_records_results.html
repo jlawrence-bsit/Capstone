@@ -1,34 +1,36 @@
 {# The records found (records.html); reloaded on its own when the search or filters change. #}
 {% import "macros.html" as m %}
 {% if pagination.items %}
-{% set total = '{:,}'.format(pagination.total) ~ ' record' ~ ('s' if pagination.total != 1) %}
-<form method="post" action="{{ url_for('property.delete_records', page=section.slug) }}" id="records-bulk" class="bulk-bar" data-bulk-form data-confirm="The selected records will be permanently deleted." aria-label="Actions for the selected records">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="back" value="{{ request.query_string.decode('latin-1') }}">
-    <p class="bulk-count" data-bulk-count data-bulk-idle-text="{{ total }}" role="status">{{ total }}</p>
-    <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
-    <div class="bulk-group" data-bulk-active hidden>
-        <button type="submit" class="schedule-btn schedule-btn-danger" data-bulk-confirm="{records} will be permanently deleted. This cannot be undone." data-bulk-title="Delete selected records?" data-bulk-label="Delete">{{ m.icon('trash', 15) }}Delete</button>
-    </div>
-</form>
 <div class="table-wrap" data-hscroll-source>
     <table class="event-table asset-changes-table asset-file-table record-table card-table">
         <thead>
             <tr>
-                <th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every record on this page"></th>
                 {% for key, header in found.headers.items() %}<th{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% endif %}>{{ header }}</th>{% endfor %}
+                <th class="col-actions">Actions</th>
             </tr>
         </thead>
         <tbody>
             {% for record_id, cells in pagination.items %}
             {% set name = cells[found.number] or cells[found.description] or 'record ' ~ record_id %}
             <tr>
-                <td class="pick-cell" data-label="Select"><input type="checkbox" name="record" value="{{ record_id }}" form="records-bulk" data-bulk-item aria-label="Select {{ name }}"></td>
                 {% for key, header in found.headers.items() %}
                 {% set value = cells[key] %}
                 <td data-label="{{ header }}"{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% elif value and value|length > 60 %} class="col-wide"{% endif %}><div>{% if key == found.number and value %}<strong>{{ value }}</strong>{% else %}{{ value or '—' }}{% endif %}</div></td>
                 {% endfor %}
+                <td class="col-actions">
+                    <div class="row-actions">
+                        {% set back = request.query_string.decode('latin-1') or None %}
+                        {{ m.view_button(url_for('property.view_record', page=section.slug, record_id=record_id, back=back), name) }}
+                        <a class="schedule-btn btn-icon" href="{{ url_for('property.edit_record', page=section.slug, record_id=record_id, back=back, opened='list') }}" title="Edit" aria-label="Edit {{ name }}">{{ m.icon('edit', 15) }}</a>
+                    </div>
+                </td>
             </tr>
+            {% endfor %}
+        </tbody>
+        {# Never shown (table_rows.css): the widest values of the whole list keep the columns the same on every page. #}
+        <tbody class="col-sizer" aria-hidden="true">
+            {% for cells in found.widest %}
+            <tr>{% for key in found.headers %}<td{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% endif %}><div>{% if key == found.number %}<strong>{{ cells[key] }}</strong>{% else %}{{ cells[key] or '—' }}{% endif %}</div></td>{% endfor %}<td class="col-actions"></td></tr>
             {% endfor %}
         </tbody>
     </table>

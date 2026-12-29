@@ -11,7 +11,8 @@ MODULES = {
     "registration": ("Account Registration", "New users", "users"),
 }
 # Pages about the person rather than the module stay open.
-_OWN_PAGES = ("/procurement-officer/activity", "/procurement-officer/notifications", "/procurement-officer/reminders")
+_OWN_PAGES = ("/procurement-officer/activity", "/procurement-officer/notifications", "/procurement-officer/reminders",
+              "/procurement-officer/import-export-history")
 _PREFIXES = (("/procurement-officer", "procurement"), ("/property-officer", "delivery"), ("/my/it-assets", "assets"), ("/my/maintenance", "assets"),
              ("/my/laboratories", "laboratories"), ("/register", "registration"))
 

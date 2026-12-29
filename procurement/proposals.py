@@ -31,13 +31,6 @@ from .schedule import _stored_file
 # The Status filter: a value besides "All Proposals" (empty).
 STATUS_FILTERS = {"in_progress": "In Progress", "follow_up": "Needs Follow-Up", "completed": "Completed"}
 
-SORTS = {
-    "latest": "Recently updated",
-    "oldest": "Least recently updated",
-    "po": "PROP NO.: newest",
-    "name": "Proposal name A–Z",
-}
-
 
 def proposal_follow_up_count():
     """Proposals that stayed in one office too long (services/proposal_reminders.py): the red count beside "Proposal
@@ -58,7 +51,6 @@ def _sidebar_counts():
 
 def _filters():
     office = request.args.get("office", type=int)
-    sort = request.args.get("sort", "latest")
     start, end = listing.date_span(request.args)
     return {
         "q": request.args.get("q", "").strip()[:100],
@@ -66,7 +58,6 @@ def _filters():
         "date_from": start,
         "date_to": end,
         "office": office if office and office > 0 else None,
-        "sort": sort if sort in SORTS else "latest",
         "per_page": listing.page_size(request.args),
     }
 
@@ -120,15 +111,8 @@ def _every():
 
 
 def _query(filters):
-    P, name = ProcurementProposal, _name()
-    query = _every().filter(*_conditions(filters).values())
-    order = {
-        "latest": (P.tracked_at.desc(), P.proposal_id.desc()),
-        "oldest": (P.tracked_at.asc(), P.proposal_id.asc()),
-        "po": (P.proposal_code.desc(),),
-        "name": (name.asc(), P.proposal_code.asc()),
-    }[filters["sort"]]
-    return query.order_by(*order)
+    P = ProcurementProposal
+    return _every().filter(*_conditions(filters).values()).order_by(P.tracked_at.desc(), P.proposal_id.desc())
 
 
 @procurement_bp.route("/proposals")
@@ -145,7 +129,6 @@ def proposal_management():
         pagination=pagination,
         filters=filters,
         has_filters=any(filters[k] for k in ("q", "office", "status", "date_from", "date_to")),
-        sorts=SORTS,
         options=_filter_options(filters),
         completed_status=proposal_rules.COMPLETED_STATUS,
         stamp=proposal_rules.format_short,

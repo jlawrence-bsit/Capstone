@@ -31,10 +31,10 @@
             <span class="input-icon">{{ m.icon('mail' if is_email else 'phone', 16) }}</span>
             <input id="new_value" name="new_value" required autofocus
                    type="{{ 'email' if is_email else 'tel' }}"
-                   {% if not is_email %}inputmode="tel"{% endif %}
+                   {% if not is_email %}inputmode="tel" data-phone-mask{% endif %}
                    autocomplete="{{ 'email' if is_email else 'tel' }}"
                    maxlength="{{ 255 if is_email else 20 }}"
-                   value="{{ value }}"
+                   value="{{ value or ('' if is_email else '+63 ') }}"
                    placeholder="{{ 'name@example.com' if is_email else '+63 917 123 4567' }}"
                    aria-describedby="{% if not is_email %}new-value-help{% endif %}{% if error %} new-value-error{% endif %}"
                    aria-invalid="{{ 'true' if error else 'false' }}">

@@ -29,7 +29,7 @@
         {% set rec_lab, rec_station = lab_record.lab, lab_record.station %}
             {#- Where it is and what cannot be edited; then the station's status (its editable values). #}
             <div class="ad-split"><div class="ad-side">
-            <h4 class="ad-group">Station Details</h4>
+            <h4 class="ad-group">PC Details</h4>
             <dl class="ad-rows">
                 <div><dt>Name</dt><dd><a href="{{ url_for('records.laboratory', lab_id=rec_lab.lab_id) }}">{{ rec_lab.name }}</a></dd></div>
                 {% if rec_lab.room %}{{ row('Room', rec_lab.room) }}{% endif %}
@@ -40,7 +40,7 @@
             </dl>
             </div>
             {% for key, heading, value, editable in lab_record.fields if editable %}
-            {% if loop.first %}<div class="ad-side"><h4 class="ad-group">Station Status</h4>
+            {% if loop.first %}<div class="ad-side"><h4 class="ad-group">PC Status</h4>
             <dl class="ad-rows">{% endif %}
                 {% if editing %}{{ edit_row('detail:' ~ key, heading, lab_values.get(key, value), value_longest) }}
                 {% else %}{{ row(heading, value or '—') }}{% endif %}
@@ -137,7 +137,7 @@
     {#- Its maintenance (Asset Maintenance): the same on View and Edit; kept there, not on this form. Not shown
         for an asset that has no schedule and was never maintained. -#}
     {% if upkeep.schedule or upkeep.total %}
-    <section class="schedule-panel {{ maint.mark_class(upkeep.next_due) }}" aria-labelledby="sec-maintenance">
+    <section class="schedule-panel {{ maint.mark_class(upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}" aria-labelledby="sec-maintenance">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-maintenance">Maintenance</h3></div>
             {% if not editing %}<div class="panel-actions">
                 {% if upkeep.total %}<a class="schedule-btn" href="{{ url_for('records.maintenance_records', asset=asset.asset_id) }}">{{ m.icon('clock', 15) }} History ({{ upkeep.total }})</a>{% endif %}

@@ -65,13 +65,13 @@
     <form method="post" action="{{ url_for('superadmin.update_backup_schedule') }}" class="ctl-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="field"><label for="bk-frequency">How often</label>
-            <select id="bk-frequency" name="frequency">{% for value, words in [('off', 'Off'), ('daily', 'Every day'), ('weekly', 'Every week')] %}<option value="{{ value }}" {{ 'selected' if schedule.frequency == value }}>{{ words }}</option>{% endfor %}</select></div>
+            <select data-menu id="bk-frequency" name="frequency">{% for value, words in [('off', 'Off'), ('daily', 'Every day'), ('weekly', 'Every week')] %}<option value="{{ value }}" {{ 'selected' if schedule.frequency == value }}>{{ words }}</option>{% endfor %}</select></div>
         <div class="field"><label for="bk-weekday">Day (weekly)</label>
-            <select id="bk-weekday" name="weekday">{% for day in weekdays %}<option value="{{ loop.index0 }}" {{ 'selected' if schedule.weekday == loop.index0 }}>{{ day }}</option>{% endfor %}</select></div>
+            <select data-menu id="bk-weekday" name="weekday">{% for day in weekdays %}<option value="{{ loop.index0 }}" {{ 'selected' if schedule.weekday == loop.index0 }}>{{ day }}</option>{% endfor %}</select></div>
         <div class="field"><label for="bk-hour">Time</label>
-            <select id="bk-hour" name="hour">{% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if schedule.hour == h }}>{{ (h % 12) or 12 }}:00 {{ 'AM' if h < 12 else 'PM' }}</option>{% endfor %}</select></div>
+            <select data-menu id="bk-hour" name="hour">{% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if schedule.hour == h }}>{{ (h % 12) or 12 }}:00 {{ 'AM' if h < 12 else 'PM' }}</option>{% endfor %}</select></div>
         <div class="field"><label for="bk-keep">Keep</label>
-            <select id="bk-keep" name="keep">{% for n in keep_choices %}<option value="{{ n }}" {{ 'selected' if schedule.keep == n }}>Latest {{ n }}</option>{% endfor %}</select></div>
+            <select data-menu id="bk-keep" name="keep">{% for n in keep_choices %}<option value="{{ n }}" {{ 'selected' if schedule.keep == n }}>Latest {{ n }}</option>{% endfor %}</select></div>
         <button type="submit" class="btn-sm btn-main">Save</button>
     </form>
     <p class="head-sub ctl-more">Backups are stored on this server. A copy should also be kept in a separate location.</p>
@@ -87,7 +87,7 @@
 
         <div class="page-actions">
             <details class="menu">
-                <summary>{{ m.icon('download', 16) }} Export Report</summary>
+                <summary>{{ m.icon('download', 16) }} Export</summary>
                 <div class="menu-list">
                     <a href="{{ url_for('superadmin.maintenance_export', format='csv', **filters_query) }}">CSV (.csv)</a>
                     <a href="{{ url_for('superadmin.maintenance_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>

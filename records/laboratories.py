@@ -18,7 +18,7 @@ from sqlalchemy.orm import selectinload
 
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
-from services import audit, sheets, shelf_life_reminders
+from services import audit, deleted_records, sheets, shelf_life_reminders, transfer_history
 from services import it_assets as asset_rules
 from services import laboratories as rules
 from services.sheets import Column
@@ -78,7 +78,7 @@ def laboratories():
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _no_store(render_template(
         "lab_custodian/_laboratory_results.html" if partial else "lab_custodian/laboratories.html",
-        nav="laboratories", pagination=pagination, filters=filters, sorts=rules.SORTS,
+        nav="laboratories", pagination=pagination, filters=filters,
         has_filters=any(filters[k] for k in ("q", "building", "state")), options=rules.filter_options(filters)))
     response.headers["Vary"] = "X-Requested-With"
     return response
@@ -218,8 +218,10 @@ def add_laboratory():
             return _lab_form(None, values, ["Unable to import the file. Nothing was saved. Please try again."], 500)
         lab = Laboratory.query.filter(func.lower(Laboratory.name) == values["name"].lower()).first()
         rules.keep_lab_file(lab.lab_id, name, table["body"])
+        transfer_history.imported("Laboratory Management", name, table["body"], plan.total, plan.count("add"), plan.count("update"),
+                                  plan.unchanged, len(plan.skipped))
         count = len(lab.stations)
-        flash(f"{lab.name} added with {count} station{'s' if count != 1 else ''}.", "success")
+        flash(f"{lab.name} added with {count} PC{'s' if count != 1 else ''}.", "success")
         return redirect(url_for("records.laboratory", lab_id=lab.lab_id))
     lab = Laboratory(name=values["name"], room=values["room"] or None, building=values["building"] or None,
                      updated_by=current_user.id, station_columns=[])
@@ -286,7 +288,7 @@ def edit_laboratory(lab_id):
     summary = ""
     if name is not None:
         # The chosen stations file (shown on the form in place of its records): imported into this laboratory, as
-        # with Import File on its page. A file that cannot be imported changes nothing, not even the fields above.
+        # with Import on its page. A file that cannot be imported changes nothing, not even the fields above.
         db.session.flush()
         plan = rules.plan_import(table, rules.file_mapping(table["headers"]), lab)
         if plan.errors:
@@ -304,6 +306,8 @@ def edit_laboratory(lab_id):
             return _lab_form(_get_lab(lab_id, full=True), values, (), 500)
         if summary:
             rules.keep_lab_file(lab_id, name, table["body"])
+            transfer_history.imported("Laboratory Management", name, table["body"], plan.total, plan.count("add"), plan.count("update"),
+                                      plan.unchanged, len(plan.skipped))
         flash(f"{lab.name} updated" + (f": {summary}." if summary else "."), "success")
     else:
         flash("No changes to save.", "info")
@@ -314,6 +318,7 @@ def edit_laboratory(lab_id):
 @lab_custodian_required
 def delete_laboratory(lab_id):
     lab = _get_lab(lab_id, lock=True)
+    kept = deleted_records.keep_laboratory(lab, current_user)  # whole, with the items at its PCs
     # Its equipment is taken off the stations first (each one logged); the items stay in IT Asset Management.
     freed = _free_equipment([s.station_id for s in lab.stations], "laboratory")
     name, count = lab.name, len(lab.stations)
@@ -322,7 +327,7 @@ def delete_laboratory(lab_id):
     db.session.delete(lab)
     if not _saved(f"the deletion of laboratory {lab_id}"):
         return redirect(url_for("records.laboratory", lab_id=lab_id))
-    flash(f"{name} deleted." + (f" {freed} item{'s were' if freed != 1 else ' was'} taken off its stations." if freed else ""),
+    flash(f"{name} {'moved to the Archive' if kept else 'deleted'}." + (f" {freed} item{'s were' if freed != 1 else ' was'} taken off its PCs." if freed else ""),
           "success")
     return redirect(url_for("records.laboratories"))
 
@@ -415,7 +420,7 @@ def lab_station(station_id):
     station = _get_station(station_id, lock=True)
     if request.form.get("version") != rules.version(station):
         db.session.rollback()
-        flash("This station was changed by someone else while you were editing. Check the values and save again.", "warning")
+        flash("This PC was changed by someone else while you were editing. Check the values and save again.", "warning")
         return _station_page(_get_station(station_id), values, (), 409)
     # Lock the chosen assets too, so two people cannot put one asset at two stations at once.
     ids = [asset.asset_id for asset in chosen.values() if asset is not None]
@@ -454,7 +459,8 @@ def _lab_sheet(lab, headings, rows):
 @lab_custodian_required
 def export_laboratories():
     # One Excel file, one sheet per laboratory (named after it), each with its stations table's columns and rows.
-    labs = rules.export_labs(rules.list_filters(request.args))
+    filters = rules.list_filters(request.args)
+    labs = rules.export_labs(filters)
     count = sum(len(rows) for _lab, _headings, rows in labs)
     if count > sheets.MAX_ROWS:
         flash(f"There are more than {sheets.MAX_ROWS:,} rows. Use the search or filters to export fewer laboratories.", "warning")
@@ -462,10 +468,11 @@ def export_laboratories():
     body = sheets.workbook_of([_lab_sheet(lab, headings, rows) for lab, headings, rows in labs]
                               or [("Laboratories", [], [])])
     audit.log_event("REPORT_EXPORTED", category="USER",
-                    remarks=f"laboratory stations (XLSX), {len(labs)} laborator{'ies' if len(labs) != 1 else 'y'}, "
+                    remarks=f"laboratory PCs (XLSX), {len(labs)} laborator{'ies' if len(labs) != 1 else 'y'}, "
                             f"{count} record(s)")
     db.session.commit()
-    return sheets.download(body, "laboratories")
+    return transfer_history.exported(sheets.download(body, "laboratories"), "Laboratory Management", count,
+                                     lambda: transfer_history.used(filters, rules.filter_options(filters)))
 
 
 @records_bp.route("/laboratories/<int:lab_id>/export")
@@ -476,6 +483,8 @@ def export_laboratory(lab_id):
     headings, rows = rules.export_lab(lab)
     body = sheets.workbook_of([_lab_sheet(lab, headings, rows)])
     audit.log_event("REPORT_EXPORTED", category="USER",
-                    remarks=f"laboratory stations (XLSX), {lab.name}, {len(rows)} record(s)")
+                    remarks=f"laboratory PCs (XLSX), {lab.name}, {len(rows)} record(s)")
     db.session.commit()
-    return sheets.download(body, re.sub(r"[^a-z0-9]+", "-", lab.name.lower()).strip("-") or "laboratory")
+    return transfer_history.exported(
+        sheets.download(body, re.sub(r"[^a-z0-9]+", "-", lab.name.lower()).strip("-") or "laboratory"),
+        "Laboratory Management", len(rows), [("Laboratory", lab.name)])

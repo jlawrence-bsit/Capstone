@@ -22,8 +22,7 @@
 <div class="acq-section-files">
     {% for f in meta.files %}{% if f.group == group %}
     {% set url = url_for('property.pending_document', token=meta.token, number=loop.index) %}
-    {% set preview = url ~ '?preview=1' if f.name.rsplit('.', 1)[-1]|lower in preview_extensions else none %}
-    <a class="file-chip" {{ m.file_attrs(url, f.name, f.size, kinds[group] ~ ' · not saved yet', preview=preview) }} title="View {{ f.name }}">{{ m.icon('file-text', 14) }}<span class="file-chip-name">{{ f.name }}</span></a>
+    <a class="file-chip" {{ m.file_attrs(url, f.name, f.size, kinds[group] ~ ' · not saved yet') }} title="View {{ f.name }}">{{ m.icon('file-text', 14) }}<span class="file-chip-name">{{ f.name }}</span></a>
     {% endif %}{% endfor %}
     {% if group in problems %}<span class="acq-read-bad">Not properly read</span>
     {% else %}<span class="acq-method">Read as {{ meta.readings[group].method }}</span>{% endif %}

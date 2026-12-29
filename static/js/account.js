@@ -1,33 +1,6 @@
 (function () {
     "use strict";
 
-    /* Mobile numbers are always shown and sent as +63 9XX XXX XXXX; the +63 prefix cannot be removed. */
-    function formatPhone(raw) {
-        var digits = String(raw || "").replace(/\D/g, "");
-        if (digits.indexOf("63") === 0) digits = digits.slice(2);
-        else if (digits.charAt(0) === "0") digits = digits.slice(1);
-        digits = digits.slice(0, 10);
-        var parts = [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6, 10)].filter(Boolean);
-        return "+63 " + parts.join(" ");
-    }
-
-    document.querySelectorAll("[data-phone-mask]").forEach(function (input) {
-        input.value = formatPhone(input.value);
-        input.addEventListener("input", function () { input.value = formatPhone(input.value); });
-        input.addEventListener("keydown", function (event) {
-            var start = input.selectionStart || 0;
-            var collapsed = start === input.selectionEnd;
-            if ((event.key === "Backspace" && collapsed && start <= 4) || (event.key === "Delete" && start < 4)) {
-                event.preventDefault();
-            }
-        });
-        input.addEventListener("focus", function () {
-            window.setTimeout(function () {
-                if ((input.selectionStart || 0) < 4) input.setSelectionRange(input.value.length, input.value.length);
-            }, 0);
-        });
-    });
-
     document.querySelectorAll("[data-code-input]").forEach(function (input) {
         input.addEventListener("input", function () { input.value = input.value.replace(/\D/g, ""); });
     });

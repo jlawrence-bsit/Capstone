@@ -11,7 +11,7 @@
             <tr>
                 <th>Property Number</th>
                 {% for label in columns %}<th class="{{ 'col-wide' if label == 'Description' }}">{{ label }}</th>{% endfor %}
-                {% if with_station %}<th class="col-wide">Station</th>{% endif %}
+                {% if with_station %}<th class="col-wide">PC</th>{% endif %}
             </tr>
         </thead>
         <tbody>
@@ -25,7 +25,7 @@
                 {% set line = entry.lines|selectattr('label', 'equalto', label)|first %}
                 <td data-label="{{ label }}" class="{{ 'col-wide' if label == 'Description' }}">{% if line %}{{ line.value }}{% endif %}</td>
                 {% endfor %}
-                {% if with_station %}<td data-label="Station" class="col-wide">{{ entry.station or '' }}</td>{% endif %}
+                {% if with_station %}<td data-label="PC" class="col-wide">{{ entry.station or '' }}</td>{% endif %}
             </tr>
             {% endfor %}
         </tbody>

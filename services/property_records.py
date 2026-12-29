@@ -3,6 +3,10 @@
 A record keeps the columns of its file, so each list shows the columns its files have. A row of a file is the record that
 has all the same values, else the only one with its number and description, its number, or its description; any other row
 is a new record. Importing never deletes.
+
+As in IT Asset Management, what a file says is not edited here, except the Condition and the columns of EDITABLE (location,
+accountable person, assigned user, remarks), on a record's Edit page. Every list has a Condition: the file's own column,
+or one added to it. A blank condition in a file never empties a saved one. It can be typed in the import's preview.
 """
 import hashlib
 import json
@@ -16,7 +20,7 @@ from flask_sqlalchemy.pagination import Pagination
 from sqlalchemy import func, text
 
 from database.connection import db
-from database.models import PropertyRecord, utcnow
+from database.models import AdminActivityLog, PropertyRecord, utcnow
 from services import asset_imports, audit, filtering, it_assets, listing, sheets
 from services.sheets import Column
 
@@ -35,7 +39,7 @@ class Section:
     icon: str
     nav: str                # the sidebar link, and the name of the page: property.<nav>
     numbers: tuple          # names of the column that identifies a record, the first ones first
-    number_label: str
+    kept: tuple = ("condition",)  # the columns every list and file has (KEPT): added when missing, typed in the preview
 
 
 _PROPERTY_NUMBERS = tuple(name for f in it_assets.FIELDS if f.key in ("property_number", "new_property_code", "old_property_code")
@@ -43,9 +47,9 @@ _PROPERTY_NUMBERS = tuple(name for f in it_assets.FIELDS if f.key in ("property_
 _STOCK_NUMBERS = ("stocknumber", "stockno", "stockcode", "itemcode", "supplycode", "productcode", "sku", "code")
 SECTIONS = {s.slug: s for s in (
     Section("PROPERTY_MOOE", "property-mooe", "Property and MOOE", "property and MOOE record", "boxes", "property_mooe",
-            _PROPERTY_NUMBERS + _STOCK_NUMBERS, "Property Number"),
-    Section("COMMON_USE", "common-use-supplies", "Common-Use Supplies", "common-use supply", "shopping-cart",
-            "common_use_supplies", _STOCK_NUMBERS + _PROPERTY_NUMBERS, "Stock Number"),
+            _PROPERTY_NUMBERS + _STOCK_NUMBERS, ("remarks", "condition")),
+    Section("COMMON_USE", "common-use-supplies", "Common-Use Supplies", "common-use supply", "office-supplies",
+            "common_use_supplies", _STOCK_NUMBERS + _PROPERTY_NUMBERS),
 )}
 _DESCRIPTIONS = next(f.synonyms for f in it_assets.FIELDS if f.key == "description") + (
     "supply", "supplies", "nameofsupply", "itemdescriptionspecification", "itemdescriptionspecifications", "product", "productname")
@@ -65,6 +69,11 @@ _NUMBER = re.compile(r"-?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?$")
 _YEAR = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
 _ROW_NUMBERS = ("", "no", "number", "itemno", "itemnumber", "rowno", "seqno", "sequence", "seq")
 _TOTALS = re.compile(r"(sub|grand|over ?all)?[ -]*total\b", re.IGNORECASE)
+
+# The columns that can be edited besides those of Section.kept: {name of a column: its field}
+EDITABLE = {name: f for f in it_assets.EDITABLE if f.key != "condition" for name in f.synonyms}
+CONDITION, REMARKS = it_assets.FIELD_BY_KEY["condition"], it_assets.FIELD_BY_KEY["remarks"]
+KEPT = {"remarks": REMARKS, "condition": CONDITION}
 
 plain = it_assets._plain
 
@@ -90,6 +99,31 @@ class Listing:
     number: str = None      # the column that identifies a record, the description and the unit: their keys, or None
     description: str = None
     unit: str = None
+    kept: dict = field(default_factory=dict)  # {key of Section.kept: the key of its column}
+    widest: list = ()       # rows made of the widest values of each column in the whole list: {column key: value}
+
+
+def _widest(headers, records, rows=3):
+    """The widest values of each column, so that its width on the page is the same whichever records are shown."""
+    def width(value):
+        return sum(.5 if ch in " .,:;-/'()|ilj1" else 1.25 if ch.isupper() else 1 for ch in value)
+    columns = {key: sorted({cells.get(key, "")[:60] for _, cells in records}, key=width, reverse=True)[:rows] for key in headers}
+    return [{key: values[at] if at < len(values) else "" for key, values in columns.items()} for at in range(rows)]
+
+
+def import_remarks(section, file_name, done):
+    """What the Activity Logs say of an import; newest_file() reads the name of the file from it."""
+    return f"Imported “{file_name}” to {section.title}: {done}"
+
+
+def newest_file(section):
+    """The name of the last file that added or updated records of the list, or None."""
+    start, end = import_remarks(section, "\0", "").split("\0")
+    remarks = (db.session.query(AdminActivityLog.remarks)
+               .filter(AdminActivityLog.action == "PROPERTY_RECORDS_IMPORTED", AdminActivityLog.remarks.startswith(start, autoescape=True),
+                       AdminActivityLog.remarks.contains(end, autoescape=True))
+               .order_by(AdminActivityLog.created_at.desc()).limit(1).scalar())
+    return remarks.removeprefix(start).rpartition(end)[0] if remarks else None
 
 
 _kept, _lock = {}, threading.Lock()  # {section: (stamp, Listing)}: read again only when something changed
@@ -112,8 +146,15 @@ def load(section):
             headers.setdefault(plain(name) or name, name)
         records.append((record_id, {plain(name) or name: value for name, value in cells}))
     filled = {key for _, cells in records for key, value in cells.items() if value}
-    headers = {key: name for key, name in headers.items() if key in filled}  # a column without any value is not shown
-    found = Listing(records, headers, *_known(section, headers))
+    headers = {key: name for key, name in headers.items() if key in filled or key in section.kept}  # one without any value is not shown
+    kept = {}
+    for name in section.kept if records else ():
+        kept[name] = _find(name, headers, lambda key: [cells.get(key, "") for _, cells in records])
+        if kept[name] is None:
+            kept[name], order = name, list(headers.items())
+            order.insert(_place(name, headers), (name, KEPT[name].label))
+            headers = dict(order)
+    found = Listing(records, headers, *_known(section, headers), kept, _widest(headers, records))
     with _lock:
         _kept[section.key] = (stamp, found)
     return found
@@ -124,12 +165,64 @@ def _known(section, headers):
     return [next((name for name in names if name in headers), None) for names in (section.numbers, _DESCRIPTIONS, _UNITS)]
 
 
+def _find(name, keys, values):
+    """The column of a file or list that holds one of KEPT, or None. values(key): the values of a column."""
+    return _condition(keys, values) if name == "condition" else _remarks(keys)
+
+
+def _remarks(keys):
+    """The column of the remarks, or None: one with a name of theirs, else one like "2025 Remarks"."""
+    return next((key for key in keys if key in REMARKS.synonyms), None) or next((key for key in keys if "remark" in key), None)
+
+
+def _condition(keys, values):
+    """The column that holds the condition, or None: one named Condition, else a Status column that holds conditions.
+    values(key): the values of a column."""
+    named = [key for key in keys if re.search(r"condition(?!ing|er)", key) and not re.search(r"condition(ing|er)", key)]
+    if named:
+        return "condition" if "condition" in named else named[0]
+    for key in keys:
+        if key in CONDITION.synonyms:
+            held = [[0, value] for value in values(key) if value]
+            if held and asset_imports._holds_conditions(held, 0):
+                return key
+    return None
+
+
+def _place(name, keys):
+    """Where an added column of KEPT goes: the Condition after the remarks, else last."""
+    remarks = _remarks(keys) if name == "condition" else None
+    return list(keys).index(remarks) + 1 if remarks else len(keys)
+
+
 def readable(header):
     """"UNIT COST" reads "Unit Cost"; short ones (ICS, QTY) and MOOE stay."""
     return header if header != header.upper() else re.sub(r"(?!MOOE)[A-Z]{4,}", lambda m: m[0].capitalize(), header)
 
 
-# ------------------------------------------------------------------ search, filters and sort
+# ------------------------------------------------------------------ search and filters
+# Property and MOOE: an item that costs 50,000 or more is property, a cheaper one is MOOE.
+PROPERTY_COST = Decimal(50_000)
+TYPES = {"property": "Property", "mooe": "MOOE", filtering.BLANK: "No cost"}
+_COST = re.compile(r"cost|price|value|amount")
+_NOT_COST = re.compile(r"total|shortage|overage|depreciat|residual|salvage|book|carrying")
+
+
+def _cost_columns(headers):
+    """The columns that say what one item costs, the surest first. A total covers several items, so it never decides."""
+    keys = [key for key in headers if _COST.search(key) and not _NOT_COST.search(key) and not _DATED.search(key)]
+    return sorted(keys, key=lambda key: ("unit" not in key, "acquisition" not in key, "cost" not in key))
+
+
+def type_of(cells, columns):
+    """The type of a record (TYPES), by the first of these columns with an amount. Files name the cost differently."""
+    for key in columns:
+        amount = number(re.sub(r"^\s*(?:PHP|Php|P)\s*(?=\d)", "", cells.get(key) or ""))
+        if amount is not None:
+            return "property" if amount >= PROPERTY_COST else "mooe"
+    return filtering.BLANK
+
+
 def _years(value):
     return tuple(sorted(set(_YEAR.findall(value))))
 
@@ -144,7 +237,7 @@ def _filterable(found):
         dated = bool(_DATED.search(key)) and any(_years(v) for v in values)
         if dated:
             values = [year for v in values for year in _years(v)]
-        spelled = {v.lower() for v in values}
+        spelled = {filtering.fold(v) for v in values}
         if not values or len(spelled) > 40 or max(map(len, spelled)) > 60 or (len(spelled) > 2 and len(spelled) > len(values) * .6):
             continue
         if len(spelled) + (len(values) < len(found.records)) < 2:
@@ -153,23 +246,6 @@ def _filterable(found):
     order = list(found.headers)
     first = sorted(chosen, key=lambda pair: not _WANTED.search(pair[0]))[:MAX_FILTERS]
     return sorted(first, key=lambda pair: order.index(pair[0]))
-
-
-def sorts(section, found):
-    choices = {"": "Order Added"}
-    if found.description:
-        choices["name"] = "Description A–Z"
-    if found.number:
-        choices["number"] = section.number_label
-    quantity = _quantity(found)
-    if quantity:
-        choices["low"] = "Lowest Quantity"
-    return choices
-
-
-def _quantity(found):
-    keys = [k for k in found.headers if re.search(r"balance|onhand|qty|quantity|stocks?$", k)]
-    return next((k for word in ("balance", "onhand") for k in keys if word in k), keys[0] if keys else None)
 
 
 def _natural(value):
@@ -194,64 +270,57 @@ class View:
         self.q = (args.get("q") or "").strip()[:100]
         self.columns = _filterable(found)
         self.chosen = {key: (args.get(f"c_{key}") or "").strip()[:100] for key, _ in self.columns}
-        self.sorts = sorts(section, found)
-        self.sort = args.get("sort") if args.get("sort") in self.sorts else ""
+        costs = _cost_columns(found.headers) if section.slug == "property-mooe" else []
+        self.type = args.get("type") if costs and args.get("type") in TYPES else ""
         self.per_page = listing.page_size(args)
         self.page = max(1, args.get("page", 1, type=int) or 1)
-        self.has_filters = bool(self.q or any(self.chosen.values()))
+        self.has_filters = bool(self.q or self.type or any(self.chosen.values()))
 
         words = self.q.lower().split()
         counts = {key: Counter() for key, _ in self.columns}
         every = {key: Counter() for key, _ in self.columns}
+        types, every_type = Counter(), Counter()
         self.records = []
         for record in found.records:
             cells = record[1]
             values = {key: self._values(cells.get(key, ""), dated) for key, dated in self.columns}
             for key, own in values.items():
                 every[key].update(own)
+            kind = type_of(cells, costs)
+            every_type[kind] += 1
             if words:
                 text_ = "\n".join(cells.values()).lower()
                 if not all(word in text_ for word in words):
                     continue
-            missed = [key for key, value in self.chosen.items() if value and value.lower() not in (v.lower() or filtering.BLANK for v in values[key])]
+            missed = [key for key, value in self.chosen.items() if value and filtering.fold(value) not in (filtering.fold(v) or filtering.BLANK for v in values[key])]
+            if not missed:
+                types[kind] += 1
+            if self.type and kind != self.type:
+                missed.append("type")
             if not missed:
                 self.records.append(record)
             for key, own in values.items():
                 if not missed or missed == [key]:
                     counts[key].update(own)
         self.options = {}
+        if costs:
+            labels = {key: label for key, label in TYPES.items() if key != filtering.BLANK or every_type[key] or self.type == key}
+            self.options["type"] = filtering.listed("All", labels, types)
         for key, dated in self.columns:
             counted = {value: counts[key][value] for value in every[key]}
             self.options[f"c_{key}"] = filtering.found("All", counted, self.chosen[key], blank="Blank", reverse=dated,
                                                        key=(lambda v: v) if dated else _natural)
-        if self.sort:
-            self._sort()
 
     @staticmethod
     def _values(value, dated):
         """What a record counts as: its value, the years of its date, or "" when it has none."""
         return (_years(value) or ("",)) if dated else (value,)
 
-    def _sort(self):
-        found = self.found
-        if self.sort == "low":
-            key, last = _quantity(found), Decimal("Infinity")
-
-            def rank(record):
-                amount = number(record[1].get(key))
-                return last if amount is None else amount
-        else:
-            key = found.description if self.sort == "name" else found.number
-
-            def rank(record):
-                value = record[1].get(key, "")
-                return (not value, _natural(value))
-        self.records = sorted(self.records, key=rank)
-
     @property
     def filters(self):
         """[(name in the address, column name, choices, chosen)]"""
-        return [(f"c_{key}", readable(self.found.headers[key]), self.options[f"c_{key}"], self.chosen[key]) for key, _ in self.columns]
+        types = [("type", "Type", self.options["type"], self.type)] if "type" in self.options else []
+        return types + [(f"c_{key}", readable(self.found.headers[key]), self.options[f"c_{key}"], self.chosen[key]) for key, _ in self.columns]
 
     def pagination(self):
         return _Pages(page=self.page, per_page=self.per_page, error_out=False, records=self.records)
@@ -289,7 +358,7 @@ def workbook(view):
 
 
 # ------------------------------------------------------------------ importing
-KINDS = {"add": ("import-add", "New"), "update": ("import-update", "Updated"), "same": ("import-same", "Unchanged"),
+KINDS = {"add": ("import-add", "New"), "update": ("import-update", "Updated"), "same": ("import-same", "Existing"),
          "skip": ("import-same", "Not imported")}
 
 
@@ -301,6 +370,8 @@ class Row:
     record_id: int = None
     was: dict = field(default_factory=dict)      # {column position: the value it replaces}
     note: str = ""
+    saved: dict = field(default_factory=dict)    # {key of KEPT: the value of its record}
+    carried: list = field(default_factory=list)  # those the file gives no value for: the saved one is shown and kept
 
 
 @dataclass
@@ -309,6 +380,8 @@ class Plan:
     keys: list
     names: list                                  # the columns as the list names them
     rows: list
+    kept: dict = field(default_factory=dict)     # {key of Section.kept: the position of its column}
+    added: list = field(default_factory=list)    # those the file has no column for
 
     def count(self, *kinds):
         return sum(row.kind in kinds for row in self.rows)
@@ -379,10 +452,53 @@ def _skipped(cells):
     return ""
 
 
-def build_plan(section, data):
-    """What importing a held file would do, row by row."""
-    found, headers = load(section), data["headers"]
+def _kept_column(name, found, headers, keys, rows):
+    """(position, added) of a file's Remarks or Condition. Its key in `keys` becomes the one of the list's; a file without
+    the column gets one (`headers` and `keys` are changed)."""
+    own = found.kept.get(name)
+    at = {key: n for n, key in reversed(list(enumerate(keys)))}
+    key = _find(name, keys, lambda key: [row[at[key] + 1] for row in rows])
+    if (key is None or name not in key) and own in at:
+        key = own
+    if key is not None:
+        if own and own not in at:
+            keys[at[key]] = own
+        return at[key], False
+    position = _place(name, keys)
+    headers.insert(position, KEPT[name].label)
+    keys.insert(position, own or name)
+    return position, True
+
+
+def read_edits(text_, plan):
+    """What was typed in the preview (JSON from its page): {position of the row: {key of KEPT: text}}."""
+    try:
+        sent = json.loads(text_ or "{}")
+    except ValueError:
+        return {}
+    return {int(n): {name: _clean(KEPT[name], typed[name])[:KEPT[name].max_length] for name in plan.kept
+                     if isinstance(typed.get(name), str)}
+            for n, typed in (sent.items() if isinstance(sent, dict) else ())
+            if n.isdecimal() and int(n) < len(plan.rows) and isinstance(typed, dict)}
+
+
+def _clean(field_, value):
+    return (it_assets.clean_long if field_.kind == "long" else it_assets.clean_text)(value)
+
+
+def build_plan(section, data, edits=None):
+    """What importing a held file would do, row by row. edits: what was typed in the preview (read_edits); it does not
+    change which record a row is."""
+    found, headers = load(section), list(data["headers"])
     keys = _columns(found, headers)
+    records = [[row[0], *row[1:]] for row in data["rows"] if str(row[0]) not in data["notes"]]
+    kept, added = {}, []
+    for name in section.kept:  # the Remarks first: an added Condition goes after them, so it never moves them
+        kept[name], new = _kept_column(name, found, headers, keys, records)
+        if new:
+            added.append(name)
+            for row in records:
+                row.insert(kept[name] + 1, "")
     names = [found.headers.get(key, header) for key, header in zip(keys, headers)]
     number_key, name_key, unit_key = _known(section, keys)
     # The columns that say which record a row is, where the file and the list both have them.
@@ -392,30 +508,41 @@ def build_plan(section, data):
         code, name, unit = (" ".join(cells.get(key, "").lower().split()) if key else "" for key in (number_key, name_key, unit_key))
         return ((code, name, unit) if code and name else None, code or None, (name, unit) if name else None)
 
-    def whole(cells):
-        return tuple(_canonical(cells.get(key, "")) for key in keys)
+    apart = [keys[at] for at in kept.values()]
+
+    def whole(cells):  # these apart: the same item in another condition is the same record
+        return tuple(_canonical(cells.get(key, "")) for key in keys if key not in apart)
+
+    def alike(one, other):  # how many of these are the same
+        return sum(" ".join(one.get(key, "").lower().split()) == " ".join(other.get(key, "").lower().split()) for key in apart)
 
     rows, pending = [], []
     for raw in data["rows"]:
         cells = raw[1:]
+        for name in added:
+            cells.insert(kept[name], "")
         note = data["notes"].get(str(raw[0]), "")
         row = Row(raw[0], "skip" if note else "add", cells, note=note)
         rows.append(row)
         if not note:
             pending.append((row, dict(zip(keys, cells))))
 
-    # 1. all the same values, each record once
-    identical, taken = {}, set()
+    # 1. all the same values, each record once: first those with the same remarks and condition too
+    saved, identical, taken = dict(found.records), {}, set()
     for record_id, cells in found.records:
         identical.setdefault(whole(cells), []).append(record_id)
-    for row, cells in pending:
-        same = identical.get(whole(cells))
-        if same:
-            row.kind, row.record_id = "same", same.pop(0)
-            taken.add(row.record_id)
+    for least in range(len(apart), -1, -1):
+        for row, cells in pending:
+            if row.kind != "add":
+                continue
+            same = identical.get(whole(cells), [])
+            match = next((i for i in same if alike(saved[i], cells) >= least), None)
+            if match is not None:
+                same.remove(match)
+                row.kind, row.record_id = "same", match
+                taken.add(match)
 
     # 2. the only one with the same number and description, then number, then description
-    saved = dict(found.records)
     of_file = {row.row: tiers(cells) for row, cells in pending}
     of_list = {record_id: tiers(cells) for record_id, cells in found.records}
     for tier in range(3):
@@ -434,10 +561,26 @@ def build_plan(section, data):
                 continue  # the same description with another number: another item
             row.record_id, row.kind = matches[0], "update"
             taken.add(row.record_id)
-            row.was = {at: old.get(k, "") for at, k in enumerate(keys) if not _same(cells[k], old.get(k, ""))}
+            row.was = {at: old.get(k, "") for at, k in enumerate(keys) if k not in apart and not _same(cells[k], old.get(k, ""))}
+
+    # 3. the remarks and the condition: the typed one, else the file's, else the saved one
+    for position, row in enumerate(rows):
+        if row.kind == "skip":
+            continue
+        for name, at in kept.items():
+            old = row.saved[name] = saved[row.record_id].get(keys[at], "") if row.record_id else ""
+            value = (edits or {}).get(position, {}).get(name, row.cells[at])
+            if old and not value:
+                value = old
+                row.carried.append(name)
+            row.cells[at] = value
+            if row.record_id and not _same(value, old):
+                row.was[at] = old
+        if row.record_id:
+            row.kind = "update" if row.was else "same"
     if len(found.records) + sum(row.kind == "add" for row in rows) > MAX_RECORDS:
         raise ImportError_(f"The list can hold at most {MAX_RECORDS:,} records.")
-    return Plan(headers, keys, names, rows)
+    return Plan(headers, keys, names, rows, kept, added)
 
 
 def _columns(found, headers):
@@ -458,7 +601,7 @@ def _columns(found, headers):
 
 
 def lock(section):
-    """One import or deletion at a time in each list."""
+    """One import at a time in each list."""
     db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:name))"), {"name": f"property_records:{section.key}"})
 
 
@@ -480,22 +623,60 @@ def save(section, plan, user):
         db.session.execute(PropertyRecord.__table__.insert(), new)
 
 
-def delete(section, ids, user):
-    """Delete these records; how many were."""
-    lock(section)
-    records = PropertyRecord.query.filter(PropertyRecord.section == section.key, PropertyRecord.record_id.in_(ids)).all()
-    if not records:
-        return 0
-    found, names = load(section), []
-    for record in records:
-        cells = {plain(name) or name: value for name, value in record.cells}
-        names.append(" ".join((cells.get(found.number) or cells.get(found.description) or next(filter(None, cells.values()), "")).split())[:60])
-        db.session.delete(record)
-    shown = ", ".join(names[:5]) + (f" and {len(names) - 5:,} more" if len(names) > 5 else "")
-    audit.log_event("PROPERTY_RECORDS_DELETED", category="USER",
-                    remarks=f"Deleted {counted(len(records), 'record')} from {section.title}: {shown}")
-    return len(records)
+# ------------------------------------------------------------------ one record: its View and Edit pages
+def details(section, record):
+    """(name, official, condition, others): what the record is called, the columns of its file that are not edited,
+    [(name, value)], and those that are: (key, name, value, longest), the condition and a list of the others."""
+    found = load(section)
+    cells = {plain(name) or name: (name, value) for name, value in record.cells}
+    key = found.kept.get("condition") or "condition"
+    remarks = (found.kept.get("remarks") or "remarks") if "remarks" in section.kept else None
+    editable = [(key, CONDITION.label, cells.get(key, ("", ""))[1], CONDITION.max_length)]
+    official = []
+    for own, (name, value) in cells.items():
+        if own == key:
+            continue
+        if own in EDITABLE or own == remarks:
+            editable.append((own, readable(name), value, EDITABLE.get(own, REMARKS).max_length))
+        elif value or own in found.headers:
+            official.append((readable(name), value))
+    if remarks and remarks not in cells:
+        editable.append((remarks, readable(found.headers.get(remarks, REMARKS.label)), "", REMARKS.max_length))
+    title = next((" ".join(cells[k][1].split()) for k in (found.number, found.description) if k in cells and cells[k][1].strip()), "")
+    return title[:120] or f"Record {record.record_id}", official, editable[0], editable[1:]
 
 
-def counted(n, noun):
-    return f"{n:,} {noun}{'' if n == 1 else 's'}"
+def is_long(key):
+    return EDITABLE[key].kind == "long" if key in EDITABLE else "remark" in key
+
+
+def version(record):
+    return record.updated_at.isoformat()
+
+
+def edit(section, record, form, user):
+    """Save the editable columns of a form (named c_<column>); logs what changed. Returns (changes, problems): nothing
+    is saved when there are problems. The caller commits."""
+    title, _, condition, others = details(section, record)
+    changed, problems = {}, []
+    for key, name, old, longest in (condition, *others):
+        if f"c_{key}" not in form:
+            continue
+        clean = it_assets.clean_long if is_long(key) else it_assets.clean_text
+        new = clean(form[f"c_{key}"])
+        if new == clean(old):
+            continue
+        if len(new) > longest:
+            problems.append(f"{name} can have at most {longest:,} characters.")
+        changed[key] = (name, old, new)
+    if problems or not changed:
+        return changed, problems
+    values = {key: new for key, (_, _, new) in changed.items()}
+    cells = [[name, values.pop(plain(name) or name, value)] for name, value in record.cells]
+    found = load(section)
+    cells += [[found.headers.get(key, changed[key][0]), value] for key, value in values.items()]
+    record.cells, record.updated_at, record.updated_by = cells, utcnow(), user.id
+    for name, old, new in changed.values():
+        audit.log_event("PROPERTY_RECORD_UPDATED", category="USER", remarks=(
+            f"{section.title}, {title[:80]}: {name} changed from “{old[:200]}” to “{new[:200]}”"))
+    return changed, []

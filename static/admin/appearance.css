@@ -21,7 +21,7 @@
 .preview { display: grid; gap: 12px; user-select: none; }
 .pv-system { height: 152px; }
 .pv-system, .pv-login { overflow: hidden; border: 1px solid var(--ws-line); border-radius: 10px; }
-.pv-system { display: grid; grid-template-columns: 112px minmax(0, 1fr); background: #f6f8fb; }
+.pv-system { display: grid; grid-template-columns: 112px minmax(0, 1fr); background: #fff; }
 .pv-side { display: grid; align-content: start; gap: 7px; padding: 11px 10px; border-right: 2px solid var(--theme-accent, #8b0000); background: var(--theme-primary, #000034); }
 .pv-brand { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: #fff; font-size: 11px; }
 .pv-brand img { width: 24px; height: 24px; padding: 2px; border-radius: 6px; background: #fff; object-fit: contain; }

@@ -50,8 +50,9 @@
   'calendar-days': '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   'package-check': '<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
   'boxes': '<rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/><rect x="8" y="3" width="8" height="8" rx="1"/>',
-  'shopping-cart': '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.6L21 7H6.2"/>',
+  'office-supplies': '<path d="M13 7 8.7 2.7a2.4 2.4 0 0 0-3.4 0L2.7 5.3a2.4 2.4 0 0 0 0 3.4L7 13M8 6l2-2M18 16l2-2"/><path d="m17 11 4.3 4.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L11 17"/><path d="M21.2 6.8a2.8 2.8 0 0 0-4-4L3.8 16.2a2 2 0 0 0-.5.8L2 21.4a.5.5 0 0 0 .6.6L7 20.7a2 2 0 0 0 .8-.5zM15 5l4 4"/>',
   'download': '<path d="M12 3v12m-5-5 5 5 5-5M5 21h14"/>',
+  'transfer': '<path d="M7 20V5M3.5 8.5 7 5l3.5 3.5M17 4v15M13.5 15.5 17 19l3.5-3.5"/>',
   'upload': '<path d="M12 15V3M7 8l5-5 5 5M5 21h14"/>',
   'edit': '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   'plus': '<path d="M12 5v14M5 12h14"/>',
@@ -217,13 +218,19 @@
 
 {# The search box of a list: results follow the typing (static/js/app.js, live_filters.js).
    looks_in: what it looks through, for screen readers.
-   clear: the filter bar's "Clear" (search and filters), shown inside the box; without it, "Clear" empties the text only. #}
-{% macro search_box(q, looks_in, clear=None) -%}
-<div class="filter-search{{ ' has-clear' if clear }}">
+   clear: the "Clear" of the search and the filters (clear_link), shown inside the box at its right end. #}
+{% macro search_box(q, looks_in, clear) -%}
+<div class="filter-search has-clear">
     {{ icon('search', 16) }}
     <input type="search" name="q" value="{{ q or '' }}" placeholder="Search" maxlength="100" autocomplete="off" aria-label="Search by {{ looks_in }}" data-keep-focus>
-    {% if clear %}{{ clear }}{% else %}<button type="button" class="search-clear" data-search-clear title="Clear search" aria-label="Clear search">{{ icon('close', 14) }}Clear</button>{% endif %}
+    {{ clear }}
 </div>
+{%- endmacro %}
+
+{# The one "Clear" of every list: it empties the search and all the filters at once, and shows only while one is in use.
+   url: the list without them. The tables filtered on the page have the same one as a button (table_filter). #}
+{% macro clear_link(url, active) -%}
+<a class="filter-clear" href="{{ url }}" data-filter-clear title="Clear search and filters" {{ '' if active else 'hidden' }}>{{ icon('close', 14) }}Clear</a>
 {%- endmacro %}
 
 {# The filter bar of every list page, always in this order: search (with "Clear" inside it), filters, sort.
@@ -235,7 +242,7 @@
 {% macro filter_bar(url, label, active, q=None, search=None, sorts=None, sort=None, results=None) -%}
 {%- set keep = {} -%}
 {%- for key in ('sort', 'per_page') if request.args.get(key) -%}{%- set _ = keep.update({key: request.args[key]}) -%}{%- endfor -%}
-{%- set clear %}<a class="filter-clear" href="{{ url }}{{ '?' ~ keep|urlencode if keep }}" data-filter-clear title="Clear search and filters" {{ '' if active else 'hidden' }}>{{ icon('close', 14) }}Clear</a>{% endset -%}
+{%- set clear = clear_link(url ~ ('?' ~ keep|urlencode if keep else ''), active) -%}
 <form method="get" action="{{ url }}" class="filter-toolbar" {% if results %}data-live-filters data-results="{{ results }}"{% else %}data-autosubmit{% endif %} role="search" aria-label="{{ label }}">
     {% if search %}
     {{ search_box(q, search, clear) }}
@@ -260,11 +267,11 @@
    made by static/js/table_filter.js from the table marked data-filter-table. looks_in: what it looks through, for screen readers. #}
 {% macro table_filter(looks_in) -%}
 <div class="filter-toolbar table-filter" data-table-filter role="search" aria-label="Filter {{ looks_in }}">
-    <div class="filter-search">
+    <div class="filter-search has-clear">
         {{ icon('search', 16) }}
         <input type="search" placeholder="Search" maxlength="100" autocomplete="off" aria-label="Search {{ looks_in }}">
+        <button type="button" class="filter-clear" data-table-clear title="Clear search and filters" hidden>{{ icon('close', 14) }}Clear</button>
     </div>
-    <button type="button" class="filter-clear" data-table-clear title="Clear search and filters" hidden>{{ icon('close', 14) }}Clear</button>
     <template data-table-dates>{{ date_range('', '', '', '', 'Date') }}</template>
 </div>
 {%- endmacro %}
@@ -404,9 +411,9 @@
 {%- if waiting %}<span class="due-today-tag" title="No office update for {{ waiting }} working days"><span class="due-today-dot" aria-hidden="true"></span>Needs follow-up</span>{% endif -%}
 {%- endmacro %}
 
-{# Status of an event: Pending (grey), Due Soon (amber mark), Due (red mark) or Submitted (row from procurement/schedule.py _row). #}
+{# Status of an event: Pending (grey), Due Soon (amber mark), Due and Overdue (red mark) or Submitted (row from procurement/schedule.py _row). #}
 {% macro event_status(row) -%}
-<span class="pill {{ {'submitted': 'pill-approved', 'due': 'pill-due', 'due_soon': 'pill-due-soon'}.get(row.status, 'pill-event-pending') }}">{% if row.status in ('due', 'due_soon') %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ row.status_label }}</span>
+<span class="pill {{ {'submitted': 'pill-approved', 'due': 'pill-due', 'overdue': 'pill-due', 'due_soon': 'pill-due-soon'}.get(row.status, 'pill-event-pending') }}">{% if row.status in ('due', 'overdue', 'due_soon') %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ row.status_label }}</span>
 {%- endmacro %}
 
 {# Urgency of a notification (services/notification_urgency.py): red = needs action now, orange = soon.
@@ -469,10 +476,12 @@
 
 {# A link that opens a file in the system's one file viewer (templates/_file_viewer.html). The link still works
    without scripts: it opens the file in a new tab. `size`: bytes or text; `meta`: extra details such as who uploaded
-   it; `download`: the download link, by default the file's link with ?download=1. #}
+   it; `download`: the download link, by default the file's link with ?download=1. A Word, Excel or CSV
+   file is shown as a read-only page: `preview`, by default the file's link with ?preview=1, which every file route answers
+   (document_preview.respond). #}
 {% macro file_attrs(url, name, size=None, meta=None, download=None, preview=None) -%}
 href="{{ url }}" target="_blank" rel="noopener" aria-haspopup="dialog" data-file-view data-file-name="{{ name }}"
-{%- if preview %} data-file-preview="{{ preview }}"{% endif %}
+{%- if preview or can_preview(name) %} data-file-preview="{{ preview or (url ~ ('&' if '?' in url else '?') ~ 'preview=1') }}"{% endif %}
 {%- if size %} data-file-size="{{ size|filesize if size is number else size }}"{% endif %}
 {%- if meta %} data-file-meta="{{ meta }}"{% endif %} data-file-download="{{ download or (url ~ ('&' if '?' in url else '?') ~ 'download=1') }}"
 {%- endmacro %}

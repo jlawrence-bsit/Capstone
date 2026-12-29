@@ -427,6 +427,11 @@ def _asset_changed(r, _t):
     return f"{what[0].upper() + what[1:]} was changed from {_quote(old)} to {_quote(new)}"
 
 
+def _pc(name):
+    """PC-01 as it is; "PC 7" for the 7 of a file. The remarks themselves say station."""
+    return name if name.lower().startswith("pc") else f"PC {name}"
+
+
 _STATION = r"Laboratory (.+?), station (.+?) \(#\d+\): "
 
 
@@ -443,9 +448,9 @@ def _labs_imported(r, _t):
     one = re.match(r"Imported “(.+?)” (into|as the new laboratory) (.+?): "
                    r"((?:[\d,]+ (?:new|updated)(?:, )?)+|no changes)(?:; (.+))?$", r or "", re.S)
     if one:  # into one laboratory: a row is a station
-        counts = [f"{_count(n, 'station')} {'added' if w == 'new' else 'updated'}"
+        counts = [f"{_count(n, 'PC')} {'added' if w == 'new' else 'updated'}"
                   for n, w in re.findall(r"([\d,]+) (new|updated)", one[4])]
-        done = " and ".join(counts) or "no station changed"
+        done = " and ".join(counts) or "no PC changed"
         notes = "".join(f" {note[0].upper() + note[1:]}." for note in (one[5] or "").split("; ") if note)
         if one[2] == "into":
             return f"The file {_quote(one[1])} was imported into {_quote(one[3])}: {done}.{notes}"
@@ -461,7 +466,7 @@ def _labs_imported(r, _t):
 def _lab_created(r, _t):
     m = re.match(r"Laboratory (.+?)(?: \((.+)\))? added with (\d+) stations?$", r or "", re.S)
     where = f" ({m[2]})" if m and m[2] else ""
-    return m and f"Laboratory {_quote(m[1])}{where} was added with {m[3]} station{'s' if m[3] != '1' else ''}."
+    return m and f"Laboratory {_quote(m[1])}{where} was added with {m[3]} PC{'s' if m[3] != '1' else ''}."
 
 
 def _lab_updated(r, _t):
@@ -474,53 +479,53 @@ def _lab_updated(r, _t):
 
 def _lab_deleted(r, _t):
     m = re.match(r"Laboratory (.+) deleted with (\d+) stations?$", r or "", re.S)
-    return m and f"Laboratory {_quote(m[1])} was deleted with its {m[2]} station{'s' if m[2] != '1' else ''}."
+    return m and f"Laboratory {_quote(m[1])} was deleted with its {m[2]} PC{'s' if m[2] != '1' else ''}."
 
 
 def _stations_added(r, _t):
     m = re.match(r"Laboratory (.+?): (\d+) stations? added \((.+)\)$", r or "", re.S)
-    return m and f"{m[2]} station{'s were' if m[2] != '1' else ' was'} added to {_quote(m[1])}: {m[3]}."
+    return m and f"{m[2]} PC{'s were' if m[2] != '1' else ' was'} added to {_quote(m[1])}: {m[3]}."
 
 
 def _station_removed(r, _t):
     m = re.match(r"Laboratory (.+?): station (.+) removed$", r or "", re.S)
-    return m and f"Station {m[2]} was removed from {_quote(m[1])}."
+    return m and f"{_pc(m[2])} was removed from {_quote(m[1])}."
 
 
 def _station_renamed(r, _t):
     m = re.match(_STATION + r"Name changed from “(.*)” to “(.*)”$", r or "", re.S)
-    return m and f"Station {_quote(m[3])} of {_quote(m[1])} was renamed {_quote(m[4])}."
+    return m and f"PC {_quote(m[3])} of {_quote(m[1])} was renamed {_quote(m[4])}."
 
 
 def _station_condition(r, _t):
     m = re.match(_STATION + r"Condition changed from “(.*)” to “(.*)”$", r or "", re.S)
-    return m and _changed_text(f"the condition of station {m[2]} of {_quote(m[1])}", m[3], m[4]) + "."
+    return m and _changed_text(f"the condition of {_pc(m[2])} of {_quote(m[1])}", m[3], m[4]) + "."
 
 
 def _station_value(r, _t):
     m = re.match(_STATION + r"(.+?) changed from “(.*)” to “(.*)”$", r or "", re.S)
-    return m and _changed_text(f"the {m[3]} of station {m[2]} of {_quote(m[1])}", m[4], m[5]) + "."
+    return m and _changed_text(f"the {m[3]} of {_pc(m[2])} of {_quote(m[1])}", m[4], m[5]) + "."
 
 
 def _station_asset_assigned(r, _t):
     m = re.match(_STATION + r"(.+?) set to property (.+)$", r or "", re.S)
-    return m and f"Property {m[4]} was put at station {m[2]} of {_quote(m[1])} as its {m[3]}."
+    return m and f"Property {m[4]} was put at {_pc(m[2])} of {_quote(m[1])} as its {m[3]}."
 
 
 def _station_asset_removed(r, _t):
     gone = re.match(_STATION + r"property (.+) removed from (.+?); not in the imported inventory file$", r or "", re.S)
     if gone:
-        return (f"Property {gone[3]} was taken from the {gone[4]} of station {gone[2]} of {_quote(gone[1])}, "
+        return (f"Property {gone[3]} was taken from the {gone[4]} of {_pc(gone[2])} of {_quote(gone[1])}, "
                 f"because it was not in the imported inventory file.")
     gone = re.match(_STATION + r"property (.+) removed from (.+?); (station|laboratory) deleted$", r or "", re.S)
     if gone:
-        return (f"Property {gone[3]} was taken from the {gone[4]} of station {gone[2]} of {_quote(gone[1])}, "
-                f"because the {gone[5]} was deleted.")
+        return (f"Property {gone[3]} was taken from the {gone[4]} of {_pc(gone[2])} of {_quote(gone[1])}, "
+                f"because the {'PC' if gone[5] == 'station' else gone[5]} was deleted.")
     m = re.match(_STATION + r"property (.+) removed from (.+?)(?:; moved to (.+))?$", r or "", re.S)
     if not m:
         return None
     moved = f", and moved to {m[5]}" if m[5] else ""
-    return f"Property {m[3]} was taken from the {m[4]} of station {m[2]} of {_quote(m[1])}{moved}."
+    return f"Property {m[3]} was taken from the {m[4]} of {_pc(m[2])} of {_quote(m[1])}{moved}."
 
 
 def _delivery_exported(r, _t):

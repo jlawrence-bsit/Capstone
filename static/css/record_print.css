@@ -2,7 +2,7 @@
 @page { size: A4; margin: 14mm 13mm 16mm; }
 * { box-sizing: border-box; }
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-body { margin: 0; background: #eef1f5; color: #1b2433; font: 10.5pt/1.45 "Segoe UI", Arial, Helvetica, sans-serif; }
+body { margin: 0; background: #eef1f5; color: #1b2433; font: 10.5pt/1.45 "Inter", Arial, Helvetica, sans-serif; }
 
 .toolbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px; border-bottom: 1px solid #dde3ea; background: #fff; }
 .toolbar button, .toolbar a { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 16px; border: 1px solid #d5dde8; border-radius: 9px; background: #fff; color: #1b2433; font: 600 13px/1 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }

@@ -18,7 +18,7 @@
         <div class="page-actions">
 
             <details class="menu">
-                <summary>{{ m.icon('download', 16) }} Export Report</summary>
+                <summary>{{ m.icon('download', 16) }} Export</summary>
                 <div class="menu-list">
                     <a href="{{ url_for('admin.activity_export', format='csv', **filters_query) }}">CSV (.csv)</a>
                     <a href="{{ url_for('admin.activity_export', format='xlsx', **filters_query) }}">Excel (.xlsx)</a>

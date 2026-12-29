@@ -1,0 +1,36 @@
+{# The files found (history.html); reloaded on its own when the search or filters change. #}
+{% import "macros.html" as m %}
+{% if pagination.items %}
+<div class="table-wrap">
+    <table class="event-table schedule-table transfers-table card-table">
+        <thead>
+            <tr><th>Date &amp; Time</th><th>Type</th><th>Page</th><th>File Name</th><th>Records</th><th>Done By</th><th class="col-actions">Actions</th></tr>
+        </thead>
+        <tbody>
+            {% for item in pagination.items %}
+            <tr>
+                <td data-label="Date &amp; Time"><div><span class="nowrap">{{ item.done_at|log_date }}</span><span class="cell-time">{{ item.done_at|log_time }}</span></div></td>
+                <td data-label="Type"><span class="transfer-kind is-{{ item.kind|lower }}">{{ m.icon('upload' if item.kind == 'IMPORT' else 'download', 13) }}{{ kinds[item.kind] }}</span></td>
+                <td data-label="Page">{{ item.page }}</td>
+                <td data-label="File Name"><strong>{{ item.file_name }}</strong></td>
+                <td data-label="Records">{{ records_text(item) }}</td>
+                <td data-label="Done By"><div>{{ item.done_by_name }}{% if ns == 'superadmin' %}<span class="cell-time">{{ item.role }}</span>{% endif %}</div></td>
+                <td class="col-actions">
+                    <div class="row-actions">
+                        {{ m.view_button(url_for(ns ~ '.transfer_details', transfer_id=item.transfer_id, back=request.query_string.decode('latin-1') or None), item.file_name) }}
+                        {% if file_kept(item) %}{{ m.download_button(url_for(ns ~ '.transfer_file', transfer_id=item.transfer_id), item.file_name) }}
+                        {% else %}<a class="schedule-btn btn-icon" role="link" aria-disabled="true" title="The file was not kept" aria-label="Download {{ item.file_name }}: the file was not kept">{{ m.icon('download', 15) }}</a>{% endif %}
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{{ m.pager(pagination, ns ~ '.transfers', 'Pages of files', sizes=True) }}
+{% elif has_filters %}
+{{ m.no_match('files') }}
+{% else %}
+{% call m.empty_state('download', 'No imports or exports yet') %}{% endcall %}
+{% endif %}
+{{ m.filter_counts(options) }}

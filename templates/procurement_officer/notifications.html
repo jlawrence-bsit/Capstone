@@ -38,7 +38,7 @@
 
     <div class="panel-body">
     <form method="get" action="{{ url_for(ns ~ '.notifications') }}" class="filter-toolbar inbox-search" data-autosubmit role="search" aria-label="Search notifications">
-        {{ m.search_box(q, 'title, ID, keyword or message') }}
+        {{ m.search_box(q, 'title, ID, keyword or message', m.clear_link(url_for(ns ~ '.notifications', state=state or None), q or kind)) }}
         {% if kinds|length > 2 or kind %}{{ m.select_filter('type', kinds, kind, 'Filter by Type') }}{% endif %}
         <input type="hidden" name="state" value="{{ state }}">
         <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Search</button></noscript>

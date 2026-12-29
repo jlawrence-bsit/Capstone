@@ -1,0 +1,23 @@
+/* Supply Distribution (templates/property_officer/distribution*.html). The forms and tables are those of
+   lab_custodian/maintenance.css. */
+.pill.sd-trend { white-space: nowrap; }
+.sd-trend.is-up { background: #fdf3e1; color: #8a5300; }
+.sd-trend.is-down { background: #e7f0fd; color: #1d4ed8; }
+.sd-trend.is-steady { background: #e6f6ec; color: #157a3d; }
+.sd-trend.is-new { background: #eef1f5; color: #526077; }
+
+.sd-form input[type="text"] { box-sizing: border-box; width: 100%; min-width: 0; height: 38px; margin: 0; padding: 4px 10px; border: 1px solid #d5dde8; border-radius: 8px; background: #fff; color: inherit; font: inherit; text-align: center; }
+.sd-form input[type="text"]:focus { border-color: var(--theme-primary, #0f766e); outline: 2px solid color-mix(in srgb, var(--theme-primary, #0f766e) 25%, transparent); }
+.sd-form .sd-item input { text-align: left; }
+@media (min-width: 761px) {
+  .sd-form[data-items] { table-layout: fixed; }
+  .sd-form[data-items] .sd-item { width: 36%; min-width: 0; max-width: none !important; }
+  .sd-form[data-items] .sd-unit { width: 16%; }
+  .sd-form[data-items] .col-actions { width: 72px; }
+}
+@media (max-width: 760px) { .sd-form input[type="text"] { text-align: left; } }
+
+.sd-note { margin: 0 0 12px; color: #64748b; font-size: 13px; }
+.sd-stock { display: flex; align-items: flex-start; gap: 10px; margin-top: 16px; color: #334155; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.sd-stock input { flex: none; margin-top: 2px; }
+.sd-stock small { display: block; margin-top: 2px; color: #64748b; font-size: 12.5px; font-weight: 400; }

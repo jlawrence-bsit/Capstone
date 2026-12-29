@@ -219,12 +219,13 @@ def _maintenance(item, now):
     from services import maintenance_reminders as maintenance
 
     due = maintenance.due_of(item)
-    if due is None or not item.reference_id or db.session.get(MaintenanceSchedule, item.reference_id) is None:
+    schedule = db.session.get(MaintenanceSchedule, item.reference_id) if item.reference_id else None
+    if due is None or schedule is None:
         return _state(GONE, note="The maintenance schedule was deleted.")
     if not maintenance.count_of(item.reference_id, due):  # maintained, or given another due date
         return _state(RESOLVED, note=maintenance.how_done(item.reference_id, due))
     today = now.astimezone(MANILA).date()
-    current = maintenance.trigger_of(due, today)
+    current = maintenance.trigger_of(due, today, schedule.interval_months)
     if item.event_trigger != current:
         return _state(GONE, note="Replaced by an overdue notification." if current == maintenance.OVERDUE else "")
     return maintenance_state(due, now)

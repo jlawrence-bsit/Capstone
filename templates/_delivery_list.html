@@ -23,7 +23,7 @@
     </div>
 
     <div class="panel-body">
-        {% call m.filter_bar(url_for(list_endpoint), 'Filter deliveries', has_filters, q=filters.q, search='Delivery ID, notice details or item', sorts=sorts, sort=filters.sort, results='delivery-results') %}
+        {% call m.filter_bar(url_for(list_endpoint), 'Filter deliveries', has_filters, q=filters.q, search='Delivery ID, notice details or item', results='delivery-results') %}
             {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
             {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Expected Delivery", presets=date_presets) }}
         {% endcall %}

@@ -566,47 +566,6 @@
       }
     }
 
-    /* Mobile numbers are always shown and sent as +63 9XX XXX XXXX; the +63 prefix cannot be removed. */
-    function formatPhone(raw) {
-      var digits = String(raw || "").replace(/\D/g, "");
-
-      if (digits.indexOf("63") === 0) {
-        digits = digits.slice(2);
-      } else if (digits.charAt(0) === "0") {
-        digits = digits.slice(1);
-      }
-
-      digits = digits.slice(0, 10);
-
-      var parts = [digits.slice(0, 3), digits.slice(3, 6), digits.slice(6, 10)].filter(Boolean);
-
-      return "+63 " + parts.join(" ");
-    }
-
-    if (phoneInput && phoneInput.hasAttribute("data-phone-mask")) {
-      phoneInput.value = formatPhone(phoneInput.value);
-
-      phoneInput.addEventListener("input", function () {
-        phoneInput.value = formatPhone(phoneInput.value);
-      });
-
-      phoneInput.addEventListener("keydown", function (event) {
-        var atPrefix = (phoneInput.selectionStart || 0) <= 4 && phoneInput.selectionStart === phoneInput.selectionEnd;
-
-        if ((event.key === "Backspace" && atPrefix) || (event.key === "Delete" && (phoneInput.selectionStart || 0) < 4)) {
-          event.preventDefault();
-        }
-      });
-
-      phoneInput.addEventListener("focus", function () {
-        window.setTimeout(function () {
-          if ((phoneInput.selectionStart || 0) < 4) {
-            phoneInput.setSelectionRange(phoneInput.value.length, phoneInput.value.length);
-          }
-        }, 0);
-      });
-    }
-
     if (phoneInput) {
       phoneInput.addEventListener("input", function () {
         phoneCheckValid = false;

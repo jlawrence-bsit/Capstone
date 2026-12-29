@@ -917,7 +917,6 @@ body.auth-body {
 .btn-primary:hover:not(:disabled) {
   background: linear-gradient(135deg, color-mix(in srgb, var(--theme-primary, #000034) 45%, #244d7d), color-mix(in srgb, var(--theme-primary, #000034) 70%, #18385f));
   box-shadow: 0 8px 18px rgba(23,61,112,.20);
-  transform: translateY(-1px);
 }
 
 .btn-outline,
@@ -1036,7 +1035,7 @@ body.auth-body {
 
 :root {
   --teal-soft: color-mix(in srgb, var(--theme-primary, #000034) 6%, #fff);
-  --danger: #8b0000;
+  --danger: #b91c1c;  /* errors: always red, whatever the accent colour is */
 }
 
 a {
@@ -1073,7 +1072,7 @@ textarea:focus {
 
 .error-text,
 .field-error {
-  color: var(--theme-accent, #8B0000);
+  color: var(--danger);
 }
 
 html,
@@ -1240,7 +1239,7 @@ body.auth-body {
   --auth-accent: var(--theme-accent, #8B0000);
   --navy: var(--auth-primary);
   --navy-2: color-mix(in srgb, var(--auth-primary) 85%, black);
-  --red: var(--auth-accent);
+  --red: var(--danger);
   --teal: var(--auth-primary);
 }
 

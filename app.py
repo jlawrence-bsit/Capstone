@@ -9,6 +9,7 @@ import re
 import logging
 import time
 from datetime import date, datetime, timedelta
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import click
@@ -39,7 +40,7 @@ from database.models import (
 )
 from services.audit import record_event, register_request_audit
 from services.formatting import duration, filesize
-from services import activity_text, date_filters, listing
+from services import activity_text, asset_imports, date_filters, document_preview, it_assets, listing
 from services import notification_popups
 from services import auto_backup, error_log, module_access, performance, system_controls, user_sessions
 from services.notification_service import as_utc, unread_count
@@ -62,11 +63,15 @@ LARGE_UPLOADS = {
     "procurement.upload_event_documents": MAX_FILES_PER_UPLOAD * MAX_DOCUMENT_BYTES + 1024 * 1024,
     "procurement.read_proposal_numbers": MAX_FILES_PER_UPLOAD * MAX_DOCUMENT_BYTES + 1024 * 1024,
     "property.new_delivery": MAX_UPLOAD_REQUEST_BYTES,
+    "property.upload_delivery_document": MAX_UPLOAD_REQUEST_BYTES,
     "property.record_acquisition": MAX_UPLOAD_REQUEST_BYTES,
     "property.check_document": MAX_UPLOAD_REQUEST_BYTES,
     "superadmin.upload_backup": 512 * 1024 * 1024,
-    "records.import_it_assets": 11 * 1024 * 1024,  # it_assets.MAX_FILE_BYTES, and the rest of the form
-    "property.import_records": 11 * 1024 * 1024,
+    "records.import_it_assets": asset_imports.MAX_FILE_BYTES + 1024 * 1024,
+    "property.import_records": asset_imports.MAX_FILE_BYTES + 1024 * 1024,
+    "records.add_laboratory": it_assets.MAX_FILE_BYTES + 1024 * 1024,
+    "records.count_lab_stations": it_assets.MAX_FILE_BYTES + 1024 * 1024,
+    "records.edit_laboratory": it_assets.MAX_FILE_BYTES + 1024 * 1024,
 }
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"
@@ -907,6 +912,11 @@ def create_app(config_class=Config) -> Flask:
         resp.headers.setdefault("X-Frame-Options", "DENY")
         resp.headers.setdefault("Referrer-Policy", "same-origin")
 
+        # A static file asked for by its version (?v=, _static_cache_bust) never changes: the browser keeps it, so the
+        # next page opens without asking again for every stylesheet and script.
+        if request.endpoint == "static" and request.args.get("v") and resp.status_code in (200, 304):
+            resp.headers["Cache-Control"] = "private, max-age=31536000, immutable"
+
         if (
             "Cache-Control" not in resp.headers
             and resp.mimetype == "text/html"
@@ -916,6 +926,7 @@ def create_app(config_class=Config) -> Flask:
         return resp
 
     app.jinja_env.globals["position_color"] = position_color
+    app.jinja_env.globals["can_preview"] = document_preview.can_preview  # m.file_attrs in macros.html
     app.jinja_env.globals["role_name"] = positions_service.role_name
 
     def range_date_label(value):
@@ -936,7 +947,8 @@ def create_app(config_class=Config) -> Flask:
     app.jinja_env.globals["notice_back"] = notice_back
     app.jinja_env.filters["filesize"] = filesize
     app.jinja_env.filters["filter_numbers"] = filtering.numbers  # the counts of a filter bar (macros.html, filter_counts)
-    from services.laboratories import life_text as lab_life_text
+    from services.laboratories import life_text as lab_life_text, pc_name
+    app.jinja_env.filters["pc_name"] = pc_name
     app.jinja_env.filters["lab_life"] = lab_life_text  # a laboratory item's shelf life, Beyond Shelf Life once passed
     # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
     app.jinja_env.globals["activity_details"] = activity_text.describe_entry
@@ -1015,12 +1027,17 @@ def create_app(config_class=Config) -> Flask:
 
     @app.errorhandler(413)
     def too_large(_):
-        return render_template(
-            "error.html",
-            code=413,
-            title="File too large",
-            message="The upload is larger than this page allows."
-        ), 413
+        """Back to the form the file was sent from, with the reason in a message; the error page otherwise."""
+        limit = max(1, (request.max_content_length or 0) // (1024 * 1024))
+        message = f"The upload is too large. This page accepts up to {limit} MB at a time."
+        came_from = urlsplit(request.referrer or "")
+        if (current_user.is_authenticated and came_from.netloc == request.host
+                and "text/html" in request.headers.get("Accept", "")):
+            path = "/" + came_from.path.lstrip("/")
+            if app.create_url_adapter(request).test(path, "GET"):
+                flash(message, "error")
+                return redirect(path + (f"?{came_from.query}" if came_from.query else ""), 303)
+        return render_template("error.html", code=413, title="File too large", message=message), 413
 
     @app.errorhandler(CSRFError)
     def csrf_error(_):
@@ -1089,6 +1106,21 @@ def create_app(config_class=Config) -> Flask:
         for key in ("blocked", "locked", "modules"):
             system_controls.put(key, {})
         click.echo("Maintenance mode is off, every module is open, and no address or account is locked.")
+
+    @app.cli.command("add-older-imports")
+    @click.option("--list", "only_list", is_flag=True, help="Only show what would be added.")
+    def add_older_imports_command(only_list):
+        """Add the Laboratory Custodian's files imported before Import & Export History was there (adds nothing twice)."""
+        from services import older_imports
+        found = older_imports.missing()
+        for item in found:
+            kept = item["file"] is not None and item["file"].is_file()
+            click.echo(f"{item['at']:%Y-%m-%d %H:%M}  {item['page']}  {item['name']}  "
+                       f"{item['added']} added, {item['updated']} updated  {'file kept' if kept else 'no file'}")
+        if only_list:
+            click.echo(f"{len(found)} older imports to add. Nothing was saved.")
+        else:
+            click.echo(f"{len(found)} older imports added, {older_imports.add(found)} with their file.")
 
     @app.cli.command("check-db")
     def check_db_command():

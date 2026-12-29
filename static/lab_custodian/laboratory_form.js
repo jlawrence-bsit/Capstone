@@ -1,6 +1,6 @@
 /* Add and Edit Laboratory (templates/lab_custodian/laboratory_form.html): the stations file, chosen or dropped on its side
    of the panel. The chosen file is read at once (records.count_lab_stations reads it and keeps
-   nothing): it is listed in the Stations File row (name, size, its number of stations, × to remove it) with its
+   nothing): it is listed in the PC File row (name, size, its number of PCs, × to remove it) with its
    rows under it, and the button becomes Confirm Import: the laboratory is saved with its stations at once. On Edit
    the laboratory's own records are shown under the field until a file is chosen. */
 (function () {
@@ -39,7 +39,7 @@
         return "";
     }
 
-    /* The chosen file in the Stations File row. */
+    /* The chosen file in the PC File row. */
     function show() {
         var file = input.files && input.files[0];
         list.innerHTML = "";
@@ -93,7 +93,7 @@
         stations = "";
         display(null);
         if (!file) return;
-        stations = "counting stations…";
+        stations = "counting PCs…";
         var body = new FormData();
         body.append("file", file);
         var token = document.querySelector('input[name="csrf_token"]');
@@ -107,7 +107,7 @@
             if (ticket !== asked) return;  // another file was chosen meanwhile
             if (result.error) { stations = ""; say(result.error); }
             else {
-                stations = result.stations + " station" + (result.stations === 1 ? "" : "s");
+                stations = result.stations + " PC" + (result.stations === 1 ? "" : "s");
                 display(result);
             }
             show();
