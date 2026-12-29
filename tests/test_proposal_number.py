@@ -299,6 +299,12 @@ def test_submit_makes_each_proposal_no_the_prop_id(app, officer, pending_event, 
                  data={"csrf_token": token, "proposal_number": "TEST-2099-001"})
     assert first.proposal_number == "TEST-2099-001"
     assert any(a == "PROCUREMENT_EVENT_DOCUMENT_NUMBER_SET" for a, _ in rolled_back)
+    # Once set it is fixed: shown as text, and refused when it is sent anyway.
+    page = officer.get(f"/procurement-officer/events/{pending_event}/details").text
+    assert "TEST-2099-001" in page and f"{first.event_document_id}/number" not in page
+    officer.post(f"{_base(pending_event)}/{first.event_document_id}/number",
+                 data={"csrf_token": token, "proposal_number": "TEST-2099-009"})
+    assert first.proposal_number == "TEST-2099-001"
     for n, document in enumerate(d for d in documents if not d.proposal_number):
         document.proposal_number = f"TEST-2099-1{n:02d}"
     db.session.flush()

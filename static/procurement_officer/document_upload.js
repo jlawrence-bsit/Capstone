@@ -298,7 +298,7 @@
   });
 })();
 
-/* Proposal No. of an uploaded document (Proposal Documents table, before Submit): Save shows once it is changed. */
+/* Proposal No. of an uploaded document that has none (Proposal Documents table, before Submit): Save shows once it is typed. */
 (function () {
   "use strict";
   document.querySelectorAll(".doc-number-form").forEach(function (form) {

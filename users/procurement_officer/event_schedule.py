@@ -912,7 +912,8 @@ def check_proposal_numbers(event_id):
 @procurement_bp.route("/events/<int:event_id>/documents/<int:event_document_id>/number", methods=["POST"])
 @procurement_officer_required
 def set_document_number(event_id, event_document_id):
-    """Enter or correct the Proposal No. of an uploaded document while the event is not submitted."""
+    """Enter the Proposal No. of an uploaded document that has none, while the event is not submitted. Once set, it cannot be changed:
+    a wrong one is corrected by deleting the document and uploading it again."""
     event = _lock_event(event_id)
     link = db.session.get(ProcurementEventDocument, event_document_id)
     back = redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
@@ -922,21 +923,20 @@ def set_document_number(event_id, event_document_id):
         db.session.rollback()
         flash("The Proposal No. of a submitted document is its PROP NO. and cannot be changed here.", "error")
         return back
+    if link.proposal_number:
+        db.session.rollback()
+        flash("The Proposal No. of an uploaded document cannot be changed. If it is wrong, delete the document and upload it again.", "error")
+        return back
     number = request.form.get("proposal_number", "").strip()
     problem = number_rules.valid(number) or _number_in_use(number, link.event_document_id)
     if problem:
         db.session.rollback()
         flash(problem, "error")
         return back
-    before = link.proposal_number
-    if before == number:
-        db.session.rollback()
-        flash("No changes to save.", "info")
-        return back
     try:
         link.proposal_number = number
         audit.log_event("PROCUREMENT_EVENT_DOCUMENT_NUMBER_SET", category="USER",
-                        remarks=f"Event {event.event_code}: {link.document.file_name}; Proposal No. {before or 'none'} -> {number}")
+                        remarks=f"Event {event.event_code}: {link.document.file_name}; Proposal No. none -> {number}")
         db.session.commit()
     except Exception as error:  # noqa: BLE001
         db.session.rollback()
@@ -1037,8 +1037,8 @@ def submit_event(event_id):
     except Exception as error:  # noqa: BLE001
         db.session.rollback()
         if isinstance(error, IntegrityError) and "proposal_code" in str(error.orig):
-            flash("A Proposal No. of this event is already used as a PROP NO. Correct it in Proposal Documents and submit "
-                  "again.", "error")
+            flash("A Proposal No. of this event is already used as a PROP NO. Delete that document, upload it again with "
+                  "the right number, then submit.", "error")
             return redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
         current_app.logger.exception("Unable to submit event %s.", event_id)
         flash("Unable to submit the proposal. Please try again.", "error")
