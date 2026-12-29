@@ -707,7 +707,7 @@ class ProcurementEventDocument(db.Model):
         db.BigInteger,
         db.ForeignKey("users.user_id", ondelete="SET NULL")
     )
-    # The official Proposal No. of the document, verified on upload; becomes the PROP NO. when the event is submitted.
+    # The official Proposal No. of the document, verified on upload; becomes the number of the proposal when the event is submitted.
     proposal_number = db.Column(db.String(50))
 
     __table_args__ = (
@@ -851,7 +851,7 @@ class ProcurementProposal(db.Model):
     __tablename__ = "procurement_proposals"
 
     proposal_id = db.Column(db.BigInteger, primary_key=True)
-    # PROP NO. shown to people: the official Proposal No. of the document (e.g. 2027-CCSFP-03), verified on the Event
+    # Proposal No. shown to people: the official Proposal No. of the document (e.g. 2027-CCSFP-03), verified on the Event
     # page; without one, a code such as 2026-0001 filled in by a database trigger.
     proposal_code = db.Column(db.String(50), nullable=False, server_default=FetchedValue())
     activity_department_id = db.Column(

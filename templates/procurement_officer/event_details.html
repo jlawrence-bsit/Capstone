@@ -172,7 +172,7 @@
                                             'Uploaded ' ~ d.document.uploaded_at.astimezone().strftime('%b %d, %Y'),
                                             number='Proposal No. ' ~ d.link.proposal_number if d.link.proposal_number) %}
                     {% if place == 'before' and can_edit and not d.link.proposal_number %}
-                    {# Verified before the upload and fixed after it (it becomes the PROP NO. on Submit). Only a document without one can be given it here. #}
+                    {# Verified before the upload and fixed after it (it becomes the number of the proposal on Submit). Only a document without one can be given it here. #}
                     <form method="post" class="doc-number-form" action="{{ url_for('procurement.set_document_number', event_id=event.event_id, event_document_id=d.link.event_document_id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                         <input type="text" name="proposal_number" value="" maxlength="50" required

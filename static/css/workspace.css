@@ -80,7 +80,7 @@
 .schedule-panel .event-table th, .schedule-panel .doc-table th { color: var(--ws-soft); font-size: 11.5px; }
 .schedule-panel .event-table td, .schedule-panel .doc-table td { color: var(--ws-text); font-size: 13px; line-height: 1.45; }
 :is(.schedule-panel, .panel) :is(.proposal-name, .action-name) { color: var(--ws-ink); font-weight: 650; }
-.schedule-panel .delivery-id { color: inherit; font-weight: 400; }  /* plain, like Event ID and PROP ID */
+.schedule-panel .delivery-id { color: inherit; font-weight: 400; }  /* plain, like Event ID and Proposal No. */
 :is(.schedule-panel, .panel) .muted { color: var(--ws-soft); }
 .cell-time { display: block; color: var(--ws-soft); font-size: 12px; }
 .due-today-tag { font-size: 11.5px; }

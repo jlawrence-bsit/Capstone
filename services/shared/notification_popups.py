@@ -34,7 +34,7 @@ def _not_moving(item):
     return {
         "urgency": "today", "heading": "Proposal needs follow-up", "view": "View proposal",
         "body": proposal_reminders.FOLLOW_UP,
-        "rows": [["PROP NO.", proposal.proposal_code], ["Proposal", document], ["Event", event.event_title if event else ""],
+        "rows": [["Proposal No.", proposal.proposal_code], ["Proposal", document], ["Event", event.event_title if event else ""],
                  ["Current office", proposal.office.office_name if proposal.office else ""],
                  ["No update since", _long_date(since), f"{waiting} working day{'' if waiting == 1 else 's'}"]],
     }
@@ -114,7 +114,7 @@ def _entry(item, panel):
     build = CONTENT.get(item.event_trigger)
     content = (build(item) if build and item.reference_id else None) or {
         "urgency": "overdue" if item.event_trigger == "SECURITY_FAILED_LOGINS" else "upcoming",
-        "heading": item.title, "body": item.message, "view": "View details",
+        "heading": activity_text.proposal_label(item.title), "body": activity_text.proposal_label(item.message), "view": "View details",
         "rows": [["Received", activity_text.friendly_datetime(item.created_at)]],
     }
     related = notification_view.related(item, panel) or {}

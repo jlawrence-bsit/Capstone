@@ -12,7 +12,7 @@
     <header class="page-head">
         {{ m.back_button(back_url, back_label) }}
         <div class="page-head-text">
-            <h2>{{ item.title }}</h2>
+            <h2>{{ item.title|proposal_label }}</h2>
             <p class="notif-head-meta">
                 <span class="notif-type">{{ m.icon('bell', 13) }} {{ details.type }}</span>
                 <span class="notif-state {{ 'is-read' if item.is_read else 'is-unread' }}">{{ 'Read' if item.is_read else 'Unread' }}</span>
@@ -30,7 +30,7 @@
         </header>
 
         <div class="notif-panel-body">
-            <p class="notif-message">{{ item.message }}</p>
+            <p class="notif-message">{{ item.message|proposal_label }}</p>
 
             <dl class="notif-facts">
                 <div><dt>Type</dt><dd>{{ details.type }}</dd></div>

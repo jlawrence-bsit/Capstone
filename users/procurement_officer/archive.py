@@ -13,6 +13,7 @@ from database.connection import db
 from database.models import ProgramEvent, Notification, ProcurementProposal
 from services.shared import archive as archive_service
 from services.shared import audit, listing, notification_urgency, notification_view
+from services.shared.activity_text import proposal_label
 from services.procurement_officer import proposals as proposal_rules
 
 from . import procurement_bp
@@ -127,7 +128,7 @@ def archive_proposal(proposal_id):
         abort(404)
     try:
         archive_service.archive_proposal(proposal, current_user)
-        audit.log_event("PROCUREMENT_PROPOSAL_ARCHIVED", category="USER", remarks=f"PROP NO. {proposal.proposal_code}")
+        audit.log_event("PROCUREMENT_PROPOSAL_ARCHIVED", category="USER", remarks=f"Proposal No. {proposal.proposal_code}")
         db.session.commit()
     except Exception:  # noqa: BLE001
         db.session.rollback()
@@ -170,8 +171,8 @@ def archived_record(kind, record_id):
         "id": record_id,
         "label": archive_service.TYPE_LABELS[KINDS[kind]],
         "home": HOMES[kind],
-        "title": (getattr(row, titles[kind]) if kind in titles
-                  else f"PROP NO. {row.proposal_code}"),
+        "title": (proposal_label(row.title) if kind == "notifications" else getattr(row, titles[kind]) if kind in titles
+                  else f"Proposal No. {row.proposal_code}"),
         "back_url": back if back.startswith(home + "?") else home,
         "deleted": proposal_rules.format_stamp(row.deleted_at),
         "deleted_by": row.deleted_by_name,
@@ -214,7 +215,7 @@ def _label(kind, row):
     if kind == "events":
         return f"Event {row.event_code}: {row.event_title}"
     if kind == "proposals":
-        return f"PROP NO. {row.proposal_code}"
+        return f"Proposal No. {row.proposal_code}"
     return f"Notification \"{row.title}\""
 
 

@@ -920,7 +920,7 @@
   .event-compact .form-actions .schedule-btn { flex: 1 1 0; justify-content: center; }
 }
 
-/* Proposal No. of each document: read on upload, checked or typed before uploading; the PROP ID on Submit. */
+/* Proposal No. of each document: read on upload, checked or typed before uploading; the number of the proposal on Submit. */
 .upload-queue li.doc-queue-item { display: grid; gap: 8px; align-items: stretch; }
 .doc-queue-file { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .doc-number { display: grid; grid-template-columns: auto minmax(0, 260px) 1fr; align-items: center; gap: 4px 10px; padding-left: 54px; }

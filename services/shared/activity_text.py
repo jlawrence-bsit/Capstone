@@ -5,9 +5,9 @@ raw remarks) into a clear, professional sentence when the row is displayed or ex
 its exports and the dashboard activity lists use it, so the same entry reads the same everywhere.
 
 Conventions:
-  * Details are formal, complete statements about the record: what it is, then what was done to it ("The proposal with
-    PROP NO. 2026-0001 was forwarded from CCSFP to Budget Office."). Who did it is in its own column.
-  * Records are named with the IDs shown in the rest of the system: "Event ID EVT-2026-0001", "PROP NO. 2026-0001".
+  * Details are formal, complete statements about the record: what it is, then what was done to it ("Proposal
+    No. 2026-0001 was forwarded from CCSFP to Budget Office."). Who did it is in its own column.
+  * Records are named with the IDs shown in the rest of the system: "Event ID EVT-2026-0001", "Proposal No. 2026-0001".
   * Dates read "Dec 14, 2026"; timestamps are shown in Philippine time (Asia/Manila).
   * When a stored remark does not match a known pattern, it is shown tidied rather than hidden, so no audit
     information is ever lost from view.
@@ -124,7 +124,13 @@ def _event(code, title=None):
 
 
 def _po(code):
-    return f"the proposal with PROP NO. {code}"
+    return f"Proposal No. {code}"
+
+
+def proposal_label(text):
+    """A saved text about a proposal, with its label as the system writes it now: older ones say "PROP NO." or "PROP ID".
+    Only the first one: what follows can be the name of a file, which stays as it is."""
+    return re.sub(r"\bPROP (?:ID|NO\.)", "Proposal No.", text or "", count=1)
 
 
 def _curly(text):
@@ -233,9 +239,9 @@ def _po_ids_updated(r, _t):  # entries from when PO IDs were typed in
         return None
     parts = []
     if m[2]:
-        parts.append(f"PROP NO. {m[2]} was added")
+        parts.append(f"Proposal No. {m[2]} was added")
     if m[3]:
-        parts.append(f"PROP NO. {m[3]} was removed")
+        parts.append(f"Proposal No. {m[3]} was removed")
     return f"{_event(m[1])} was updated: {_join(parts)}."
 
 
@@ -278,12 +284,12 @@ def _event_submitted(r, _t):
 
 
 def _proposal_created(r, _t):
-    m = re.match(r"(?:PROP (?:ID|NO\.)|PO) (\S+) created from Event (\S+): (.*?)(?: \(document \d+\))?; office (.+)", r)
+    m = re.match(r"(?:Proposal No\.|PROP (?:ID|NO\.)|PO) (\S+) created from Event (\S+): (.*?)(?: \(document \d+\))?; office (.+)", r)
     return m and f"{_po(m[1])} was created from {_event(m[2], m[3])} and assigned to {m[4]}."
 
 
 def _proposal_office(r, _t):
-    m = re.match(r"(?:PROP (?:ID|NO\.)|PO) (\S+) office: (.+) -> (.+)", r)
+    m = re.match(r"(?:Proposal No\.|PROP (?:ID|NO\.)|PO) (\S+) office: (.+) -> (.+)", r)
     return m and f"{_po(m[1])} was forwarded from {m[2]} to {m[3]}."
 
 
@@ -307,7 +313,7 @@ def _event_archive(done):
 
 def _proposal_archive(done):
     def render(r, _t):
-        m = re.match(r"(?:PROP (?:ID|NO\.)|PO) (\S+)(?: \(with Event (\S+)\))?$", r)
+        m = re.match(r"(?:Proposal No\.|PROP (?:ID|NO\.)|PO) (\S+)(?: \(with Event (\S+)\))?$", r)
         if not m:
             return None
         return f"{_po(m[1])} was {done}" + (f", together with {_event(m[2])}." if m[2] else ".")
@@ -318,7 +324,7 @@ def _notification_archive(done):
     def render(r, _t):
         m = re.match(r"Notification \"(.*)\"$", r)
         if m:
-            return f"The notification {_quote(m[1])} was {done}."
+            return f"The notification {_quote(proposal_label(m[1]))} was {done}."
         m = re.match(r"(\d+) read notification\(s\) moved to the Archive", r)
         return m and f"{_count(m[1], 'read notification')} {_were(m[1])} moved to the Archive."
     return render
@@ -380,17 +386,17 @@ def _delivery_archive(done):
 
 
 def _proposal_completed(r, _t):
-    m = re.match(r"PROP (?:ID|NO\.) (\S+): completed at (.+)$", r or "", re.S)
-    return m and f"{_po(m[1])[0].upper()}{_po(m[1])[1:]} was confirmed as completed at the {m[2]}."
+    m = re.match(r"(?:Proposal No\.|PROP (?:ID|NO\.)) (\S+): completed at (.+)$", r or "", re.S)
+    return m and f"{_po(m[1])} was confirmed as completed at the {m[2]}."
 
 
 def _proposal_reopened(r, _t):
-    m = re.match(r"PROP (?:ID|NO\.) (\S+): completion undone$", r or "")
+    m = re.match(r"(?:Proposal No\.|PROP (?:ID|NO\.)) (\S+): completion undone$", r or "")
     return m and f"The completion of {_po(m[1])} was undone; the proposal is in progress again."
 
 
 def _proposal_exported(r, _t):
-    m = re.match(r"PROP (?:ID|NO\.) (\S+): printable record$", r or "")
+    m = re.match(r"(?:Proposal No\.|PROP (?:ID|NO\.)) (\S+): printable record$", r or "")
     return m and f"The printable record of {_po(m[1])} was opened."
 
 

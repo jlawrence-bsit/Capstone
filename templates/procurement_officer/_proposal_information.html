@@ -9,7 +9,7 @@
         <div class="ad-split"><div class="ad-side">
         <h4 class="ad-group">Proposal Details</h4>
         <dl class="ad-rows">
-            <div><dt>PROP NO.</dt><dd>{{ proposal.proposal_code }}</dd></div>
+            <div><dt>Proposal No.</dt><dd>{{ proposal.proposal_code }}</dd></div>
             <div><dt>Event ID</dt><dd>{{ event.event_code }}</dd></div>
             <div><dt>Event Title</dt><dd>{{ event.event_title }}{% if event.is_deleted %} <span class="muted">(event deleted)</span>{% endif %}</dd></div>
         </dl>
@@ -20,7 +20,7 @@
             <div{% if office_update %} class="ad-with-action"{% endif %}><dt>Current Office</dt><dd>
                 <span>{{ current_office.office_name }}</span>
                 {%- if office_update %}
-                <a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=proposal.proposal_id) }}" title="Update" aria-label="Update PROP NO. {{ proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>
+                <a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=proposal.proposal_id) }}" title="Update" aria-label="Update Proposal No. {{ proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>
                 {%- endif %}
             </dd></div>
             <div><dt>Last Update</dt><dd>{{ latest_stamp }}{{ m.follow_up_tag(waiting) }}</dd></div>

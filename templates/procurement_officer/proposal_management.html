@@ -23,7 +23,7 @@
         </div>
 
         <div class="panel-body">
-            {% call m.filter_bar(url_for('procurement.proposal_management'), 'Filter proposals', has_filters, q=filters.q, search='PROP NO., Event ID, proposal name, event title or office') %}
+            {% call m.filter_bar(url_for('procurement.proposal_management'), 'Filter proposals', has_filters, q=filters.q, search='Proposal No., Event ID, proposal name, event title or office') %}
                 {{ m.select_filter('office', options.office, filters.office, 'Filter by Office') }}
                 {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
                 {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Last Update") }}
@@ -34,7 +34,7 @@
                 <table class="event-table schedule-table proposal-list-table card-table">
                     <thead>
                         <tr>
-                            <th>PROP NO.</th>
+                            <th>Proposal No.</th>
                             <th>Event ID</th>
                             <th>Proposal Name</th>
                             <th>Last Update</th>
@@ -47,16 +47,16 @@
                         {# The whole row opens the proposal (js/open_row.js); the name is the link for the keyboard. #}
                         {% set open_url = url_for('procurement.proposal_details', proposal_id=r.proposal.proposal_id) %}
                         <tr data-open="{{ open_url }}"{% if r.waiting %} class="is-due-today"{% endif %}>
-                            <td class="id-cell" data-label="PROP NO.">{{ r.proposal.proposal_code }}</td>
+                            <td class="id-cell" data-label="Proposal No.">{{ r.proposal.proposal_code }}</td>
                             <td class="id-cell" data-label="Event ID">{{ r.event.event_code }}</td>
                             <td class="proposal-name" data-label="Proposal"><a href="{{ open_url }}" class="row-link">{{ r.name or r.event.event_title }}</a></td>
                             <td data-label="Last Update"><div>{{ m.two_line(stamp(r.proposal.tracked_at)) }}{{ m.follow_up_tag(r.waiting) }}</div></td>
                             <td data-label="Office"><div>{% if r.proposal.proposal_status == completed_status %}<span class="pill pill-approved proposal-done">Completed</span>{% else %}{{ r.office.office_name }}{% endif %}</div></td>
                             <td class="col-actions">
                                 <div class="row-actions">
-                                    {% if r.proposal.proposal_status != completed_status %}<a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=r.proposal.proposal_id) }}" title="Update" aria-label="Update PROP NO. {{ r.proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>{% endif %}
+                                    {% if r.proposal.proposal_status != completed_status %}<a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=r.proposal.proposal_id) }}" title="Update" aria-label="Update Proposal No. {{ r.proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>{% endif %}
                                     <form method="post" action="{{ url_for('procurement.archive_proposal', proposal_id=r.proposal.proposal_id) }}"
-                                          data-confirm="PROP NO. {{ r.proposal.proposal_code }} will be moved to the Archive."
+                                          data-confirm="Proposal No. {{ r.proposal.proposal_code }} will be moved to the Archive."
                                           data-confirm-title="Delete proposal?" data-confirm-label="Delete">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">

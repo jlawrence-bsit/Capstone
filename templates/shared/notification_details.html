@@ -2,7 +2,7 @@
 
 {% block page_css %}{% if archived %}<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/notifications.css') }}">{% endblock %}
-{% block title %}{{ item.title }} · Notifications{% endblock %}
+{% block title %}{{ item.title|proposal_label }} · Notifications{% endblock %}
 {% block page_heading %}{{ 'Archive' if archived else 'Notifications' }}{% endblock %}
 
 {% block content %}

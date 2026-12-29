@@ -377,7 +377,7 @@ def _supplier_records(archive, stored_tables):
 
     items = sorted(read("delivery_items"), key=lambda i: (i["created_at"], i["item_id"]))
     transactions = read("delivery_transactions")
-    # Backups this old still call the PROP NO. po_code.
+    # Backups this old still call the Proposal No. po_code.
     po_codes = {p["proposal_id"]: p.get("proposal_code") or p.get("po_code") for p in read("procurement_proposals")}
     next_id = max((t["transaction_id"] for t in transactions), default=0) + 1
     records, numbers = [], {}
@@ -398,7 +398,7 @@ def _supplier_records(archive, stored_tables):
         po_code = po_codes.get(item.get("proposal_id"))
         records.append({
             "record_id": number, "delivery_code": f"DEL-{year}-{numbers[year]:03d}",
-            "po_reference_no": f"PROP NO. {po_code}" if po_code else None,
+            "po_reference_no": f"Proposal No. {po_code}" if po_code else None,
             "supplier": text_of(item, "supplier") or "Not recorded",
             "category": "Property" if item.get("item_type") == "PROPERTY" else "Supply",
             "expected_date": item.get("revised_expected_date") or item.get("expected_date"),

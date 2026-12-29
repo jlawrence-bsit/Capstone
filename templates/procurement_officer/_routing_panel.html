@@ -35,14 +35,14 @@
         (_routing_steps.html), and in this footer, which is shown instead on narrow screens and when the current office
         is no longer in the routing. #}
     <form id="routing-return" method="post" action="{{ url_for('procurement.update_proposal_office', proposal_id=proposal.proposal_id) }}"
-          data-confirm="PROP NO. {{ proposal.proposal_code }} will be moved from {{ current_office.office_name }} to {{ plan.previous.office_name if plan.previous else '' }}."
+          data-confirm="Proposal No. {{ proposal.proposal_code }} will be moved from {{ current_office.office_name }} to {{ plan.previous.office_name if plan.previous else '' }}."
           data-confirm-title="Return to the previous office?" data-confirm-label="Return">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="current_office_id" value="{{ proposal.office_id }}">
         <input type="hidden" name="office_id" value="{{ plan.previous.office_id if plan.previous else '' }}">
     </form>
     <form id="routing-forward" method="post" action="{{ url_for('procurement.update_proposal_office', proposal_id=proposal.proposal_id) }}"
-          data-confirm="PROP NO. {{ proposal.proposal_code }} will be moved from {{ current_office.office_name }} to {{ plan.next.office_name if plan.next else '' }}."
+          data-confirm="Proposal No. {{ proposal.proposal_code }} will be moved from {{ current_office.office_name }} to {{ plan.next.office_name if plan.next else '' }}."
           data-confirm-title="Forward to the next office?" data-confirm-label="Forward">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="current_office_id" value="{{ proposal.office_id }}">

@@ -125,7 +125,7 @@ ACTION_LABELS = {
     "PROCUREMENT_EVENT_CREATED": "Event created",
     "PROCUREMENT_EVENT_UPDATED": "Event updated",
     "PROCUREMENT_EVENT_SUBMITTED": "Event proposal submitted",
-    "PROCUREMENT_EVENT_PO_IDS_UPDATED": "Event PROP NOs. updated",
+    "PROCUREMENT_EVENT_PO_IDS_UPDATED": "Event Proposal Nos. updated",
     "PROCUREMENT_EVENT_DOCUMENTS_ADDED": "Event documents uploaded",
     "PROCUREMENT_EVENT_DOCUMENT_REMOVED": "Event document deleted",
     "PROCUREMENT_EVENT_DOCUMENT_NUMBER_SET": "Event document Proposal No. set",

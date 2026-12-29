@@ -40,7 +40,7 @@ def type_label(item):
 
 
 def _concern(id_label, id_value, title_label, title):
-    """The record, shown in two rows of the notification: its ID (e.g. "PROP NO." 2026-0002) and its title
+    """The record, shown in two rows of the notification: its ID (e.g. "Proposal No." 2026-0002) and its title
     (e.g. "Title" Foundation Day). concern is both in one line."""
     return {"concern": " · ".join(p for p in (f"{id_label} {id_value}" if id_value else None, title) if p),
             "id_label": id_label, "id_value": id_value, "title_label": title_label, "title": title, "deleted": False}
@@ -72,7 +72,7 @@ def _proposal(record_id):
     if proposal is None:
         return None
     event = db.session.get(ProgramEvent, proposal.event_id) if getattr(proposal, "event_id", None) else None
-    concern = _concern("PROP NO.", proposal.proposal_code, "Title", event.event_title if event is not None else None)
+    concern = _concern("Proposal No.", proposal.proposal_code, "Title", event.event_title if event is not None else None)
     if proposal.is_deleted:
         return _deleted(concern)
     return {
@@ -188,7 +188,7 @@ PURGED = {
     "EVENT": ("ProgramEvent", lambda item: _named(
         item, "Event ID", r"\(Event ID ([^)]+)\)", "Title", r"^[^:]+:\s*(.+)$", source="title")),
     "PROPOSAL": ("ProcurementProposal", lambda item: _named(
-        item, "PROP NO.", r"PROP (?:ID|NO\.) (\S+)", "Title", r" for (.+?) has remained at ")),
+        item, "Proposal No.", r"(?:Proposal No\.|PROP (?:ID|NO\.)) (\S+)", "Title", r" for (.+?) has remained at ")),
     "DELIVERY": ("DeliveryRecord", lambda item: _named(
         item, "Delivery ID", r"The delivery (\S+)", "Reference", r"The delivery \S+ \(([^)]+)\)")),
 }

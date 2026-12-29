@@ -959,6 +959,7 @@ def create_app(config_class=Config) -> Flask:
     app.jinja_env.filters["lab_life"] = lab_life_text  # a laboratory item's shelf life, Beyond Shelf Life once passed
     # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
     app.jinja_env.globals["activity_details"] = activity_text.describe_entry
+    app.jinja_env.filters["proposal_label"] = activity_text.proposal_label  # older notifications say PROP NO.
     app.jinja_env.filters["log_date"] = activity_text.short_date
     app.jinja_env.filters["log_time"] = activity_text.short_time
     app.jinja_env.filters["log_datetime"] = activity_text.timestamp

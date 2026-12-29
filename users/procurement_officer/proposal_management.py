@@ -73,7 +73,7 @@ def _conditions(filters):
     """The filters in use: {name: query condition}."""
     P, E, D, used = ProcurementProposal, ProgramEvent, SharedDocument, {}
     if filters["q"]:
-        # PROP NO. looks like 2026-0007 and Event ID like EVT-2026-0007; "0007" or "2026" also match. The proposal name,
+        # Proposal No. looks like 2026-0007 and Event ID like EVT-2026-0007; "0007" or "2026" also match. The proposal name,
         # the event title and the current office are searched too.
         used["q"] = matches(filters["q"], P.proposal_code, E.event_code, D.file_name, E.event_title, ProcurementOffice.office_name)
     if filters["office"]:
@@ -169,7 +169,7 @@ def _completion(proposal):
     entry = (AdminActivityLog.query
              .filter(AdminActivityLog.action == "PROCUREMENT_PROPOSAL_COMPLETED",
                      or_(*(AdminActivityLog.remarks.like(like_pattern(f"{label} {proposal.proposal_code}:")[1:])
-                           for label in ("PROP NO.", "PROP NO."))))  # entries before the rename say PROP NO.
+                           for label in ("Proposal No.", "PROP NO.", "PROP ID"))))  # older entries say PROP NO. or PROP ID
              .order_by(AdminActivityLog.created_at.desc()).first())
     user = db.session.get(User, entry.administrator_id) if entry and entry.administrator_id else None
     return {"at": proposal_rules.format_stamp(entry.created_at if entry else proposal.updated_at),
@@ -209,7 +209,7 @@ def proposal_details(proposal_id):
 def send_proposal_record(proposal, event, archived=False):
     """The printable Proposal Record, opened in its own tab (the proposal's page and the Archive)."""
     audit.record_event("PROCUREMENT_PROPOSAL_EXPORTED", category="USER",
-                       remarks=f"PROP NO. {proposal.proposal_code}: printable record")
+                       remarks=f"Proposal No. {proposal.proposal_code}: printable record")
     response = make_response(render_template(
         "procurement_officer/proposal_record_print.html", **_contents(proposal, event), archived=archived, **record_print.page_context()))
     response.headers["Cache-Control"] = "no-store"
@@ -228,7 +228,7 @@ def edit_proposal(proposal_id):
     """The same contents, with the office routing: the sequence of offices, Proceed to Next Office, and Route Back."""
     proposal, event = _get_proposal(proposal_id)
     if proposal_rules.is_completed(proposal):
-        flash(f"PROP NO. {proposal.proposal_code} is completed, so its office can no longer be changed.", "info")
+        flash(f"Proposal No. {proposal.proposal_code} is completed, so its office can no longer be changed.", "info")
         return redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))
     return render_template(
         "procurement_officer/proposal_edit.html",
@@ -247,7 +247,7 @@ def complete_proposal(proposal_id):
         proposal = proposal_rules.complete_proposal(proposal_id, request.form.get("current_office_id", type=int))
         office = db.session.get(ProcurementOffice, proposal.office_id)
         audit.log_event("PROCUREMENT_PROPOSAL_COMPLETED", category="USER",
-                        remarks=f"PROP NO. {proposal.proposal_code}: completed at {office.office_name}")
+                        remarks=f"Proposal No. {proposal.proposal_code}: completed at {office.office_name}")
         db.session.commit()
     except proposal_rules.OfficeUpdateError as error:
         db.session.rollback()
@@ -258,7 +258,7 @@ def complete_proposal(proposal_id):
         current_app.logger.exception("Unable to complete proposal %s.", proposal_id)
         flash("Unable to confirm the completion. Nothing was changed. Please try again.", "error")
         return back
-    flash(f"PROP NO. {proposal.proposal_code} is marked as completed.", "success")
+    flash(f"Proposal No. {proposal.proposal_code} is marked as completed.", "success")
     return back
 
 
@@ -271,7 +271,7 @@ def reopen_proposal(proposal_id):
     try:
         proposal = proposal_rules.reopen_proposal(proposal_id)
         audit.log_event("PROCUREMENT_PROPOSAL_REOPENED", category="USER",
-                        remarks=f"PROP NO. {proposal.proposal_code}: completion undone")
+                        remarks=f"Proposal No. {proposal.proposal_code}: completion undone")
         db.session.commit()
     except proposal_rules.OfficeUpdateError as error:
         db.session.rollback()
@@ -282,7 +282,7 @@ def reopen_proposal(proposal_id):
         current_app.logger.exception("Unable to reopen proposal %s.", proposal_id)
         flash("Unable to undo the completion. Nothing was changed. Please try again.", "error")
         return back
-    flash(f"PROP NO. {proposal.proposal_code} is back in progress.", "success")
+    flash(f"Proposal No. {proposal.proposal_code} is back in progress.", "success")
     return back
 
 
@@ -301,7 +301,7 @@ def update_proposal_office(proposal_id):
             return back
         audit.log_event(
             "PROCUREMENT_PROPOSAL_OFFICE_UPDATED", category="USER",
-            remarks=f"PROP NO. {proposal.proposal_code} office: {entry.previous_office_name} -> {entry.new_office_name}",
+            remarks=f"Proposal No. {proposal.proposal_code} office: {entry.previous_office_name} -> {entry.new_office_name}",
         )
         db.session.commit()
     except proposal_rules.OfficeUpdateError as error:
@@ -313,5 +313,5 @@ def update_proposal_office(proposal_id):
         current_app.logger.exception("Unable to update office for proposal %s.", proposal_id)
         flash("Unable to update the office. Nothing was changed. Please try again.", "error")
         return back
-    flash(f"PROP NO. {proposal.proposal_code} moved to {entry.new_office_name}.", "success")
+    flash(f"Proposal No. {proposal.proposal_code} moved to {entry.new_office_name}.", "success")
     return redirect(url_for("procurement.proposal_details", proposal_id=proposal_id))

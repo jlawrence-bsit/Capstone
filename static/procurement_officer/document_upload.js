@@ -1,6 +1,6 @@
 /* Event document uploader: drag and drop, multiple files, queue with per-file remove, upload progress.
    Each chosen file's official Proposal No. is read by the server (data-read-numbers) and shown in the queue for the
-   Procurement Officer to check or type before uploading; it becomes the PROP NO. when the event is submitted.
+   Procurement Officer to check or type before uploading; it becomes the number of the proposal when the event is submitted.
    Every file needs a valid Proposal No. that is not used yet (checked with data-check-numbers, and again on upload). */
 (function () {
   "use strict";

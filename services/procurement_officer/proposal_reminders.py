@@ -94,9 +94,9 @@ def create_stalled_notifications(now=None):
         document = _document_name(link) if link else ""
         name = f" ({document})" if document else ""
 
-        title = f"Proposal needs follow-up: PROP NO. {proposal.proposal_code}"
+        title = f"Proposal needs follow-up: Proposal No. {proposal.proposal_code}"
         message = (
-            f"The proposal with PROP NO. {proposal.proposal_code}{name} for {event.event_title} has remained at {office} "
+            f"Proposal No. {proposal.proposal_code}{name} for {event.event_title} has remained at {office} "
             f"since {since.strftime('%A, %B')} {since.day}, {since.year} ({waiting} working days). "
             f"{FOLLOW_UP}"
         )

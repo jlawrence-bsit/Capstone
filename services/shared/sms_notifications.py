@@ -34,11 +34,11 @@ CODES_SHOWN = 5
 
 
 def _not_moving(items):
-    codes = [re.split(r"PROP (?:ID|NO\.) ", item.title)[-1] for item in items]  # older titles say PROP NO.
+    codes = [re.split(r"(?:Proposal No\.|PROP (?:ID|NO\.)) ", item.title)[-1] for item in items]  # older titles say PROP NO. or PROP ID
     if len(codes) == 1:
-        return f"Proposal PROP NO. {codes[0]} needs follow-up. Please contact its current office."
+        return f"Proposal No. {codes[0]} needs follow-up. Please contact its current office."
     listed = ", ".join(codes[:CODES_SHOWN]) + (f" and {len(codes) - CODES_SHOWN} more" if len(codes) > CODES_SHOWN else "")
-    return f"{len(codes)} proposals need follow-up: PROP NO. {listed}. Please contact their current offices."
+    return f"{len(codes)} proposals need follow-up: Proposal No. {listed}. Please contact their current offices."
 
 
 def _delivery(items):

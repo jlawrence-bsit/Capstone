@@ -586,10 +586,10 @@ def proposal_back(event):
                       **({"next": back} if back.startswith(archive + "?") else {}))
     elif request.args.get("from") == "update":  # opened from the proposal's Update page
         return {"url": url_for("procurement.edit_proposal", proposal_id=proposal.proposal_id),
-                "label": f"Update PROP NO. {proposal.proposal_code}"}
+                "label": f"Update Proposal No. {proposal.proposal_code}"}
     else:
         url = url_for("procurement.proposal_details", proposal_id=proposal.proposal_id)
-    return {"url": url, "label": f"PROP NO. {proposal.proposal_code}"}
+    return {"url": url, "label": f"Proposal No. {proposal.proposal_code}"}
 
 
 @procurement_bp.route("/events/<int:event_id>/details")
@@ -747,7 +747,7 @@ def upload_event_documents(event_id):
         flash(f"An event can hold at most {MAX_DOCUMENTS_PER_EVENT} documents.", "error")
         return back
 
-    # One verified Proposal No. per file, in the same order (document_upload.js). It becomes the PROP NO. on Submit.
+    # One verified Proposal No. per file, in the same order (document_upload.js). It becomes the number of the proposal on Submit.
     numbers = [n.strip() for n in request.form.getlist("proposal_number")]
     if len(numbers) != len(files):
         db.session.rollback()
@@ -844,12 +844,12 @@ def view_event_document(event_id, event_document_id):
 
 
 def _number_in_use(number, skip_document_id=None):
-    """Why a Proposal No. cannot be used again (it is a PROP NO., or another document has it), or None. Letter case
+    """Why a Proposal No. cannot be used again (a proposal or another document has it), or None. Letter case
     does not matter: 2027-CCSFP-03 and 2027-ccsfp-03 are the same number."""
     key = number.upper()
     proposal = ProcurementProposal.query.filter(func.upper(ProcurementProposal.proposal_code) == key).first()
     if proposal is not None:
-        return f"Proposal No. {number} already exists as PROP NO. {proposal.proposal_code}."
+        return f"Proposal No. {proposal.proposal_code} already exists."
     query = (db.session.query(ProgramEvent.event_code)
              .join(ProcurementEventDocument, ProcurementEventDocument.event_id == ProgramEvent.event_id)
              .filter(func.upper(ProcurementEventDocument.proposal_number) == key))
@@ -919,7 +919,7 @@ def set_document_number(event_id, event_document_id):
         abort(404)
     if event.submission_status != STATUS_PENDING:
         db.session.rollback()
-        flash("The Proposal No. of a submitted document is its PROP NO. and cannot be changed here.", "error")
+        flash("The Proposal No. of a submitted document cannot be changed.", "error")
         return back
     if link.proposal_number:
         db.session.rollback()
@@ -1022,7 +1022,7 @@ def submit_event(event_id):
             audit.log_event(
                 "PROCUREMENT_PROPOSAL_CREATED",
                 category="USER",
-                remarks=f"PROP NO. {proposal.proposal_code} created from Event {event.event_code}: {event.event_title} (document {proposal.event_document_id}); office {office}",
+                remarks=f"Proposal No. {proposal.proposal_code} created from Event {event.event_code}: {event.event_title} (document {proposal.event_document_id}); office {office}",
             )
         audit.log_event(
             "PROCUREMENT_EVENT_SUBMITTED",
@@ -1035,7 +1035,7 @@ def submit_event(event_id):
     except Exception as error:  # noqa: BLE001
         db.session.rollback()
         if isinstance(error, IntegrityError) and "proposal_code" in str(error.orig):
-            flash("A Proposal No. of this event is already used as a PROP NO. Delete that document, upload it again with "
+            flash("A Proposal No. of this event is already used by another proposal. Delete that document, upload it again with "
                   "the right number, then submit.", "error")
             return redirect(url_for("procurement.event_details", event_id=event_id) + "#documents")
         current_app.logger.exception("Unable to submit event %s.", event_id)

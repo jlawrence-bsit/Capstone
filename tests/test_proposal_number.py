@@ -1,4 +1,4 @@
-"""Proposal No. recognition on the Event page: reading the number, checking it, and making it the PROP ID.
+"""Proposal No. recognition on the Event page: reading the number, checking it, and making it the number of the proposal.
 
 Runs against the configured database but leaves nothing in it: every request that writes runs in one transaction that
 is rolled back (commit is replaced by flush), and uploaded files go to a temporary folder.
@@ -294,7 +294,7 @@ def test_submit_makes_each_proposal_no_the_prop_id(app, officer, pending_event, 
     officer.post(f"/procurement-officer/events/{pending_event}/submit", data={"csrf_token": token})
     assert not [a for a, _ in rolled_back if a == "PROCUREMENT_EVENT_SUBMITTED"]
 
-    # Its number entered on the page, and the others numbered: each Proposal No. becomes a PROP ID.
+    # Its number entered on the page, and the others numbered: each Proposal No. becomes the number of a proposal.
     officer.post(f"{_base(pending_event)}/{first.event_document_id}/number",
                  data={"csrf_token": token, "proposal_number": "TEST-2099-001"})
     assert first.proposal_number == "TEST-2099-001"

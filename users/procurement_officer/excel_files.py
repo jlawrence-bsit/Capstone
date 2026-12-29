@@ -90,7 +90,7 @@ ITEM_HELP = (
 )
 
 PROPOSAL_COLUMNS = (
-    Column("code", "PROP NO.", width=18),
+    Column("code", "Proposal No.", width=18),
     Column("name", "Proposal Name", width=44),
     Column("event_code", "Event ID", width=16),
     Column("event", "Event Title", width=38),

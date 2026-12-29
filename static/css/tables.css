@@ -69,7 +69,7 @@ table :is(th, td) .row-form {
 .event-list-table th:nth-child(6) { width: 11.9%; }  /* Actions */
 
 /* Proposal Management. */
-.proposal-list-table th:nth-child(1) { width: 15.5%; }  /* PROP ID */
+.proposal-list-table th:nth-child(1) { width: 15.5%; }  /* Proposal No. */
 .proposal-list-table th:nth-child(2) { width: 13.5%; }  /* Event ID */
 .proposal-list-table th:nth-child(3) { width: 23%; }  /* Proposal name */
 .proposal-list-table th:nth-child(4) { width: 15%; }  /* Last update */

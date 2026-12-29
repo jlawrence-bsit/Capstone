@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/proposals.css') }}">
 {% endblock %}
-{% block title %}Update PROP NO. {{ proposal.proposal_code }}{% endblock %}
+{% block title %}Update Proposal No. {{ proposal.proposal_code }}{% endblock %}
 {% block page_heading %}Proposal Management{% endblock %}
 
 {% block content %}
@@ -15,7 +15,7 @@
     <header class="page-head">
         {{ m.back_button(url_for('procurement.proposal_management'), 'Proposal Management') }}
         <div class="page-head-text">
-            <h2>Update PROP NO. {{ proposal.proposal_code }}</h2>
+            <h2>Update Proposal No. {{ proposal.proposal_code }}</h2>
             <p>{{ document.name if document else event.event_title }}</p>
         </div>
         {#- View event: the event (in the Archive if it was deleted); its Back returns to this page. #}

@@ -46,13 +46,13 @@
             {% set open_url = url_for(ns ~ '.archived_record', kind=kind, record_id=r.record_id, next=back_to) %}
             {# The full name or title the record had when it was deleted, e.g. "Proposal overdue: Institute Day",
                with a quiet line below that says which record it is. #}
-            {% set name = r.title %}
+            {% set name = r.title|proposal_label if kind == 'notifications' else r.title %}
             {% if kind in ('events', 'deliveries', 'laboratories', 'maintenance', 'maintenance-records', 'distributions') %}{% set ref = r.code %}
-            {% elif kind == 'proposals' %}{% set ref = 'PROP NO. ' ~ r.code %}
+            {% elif kind == 'proposals' %}{% set ref = 'Proposal No. ' ~ r.code %}
             {% else %}{% set ref = notice_labels.get(r.trigger) or ((r.trigger or 'Notification')|replace('_', ' ')|capitalize) %}{% endif %}
             {# The whole row opens the record (js/open_row.js); the name is the link for the keyboard. #}
             <tr data-open="{{ open_url }}">
-                <td class="pick-cell" data-label="Select"><input type="checkbox" name="item" value="{{ kind }}:{{ r.record_id }}" form="archive-bulk" data-bulk-item aria-label="Select {{ label|lower }} {{ r.title }}"></td>
+                <td class="pick-cell" data-label="Select"><input type="checkbox" name="item" value="{{ kind }}:{{ r.record_id }}" form="archive-bulk" data-bulk-item aria-label="Select {{ label|lower }} {{ name }}"></td>
                 <td class="archive-record" data-label="Record"><div><a href="{{ open_url }}" class="archive-name">{{ name }}</a>{% if ref %}<span class="archive-ref">{{ ref }}</span>{% endif %}</div></td>
                 <td data-label="Type"><span class="type-badge type-{{ kind }}">{{ label }}</span></td>
                 <td data-label="Created"><div>{{ m.two_line(stamp(r.created_at)) }}</div></td>
@@ -61,18 +61,18 @@
                 <td class="col-actions">
                     <div class="row-actions archive-actions">
                         <form method="post" action="{{ url_for(ns ~ '.restore_archived', kind=kind, record_id=r.record_id) }}"
-                              data-confirm="&ldquo;{{ r.code if kind == 'deliveries' else r.title }}&rdquo; will be restored to {{ homes[kind] }}."
+                              data-confirm="&ldquo;{{ r.code if kind == 'deliveries' else name }}&rdquo; will be restored to {{ homes[kind] }}."
                               data-confirm-title="Restore {{ label|lower }}?" data-confirm-label="Restore">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="next" value="{{ next_url }}">
-                            <button type="submit" class="schedule-btn btn-icon btn-icon-restore" title="Restore" aria-label="Restore {{ label|lower }} {{ r.title }}">{{ m.icon('restore', 15) }}</button>
+                            <button type="submit" class="schedule-btn btn-icon btn-icon-restore" title="Restore" aria-label="Restore {{ label|lower }} {{ name }}">{{ m.icon('restore', 15) }}</button>
                         </form>
                         <form method="post" action="{{ url_for(ns ~ '.purge_archived', kind=kind, record_id=r.record_id) }}"
-                              data-confirm="&ldquo;{{ r.code if kind == 'deliveries' else r.title }}&rdquo; will be permanently deleted. This cannot be undone."
+                              data-confirm="&ldquo;{{ r.code if kind == 'deliveries' else name }}&rdquo; will be permanently deleted. This cannot be undone."
                               data-confirm-title="Delete permanently?" data-confirm-label="Delete">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <input type="hidden" name="next" value="{{ next_url }}">
-                            {{ m.delete_button('Permanently delete ' ~ (label|lower) ~ ' ' ~ r.title, 'Delete permanently') }}
+                            {{ m.delete_button('Permanently delete ' ~ (label|lower) ~ ' ' ~ name, 'Delete permanently') }}
                         </form>
                     </div>
                 </td>

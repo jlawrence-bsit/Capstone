@@ -160,7 +160,7 @@ def create_proposals_for_event(event, user):
         if document.event_document_id in existing:
             continue
         proposal = ProcurementProposal(
-            # The verified Proposal No. of the document is the PROP NO.; without one the trigger numbers it.
+            # The verified Proposal No. of the document is the number of the proposal; without one the trigger numbers it.
             proposal_code=document.proposal_number or None,
             event_id=event.event_id,
             event_document_id=document.event_document_id,
