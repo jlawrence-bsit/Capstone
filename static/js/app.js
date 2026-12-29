@@ -247,7 +247,12 @@
 
     // The page that is open may be further down the menu than what fits.
     var current = sidebar && sidebar.querySelector(".sidebar-nav [aria-current]");
-    if (current) current.scrollIntoView({ block: "nearest" });
+    if (current) {
+        // On a new page its group is open from the start: it does not unfold, or the menu would be measured half open.
+        var fold = current.closest(".sidebar-subnav");
+        if (fold && fold.getAnimations) fold.getAnimations().forEach(function (unfolding) { unfolding.finish(); });
+        current.scrollIntoView({ block: "nearest" });
+    }
 
     if (!menuButton || !sidebar) return;
 
@@ -887,15 +892,19 @@
 
     initFilterForms(document);
 
-    // The × of a search box empties it and shows the full list again at once.
-    document.addEventListener("click", function (event) {
-        var button = event.target.closest("[data-search-clear]");
-        var search = button && button.parentNode.querySelector("input[type=search]");
-        if (!search) return;
-        search.value = "";
-        search.focus();
-        search.form.requestSubmit();
+    // "Clear" in the search box of a list: there as soon as something is typed; afterwards the cursor is back in the box.
+    document.addEventListener("input", function (event) {
+        if (event.target.type !== "search" || !event.target.value.trim()) return;
+        var clear = event.target.parentNode.querySelector("[data-filter-clear]");
+        if (clear) clear.hidden = false;
     });
+    document.addEventListener("click", function (event) {
+        var clear = event.target.closest(".filter-search [data-filter-clear]");
+        if (!clear || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        var search = clear.parentNode.querySelector("input[type=search]");
+        search.value = "";
+        search.focus({ preventScroll: true });
+    }, true);
 
     // Typing counts as activity (idle sign-out in Security Policy): said at most every four minutes.
     var lastTyped = 0;
@@ -908,7 +917,7 @@
     // "clear the search" in the message of a list that finds nothing (macros.html no_match): the same as "Clear".
     document.addEventListener("click", function (event) {
         var link = event.target.closest("a[data-clear-search]");
-        var clear = link && document.querySelector("[data-filter-clear], [data-table-clear], [data-search-clear]");
+        var clear = link && document.querySelector("[data-filter-clear], [data-table-clear]");
         if (!clear || event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault();
         clear.click();
@@ -948,7 +957,9 @@
                     if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
                 });
             }
-            softLoad(url, { mode: "push", scrollTop: !!link.closest(".pager") });
+            // "Clear" keeps the (emptied) search box in use, with the cursor in it.
+            softLoad(url, { mode: "push", scrollTop: !!link.closest(".pager"),
+                keepForm: link.matches("[data-filter-clear]") ? link.closest("form[data-autosubmit]") : null });
         });
 
         history.replaceState(stateWithScroll(), "", window.location.href);
@@ -988,8 +999,9 @@
        guards unsaved changes, or any problem, is opened by an ordinary page load, which is remembered for that page.
        ===================================================== */
 
-    // Loaded by the shell on every page (some only when they have something to show once).
-    var SHELL_SCRIPTS = ["js/app.js", "js/file_viewer.js", "js/select_menu.js", "js/date_range.js",
+    // Loaded by the shell on every page (some only when they have something to show once). A script of
+    // layouts/app_shell.html that is missing here makes every page load in full (tests/test_page_moves.py).
+    var SHELL_SCRIPTS = ["js/app.js", "js/file_viewer.js", "js/table_rows.js", "js/import_send.js", "js/floating.js", "js/select_menu.js", "js/date_range.js",
         "js/notification_urgency.js", "js/notification_popup.js", "js/terms_notice.js"];
     // Page scripts that can stay loaded for the next page: they only listen on the document, or act once on opening.
     var KEEPABLE_SCRIPTS = ["js/unsaved.js", "procurement_officer/reminder_popup.js"];
@@ -1067,6 +1079,19 @@
             a.classList.toggle("active", on);
             if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
         });
+    }
+
+    // The same, with the tab gliding to the chosen page (css/motion.css). The new page may arrive meanwhile.
+    var glides = 0;
+    function glideTo(url) {
+        if (!document.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { markActive(url); return; }
+        var root = document.documentElement;
+        glides++;
+        root.classList.add("nav-glide");
+        function over() { if (!--glides) root.classList.remove("nav-glide"); }
+        var glide = document.startViewTransition(function () { markActive(url); });
+        glide.ready.catch(function () { /* a newer click took over */ });
+        glide.finished.then(over, over);
     }
 
     // The sidebar and top bar of the new page: active item, open group, badges, page title. Elements are updated, not
@@ -1179,7 +1204,7 @@
         var controller = new AbortController();
         request = controller;
         pending = { href: url.href, controller: controller };
-        markActive(url);
+        glideTo(url);
         setBusy(true);
 
         var finished = false;
@@ -1303,6 +1328,41 @@
             menu.removeAttribute("open");
         });
     });
+})();
+
+/* A click while one page still fades into the next (css/motion.css) is not lost: the browser gives it to the fading
+   picture, so the fade ends at once and the link or button under the pointer gets the click. */
+(function () {
+    "use strict";
+    if (!document.startViewTransition) return;
+    var during = false;
+    // A fade that is cut short by a newer click is no error.
+    ["pageswap", "pagereveal"].forEach(function (name) {
+        window.addEventListener(name, function (event) {
+            if (event.viewTransition) [event.viewTransition.ready, event.viewTransition.updateCallbackDone, event.viewTransition.finished].forEach(function (p) { p.catch(function () {}); });
+        });
+    });
+    window.addEventListener("pointerdown", function () {
+        var fades = document.getAnimations().filter(function (a) {
+            return a.effect && String(a.effect.pseudoElement || "").indexOf("::view-transition") === 0;
+        });
+        during = fades.length > 0;
+        fades.forEach(function (a) { a.finish(); });
+    }, true);
+    window.addEventListener("click", function (event) {
+        if (!during || event.target !== document.documentElement) return;
+        during = false;
+        if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                var under = document.elementFromPoint(event.clientX, event.clientY);
+                var control = under && under.closest("a[href], button, summary, input, select, textarea");
+                if (!control) return;
+                if (control.matches("input, select, textarea")) control.focus();
+                control.click();
+            });
+        });
+    }, true);
 })();
 
 /* Collapsible sidebar groups (e.g. System Configuration and its sub-pages). */

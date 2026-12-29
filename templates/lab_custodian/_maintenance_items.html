@@ -19,7 +19,8 @@
         <thead>
             <tr>
                 <th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every item on this page"></th>
-                <th class="mt-item">Item</th>
+                <th class="mt-number">Property Number</th>
+                <th class="mt-item">Description</th>
                 {% if located %}<th>Location</th>{% endif %}
                 <th>Condition</th>
                 <th>Last Maintenance</th>
@@ -33,15 +34,16 @@
             {% set next_due = item.next_due if item else none %}
             <tr>
                 <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}" form="maintenance-bulk" data-bulk-item aria-label="Select property {{ asset.property_number }}"></td>
-                <td data-label="Item" class="mt-item"><div><strong>{{ asset.property_number }}</strong><span class="mt-desc" data-desc-tip>{{ asset.description or 'No description' }}</span></div></td>
+                <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
+                <td data-label="Description" class="mt-item"><span class="mt-clip" data-desc-tip>{{ asset.description or '—' }}</span></td>
                 {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
                 <td data-label="Condition">{{ asset.condition or '—' }}</td>
                 <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>
                 <td data-label="Next Due"><div>{{ due(rules, next_due) }}</div></td>
-                <td data-label="Status">{{ status_pill(rules, next_due) }}</td>
+                <td data-label="Status">{{ status_pill(rules, next_due, interval=plan.interval_months) }}</td>
                 <td class="col-actions"><div class="row-actions">
                     {{ m.view_button(url_for('records.it_asset_details', asset_id=asset.asset_id), 'property ' ~ asset.property_number) }}
-                    <a class="schedule-btn mt-one{{ ' schedule-btn-primary' if rules.mark_class(next_due) }}" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, plan=plan.schedule_id, back=back or None, notice=request.args.get('notice')) }}" title="Record maintenance of this item" aria-label="Record maintenance of property {{ asset.property_number }}">{{ m.icon('wrench', 15) }} Record</a>
+                    <a class="schedule-btn mt-one{{ ' schedule-btn-primary' if rules.mark_class(next_due, interval=plan.interval_months) }}" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, plan=plan.schedule_id, back=back or None, notice=request.args.get('notice')) }}" title="Record maintenance of this item" aria-label="Record maintenance of property {{ asset.property_number }}">{{ m.icon('wrench', 15) }} Record</a>
                 </div></td>
             </tr>
             {% endfor %}

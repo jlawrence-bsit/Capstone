@@ -1,0 +1,37 @@
+/* Import & Export History, for every role (templates/transfers). Column widths are in tables.css. */
+.transfer-kind { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 650; }
+.transfer-kind.is-import { background: #e8f5ee; color: #1b6b43; }
+.transfer-kind.is-export { background: #e9f0fb; color: #24508f; }
+
+.transfers-table :is(th, td) { padding-inline: 8px !important; }
+.transfers-table .row-actions { display: flex; flex-wrap: nowrap; gap: 6px; }
+.transfers-table td.col-actions { padding-inline: 4px !important; }
+/* The administrators' pages have no style of their own for this button. */
+.panel .transfers-table a.schedule-btn, .transfer-head a.schedule-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; box-sizing: border-box; min-height: 34px; border: 1px solid #d5dde8 !important; border-radius: 8px; background: #fff; color: #172033; font-size: 13px; font-weight: 600; text-decoration: none; }
+.panel .transfers-table a.schedule-btn { width: 34px; padding: 0; }
+.transfer-head a.schedule-btn { min-height: 38px; padding: 0 14px; }
+
+/* One row of details, in columns of the same width. */
+.transfer-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px 24px; margin: 0; }
+.transfer-facts dt { margin-bottom: 4px; color: #66748a; font-size: 12px; font-weight: 600; }
+.transfer-facts dd { margin: 0; color: #172033; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.transfer-facts dd :is(small, span) { display: block; }
+.transfer-facts small { color: #66748a; font-size: 12px; font-weight: 500; }
+.transfer-about .panel-body { padding-block: 18px !important; }
+.transfer-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; }
+.transfer-counts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; list-style: none; color: #56647a; font-size: 13px; }
+.transfer-counts b { color: #172033; font-weight: 650; }
+.transfer-file-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+@media (max-width: 560px) { .transfer-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; } }
+
+.transfer-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.transfer-head .transfer-title { flex: 1 1 240px; }
+.transfer-head h2 { min-width: 0; margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+
+/* The file as a table, on the page of one import or export. */
+.transfer-lines { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 12px; color: #4d5b70; font-size: 13px; }
+.transfer-lines span:first-child { color: #172033; font-weight: 650; }
+.transfer-none { margin: 0; color: #4d5b70; font-size: 13.5px; }
+.ws-tabs[aria-label="Sheets of the file"] { flex-wrap: wrap; margin-bottom: 14px; }
+/* No file was kept: the button stays, so the ones above and below line up, but it cannot be used. */
+.transfers-table .row-actions a[aria-disabled="true"] { opacity: .35; }

@@ -3,6 +3,8 @@ from sqlalchemy import func, inspect, select, text
 
 from database.connection import db
 
+from . import backup_service
+
 
 def _postgres():
     return db.engine.dialect.name == "postgresql"
@@ -61,7 +63,7 @@ def end_connection(pid):
 
 def optimize(only=None):
     """Reclaim the space of deleted rows and refresh the statistics searches rely on. No record is changed."""
-    names = [table.name for table in db.metadata.sorted_tables if only in (None, table.name)]
+    names = [table.name for table in backup_service.database_tables() if only in (None, table.name)]
     with db.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         for name in names:
             conn.execute(text(f'VACUUM (ANALYZE) "{name}"' if _postgres() else f'ANALYZE "{name}"'))

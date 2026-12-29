@@ -71,22 +71,32 @@ table :is(th, td) .row-form {
 .event-list-table th:nth-child(6) { width: 11.9%; }  /* Actions */
 
 /* Proposal Management. */
-.proposal-list-table th:nth-child(1) { width: 11.5%; }  /* PROP ID */
-.proposal-list-table th:nth-child(2) { width: 15%; }  /* Event ID */
-.proposal-list-table th:nth-child(3) { width: 25%; }  /* Proposal name */
-.proposal-list-table th:nth-child(4) { width: 16.2%; }  /* Last update */
-.proposal-list-table th:nth-child(5) { width: 15.2%; }  /* Office */
-.proposal-list-table th:nth-child(6) { width: 17.1%; }  /* Actions */
+.proposal-list-table th:nth-child(1) { width: 15.5%; }  /* PROP ID */
+.proposal-list-table th:nth-child(2) { width: 13.5%; }  /* Event ID */
+.proposal-list-table th:nth-child(3) { width: 23%; }  /* Proposal name */
+.proposal-list-table th:nth-child(4) { width: 15%; }  /* Last update */
+.proposal-list-table th:nth-child(5) { width: 16.2%; }  /* Office */
+.proposal-list-table th:nth-child(6) { width: 16.8%; }  /* Actions */
 .proposal-list-table td { overflow-wrap: anywhere; }
+
+/* Import & Export History. */
+.transfers-table { table-layout: fixed; width: 100%; }
+.transfers-table th:nth-child(1) { width: 11%; }  /* Date & time */
+.transfers-table th:nth-child(2) { width: 9.5%; }  /* Type */
+.transfers-table th:nth-child(3) { width: 16.5%; }  /* Page */
+.transfers-table th:nth-child(4) { width: 26%; }  /* File name */
+.transfers-table th:nth-child(5) { width: 14%; }  /* Records */
+.transfers-table th:nth-child(6) { width: 13.5%; }  /* Done by */
+.transfers-table th:nth-child(7) { width: 9.5%; }  /* Actions */
 
 /* Archive: the select box, then the record. */
 .archive-table th:nth-child(1) { width: 5.5%; }  /* Select */
 .archive-table th:nth-child(2) { width: 29%; }  /* Record */
-.archive-table th:nth-child(3) { width: 11%; }  /* Type */
+.archive-table th:nth-child(3) { width: 14%; }  /* Type */
 .archive-table th:nth-child(4) { width: 11.5%; }  /* Created */
 .archive-table th:nth-child(5) { width: 11.5%; }  /* Deleted */
 .archive-table th:nth-child(6) { width: 15%; }  /* Deleted by */
-.archive-table th:nth-child(7) { width: 16.5%; }  /* Actions */
+.archive-table th:nth-child(7) { width: 13.5%; }  /* Actions */
 
 /* Event details: documents, proposals and SMS reminder history. */
 .doc-files-table th:nth-child(1) { width: 24%; }  /* File name */
@@ -114,10 +124,10 @@ table :is(th, td) .row-form {
 
 /* Super Administrator: security log and failed sign-ins, backups, terms history. */
 .security-log-table th:nth-child(1) { width: 12.2%; }  /* Time */
-.security-log-table th:nth-child(2) { width: 13.5%; }  /* Event */
-.security-log-table th:nth-child(3) { width: 23.9%; }  /* Account */
+.security-log-table th:nth-child(2) { width: 21%; }  /* Event */
+.security-log-table th:nth-child(3) { width: 29%; }  /* Account */
 .security-log-table th:nth-child(4) { width: 11.5%; }  /* IP address */
-.security-log-table th:nth-child(5) { width: 38.9%; }  /* Details */
+.security-log-table th:nth-child(5) { width: 26.3%; }  /* Details */
 .failed-signins-table th { width: 20%; }
 .backups-table th:nth-child(1) { width: 30.6%; }  /* Backup */
 .backups-table th:nth-child(2) { width: 17.8%; }  /* Created */
@@ -156,10 +166,11 @@ table :is(th, td) .row-form {
 .table-wrap .activity-log-table { min-width: 950px; }
 .table-wrap .proposal-list-table { min-width: 890px; }
 .table-wrap .own-activity-table { min-width: 890px; }
+.table-wrap .transfers-table { min-width: 950px; }
 .table-wrap .doc-files-table { min-width: 800px; }
 .table-wrap .doc-reminders-table { min-width: 650px; }
 .table-wrap .offices-table { min-width: 860px; }
 .table-wrap .delivery-table { min-width: 740px; }
 .table-wrap .delivery-table.has-actions { min-width: 860px; }
 .table-wrap .delivery-history-table { min-width: 940px; }
-.table-wrap .archive-table { min-width: 800px; }
+.table-wrap .archive-table { min-width: 860px; }

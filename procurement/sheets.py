@@ -17,7 +17,7 @@ from werkzeug.datastructures import MultiDict
 from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import DeliveryRecord
-from services import audit, sheets
+from services import audit, sheets, transfer_history
 from services import delivery as delivery_rules
 from services import event_schedule as event_rules
 from services import proposals as proposal_rules
@@ -117,12 +117,18 @@ def _import_switch():
 # Off for now: no Export buttons on Program & Activity Schedule and Proposal Management (their lists and details
 # pages, the Archive's included). The export routes still work. Set to True to bring the buttons back.
 # Only the Procurement Officer's pages: the Supply and Property Officer's delivery pages keep theirs.
+# Their Import & Export History (procurement/activity.py) is shown only while this is on.
 EXPORTS_SHOWN = False
 
 
 @procurement_bp.context_processor
 def _export_switch():
     return {"procurement_exports": EXPORTS_SHOWN}
+
+
+@procurement_bp.app_context_processor  # My Profile has the same sidebar
+def _history_switch():
+    return {"procurement_transfers": EXPORTS_SHOWN}
 
 
 def import_required(view):
@@ -448,7 +454,7 @@ def _export(info, rows, records):
     body = sheets.workbook(info["sheet"], info["columns"], rows, info.get("help"))
     audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"{info['noun']}s (XLSX), {records} record(s)")
     db.session.commit()
-    return sheets.download(body, info["stem"])
+    return transfer_history.exported(sheets.download(body, info["stem"]), info["heading"], records, info.get("filters", ()))
 
 
 def _page(kind, plan=None, token=None, file_name=None, status_code=200):
@@ -511,6 +517,7 @@ def _confirm(kind):
         current_app.logger.exception("Unable to import %s.", kind)
         flash("Unable to import the file. Nothing was saved. Please try again.", "error")
         return redirect(url_for(info["start"]))
+    transfer_history.imported(info["heading"], held["name"], None, len(held["rows"]), added, updated, plan.count("same"))
     flash(f"Import complete: {done}.", "success")
     return redirect(url_for(info["back"]))
 
@@ -518,19 +525,23 @@ def _confirm(kind):
 @procurement_bp.route("/proposals/export")
 @procurement_officer_required
 def export_proposals():
-    found = proposals._query(proposals._filters()).limit(sheets.MAX_ROWS + 1).all()
+    filters = proposals._filters()
+    found = proposals._query(filters).limit(sheets.MAX_ROWS + 1).all()
     rows = [{"code": proposal.proposal_code, "name": name, "event_code": event.event_code, "event": event.event_title,
              "office": office.office_name, "updated": proposal_rules.format_short(proposal.tracked_at)}
             for proposal, event, office, name in found]
     info = {"sheet": "Proposals", "columns": PROPOSAL_COLUMNS, "noun": "proposal", "stem": "proposals",
-            "back": "procurement.proposal_management"}
+            "back": "procurement.proposal_management", "heading": "Proposal Management",
+            "filters": lambda: transfer_history.used(filters, proposals._filter_options(filters), "Last Update")}
     return _export(info, rows, len(rows))
 
 
 @procurement_bp.route("/events/export")
 @procurement_officer_required
 def export_events():
-    events = schedule._list_query(schedule._list_filters()).limit(sheets.MAX_ROWS + 1).all()
+    filters = schedule._list_filters()
+    events = schedule._list_query(filters).limit(sheets.MAX_ROWS + 1).all()
     info = {"sheet": "Events", "columns": EVENT_COLUMNS, "noun": "event", "stem": "events",
-            "back": "procurement.program_activity_schedule"}
+            "back": "procurement.program_activity_schedule", "heading": "Program & Activity Schedule",
+            "filters": lambda: transfer_history.used(filters, schedule._filter_options(filters), "Event Date")}
     return _export(info, [_event_row(event) for event in events], len(events))

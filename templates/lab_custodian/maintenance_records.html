@@ -1,15 +1,20 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "macros.html" as m %}
 
-{# Every maintenance done; with ?asset=, those of one item. #}
+{# Every maintenance done, a panel of its own in the sidebar; with ?asset=, those of one item. #}
+{% block page_heading %}Maintenance History{% endblock %}
+{% block title %}Maintenance History{% endblock %}
 {% block content %}
 <div class="schedule-page">
-<header class="page-head">
-    {{ m.back_button(url_for('records.it_asset_details', asset_id=asset.asset_id) if asset else url_for('records.maintenance'), 'Asset Details' if asset else 'Asset Maintenance') }}
-    <div class="page-head-text"><h2>Maintenance History{% if asset %} of {{ asset.property_number }}{% endif %}</h2></div>
-    <div class="page-head-actions"><a class="schedule-btn" href="{{ url_for('records.export_maintenance_records') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download these records as an Excel file">{{ m.icon('download', 15) }} Export</a></div>
+{% if asset %}<header class="page-head">
+    {{ m.back_button(url_for('records.it_asset_details', asset_id=asset.asset_id), 'Asset Details') }}
+    <div class="page-head-text"><h2>{{ asset.property_number }}</h2></div>
 </header>
-<section class="schedule-panel asset-panel" aria-label="Maintenance records">
+{% endif %}<section class="schedule-panel asset-panel" aria-labelledby="sec-records">
+    <div class="panel-header">
+        <div class="panel-heading"><h3 id="sec-records">Maintenance Records</h3></div>
+        <div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.export_maintenance_records') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download these records as an Excel file">{{ m.icon('download', 15) }} Export</a></div>
+    </div>
     <div class="panel-body">
         {% call m.filter_bar(url_for('records.maintenance_records'), 'Filter records', has_filters, q=filters.q, search='property number, description, work done, schedule, remarks or who performed it', sorts=rules.RECORD_SORTS, sort=filters.sort, results='record-results') %}
             {{ m.select_filter('schedule', options.schedule, filters.schedule, 'Filter by Maintenance') }}

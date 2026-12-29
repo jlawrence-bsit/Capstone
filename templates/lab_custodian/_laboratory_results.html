@@ -1,4 +1,4 @@
-{# Results of the Laboratories list; reloaded on its own when the search or sort changes. #}
+{# Results of the Laboratories list; reloaded on its own when the search or filters change. #}
 {% import "macros.html" as m %}
 {% if pagination.items %}
 <div class="table-wrap">
@@ -14,7 +14,7 @@
             </tr>
         </thead>
         <tbody>
-            {% for lab, stations, _serviceable, _repair, _unserviceable in pagination.items %}
+            {% for lab, stations in pagination.items %}
             <tr>
                 <td data-label="Laboratory" class="col-lab"><a class="lab-name-link" href="{{ url_for('records.laboratory', lab_id=lab.lab_id) }}">{{ lab.name }}</a></td>
                 <td data-label="Room">{{ lab.room or '—' }}</td>

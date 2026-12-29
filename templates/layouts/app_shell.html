@@ -12,9 +12,8 @@
 
     <title>{% block title %}{% endblock %} | {{ app_name }}</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="preload" href="{{ url_for('static', filename='fonts/inter-latin.woff2', v=1) }}" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/fonts.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
@@ -28,6 +27,12 @@
     {% block workspace_css %}{% endblock %}
     <link rel="stylesheet" href="{{ url_for('static', filename='css/record.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/refine.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/page_layout.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/table_rows.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/hover.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/look.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/details.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}">
 </head>
 
 <body class="admin-body" data-theme-endpoint="{{ url_for('system_theme_api') }}">
@@ -265,6 +270,10 @@
 
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 <script src="{{ url_for('static', filename='js/file_viewer.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/table_columns.js') }}"></script>
+<script src="{{ url_for('static', filename='js/table_rows.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/import_send.js') }}"></script>
+<script src="{{ url_for('static', filename='js/floating.js') }}"></script>
 <script src="{{ url_for('static', filename='js/select_menu.js') }}"></script>
 <script src="{{ url_for('static', filename='js/date_range.js') }}"></script>
 <script src="{{ url_for('static', filename='js/notification_urgency.js') }}" defer></script>

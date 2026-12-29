@@ -23,7 +23,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from flask import current_app
-from sqlalchemy import Integer, func, select, text
+from sqlalchemy import Integer, func, inspect, select, text
 
 from database.connection import db
 from database.models import User
@@ -90,9 +90,18 @@ def _file_roots():
     static_uploads = (Path(current_app.static_folder) / "uploads").resolve()
     roots = {"files/uploads/": uploads, "files/static_uploads/": static_uploads}
     for folder in ("event_proposals", "purchase_orders", "delivery_proofs", "it_asset_imports", "delivery_documents",
-                   "laboratory_files"):
+                   "laboratory_files", "transfer_history"):
         roots[f"files/{folder}/"] = (Path(current_app.root_path) / "uploads" / folder).resolve()
     return roots
+
+
+_ADDED_LATER = ("transfer_history", "deleted_records", "supply_distributions", "supply_distribution_items")  # tables the system also works without, until their script is run
+
+
+def database_tables():
+    """The tables of this version of the system that are in the database, each after those it refers to."""
+    missing = {name for name in _ADDED_LATER if not inspect(db.engine).has_table(name)}
+    return [table for table in db.metadata.sorted_tables if table.name not in missing]
 
 
 def _is_postgres():
@@ -150,7 +159,7 @@ def create_backup(kind="manual", created_by=None):
             if _is_postgres():
                 conn.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
 
-            for table in db.metadata.sorted_tables:
+            for table in database_tables():
                 digest, count = hashlib.sha256(), 0
                 order = list(table.primary_key.columns)
                 statement = select(table).order_by(*order) if order else select(table)
@@ -248,7 +257,7 @@ def compare(path):
     except (zipfile.BadZipFile, KeyError, ValueError):
         raise BackupError("This backup cannot be read.") from None
     return [{"table": t.name, "saved": saved.get(t.name, 0),
-             "now": db.session.execute(select(func.count()).select_from(t)).scalar()} for t in sorted(db.metadata.sorted_tables, key=lambda t: t.name)]
+             "now": db.session.execute(select(func.count()).select_from(t)).scalar()} for t in sorted(database_tables(), key=lambda t: t.name)]
 
 
 def verify_backup(path):
@@ -285,7 +294,7 @@ def verify_backup(path):
 
 # ------------------------------------------------------------------ restore
 def _clear_tables(conn):
-    tables = db.metadata.sorted_tables
+    tables = database_tables()
     if _is_postgres():
         names = ", ".join(f'"{t.name}"' for t in tables)
         conn.execute(text(f"TRUNCATE TABLE {names} RESTART IDENTITY CASCADE"))
@@ -423,7 +432,7 @@ def _load_tables(conn, archive, manifest):
     stored_tables = _backup_tables(manifest)
     converted = _supplier_records(archive, stored_tables)
     legacy_po_files = []
-    for table in db.metadata.sorted_tables:
+    for table in database_tables():
         meta, stored = stored_tables.get(table.name, (None, None))
         removed = REMOVED_COLUMNS.get(table.name, set())
         rows = converted[table.name] if table.name in converted else _read_rows(archive, stored) if meta else []
@@ -460,7 +469,7 @@ def _load_tables(conn, archive, manifest):
 
 
 def _reset_sequences(conn):
-    for table in db.metadata.sorted_tables:
+    for table in database_tables():
         pk = list(table.primary_key.columns)
         if len(pk) != 1 or not isinstance(pk[0].type, Integer):
             continue

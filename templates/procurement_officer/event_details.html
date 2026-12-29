@@ -9,8 +9,10 @@
 {% block title %}Event {{ event.event_code }}{% endblock %}
 {% block page_heading %}{{ 'Archive' if archived else 'Program & Activity Schedule' }}{% endblock %}
 
-{% macro due_today_tag(text='Due today') -%}
-    <span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ text }}</span>
+{# "Due today" or "8 days overdue" stands in place of "Due" or "Overdue". #}
+{% macro status(row) -%}
+    {% if row.deadline and (row.due_today or row.overdue) %}<span class="pill pill-due"><span class="due-today-dot" aria-hidden="true"></span>{{ 'Due today' if row.due_today else row.state_text|capitalize }}</span>
+    {%- else %}{{ m.event_status(row) }}{% endif %}
 {%- endmacro %}
 
 {% block content %}
@@ -24,7 +26,7 @@
         {% else %}{{ m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}{% endif %}
         <div class="page-head-text">
             <h2>{{ event.event_title }}</h2>
-            <p>Event ID {{ event.event_code }} {{ m.event_status(row) }}</p>
+            <p>Event ID {{ event.event_code }} {{ status(row) }}</p>
         </div>
         {% if can_edit %}
         <div class="page-head-actions" data-view-actions {{ 'hidden' if editing }}>
@@ -54,49 +56,49 @@
         </div>
 
         <div class="panel-body">
-            <dl class="overview">
+            <div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">Event Details</h4>
+            <dl class="ad-rows">
                 <div><dt>Event ID</dt><dd>{{ event.event_code }}</dd></div>
                 <div><dt>Event Title</dt><dd>{{ event.event_title }}</dd></div>
-                <div class="overview-wide"><dt>Event Description</dt><dd class="desc">{{ event.event_description or '—' }}</dd></div>
+                <div><dt>Event Description</dt><dd class="desc">{{ event.event_description or '—' }}</dd></div>
                 <div><dt>Event Period</dt><dd>{{ row.period }}</dd></div>
                 <div><dt>Period Starts</dt><dd>{{ event.start_date.strftime('%B %d, %Y') }}</dd></div>
-                <div><dt>Lead Time</dt><dd>{{ (event.proposal_lead_days ~ ' calendar days') if event.proposal_lead_days is not none else 'Not set' }}</dd></div>
-                <div>
-                    <dt>Submission Deadline</dt>
-                    <dd>
-                        {% if row.deadline %}{{ row.deadline.strftime('%B %d, %Y') }}
-                            {% if row.due_today %}{{ due_today_tag() }}
-                            {% elif row.overdue %}{{ due_today_tag(row.state_text|capitalize) }}
-                            {% elif row.state_text %}<span class="deadline-note {{ row.state_class }}">{{ row.state_text }}</span>{% endif %}
-                        {% else %}Not set.{{ ' Set a lead time below.' if can_edit }}{% endif %}
-                    </dd>
-                </div>
+            </dl>
+            </div><div class="ad-side">
+            <h4 class="ad-group">Submission</h4>
+            <dl class="ad-rows">
                 <div>
                     <dt>Status</dt>
                     <dd>
-                        {{ m.event_status(row) }}
+                        {{ status(row) }}
+                        {% if row.deadline and row.state_text and not (row.due_today or row.overdue) %}<span class="deadline-note {{ row.state_class }}">{{ row.state_text }}</span>{% endif %}
                         {% if row.submitted %}
                             <span class="muted">{{ event.submitted_at.astimezone().strftime('%b %d, %Y at %I:%M %p') }}{% if submitter %} by {{ submitter.full_name }}{% endif %}</span>
                         {% endif %}
                     </dd>
                 </div>
-                {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
-                <div class="overview-wide">
-                    <dt>SMS Reminders</dt>
+                <div>
+                    <dt>Submission Deadline</dt>
                     <dd>
-                        {% if schedules %}
-                            <ul class="reminder-list">
-                                {% for s in schedules %}
-                                    <li>
-                                        <strong>{{ s.label }}</strong>
-                                        <span class="muted">{{ s.kind }}{% if s.date %} &middot; {{ s.date.strftime('%b %d, %Y') }}{% endif %}</span>
-                                    </li>
-                                {% endfor %}
-                            </ul>
-                        {% else %}<span class="muted">None configured.</span>{% endif %}
+                        {% if row.deadline %}{{ row.deadline.strftime('%B %d, %Y') }}{% else %}Not set.{{ ' Set a lead time below.' if can_edit }}{% endif %}
                     </dd>
                 </div>
+                <div><dt>Lead Time</dt><dd>{{ (event.proposal_lead_days ~ ' calendar days') if event.proposal_lead_days is not none else 'Not set' }}</dd></div>
+                {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
             </dl>
+            <h4 class="ad-group ad-group-next">SMS Reminders</h4>
+            {% if schedules %}
+                <ul class="reminder-list">
+                    {% for s in schedules %}
+                        <li>
+                            <strong>{{ s.label }}</strong>
+                            <span class="muted">{{ s.kind }}{% if s.date %} &middot; {{ s.date.strftime('%b %d, %Y') }}{% endif %}</span>
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% else %}<span class="muted">None configured.</span>{% endif %}
+            </div></div>
 
             {% if archived %}
             {% elif schedules and not row.submitted %}

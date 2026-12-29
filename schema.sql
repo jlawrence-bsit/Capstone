@@ -1524,13 +1524,13 @@ ALTER TABLE lab_stations ADD CONSTRAINT ck_lab_station_details CHECK (jsonb_type
 CREATE TABLE IF NOT EXISTS maintenance_schedules (
     schedule_id BIGSERIAL PRIMARY KEY,
     name VARCHAR(150) NOT NULL,
-    interval_months SMALLINT NOT NULL,
+    interval_months SMALLINT NOT NULL,           -- 3: every 3 months; -3: every 3 weeks
     tasks TEXT,                                  -- the work to do, one task a line
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
     CONSTRAINT ck_maintenance_schedule_name CHECK (BTRIM(name) <> ''),
-    CONSTRAINT ck_maintenance_schedule_interval CHECK (interval_months BETWEEN 1 AND 60)
+    CONSTRAINT ck_maintenance_schedule_interval CHECK (interval_months BETWEEN -60 AND 60 AND interval_months <> 0)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS uq_maintenance_schedules_name ON maintenance_schedules (LOWER(name));
 
@@ -1580,3 +1580,101 @@ CREATE TABLE IF NOT EXISTS property_records (
     CONSTRAINT ck_property_record_cells CHECK (jsonb_typeof(cells) = 'array')
 );
 CREATE INDEX IF NOT EXISTS idx_property_records_section ON property_records (section, record_id);
+
+-- ---------------------------------------------------------------- 35_transfer_history.sql
+-- Import & Export History: one row for every file imported to or exported from the system. The file itself is kept in
+-- uploads/transfer_history under stored_name. filters (exports): the filters the list had, [["Status", "Pending"], ...].
+-- Adds one table only; no existing record is changed.
+
+CREATE TABLE IF NOT EXISTS transfer_history (
+    transfer_id BIGSERIAL PRIMARY KEY,
+    kind VARCHAR(10) NOT NULL,
+    role VARCHAR(100) NOT NULL,
+    page VARCHAR(100) NOT NULL,
+    file_name VARCHAR(255) NOT NULL,
+    stored_name VARCHAR(255),
+    file_size BIGINT,
+    total_rows INTEGER NOT NULL DEFAULT 0,
+    added_count INTEGER NOT NULL DEFAULT 0,
+    updated_count INTEGER NOT NULL DEFAULT 0,
+    unchanged_count INTEGER NOT NULL DEFAULT 0,
+    skipped_count INTEGER NOT NULL DEFAULT 0,
+    filters JSONB NOT NULL DEFAULT '[]'::jsonb,
+    done_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    done_by_name VARCHAR(255) NOT NULL,
+    done_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_transfer_history_stored UNIQUE (stored_name),
+    CONSTRAINT ck_transfer_history_kind CHECK (kind IN ('IMPORT', 'EXPORT'))
+);
+CREATE INDEX IF NOT EXISTS idx_transfer_history_role ON transfer_history (LOWER(role), done_at DESC);
+CREATE INDEX IF NOT EXISTS idx_transfer_history_at ON transfer_history (done_at DESC);
+
+-- ---------------------------------------------------------------- 37_deleted_records.sql
+-- Archive of the Laboratory Custodian: a deleted laboratory, maintenance or maintenance record, kept whole in data so it can
+-- be restored as it was. It leaves its own tables when it is deleted, and this row goes when it is restored or permanently deleted.
+-- Adds one table only; no existing record is changed.
+
+CREATE TABLE IF NOT EXISTS deleted_records (
+    deleted_id BIGSERIAL PRIMARY KEY,
+    kind VARCHAR(30) NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    summary VARCHAR(500) NOT NULL DEFAULT '',
+    details TEXT NOT NULL DEFAULT '',
+    data JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL,
+    deleted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    deleted_by_name VARCHAR(255) NOT NULL,
+    CONSTRAINT ck_deleted_record_kind CHECK (kind IN ('LABORATORY', 'MAINTENANCE', 'MAINTENANCE_RECORD')),
+    CONSTRAINT ck_deleted_record_data CHECK (jsonb_typeof(data) = 'object')
+);
+CREATE INDEX IF NOT EXISTS idx_deleted_records_kind ON deleted_records (kind, deleted_at DESC);
+ALTER TABLE deleted_records ENABLE ROW LEVEL SECURITY;
+
+-- ---------------------------------------------------------------- 38_supply_distributions.sql
+-- Supply Distribution (Supply and Property Officer): what was given out of the common-use supplies, when, and to how many
+-- people, one row for each distribution and one for each of its items. A deleted one stays, marked, for the Archive.
+-- left_over and lacking: how much of an item was not used, and how much more was needed.
+-- stock_taken: what was subtracted from Common-Use Supplies, as [[record_id, quantity], ...], to give it back exactly.
+-- Adds two tables only; no existing record is changed.
+
+CREATE TABLE IF NOT EXISTS supply_distributions (
+    distribution_id BIGSERIAL PRIMARY KEY,
+    distributed_on DATE NOT NULL,
+    school_year VARCHAR(9) NOT NULL,
+    semester VARCHAR(10) NOT NULL,
+    served VARCHAR(10) NOT NULL,
+    group_name VARCHAR(150) NOT NULL DEFAULT '',
+    people INTEGER NOT NULL,
+    remarks TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    created_by_name VARCHAR(255) NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    is_deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    deleted_at TIMESTAMPTZ,
+    deleted_by BIGINT REFERENCES users(user_id) ON DELETE SET NULL,
+    deleted_by_name VARCHAR(255),
+    CONSTRAINT ck_supply_distribution_year CHECK (school_year ~ '^[0-9]{4}-[0-9]{4}$'),
+    CONSTRAINT ck_supply_distribution_semester CHECK (semester IN ('FIRST', 'SECOND', 'SUMMER')),
+    CONSTRAINT ck_supply_distribution_served CHECK (served IN ('EMPLOYEES', 'STUDENTS')),
+    CONSTRAINT ck_supply_distribution_people CHECK (people > 0)
+);
+CREATE INDEX IF NOT EXISTS idx_supply_distributions_date ON supply_distributions (distributed_on DESC, distribution_id DESC);
+
+CREATE TABLE IF NOT EXISTS supply_distribution_items (
+    item_id BIGSERIAL PRIMARY KEY,
+    distribution_id BIGINT NOT NULL REFERENCES supply_distributions(distribution_id) ON DELETE CASCADE,
+    name VARCHAR(255) NOT NULL,
+    unit VARCHAR(50) NOT NULL,
+    quantity NUMERIC(14, 2) NOT NULL,
+    left_over NUMERIC(14, 2) NOT NULL DEFAULT 0,
+    lacking NUMERIC(14, 2) NOT NULL DEFAULT 0,
+    stock_taken JSONB NOT NULL DEFAULT '[]'::jsonb,
+    CONSTRAINT ck_supply_distribution_item_name CHECK (BTRIM(name) <> '' AND BTRIM(unit) <> ''),
+    CONSTRAINT ck_supply_distribution_item_quantity CHECK (quantity > 0 AND lacking >= 0 AND left_over >= 0 AND left_over <= quantity),
+    CONSTRAINT ck_supply_distribution_item_taken CHECK (jsonb_typeof(stock_taken) = 'array')
+);
+CREATE INDEX IF NOT EXISTS idx_supply_distribution_items ON supply_distribution_items (distribution_id, item_id);
+ALTER TABLE supply_distributions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE supply_distribution_items ENABLE ROW LEVEL SECURITY;

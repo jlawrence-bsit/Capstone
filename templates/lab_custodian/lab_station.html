@@ -23,13 +23,13 @@
 {% set leave_url = lab_url if from_list or not editing else view_url %}
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
-        {{ m.back_button(leave_url, lab.name if leave_url == lab_url else 'Station Details') }}
+        {{ m.back_button(leave_url, lab.name if leave_url == lab_url else 'PC Details') }}
         <div class="page-head-text">
             <h2>{{ 'Edit ' if editing }}{{ title }}</h2>
         </div>
         {% if not editing %}
         <div class="page-head-actions">
-            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.lab_station', station_id=station.station_id) }}" aria-label="Edit station {{ station.name }}">{{ m.icon('edit', 15) }} Edit</a>
+            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.lab_station', station_id=station.station_id) }}" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }} Edit</a>
         </div>
         {% endif %}
     </header>
@@ -41,7 +41,7 @@
     {% endif %}
 
     {% if editing %}
-    <form method="post" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-label="Edit station {{ station.name }}">
+    <form method="post" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-label="Edit {{ station.name|pc_name }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="version" value="{{ version }}">
         <input type="hidden" name="name" value="{{ values.name }}">
@@ -53,7 +53,7 @@
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-station">Laboratory</h3></div></div>
         <div class="panel-body">
             <div class="ad-split"><div class="ad-side">
-            <h4 class="ad-group">Station Details</h4>
+            <h4 class="ad-group">PC Details</h4>
             <dl class="ad-rows">
                 <div><dt>Name</dt><dd><a href="{{ lab_url }}">{{ lab.name }}</a></dd></div>
                 {% if lab.room %}{{ row('Room', lab.room) }}{% endif %}
@@ -81,7 +81,7 @@
             </div>
             {% if edited %}
             <div class="ad-side">
-            <h4 class="ad-group">{{ 'Station Status' if not has_items else 'Station Items' if has_items|length == edited|length else 'Items and Status' }}</h4>
+            <h4 class="ad-group">{{ 'PC Status' if not has_items else 'PC Items' if has_items|length == edited|length else 'Items and Status' }}</h4>
             <dl class="ad-rows{{ ' ad-inputs' if editing and has_items }}">
             {% for key, label in edited %}
             {% if not editing %}

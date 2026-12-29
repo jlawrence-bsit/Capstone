@@ -7,7 +7,7 @@
                 <div class="input-wrap">
                     <span class="input-icon">{{ m.icon('mail' if channel == 'email' else 'user', 16) }}</span>
                     <input id="new_value" name="new_value" type="{{ 'email' if channel == 'email' else 'tel' }}" required
-                           autocomplete="{{ 'email' if channel == 'email' else 'tel' }}"
+                           autocomplete="{{ 'email' if channel == 'email' else 'tel' }}"{% if channel != 'email' %} inputmode="tel" value="+63 " data-phone-mask{% endif %}
                            placeholder="{{ 'name@example.com' if channel == 'email' else '+63 917 123 4567' }}">
                 </div>
                 <p class="help-text">The new {{ 'address' if channel == 'email' else 'number' }} requires verification.</p>

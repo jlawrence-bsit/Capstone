@@ -35,6 +35,16 @@
                 {{ m.shelf_life_badge(shelf_life_attention()) }}
             </a>
 
+            {% set role_records %}
+            <a
+                href="{{ url_for('records.maintenance_records') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'maintenance_history' else '' }}"
+                {% if nav|default('') == 'maintenance_history' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('clock', 18) }}
+                <span>Maintenance History</span>
+            </a>
+            {% endset %}
             {% include "_records_nav.html" %}
 {% endblock %}
 

@@ -7,8 +7,8 @@
 {%- endmacro %}
 
             {% if lab.stations %}
-            {{ m.table_filter('the stations') }}
-            <p class="asset-total" data-find-count data-only-filtered data-noun="station" aria-live="polite" hidden></p>
+            {{ m.table_filter('the PCs') }}
+            <p class="asset-total" data-find-count data-only-filtered data-noun="PC" aria-live="polite" hidden></p>
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table schedule-table asset-table station-table card-table" data-filter-table data-filter-skip="all">
                     <thead>
@@ -64,8 +64,8 @@
                                     {% set view_url = url_for('records.view_lab_station', station_id=station.station_id) %}
                                     {% set edit_url = url_for('records.lab_station', station_id=station.station_id, opened='list') %}
                                     {% endif %}
-                                    {{ m.view_button(view_url, 'station ' ~ station.name) }}
-                                    <a class="schedule-btn btn-icon" href="{{ edit_url }}" title="Edit" aria-label="Edit station {{ station.name }}">{{ m.icon('edit', 15) }}</a>
+                                    {{ m.view_button(view_url, station.name|pc_name) }}
+                                    <a class="schedule-btn btn-icon" href="{{ edit_url }}" title="Edit" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>
                                 </div>
                             </td>
                         </tr>
@@ -74,7 +74,7 @@
                 </table>
             </div>
             <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-            <div data-find-none hidden>{{ m.no_match('stations', searched=True) }}</div>
+            <div data-find-none hidden>{{ m.no_match('PCs', searched=True) }}</div>
             {% else %}
-            {% call m.empty_state('monitor', 'No stations yet') %}{% endcall %}
+            {% call m.empty_state('monitor', 'No PCs yet') %}{% endcall %}
             {% endif %}

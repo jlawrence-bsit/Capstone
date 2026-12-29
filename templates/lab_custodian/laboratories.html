@@ -15,13 +15,13 @@
     <div class="panel-header">
         <div class="panel-heading"><h3>Laboratories</h3></div>
         <div class="panel-actions">
-            <a class="schedule-btn" href="{{ url_for('records.export_laboratories') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the laboratories and their stations as an Excel file">{{ m.icon('download', 15) }} Export</a>
+            <a class="schedule-btn" href="{{ url_for('records.export_laboratories') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the laboratories and their PCs as an Excel file">{{ m.icon('download', 15) }} Export</a>
             <a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.add_laboratory') }}">{{ m.icon('plus', 15) }} Add Laboratory</a>
         </div>
     </div>
 
     <div class="panel-body">
-        {% call m.filter_bar(url_for('records.laboratories'), 'Filter laboratories', has_filters, q=filters.q, search='laboratory name, room or building', sorts=sorts, sort=filters.sort, results='lab-results') %}
+        {% call m.filter_bar(url_for('records.laboratories'), 'Filter laboratories', has_filters, q=filters.q, search='laboratory name, room or building', results='lab-results') %}
             {{ m.select_filter('building', options.building, filters.building, 'Filter by Building') }}
             {{ m.select_filter('state', options.state, filters.state, 'Filter by PC Condition') }}
         {% endcall %}

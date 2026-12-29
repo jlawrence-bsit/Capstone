@@ -25,8 +25,6 @@
 .mt-pick { max-height: 600px; margin-top: 14px; overflow: auto; }
 .mt-pick thead th { position: sticky; top: 0; z-index: 1; }
 @media (min-width: 761px) { .mt-table .mt-item { width: 30%; min-width: 220px; } .mt-table .mt-work { width: 30%; }
-    /* Many columns: closer together, so the buttons stay in view */
-    .mt-items.mt-items.mt-items :is(th, td):not(.pick-cell) { padding-inline: 8px; }
     .mt-items.mt-items.mt-items th { white-space: normal; }
     .mt-items.mt-items .mt-item { width: 26%; min-width: 190px; } }
 
@@ -39,6 +37,8 @@
 .schedule-page > .notice { margin: 0; }
 .asset-detail .asset-edit-form.event-edit > .form-actions { box-shadow: none; }
 .mt-form .field { margin: 0; }
+.mt-form.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mt-form.is-four .smenu { min-width: 0; }
 .mt-form .field > label { display: block; margin: 0 0 6px; color: #334155; font-size: 13px; font-weight: 600; }
 .mt-form :is(input[type="text"], input[type="number"], select, textarea, .range-trigger, .smenu, .smenu-trigger, .range-field) { box-sizing: border-box; width: 100%; max-width: none; }
 .mt-form :is(input[type="text"], input[type="number"], select, .range-trigger) { height: 42px; }
@@ -47,6 +47,6 @@
 .mt-none { margin: 0; font-size: 13.5px; }
 .mt-none a { color: var(--theme-primary, #0f766e); font-weight: 600; }
 
-@media (max-width: 1000px) { .mt-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .mt-form, .mt-form.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 760px) { .mt-table :is(th, td).pick-cell { width: auto; min-width: 0; text-align: left; } :is(.mt-chosen, .mt-pick) { max-height: none; } .mt-hint { display: none; } }
-@media (max-width: 560px) { .mt-form { grid-template-columns: minmax(0, 1fr); } .mt-form .is-two { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .mt-form, .mt-form.is-four { grid-template-columns: minmax(0, 1fr); } .mt-form .is-two { grid-column: 1 / -1; } }

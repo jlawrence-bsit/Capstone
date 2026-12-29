@@ -10,7 +10,7 @@ import re
 from datetime import datetime
 
 from flask import g, has_app_context
-from sqlalchemy import case, false, func, or_
+from sqlalchemy import false, func, or_
 from sqlalchemy.orm import selectinload
 
 from database.connection import db
@@ -31,9 +31,8 @@ SLOT_LABEL = dict(SLOTS)      # the usual columns: the kinds of computer equipme
 COLUMN_LONGEST, MOST_COLUMNS = 40, 20
 NAME_LONGEST, ROOM_LONGEST, STATION_LONGEST = 150, 255, 50
 
-SORTS = {"name": "Laboratory", "room": "Room", "building": "Building", "stations": "Most PCs",
-         "updated": "Recently Updated"}
-STATES = {"repair": "With PCs For Repair", "unserviceable": "With Unserviceable PCs", "clear": "No PC Issues", "empty": "No PCs"}
+STATES = {"broken": "With PCs Not Working", "issue": "With PC Issues", "clear": "No PC Issues",
+          "unknown": "With PCs Not Checked", "empty": "No PCs"}
 
 # Activity Log actions
 LAB_CREATED = "LAB_CREATED"
@@ -63,12 +62,11 @@ def touch(row, user):
 
 # ------------------------------------------------------------------ the list of laboratories
 def list_filters(args):
-    sort, state = args.get("sort", "name"), args.get("state", "")
+    state = args.get("state", "")
     return {
         "q": args.get("q", "").strip()[:100],
         "building": args.get("building", "").strip()[:255],
         "state": state if state in STATES else "",
-        "sort": sort if sort in SORTS else "name",
         "per_page": listing.page_size(args, default=25),
     }
 
@@ -77,7 +75,6 @@ def list_filters(args):
 # A station's condition is worked out from the conditions its items have in IT Asset Management (never typed in):
 # any item Unserviceable -> Unserviceable; else any For Repair -> For Repair; else Serviceable. No items: none.
 STATE_LABEL = {1: "Serviceable", 2: "For Repair", 3: "Unserviceable"}
-_UNSERVICEABLE = assets._UNSERVICEABLE_WORDS  # the same words in SQL (_state_sql)
 
 
 def item_state(condition):
@@ -90,43 +87,69 @@ def station_condition(station):
     return STATE_LABEL.get(max([item_state(a.condition) for a in station.assets] or [0]))
 
 
-def _state_sql():
-    """item_state() of ItAsset.condition, in SQL."""
-    text = func.lower(func.btrim(func.coalesce(ItAsset.condition, "")))
-    return case(
-        (or_(*[text.like(f"%{word}%") for word in _UNSERVICEABLE]), 3),
-        (text.like("%repair%"), 2),
-        (text == "", 0),
-        else_=1,
-    )
+# What a station's record says about its PC, for the PC Conditions filter. Nothing is taken for granted: a PC that no column and no
+# item says anything about is "not checked", not "no issue".
+_VERDICT = re.compile(r"\b(issues?|problems?|defects?|remarks?|conditions?|status|working|functional)\b")  # the headings that tell it
+_FINE = re.compile(r"(no|none|nil|without|w/o|zero|0)( (known|other|found))?( (issues?|problems?|defects?|errors?|damages?))?( found)?"
+                   r"|n/?a|yes|ok(ay)?|good|gc|new|fine|working|functional|functioning|serviceable|complete|active|normal|passed|connected|updated|installed|done|checked"
+                   r"|(in )?good( working)? condition")
+_BROKEN = re.compile(r"\b(not|isn'?t|non)[ -]?(working|functional|functioning|serviceable)\b|\bunserviceable\b|\bbeyond repair\b|\bcondemn")
+_FAULT = re.compile(r"\b(defective|damaged|broken|for repair|needs? repair)\b")
+
+
+def value_state(label, text):
+    """What one value of a station says: 3 the PC is not working, 2 it has an issue, 1 it is fine, 0 nothing about it.
+    A heading such as Working, Issue or Remarks tells the state of the PC; another one (Monitor, Peripherals, ...) only
+    counts when it names a fault."""
+    text, label = " ".join(str(text or "").lower().split()).strip(" .-\u2014"), _plain(label)
+    if not text:
+        return 0
+    if not _VERDICT.search(label):
+        return 2 if _BROKEN.search(text) or _FAULT.search(text) else 0
+    if _BROKEN.search(text) or text in ("no", "none") and re.search(r"\b(working|functional)\b", label):
+        return 3
+    if text == "yes" and re.search(r"\b(issues?|problems?|defects?)\b", label):
+        return 2
+    return 1 if _FINE.fullmatch(text) else 2
+
+
+def lab_states():
+    """{state (STATES): ids of the laboratories}. A PC is judged by the columns its laboratory shows and by the IT assets it
+    has or is matched with; the worst counts. A PC that is not working has an issue too. Kept for the rest of the request."""
+    cached = getattr(g, "_lab_states", None) if has_app_context() else None
+    if cached is not None:
+        return cached
+    labs = Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets)).all()
+    serials = {lab.lab_id: serial_columns(lab) for lab in labs}
+    matched = match_serials(v for lab in labs for s in lab.stations for key in serials[lab.lab_id] if (v := detail_of(s, key)))
+    items = assets_by_number(matched.values())
+    states = {name: set() for name in STATES}
+    for lab in labs:
+        columns = [(key, label) for key, label in shown_columns(lab) if key not in serials[lab.lab_id]]
+        pcs = set()
+        for station in lab.stations:
+            mine = station.assets + [items[n] for key in serials[lab.lab_id]
+                                     if (n := matched.get(plain_serial(detail_of(station, key)))) in items]
+            pcs.add(max([value_state(label, detail_of(station, key)) for key, label in columns]
+                        + [item_state(asset.condition) for asset in mine] or [0]))
+        for name, here in (("broken", 3 in pcs), ("issue", bool(pcs & {2, 3})), ("clear", pcs == {1}),
+                           ("unknown", 0 in pcs), ("empty", not pcs)):
+            if here:
+                states[name].add(lab.lab_id)
+    if has_app_context():
+        g._lab_states = states
+    return states
 
 
 def _all_labs():
-    """(every laboratory with its numbers, those numbers: stations, serviceable, for repair, unserviceable)."""
-    S = LabStation
-    worst = (db.session.query(ItAsset.station_id.label("station_id"), func.max(_state_sql()).label("state"))
-             .filter(ItAsset.station_id.isnot(None)).group_by(ItAsset.station_id).subquery())
-    counts = (
-        db.session.query(
-            S.lab_id.label("lab_id"),
-            func.count(S.station_id).label("stations"),
-            func.count(case((worst.c.state == 1, 1))).label("serviceable"),
-            func.count(case((worst.c.state == 2, 1))).label("repair"),
-            func.count(case((worst.c.state == 3, 1))).label("unserviceable"),
-        ).outerjoin(worst, worst.c.station_id == S.station_id).group_by(S.lab_id).subquery()
-    )
-    numbers = [func.coalesce(counts.c[name], 0) for name in ("stations", "serviceable", "repair", "unserviceable")]
-    return (db.session.query(Laboratory, *numbers).select_from(Laboratory)
-            .outerjoin(counts, counts.c.lab_id == Laboratory.lab_id)), numbers
+    """(every laboratory with how many PCs it has, that number)."""
+    counts = db.session.query(LabStation.lab_id.label("lab_id"), func.count().label("stations")).group_by(LabStation.lab_id).subquery()
+    stations = func.coalesce(counts.c.stations, 0)
+    return db.session.query(Laboratory, stations).select_from(Laboratory).outerjoin(
+        counts, counts.c.lab_id == Laboratory.lab_id), stations
 
 
-def _state_conditions(numbers):
-    stations, _, repair, unserviceable = numbers
-    return {"repair": repair > 0, "unserviceable": unserviceable > 0,
-            "clear": (stations > 0) & (repair == 0) & (unserviceable == 0), "empty": stations == 0}
-
-
-def _conditions(filters, numbers):
+def _conditions(filters):
     """The filters in use: {name: query condition}."""
     used = {}
     if filters["q"]:
@@ -134,30 +157,29 @@ def _conditions(filters, numbers):
     if filters["building"]:
         used["building"] = equals(Laboratory.building, filters["building"])
     if filters["state"]:
-        used["state"] = _state_conditions(numbers)[filters["state"]]
+        used["state"] = Laboratory.lab_id.in_(lab_states()[filters["state"]])
     return used
 
 
 def filter_options(filters):
-    """The choices of the list's dropdowns, with the laboratories each one has."""
-    base, numbers = _all_labs()
-    n = count(base, _conditions(filters, numbers), {"building": Laboratory.building, "state": _state_conditions(numbers)})
+    """The choices of the list's dropdowns, with the laboratories each one has. A PC condition that no laboratory has is
+    not offered."""
+    states = {name: Laboratory.lab_id.in_(ids) for name, ids in lab_states().items() if ids or name == filters["state"]}
+    n = count(_all_labs()[0], _conditions(filters), {"building": Laboratory.building, "state": states})
     return {"building": found("All Buildings", n["building"], filters["building"], "No Building"),
-            "state": listed("All PC Conditions", STATES, n["state"])}
+            "state": listed("All PC Conditions", {name: STATES[name] for name in STATES if name in states}, n["state"])}
+
+
+def _natural(column):
+    """The order people expect: Lab 2 before Lab 10 (each number is compared by its value)."""
+    text = func.regexp_replace(func.lower(func.btrim(column)), r"(\d+)", r"0000000\1", "g")
+    return func.regexp_replace(text, r"\d*(\d{8})", r"\1", "g")
 
 
 def labs_query(filters):
-    """(Laboratory, stations, serviceable, for repair, unserviceable) rows of the list."""
-    query, numbers = _all_labs()
-    query = query.filter(*_conditions(filters, numbers).values())
-    order = {
-        "name": (func.lower(Laboratory.name),),
-        "room": (func.lower(func.coalesce(Laboratory.room, "")), func.lower(Laboratory.name)),
-        "building": (func.lower(func.coalesce(Laboratory.building, "")), func.lower(Laboratory.name)),
-        "stations": (numbers[0].desc(), func.lower(Laboratory.name)),
-        "updated": (Laboratory.updated_at.desc(), func.lower(Laboratory.name)),
-    }[filters["sort"]]
-    return query.order_by(*order, Laboratory.lab_id)
+    """(Laboratory, how many PCs it has) rows of the list."""
+    query, _ = _all_labs()
+    return query.filter(*_conditions(filters).values()).order_by(_natural(Laboratory.name), Laboratory.lab_id)
 
 
 # ------------------------------------------------------------------ laboratories
@@ -194,6 +216,11 @@ def place_text(lab):
     return " · ".join(part for part in (getattr(lab, "room", None), getattr(lab, "building", None)) if part)
 
 
+def pc_name(name):
+    """How a PC is called in a sentence: PC-01 as it is, "PC 7" for the 7 of a file."""
+    return name if str(name).lower().startswith("pc") else f"PC {name}"
+
+
 def lab_remark(lab, text):
     return f"Laboratory {lab.name}: {text}"
 
@@ -215,7 +242,7 @@ def station_remark(station, text):
 # holds an IT asset at each station (by Property Number); a text column ("kind": "text", from an imported file whose
 # column has no Property Number of the inventory: CLEAN, ISSUES, ...) holds what the file says, in lab_stations.details.
 # The heading of its file's station column ("PC #") is kept there too, as {"key": "station", "label", "kind": "station"}.
-STATION_LABEL = "Station"
+STATION_LABEL = "PC"
 
 
 def _saved(lab):
@@ -225,7 +252,7 @@ def _saved(lab):
 
 
 def station_label(lab):
-    """The heading of a laboratory's station column: its file's own ("PC #"), or Station."""
+    """The heading of a laboratory's station column: its file's own ("PC #"), or PC."""
     return next((c["label"] for c in (getattr(lab, "station_columns", None) or [])
                  if isinstance(c, dict) and c.get("kind") == "station" and c.get("label")), STATION_LABEL)
 
@@ -550,7 +577,7 @@ def detail_of(station, key):
 
 def saved_columns(columns, text=(), station=None):
     """What laboratories.station_columns keeps of [(key, label)] (`text`: the keys of its text columns; `station`: the
-    heading of its station column, when not Station): [] for the usual five."""
+    heading of its station column, when not PC): [] for the usual five."""
     head = [{"key": "station", "label": station, "kind": "station"}] if station and station != STATION_LABEL else []
     if list(columns) == list(SLOTS) and not set(text) & set(SLOT_LABEL):
         return head
@@ -591,14 +618,14 @@ def columns_from_text(text, lab=None):
     labels = [label for label in labels if label]
     problems = []
     if not labels:
-        problems.append("Enter at least one station column.")
+        problems.append("Enter at least one PC column.")
     if len(labels) > MOST_COLUMNS:
-        problems.append(f"A laboratory can have at most {MOST_COLUMNS} station columns.")
+        problems.append(f"A laboratory can have at most {MOST_COLUMNS} PC columns.")
     if any(len(label) > COLUMN_LONGEST for label in labels):
-        problems.append(f"A station column can have at most {COLUMN_LONGEST} characters.")
+        problems.append(f"A PC column can have at most {COLUMN_LONGEST} characters.")
     plain = [_plain(label) for label in labels]
     if len(set(plain)) != len(plain):
-        problems.append("Each station column can be listed once.")
+        problems.append("Each PC column can be listed once.")
     saved = columns_of(lab) if lab is not None else list(SLOTS)
     columns, taken = [], set()
     for label in labels:
@@ -614,7 +641,7 @@ def columns_from_text(text, lab=None):
         for key, label in saved:
             if key not in taken and key in in_use:
                 count = len(in_use[key])
-                problems.append(f"{label} has items at {count} station{'s' if count != 1 else ''}. "
+                problems.append(f"{label} has items at {count} PC{'s' if count != 1 else ''}. "
                                 f"The column cannot be removed while in use.")
     return columns, problems
 
@@ -743,7 +770,7 @@ def station_problems(values, station):
         if asset is None:
             problems.append(f"{label}: there is no asset with Property Number “{number}” in the inventory.")
         elif asset.asset_id in seen:
-            problems.append(f"{label}: property {asset.property_number} is already the {seen[asset.asset_id]} of this station.")
+            problems.append(f"{label}: property {asset.property_number} is already the {seen[asset.asset_id]} of this PC.")
         elif not fits(asset, key) and not _kept(asset, station, key):
             problems.append(f"{label}: property {asset.property_number} is not a {label}. "
                             f"Only computer equipment of that kind can be put here.")
@@ -849,7 +876,7 @@ def apply_station(station, values, chosen, user, log=True):
 # The laboratory's columns follow the file: a column with a Property Number of the IT Asset inventory holds those items;
 # any other column (CLEAN, PERIPHERALS, ISSUES, ...) is a text column and its cells are kept on each station as written.
 # A laboratory still on the usual five columns with no items at its stations takes the file's columns instead.
-FILE_LABEL = {"lab": "Laboratory", "room": "Room", "building": "Building", "station": "Station", "condition": "Condition",
+FILE_LABEL = {"lab": "Laboratory", "room": "Room", "building": "Building", "station": "PC", "condition": "Condition",
               **SLOT_LABEL}
 PLACES = ("room", "building")  # where a laboratory is, each in its own column
 _ALIASES = {
@@ -1004,14 +1031,14 @@ def plan_import(table, mapping, lab=None, new=None):
             plan.errors.append(
                 "This is a property records file. Import it in IT Asset Management instead.")
         else:
-            plan.errors.append("The file needs a Laboratory column (one row per station: Laboratory, Station, then the "
+            plan.errors.append("The file needs a Laboratory column (one row per PC: Laboratory, PC, then the "
                                "equipment columns). Export the laboratories to get a file in this layout, or import a "
-                               "laboratory's stations from its own page.")
+                               "laboratory's PCs from its own page.")
         return plan
     if new is not None:
         labs = {}
         if name_taken(new["name"]):
-            plan.errors.append(f"There is already a laboratory named “{new['name']}”. Import its stations from its own page.")
+            plan.errors.append(f"There is already a laboratory named “{new['name']}”. Import its PCs from its own page.")
             return plan
     elif lab is not None:
         labs = {lab.name.lower(): lab}
@@ -1022,6 +1049,8 @@ def plan_import(table, mapping, lab=None, new=None):
     planned_columns, planned_text = {}, {}  # lab name (lower) -> [(key, label)] and {text column keys}, as they will be
     heading = (assets.clean_text(str(table["headers"][mapping["station"]] or ""))[:COLUMN_LONGEST]
                if "station" in mapping else "") or STATION_LABEL
+    if heading.lower() == "station":  # as the exports headed it before
+        heading = STATION_LABEL
 
     def cell(row, position):
         if position is None or position + 1 >= len(row):
@@ -1095,7 +1124,7 @@ def plan_import(table, mapping, lab=None, new=None):
             start, text = _start_columns(saved_lab) if saved_lab is not None else ([], set())
             planned_columns[lab_name.lower()], planned_text[lab_name.lower()] = start, set(text)
             if saved_lab is not None and station_label(saved_lab) != heading:  # the file's own station heading
-                lines.append({"key": "station_label", "label": "Station column", "old": station_label(saved_lab),
+                lines.append({"key": "station_label", "label": "PC column", "old": station_label(saved_lab),
                               "new": heading, "position": mapping.get("station")})
         columns, text_keys = planned_columns[lab_name.lower()], planned_text[lab_name.lower()]
         entry = {"row": number, "number": f"{lab_name} {station_name}".strip(), "lab": lab_name, **where,
@@ -1111,7 +1140,7 @@ def plan_import(table, mapping, lab=None, new=None):
             here = slots_of(station) if station else {}
             if station is None and kind is None:
                 kind = "add"
-                notes.append("New station")
+                notes.append("New PC")
             for position, heading in mapping["equipment"]:
                 wanted = cell(row, position)
                 if not wanted:
@@ -1239,7 +1268,7 @@ def apply_import(plan, user):
     now_at = {asset_id: db.session.get(ItAsset, asset_id).station_id for asset_id in was_at}
     moved = sum(1 for i, old in was_at.items() if old is not None and now_at[i] not in (None, old))
     taken = sum(1 for i, old in was_at.items() if old is not None and now_at[i] is None)
-    for count, what in ((moved, "moved from another station"), (taken, "taken off")):
+    for count, what in ((moved, "moved from another PC"), (taken, "taken off")):
         if count:
             notes.append(f"{count:,} item{'s' if count != 1 else ''} {what}")
     return "".join(f"; {note}" for note in notes)

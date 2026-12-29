@@ -86,14 +86,18 @@ def _counted_accounts():
 
 def _render_positions(rows, values=None):
     """`values` is {position_id: color} as typed, so that a rejected color can be corrected in place."""
+    from procurement.sheets import EXPORTS_SHOWN
     return render_template(
         "admin/positions.html",
         nav="settings",
         positions=rows,
         values=values or {},
         usage=position_service.usage_by_status(_counted_accounts()),
-        modules=position_service.MODULES,
+        navigation={row.name: position_service.navigation(row.name, EXPORTS_SHOWN) for row in rows},
+        not_open=position_service.NOT_OPEN,
         suggested=position_service.SUGGESTED_COLORS,
+        min_contrast=position_service.MIN_CONTRAST,
+        min_distance=position_service.MIN_DISTANCE,
     )
 
 

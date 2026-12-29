@@ -536,8 +536,7 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
     min-height: var(--control) !important;
   }
 
-  .filter-search .filter-clear,
-  .filter-search .search-clear { height: 28px; min-height: 28px !important; }
+  .filter-search .filter-clear { height: 28px; min-height: 28px !important; }
 
   .sort-field > svg { top: 11px; }
 
@@ -708,7 +707,7 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
 :root {
   --line-control: #d5dde8;        /* the edge of every field and plain button */
   --line-control-hover: #b6c2d3;
-  --danger: #c2334d;
+  --danger: #b91c1c;  /* log out, delete, errors: always red, whatever the accent colour is */
   --danger-soft: #fff8f9;
 }
 
@@ -788,7 +787,7 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
   .table-wrap .own-activity-table { min-width: 620px; }
   .table-wrap .own-activity-table td { white-space: normal; }
   .table-wrap .own-activity-table td:nth-child(2) *, .table-wrap .own-activity-table.is-shared td:nth-child(3) * { white-space: normal; }
-  .table-wrap .archive-table { min-width: 740px; }
+  .table-wrap .archive-table { min-width: 860px; }
   .table-wrap .delivery-table.has-actions { min-width: 740px; }
 
   .table-wrap table:not(.sheet) tbody td.col-actions,

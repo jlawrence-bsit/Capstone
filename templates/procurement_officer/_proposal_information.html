@@ -6,19 +6,26 @@
         <div class="panel-heading"><h3>Proposal Information</h3></div>
     </div>
     <div class="panel-body">
-        <dl class="overview">
+        <div class="ad-split"><div class="ad-side">
+        <h4 class="ad-group">Proposal Details</h4>
+        <dl class="ad-rows">
             <div><dt>PROP NO.</dt><dd>{{ proposal.proposal_code }}</dd></div>
             <div><dt>Event ID</dt><dd>{{ event.event_code }}</dd></div>
             <div><dt>Event Title</dt><dd>{{ event.event_title }}{% if event.is_deleted %} <span class="muted">(event deleted)</span>{% endif %}</dd></div>
-            <div><dt>Last Update</dt><dd>{{ latest_stamp }}{{ m.follow_up_tag(waiting) }}</dd></div>
+        </dl>
+        </div><div class="ad-side">
+        <h4 class="ad-group">Current Status</h4>
+        <dl class="ad-rows">
             <div><dt>Status</dt><dd>{% if completed %}<span class="pill pill-approved">Completed</span>{% else %}<span class="pill pill-event-pending">In Progress</span>{% endif %}</dd></div>
-            <div{% if office_update %} class="overview-office"{% endif %}><dt>Current Office</dt><dd>
+            <div{% if office_update %} class="ad-with-action"{% endif %}><dt>Current Office</dt><dd>
                 <span>{{ current_office.office_name }}</span>
                 {%- if office_update %}
                 <a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=proposal.proposal_id) }}" title="Update" aria-label="Update PROP NO. {{ proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>
                 {%- endif %}
             </dd></div>
+            <div><dt>Last Update</dt><dd>{{ latest_stamp }}{{ m.follow_up_tag(waiting) }}</dd></div>
             {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
         </dl>
+        </div></div>
     </div>
 </section>

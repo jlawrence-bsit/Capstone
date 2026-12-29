@@ -4,7 +4,7 @@ An import (Excel .xlsx or .xls, CSV, or PDF with text or scanned) keeps the file
 display of an import is saved in it_asset_imports.report (JSON), so files with any columns fit without a database
 change, and one import never touches another's display:
 
-    {"format": 2, "source", "headers", "condition", "condition_added", "rows": [
+    {"format": 2, "source", "headers", "remarks", "remarks_added", "condition", "condition_added", "rows": [
         {"row", "cells", "kind", "asset", "number", "serial", "condition",
          "warranty", "note", "lines"}]}
 
@@ -17,15 +17,16 @@ is only filled in where it is empty, never replaced (except a year taken from th
 Condition, location, accountable person, assigned user and remarks follow the newest import; the old values stay in
 the import's record. A blank cell never empties a saved value.
 
-The Condition (KEPT): a file without the column gets one, after Remarks. When the file has none for a saved asset (no
-column, or a blank cell), the asset's saved one is shown in its place. A different one is shown with the saved one beside
-it, and replaces it only when the import is confirmed. When neither has one it stays blank. It can be edited in the
-preview; what is typed there counts as the file's.
+Remarks and Condition (KEPT): the file's own columns are used; a file without one gets it, Remarks last and Condition
+right after Remarks. When the file has none for a saved asset (no column, or a blank cell), the asset's saved one is shown
+in its place. A different one is shown with the saved one beside it, and replaces it only when the import is confirmed.
+When neither has one it stays blank. Both can be edited in the preview; what is typed there counts as the file's.
 """
 import io
 import json
 import re
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from hashlib import sha256
@@ -44,14 +45,18 @@ from services.search import matches
 
 FORMAT = 2
 EXTENSIONS = (".xlsx", ".xls", ".csv", ".pdf")
-KEPT = ("condition",)  # shown in every import, with the saved value where the file gives none
+KEPT = ("remarks", "condition")  # shown in every import, with the saved value where the file gives none
 CELL_LONGEST = 4000
+MAX_FILE_BYTES = 50 * 1024 * 1024  # scans are large
+MAX_PAGES = 500          # pages of one PDF
+MAX_SCANNED_PAGES = 100  # of them without text: each is read with OCR, which takes seconds a page
+OCR_WORKERS = 4          # scanned pages read at the same time
 _LIKE_FORMAT = f'{{"format": {FORMAT},%'
 
 KINDS = {  # kind: (pill class, label)
     "add": ("import-add", "New"),
     "update": ("import-update", "Updated"),
-    "same": ("import-same", "Matched"),
+    "same": ("import-same", "Existing"),
     "repeat": ("import-skip", "Repeated"),
     "check": ("import-skip", "Not connected"),
 }
@@ -126,8 +131,8 @@ def read_import(name, body):
         raise ImportError_(f"“{name}” is not an Excel (.xlsx, .xls), PDF or CSV file.")
     if not body:
         raise ImportError_(f"“{name}” is empty.")
-    if len(body) > base.MAX_FILE_BYTES:
-        raise ImportError_(f"“{name}” is larger than {base.MAX_FILE_BYTES // (1024 * 1024)} MB.")
+    if len(body) > MAX_FILE_BYTES:
+        raise ImportError_(f"“{name}” is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB.")
     if extension == ".pdf":
         grids, source = _pdf_grids(name, body)
     elif extension == ".csv":
@@ -248,9 +253,10 @@ def _xls_cell(xlrd, book, cell):
 
 
 # ---- PDF
-def _pdf_grids(name, body):
+def _pdf_grids(name, body, scans=True):
     """([(name, grid)], source) of a PDF: its ruled tables, else its words lined up under the headings, else its
-    "Label: value" lines. Pages without text are read with OCR. A table that goes on over the pages is one table."""
+    "Label: value" lines. Pages without text are read with OCR. A table that goes on over the pages is one table.
+    scans: False leaves out the pages without text, whose reading takes long."""
     from services import delivery_reading as documents
     from services import proposal_import as reader
     if b"%PDF-" not in body[:1024]:
@@ -264,15 +270,23 @@ def _pdf_grids(name, body):
     except Exception:  # noqa: BLE001 - pdfminer raises many kinds
         current_app.logger.info("An inventory PDF could not be opened.", exc_info=True)
         raise ImportError_(f"“{name}” could not be opened. It may be damaged.") from None
-    if page_count > reader.MAX_PAGES:
+    if page_count > MAX_PAGES:
         document.close()
-        raise ImportError_(f"The PDF has more than {reader.MAX_PAGES} pages. Split it into smaller files.")
+        raise ImportError_(f"The PDF has {page_count:,} pages. Up to {MAX_PAGES} can be imported at once: split it into smaller files.")
     tables, lines, scanned = {}, {}, []
     settings = {"vertical_strategy": "lines", "horizontal_strategy": "lines", "snap_tolerance": 4, "join_tolerance": 4}
     with document:
         for number, page in enumerate(document.pages):
             if len(page.chars) < 20:
                 scanned.append(number)
+                page.close()
+                if not scans:
+                    if len(scanned) == page_count:
+                        raise ImportError_("This file is a scanned document. Download it to open it.")
+                    continue
+                if len(scanned) > MAX_SCANNED_PAGES:
+                    raise ImportError_(f"The PDF has more than {MAX_SCANNED_PAGES} scanned pages. Split it into smaller "
+                                       "files, or import the Excel file or a PDF with text.")
                 continue
             found = []
             for table in page.find_tables(settings):
@@ -281,7 +295,8 @@ def _pdf_grids(name, body):
                 found.append(documents._tidy_rows([[_unwrapped(v) for v in row] for _, row in rows]))
             words = [(w["x0"], w["top"], w["x1"], w["bottom"], w["text"]) for w in page.extract_words()]
             tables[number], lines[number] = _page_tables(found, words), _word_lines(words)
-    if scanned:
+            page.close()  # a long document would keep every page in memory
+    if scanned and scans:
         for number, (found, words) in _ocr_pages(reader, documents, body, scanned).items():
             tables[number], lines[number] = _page_tables(found, words), _word_lines(words)
     grid = _joined([table for number in sorted(tables) for table in tables[number]])
@@ -309,19 +324,25 @@ def _ocr_pages(reader, documents, body, numbers):
     if not command:
         raise ImportError_("This PDF is a scan. Reading it needs Tesseract OCR, which is not installed on this server.")
     pytesseract.pytesseract.tesseract_cmd = command
+
+    def read(image):
+        image = documents._upright(pytesseract, documents._clearer(documents._large_enough(image)))
+        tables = documents._ruled_tables(pytesseract, [image])
+        words = []
+        if not tables:
+            data = pytesseract.image_to_data(image, config="--psm 6", output_type=pytesseract.Output.DICT)
+            words = [(x, y, x + w, y + h, t.strip()) for x, y, w, h, t, c in zip(
+                data["left"], data["top"], data["width"], data["height"], data["text"], data["conf"])
+                if t.strip() and float(c) >= 30]
+        return tables, words
+
     found = {}
     try:
-        for number in numbers:
-            [image] = reader._render_pdf(body, [number])
-            image = documents._upright(pytesseract, documents._clearer(documents._large_enough(image)))
-            tables = documents._ruled_tables(pytesseract, [image])
-            words = []
-            if not tables:
-                data = pytesseract.image_to_data(image, config="--psm 6", output_type=pytesseract.Output.DICT)
-                words = [(x, y, x + w, y + h, t.strip()) for x, y, w, h, t, c in zip(
-                    data["left"], data["top"], data["width"], data["height"], data["text"], data["conf"])
-                    if t.strip() and float(c) >= 30]
-            found[number] = (tables, words)
+        # A few pages at a time: rendered here (pypdfium2 is not thread-safe), read side by side.
+        with ThreadPoolExecutor(OCR_WORKERS) as pool:
+            for at in range(0, len(numbers), OCR_WORKERS):
+                batch = numbers[at:at + OCR_WORKERS]
+                found.update(zip(batch, pool.map(read, reader._render_pdf(body, batch))))
     except documents.ReadError as error:
         raise ImportError_(f"The scanned PDF could not be read: {error}") from None
     return found
@@ -595,7 +616,7 @@ def cell_text(value):
 class Plan:
     headers: list = field(default_factory=list)
     rows: list = field(default_factory=list)
-    kept: dict = field(default_factory=dict)  # {"condition": the position of its column}
+    kept: dict = field(default_factory=dict)  # {key of KEPT: the position of its column}
     added: list = field(default_factory=list)  # those the file has no column for
 
     def count(self, *kinds):
@@ -607,14 +628,16 @@ class Plan:
 
 def build_plan(data, lock=False, edits=None):
     """The preview of a held file: its rows, and the asset each is connected to. Nothing is saved. lock: also lock the
-    assets it connects to, for saving. edits: {position of the row: {"condition": text}} typed in the
-    preview, read as if the file had them."""
+    assets it connects to, for saving. edits: {position of the row: {key of KEPT: text}} typed in the preview, read as if
+    the file had them."""
     index, mapping = Index(), data["mapping"]
     width = len(data["headers"])
     added = [key for key in KEPT if key not in mapping]
     plan = Plan(headers=list(data["headers"]), added=added, kept={key: mapping[key] for key in KEPT if key in mapping})
+    if "remarks" in added:
+        plan.kept["remarks"] = width
     if "condition" in added:
-        plan.kept["condition"] = mapping["remarks"] + 1 if "remarks" in mapping else width
+        plan.kept["condition"] = plan.kept["remarks"] + 1
     for key in added:
         plan.headers.insert(plan.kept[key], FIELD_BY_KEY[key].label)
     used = {}
@@ -645,7 +668,7 @@ def build_plan(data, lock=False, edits=None):
 
 
 def _kept_values(row, places, known, typed):
-    """{key: (value, problem)} of a row's Condition. Its cell shows the saved one where it gives none, and
+    """{key: (value, problem)} of a row's Remarks and Condition. Their cells show the saved one where it gives none, and
     row["was"] has the saved ones that it would replace. row["carried"]: the keys of those it gives none for,
     which the preview notes as from the previous record."""
     values, row["saved"], row["was"], row["carried"] = {}, {}, {}, []
@@ -665,7 +688,7 @@ def _kept_values(row, places, known, typed):
 
 
 def read_edits(text, plan):
-    """What was typed in the preview (JSON from its page), for build_plan: only the Condition of its rows."""
+    """What was typed in the preview (JSON from its page), for build_plan: only the Remarks and Condition of its rows."""
     try:
         sent = json.loads(text or "{}")
     except ValueError:
@@ -843,12 +866,19 @@ def latest():
 
 def with_edits(record, shown):
     """The display with the details edited on an asset's page since the import (condition, location, ...) up to date,
-    and a blank Condition filled with the one its asset has. The saved display itself stays as it was imported."""
+    and a blank Remarks or Condition filled with the one its asset has. An import saved before Remarks were added to every
+    display gets the column here. The saved display itself stays as it was imported."""
     from database.models import AdminActivityLog as Log
     keys = {action: key for key, action in base.EDIT_ACTIONS.items()}
     places = {key: shown["headers"].index(name) for key, name in json.loads(record.column_map or "{}").items()
               if name in shown["headers"]}
     places.update({key: shown[key] for key in KEPT if key in shown})
+    if "remarks" not in places:  # where build_plan() puts it: last, but before an added Condition
+        at = places["condition"] if shown.get("condition_added") else len(shown["headers"])
+        shown["headers"].insert(at, FIELD_BY_KEY["remarks"].label)
+        for row in shown["rows"]:
+            row["cells"].insert(at, "")
+        places = {key: place + (place >= at) for key, place in places.items()} | {"remarks": at}
     edited = {}
     for action, remarks in db.session.query(Log.action, Log.remarks).filter(
             Log.action.in_(keys), Log.created_at > record.imported_at):
@@ -909,14 +939,14 @@ def appearances(asset):
     return sorted(found, key=lambda e: (e["import"].imported_at, e["import"].import_id))
 
 
-def other_columns(mapping, headers, condition, rows):
+def other_columns(mapping, headers, kept, rows):
     """[(heading, value)] of a file's columns that are no field of the inventory (Brand, Supplier, a Serial Number of its
     own, ...), in its order, for the rows of one asset. Not its numbering of the rows, nor the warranty (with the shelf
-    life). `condition`: the position of the Condition column, which may have been added."""
+    life). `kept`: the positions of the Remarks and Condition columns, which may have been added."""
     known = {name for key, name in mapping.items() if key != "serial_number"}
     found = []
     for n, heading in enumerate(headers):
-        if n == condition or heading in known or _is_warranty(heading) or base._plain(heading) in ("", "no"):
+        if n in kept or heading in known or _is_warranty(heading) or base._plain(heading) in ("", "no"):
             continue
         value = next((str(cells[n]).strip() for cells in rows if n < len(cells) and str(cells[n] or "").strip()), "")
         found.append((heading, value))
@@ -925,8 +955,8 @@ def other_columns(mapping, headers, condition, rows):
 
 def as_listed(asset):
     """How the newest import listing the asset shows it: (the field keys it has a column for, the editable ones among
-    them that are blank there), or (None, empty) when no import with its own display lists it. Condition is
-    always there, and never counts as blank: the asset's saved one is shown. A detail edited on the asset's page since that import is not blank any more (see with_edits); a blank
+    them that are blank there), or (None, empty) when no import with its own display lists it. Remarks and Condition are
+    always there, and never count as blank: the asset's saved ones are shown. A detail edited on the asset's page since that import is not blank any more (see with_edits); a blank
     one keeps its saved value."""
     return listing(asset)[:2]
 
@@ -935,14 +965,15 @@ def listing(asset):
     """as_listed(), and the other columns of that import with the asset's values (other_columns)."""
     from database.models import AdminActivityLog as Log
     found = db.session.execute(text(
-        "SELECT i.imported_at, i.column_map, i.report::jsonb->'headers', i.report::jsonb->'condition', l.cells "
+        "SELECT i.imported_at, i.column_map, i.report::jsonb->'headers', i.report::jsonb->'remarks', "
+        "i.report::jsonb->'condition', l.cells "
         "FROM it_asset_imports i CROSS JOIN LATERAL (SELECT jsonb_agg(r.value->'cells') AS cells "
         "FROM jsonb_array_elements(i.report::jsonb->'rows') r WHERE r.value->>'asset' = :asset) l "
         "WHERE i.report LIKE :like AND l.cells IS NOT NULL ORDER BY i.imported_at DESC, i.import_id DESC LIMIT 1"),
         {"like": _LIKE_FORMAT, "asset": str(asset.asset_id)}).first()
     if found is None:
         return None, set(), []
-    imported_at, mapping, headers, condition, rows = found
+    imported_at, mapping, headers, remarks, condition, rows = found
     mapping = json.loads(mapping or "{}")
     places = {key: headers.index(name) for key, name in mapping.items() if name in headers}
     blank = {f.key for f in base.EDITABLE if f.key in places and f.key not in KEPT
@@ -952,7 +983,7 @@ def listing(asset):
             Log.action.in_([base.EDIT_ACTIONS[key] for key in blank]), Log.created_at > imported_at,
             Log.remarks.startswith(f"Property {asset.property_number} (", autoescape=True))}
         blank = {key for key in blank if base.EDIT_ACTIONS[key] not in edited}
-    return {*places, *KEPT}, blank, other_columns(mapping, headers, condition, rows)
+    return {*places, *KEPT}, blank, other_columns(mapping, headers, (remarks, condition), rows)
 
 
 def acquired_on(asset):

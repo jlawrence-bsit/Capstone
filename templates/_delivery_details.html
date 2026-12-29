@@ -110,15 +110,14 @@
         {% for kind in ('NOTICE', 'EXPECTED_LIST') %}
         {% for d in kept if d.kind == kind %}
         {% set url = url_for(document_endpoint, record_id=record.record_id, document_id=d.document_id) %}
-        {% set preview = url ~ '?preview=1' if d.file_name.rsplit('.', 1)[-1]|lower in preview_extensions else none %}
         {% set about = kinds[kind] ~ (' · read as ' ~ d.read_method if d.read_method else '') %}
         <div class="file-entry acq-doc-entry">
             {{ m.file_badge(d.file_name) }}
             <div class="file-entry-info">
-                <a class="file-entry-name" {{ m.file_attrs(url, d.file_name, d.file_size, about, preview=preview) }} title="View {{ d.file_name }}">{{ d.file_name }}</a>
+                <a class="file-entry-name" {{ m.file_attrs(url, d.file_name, d.file_size, about) }} title="View {{ d.file_name }}">{{ d.file_name }}</a>
                 <span class="file-entry-meta">{{ kinds[kind] }}{% if d.file_size %} &middot; {{ d.file_size|filesize }}{% endif %}{% if d.read_method %} &middot; read as {{ d.read_method }}{% endif %}</span>
             </div>
-            <div class="file-entry-actions">{{ m.view_file_button(url, d.file_name, d.file_size, about, preview=preview) }}{{ m.download_button(url ~ '?download=1', d.file_name) }}</div>
+            <div class="file-entry-actions">{{ m.view_file_button(url, d.file_name, d.file_size, about) }}{{ m.download_button(url ~ '?download=1', d.file_name) }}</div>
         </div>
         {% endfor %}
         {% endfor %}
@@ -169,7 +168,7 @@
             <div><dt>Delivery ID</dt><dd>{{ record.delivery_code }}</dd></div>
             {% if record.po_reference_no %}<div><dt>PO Reference Number</dt><dd>{{ record.po_reference_no }}</dd></div>{% endif %}
             <div><dt>Purchase Order File{{ 's' if record.po_files|length > 1 }}</dt><dd>
-                {%- if record.po_files %}<span class="file-chips">{% for f in record.po_files %}{% set file_url = url_for(po_file_endpoint, record_id=record.record_id, file_id=f.file_id) %}<a class="file-chip" {{ m.file_attrs(file_url, f.file_name, f.file_size, 'Purchase order', preview=file_url ~ '?preview=1' if f.stored_name.rsplit('.', 1)[-1]|lower in preview_extensions) }} title="View {{ f.file_name }}">{{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ f.file_name }}</span></a>{% endfor %}</span>{% else %}—{% endif -%}
+                {%- if record.po_files %}<span class="file-chips">{% for f in record.po_files %}{% set file_url = url_for(po_file_endpoint, record_id=record.record_id, file_id=f.file_id) %}<a class="file-chip" {{ m.file_attrs(file_url, f.file_name, f.file_size, 'Purchase order', preview=file_url ~ '?preview=1' if can_preview(f.stored_name)) }} title="View {{ f.file_name }}">{{ m.icon('file-text', 15) }}<span class="file-chip-name">{{ f.file_name }}</span></a>{% endfor %}</span>{% else %}—{% endif -%}
             </dd></div>
             {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
             <div><dt>Supply Category</dt><dd>{{ record.category }}</dd></div>

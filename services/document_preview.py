@@ -11,11 +11,15 @@ import html
 import io
 import zipfile
 from decimal import Decimal
+from pathlib import Path
 from xml.etree import ElementTree
+
+from flask import abort, make_response
 
 PREVIEW_EXTENSIONS = ("docx", "xlsx", "csv")
 MAX_ROWS = 2000      # rows shown from one table or sheet
 MAX_COLUMNS = 60     # columns shown from one sheet
+EMPTY_LINE = "<p>&nbsp;</p>"
 MAX_BLOCKS = 5000    # paragraphs and tables shown from one document
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
@@ -35,6 +39,7 @@ PAGE = """<!DOCTYPE html>
   table {{ border-collapse: collapse; min-width: 50%; font-size: 13px; }}
   td, th {{ border: 1px solid #cbd5e1; padding: 5px 8px; vertical-align: top; text-align: left; }}
   td p {{ margin: 0; }}
+  header {{ margin: 0 0 20px; padding-bottom: 12px; border-bottom: 1px solid #cbd5e1; }}
   .sheet {{ margin: 22px 0 6px; font-size: 15px; }}
   .sheet:first-child {{ margin-top: 0; }}
   th.col {{ background: #f1f5f9; color: #64748b; font-weight: 600; text-align: center; }}
@@ -71,6 +76,31 @@ def render(data, extension, title):
     return PAGE.format(title=html.escape(title or "Preview"), content=content or "<p>(The file has no text.)</p>")
 
 
+def can_preview(name):
+    return "." in (name or "") and name.rsplit(".", 1)[-1].lower() in PREVIEW_EXTENSIONS
+
+
+def respond(path, shown_name):
+    """The answer to ?preview=1 of every route that serves a file: the stored file at `path` as a read-only page for the
+    file viewer (m.file_attrs asks for it). 404 when the file is gone or its type has no preview."""
+    path = Path(path)
+    if not can_preview(path.name) or not path.is_file():
+        abort(404)
+    try:
+        page, status = render(path.read_bytes(), path.suffix[1:], shown_name), 200
+    except PreviewError as error:
+        page, status = PAGE.format(title="Preview", content=f"<p>{_e(str(error))}</p>"), 422
+    response = make_response(page, status)
+    response.headers["Content-Type"] = "text/html; charset=utf-8"
+    # Nothing from the file can run: no script, no outside requests; shown only inside this site's file viewer.
+    response.headers["Content-Security-Policy"] = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
+                                                   "frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def _e(value):
     return html.escape(value, quote=True)
 
@@ -79,11 +109,24 @@ def _e(value):
 def _docx(data):
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         root = ElementTree.fromstring(archive.read("word/document.xml"))
+        headers = [ElementTree.fromstring(archive.read(name)) for name in sorted(archive.namelist())
+                   if name.startswith("word/header") and name.endswith(".xml")]
     body = root.find(f"{W}body")
     if body is None:
         return ""
+    # The page header once, above the text: the title and the office of a proposal are often only there.
+    top = []
+    for header in headers:
+        shown = "\n".join(p for p in _blocks(header) if p and p != EMPTY_LINE)
+        if shown and shown not in top:
+            top.append(shown)
+    return "\n".join(([f'<header>{"".join(top)}</header>'] if top else []) + [p for p in _blocks(body) if p])
+
+
+def _blocks(container):
+    """The paragraphs and tables of a document or of its page header, as HTML."""
     parts, count = [], 0
-    for block in body:
+    for block in container:
         if count >= MAX_BLOCKS:
             parts.append('<p class="more">The rest of the document is not shown.</p>')
             break
@@ -92,7 +135,7 @@ def _docx(data):
         elif block.tag == f"{W}tbl":
             parts.append(f'<div class="wrap">{_table(block)}</div>')
         count += 1
-    return "\n".join(p for p in parts if p)
+    return parts
 
 
 def _text(paragraph):
@@ -118,7 +161,7 @@ def _paragraph(paragraph, inside_table=False):
         align = (found.get(f"{W}val") or "") if found is not None else ""
     css = ' class="center"' if align == "center" else (' class="right"' if align in ("right", "end") else "")
     if not text:
-        return "" if inside_table else "<p>&nbsp;</p>"
+        return "" if inside_table else EMPTY_LINE
     if not inside_table and (style.startswith("heading") or style == "title"):
         level = "1" if style == "title" else (style[-1] if style[-1:] in "123" else "3")
         return f"<h{level}{css}>{text}</h{level}>"

@@ -37,5 +37,9 @@
 .type-proposals { background: #e7f6ee; color: #17673a; }
 .type-deliveries { background: #efeafd; color: #5b34c4; }
 .type-notifications { background: #fdf3e1; color: #925d0b; }
+.type-laboratories { background: #e7f0fd; color: #1d4ed8; }
+.type-maintenance { background: #e7f6ee; color: #17673a; }
+.type-distributions { background: #e7f6ee; color: #17673a; }
+.type-maintenance-records { background: #efeafd; color: #5b34c4; }
 
 .schedule-page .schedule-panel { overflow: visible; }

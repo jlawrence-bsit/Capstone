@@ -181,6 +181,7 @@ from sqlalchemy import and_  # noqa: E402
 
 from admin import routes as _admin  # noqa: E402
 from admin import overview as _admin_overview  # noqa: E402
+from admin import transfer_pages  # noqa: E402
 from config import STATUS_APPROVED, STATUS_INACTIVE, STATUS_PENDING, STATUS_REJECTED, STATUS_SUSPENDED  # noqa: E402
 from database.models import RegistrationPosition, UserAccountStatus, UserAuthentication  # noqa: E402
 from services import reports  # noqa: E402
@@ -379,3 +380,22 @@ def activity_export():
         rows=rows,
         filters=summary,
     )
+
+
+# Import & Export History: the files of every role.
+@superadmin_bp.route("/import-export-history")
+@super_admin_required
+def transfers():
+    return transfer_pages.page("super_admin/base.html")
+
+
+@superadmin_bp.route("/import-export-history/<int:transfer_id>")
+@super_admin_required
+def transfer_details(transfer_id):
+    return transfer_pages.details("super_admin/base.html", transfer_id)
+
+
+@superadmin_bp.route("/import-export-history/<int:transfer_id>/file")
+@super_admin_required
+def transfer_file(transfer_id):
+    return transfer_pages.file(transfer_id)

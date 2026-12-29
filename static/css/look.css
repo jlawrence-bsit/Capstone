@@ -1,0 +1,308 @@
+/* ==========================================================================
+   The look of the system, for every role (loaded last by app_shell.html). The sign-in pages have static/auth/look.css.
+   --------------------------------------------------------------------------
+   A records folder: the sidebar is its cover, in the colour of the position, and the page that is open is the tab that
+   sticks out of it. Pages are white, their panels told apart by a thin edge and a soft shadow, without boxes inside boxes.
+
+   Only colours, type, corners and surfaces are set here. Sizes and columns stay in page_layout.css and table_rows.css.
+   Everything follows two colours: --theme-primary (the position's, or the one of Appearance & Branding) and --theme-accent.
+
+     --fill        that colour, exactly as it is registered: the sidebar, buttons, avatars, current steps
+     --on-fill     what is written on it: white, or near black when the colour is too light for white
+     --away        what a hover adds to it: white on a dark colour, black on a light one
+     --brand       for lines, links and icons on white: darker when the colour is too light to see there
+     --brand-ink   for words in that colour
+     --shade       the dark behind a pop-up
+     --desk        the page behind the sheets
+   ========================================================================== */
+:root {
+  --fill: var(--theme-primary, #000034);
+  --on-fill: #fff;
+  --away: #fff;
+  --brand: var(--theme-primary, #000034);
+  --brand-ink: color-mix(in srgb, var(--theme-primary, #000034) 70%, #0b1020);
+  --shade: color-mix(in srgb, var(--theme-primary, #000034) 45%, #0b1020);
+}
+@supports (color: oklch(from red l c h)) {
+  :root {
+    --brand: oklch(from var(--theme-primary, #000034) clamp(.24, l, .5) min(c, .19) h);
+    --brand-ink: oklch(from var(--theme-primary, #000034) clamp(.22, l, .4) min(c, .13) h);
+    --shade: oklch(from var(--theme-primary, #000034) .29 min(c, .08) h);
+  }
+}
+/* y is how bright the colour is (0 to 1). Up to .186 white is the easier one to read on it, above that near black is. */
+@supports (color: color(from red xyz-d65 x y z)) {
+  :root {
+    --on-fill: color(from var(--theme-primary, #000034) xyz-d65
+      calc(.9505 * clamp(.004, (.186 - y) * 9999, 1)) clamp(.004, (.186 - y) * 9999, 1) calc(1.089 * clamp(.004, (.186 - y) * 9999, 1)));
+  }
+  :root {
+    --away: color(from var(--theme-primary, #000034) xyz-d65 calc(.9505 * clamp(0, (.186 - y) * 9999, 1)) clamp(0, (.186 - y) * 9999, 1) calc(1.089 * clamp(0, (.186 - y) * 9999, 1)));
+  }
+  /* The sidebar is written in white, also on a bright colour; only a very light one (a yellow, a lime) gets dark words. */
+  @media screen {
+    .sidebar.sidebar {
+      --on-fill: color(from var(--fill) xyz-d65 calc(.9505 * clamp(.004, (.5 - y) * 9999, 1)) clamp(.004, (.5 - y) * 9999, 1) calc(1.089 * clamp(.004, (.5 - y) * 9999, 1)));
+      --lit: color(from var(--fill) xyz-d65 calc(.9505 * clamp(0, (.05 - y) * 9999, 1)) clamp(0, (.05 - y) * 9999, 1) calc(1.089 * clamp(0, (.05 - y) * 9999, 1)) / .17);  /* darker, so that the initial reads well; lighter only on a nearly black cover */
+    }
+  }
+}
+:root {
+  --font: "Inter", system-ui, "Segoe UI", Arial, sans-serif;
+  --font-title: "Inter", system-ui, "Segoe UI", Arial, sans-serif;
+  --ink: #151a23;
+  --desk: #fff;
+  --tint: color-mix(in srgb, var(--brand) 5.5%, #fff);
+  --tint-strong: color-mix(in srgb, var(--brand) 13%, #fff);
+  --hover: color-mix(in srgb, var(--brand) 4.5%, #fff);
+  --hairline: color-mix(in srgb, var(--brand) 5%, #eaecef);
+  --sheet-edge: 0 0 0 1px rgb(20 26 38 / 9%), 0 1px 2px rgb(20 26 38 / 4%), 0 8px 22px -8px rgb(20 26 38 / 10%);
+}
+
+body.admin-body { font-family: var(--font); }  /* printed pages too */
+
+@media screen {
+  body.admin-body {
+    --theme-primary: var(--brand);  /* buttons, links and icons of every stylesheet */
+    --page-bg: var(--desk);
+    --rule: var(--hairline);
+    --rule-soft: var(--hairline);
+    --ws-line: var(--hairline);
+    --hdr-line: var(--hairline);
+    --hdr-ink: var(--ink);
+    --hdr-bar-bg: #fff;
+    --head-bg: var(--tint);
+    --ink-strong: var(--ink);
+    --radius-sm: 6px;
+    --radius: 8px;
+    --radius-lg: 14px;
+    --hdr-topbar-size: 1.375rem;
+    --hdr-panel-size: 1.0625rem;
+    --hdr-page-size: 1.25rem;
+    color: var(--ink);
+  }
+  body.admin-body :is(button, input, select, textarea, dialog) { font-family: inherit; }
+  body.admin-body .flash { font-family: var(--font) !important; }
+
+  /* ---- Type: one family; titles and figures are heavier ---- */
+  body.admin-body :is(.topbar-page-title, .page-head-text > h2, .config-head > h2, .appearance-heading-content > h2, .settings-intro h2, .panel-heading > h3,
+      .panel-title, .page-header > div > h2, .reg-panel-head > h2, .notif-panel-head > h3, .acct-section-head > h3, .appearance-panel-heading > h3,
+      .section-heading h3, .terms-panel-titles > h3, .hl-banner h2, .rpop-heading h3, .logout-dialog h3, .file-viewer-title, .empty-panel-title,
+      .sidebar-brand-text strong, .cards .card strong, .mod-tile strong) {
+    font-family: var(--font-title);
+    font-weight: 600 !important;
+    letter-spacing: 0;
+  }
+  body.admin-body .topbar-page-title { font-weight: 600 !important; letter-spacing: -.005em; }
+
+  /* Quiet words are still dark enough to read easily. */
+  body.admin-body { --muted: #59657a; --ws-soft: #59657a; --hdr-muted: #59657a; --ink-muted: #59657a; --acct-muted: #59657a; }
+  body.admin-body :is(.topbar-account-info small, .cards .card small, .card-note, .mod-tile small, .mod-note, .service-detail, .page-head-text > p, .reg-muted, .file-entry-meta,
+      .tracking-word, .dropzone-hint, .smenu.is-empty .smenu-value, .smenu-value, .range-label.is-empty, .routing-note-small, .muted) { color: #59657a; }
+  body.admin-body .smenu:not(.is-empty) .smenu-value { color: var(--ink); }
+  @supports (color: oklch(from red l c h)) {
+    .position-badge { color: oklch(from var(--position-color, #334155) min(l, .44) min(c, .12) h) !important; }
+  }
+
+  /* ---- The desk: the top bar is part of it ---- */
+  body.admin-body, .admin-main, .content { background: var(--desk) !important; }
+  .topbar { border-bottom: 0 !important; background: var(--desk) !important; }
+  /* What is scrolled fades out under the top bar instead of being cut off. */
+  .topbar::before { content: ""; position: absolute; z-index: 1; inset: 100% 0 auto; height: 14px; pointer-events: none;
+    /* over the fade, a thin line from the title to the profile chip that thins out at both ends */
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--fill) 50%, transparent) 22% 78%, transparent) center top / calc(100% - 2 * var(--page-pad-x, 24px)) 1px no-repeat,
+      linear-gradient(var(--desk), transparent); }
+  .topbar-divider { display: none; }
+  .topbar-notification, .menu-btn { border: 0 !important; border-radius: 50% !important; background: #fff !important; box-shadow: var(--sheet-edge) !important; }
+  .topbar-account.is-link { border-radius: 999px !important; }
+  .topbar-account-avatar { font-family: var(--font-title); }
+
+  /* ---- What is filled with the colour of the position ---- */
+  :is(.topbar-account-avatar, .acct-avatar, .skip-link, .btn-main, .btn-solid, .btn-teal, .btn-primary, .schedule-btn-primary, .acct-btn-primary, .fv-btn-primary,
+      .view-btn-text, .notif-action, .routing-gap-btn.is-primary, .rf-apply, .confirm-dialog:not(.is-danger) .logout-confirm, .reminder-dialog:not(.pdf-password-dialog) .rpop-open,
+      .range-grid .is-edge, .rf-grid .is-edge, .cal-day:is(.is-start, .is-end), .acq-steps .is-current .acq-step-no, .routing-step:is(.is-done, .is-current) .routing-marker,
+      .step-indicator .active):not(.btn-danger, .schedule-btn-danger, .is-danger) {
+    --theme-primary: var(--fill);
+    --acct-accent: var(--fill);
+    color: var(--on-fill) !important;
+
+    &:is(a, button, label, summary):not(:disabled, [aria-disabled="true"]):hover { border-color: transparent !important; background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; }
+  }
+  .bar, .activity-dot, .upload-progress span, :is(.routing-step, .tracking-timeline li)::before { --theme-primary: var(--fill); }
+
+  /* ---- The cover ---- */
+  .sidebar {
+    --line: color-mix(in srgb, var(--on-fill) 42%, transparent);
+    --lit: color-mix(in srgb, var(--away) 17%, transparent);  /* the avatar */
+    --hover: color-mix(in srgb, var(--away) 9%, transparent);
+    --scroll-thumb: color-mix(in srgb, var(--on-fill) 30%, transparent);
+    --scroll-thumb-hover: color-mix(in srgb, var(--on-fill) 50%, transparent);
+    border-right: 0 !important;
+    --facet: color-mix(in srgb, var(--lit) 30%, transparent);  /* two faint slanted shapes, as on the sign-in card */
+    background:
+      linear-gradient(118deg, transparent 58%, var(--facet) calc(58% + 1px)),
+      linear-gradient(152deg, transparent 70%, var(--facet) calc(70% + 1px)),
+      var(--fill) !important;
+    color: var(--on-fill) !important;
+  }
+  .sidebar-brand { border-bottom: 0; padding-bottom: 14px; margin-bottom: 12px; }
+  .sidebar-brand-text strong { font-size: 1.125rem; letter-spacing: .02em; }
+  .sidebar :is(.sidebar-brand-text strong, .sidebar-brand-text small, .sidebar-admin-profile strong, .sidebar-admin-profile small, .sidebar-section, .sidebar-group-heading,
+      .sidebar-link:not(.active), .sidebar-sublink:not(.active), .admin-avatar, .sidebar-logout button) { color: var(--on-fill) !important; }
+  .sidebar-section { font-size: 12px !important; font-weight: 500 !important; letter-spacing: 0 !important; text-transform: none !important; }
+  .sidebar-link, .sidebar-group-heading { font-size: 13px; font-weight: 500; letter-spacing: -.03em; }
+  .sidebar :is(.sidebar-link:not(.active), .sidebar-sublink:not(.active), .sidebar-logout button, .sidebar-admin-profile.is-link):hover { background: var(--hover) !important; }
+  .sidebar-subnav { border-left-color: var(--line); }
+  .sidebar :is(.sidebar-link:not(.active), .sidebar-sublink:not(.active), .sidebar-admin-profile, button):focus-visible { outline-color: var(--on-fill) !important; }
+  .sidebar-link:not(.active) .nav-badge, .sidebar-sublink .nav-badge { box-shadow: 0 0 0 1px color-mix(in srgb, #fff 55%, transparent); }  /* seen on a red or orange cover too */
+  .sidebar-link[aria-disabled="true"] { opacity: .6; background: none !important; cursor: not-allowed; }  /* a panel that is not open yet */
+  .sidebar-link { transition: background-color .18s ease, color .18s ease; }
+  .sidebar-sublink:hover { transform: none; }
+
+  /* The tab of the open page: it reaches the page and joins it with two inward corners. */
+  .sidebar-nav { margin-right: -15px !important; padding-right: 0 !important; padding-bottom: 22px !important; scrollbar-gutter: auto !important; scrollbar-width: none; scroll-padding-block: 14px 46px;
+    mask-image: linear-gradient(#000 calc(100% - 22px), transparent); }
+  .sidebar-nav::-webkit-scrollbar { display: none; }
+  .sidebar-nav > :is(.sidebar-link:not(.active), .sidebar-group) { width: calc(100% - 15px); }
+  /* A sub-page (System Configuration) has the same tab: its list reaches the page too, and only the open one uses it. */
+  .sidebar-subnav { margin-right: -15px; overflow-clip-margin: 12px; }
+  .sidebar-sublink:not(.active) { margin-right: 15px; }
+  .sidebar-nav > .sidebar-link.active, .sidebar-nav .sidebar-sublink.active {
+    position: relative;
+    width: 100%;
+    padding-right: 27px;
+    border: 0 !important;
+    border-radius: 10px 0 0 10px !important;
+    background: linear-gradient(var(--theme-accent, #8b0000) 0 0) left / 4px 100% no-repeat, var(--desk) !important;  /* its edge: the accent colour */
+    box-shadow: none !important;
+    color: var(--brand-ink) !important;
+    font-weight: 600;
+    letter-spacing: -.03em;
+
+    &::before, &::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 100% auto;
+      margin: 0;
+      width: 12px;
+      height: 12px;
+      border: 0;
+      border-radius: 0;
+      background: radial-gradient(circle at 0 0, transparent 11.5px, var(--desk) 12px);
+      pointer-events: none;
+    }
+    &::after { inset: 100% 0 auto auto; background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--desk) 12px); }
+    & svg { opacity: 1; color: inherit !important; stroke: currentColor !important; }
+  }
+  .sidebar :is(.sidebar-link, .sidebar-sublink).active:focus-visible { outline-color: var(--brand) !important; outline-offset: -4px; }
+  .sidebar .sidebar-admin-profile { border-top-color: var(--line) !important; }
+  .sidebar .admin-avatar { background: var(--lit) !important; box-shadow: none !important; border: 0 !important; font-family: var(--font-title); }
+  .sidebar-logout button { border-color: var(--line) transparent transparent !important; background: none !important; }
+
+  /* ---- Sheets ---- */
+  :is(.panel, .schedule-panel, .event-hero, .section-card, .activity-card, .settings-card, .acct-card, .profile-card, .notification-panel, .reg-panel, .notif-panel,
+      .appearance-panel, .position-card) {
+    border-color: transparent !important;
+    box-shadow: var(--sheet-edge) !important;
+  }
+  :is(.panel-header, .reg-panel-head, .notif-panel-head, .terms-panel-head, .acct-section-head, .panel > .page-header, .schedule-panel > header, .panel > header),
+  .panel > :is(.page-header, .panel-heading, .panel-title, .terms-panel-head):first-child {
+    border-bottom-color: transparent !important;
+    background: none !important;
+  }
+  .panel-header + .panel-body { padding-top: 6px; }
+  .panel > :is(.page-header, .panel-heading, .panel-title, .terms-panel-head):first-child { margin-bottom: 6px !important; }
+  .form-actions, .form-foot { background: #fff !important; }
+
+  /* ---- Figures: one strip, each with a short mark in its colour ---- */
+  .cards { flex: none; gap: 1px !important; overflow: hidden; border-radius: var(--radius-lg); background: var(--hairline); box-shadow: var(--sheet-edge); }
+  .cards .card { border: 0 !important; border-radius: 0 !important; background: #fff; }
+  .cards .card::before { inset: 23px auto auto 20px !important; width: 8px !important; height: 8px !important; border-radius: 50% !important; }
+  .cards .card small { padding-left: 15px; }
+  .cards .card strong { font-size: 2rem; font-weight: 600 !important; letter-spacing: -.01em; }
+  .cards .card-icon { background: none !important; }
+
+  /* Tiles inside a sheet: a tint, no frame */
+  :is(.mod-tile, .hl-item:not(.is-warn, .is-bad), .hl-channel:not(.has-failed), .health-item:not(.is-warn, .is-bad), .reg-cell, .service-tile) {
+    border-color: transparent !important;
+    background: var(--tint) !important;
+  }
+  .hl-banner { border: 0; box-shadow: none; }
+
+  /* ---- Tables: a tinted heading band and open rows ---- */
+  table { font-variant-numeric: tabular-nums; }  /* every digit is as wide, so the columns keep their width */
+  .table-wrap { border: 0 !important; border-radius: 0 !important; }
+  table:not(.sheet, [role="presentation"]) > thead > tr > th {
+    border-bottom: 0 !important;
+    background: var(--tint) !important;
+    color: var(--brand-ink) !important;
+    font-weight: 600 !important;
+
+    &:first-child { border-radius: 8px 0 0 8px; }
+    &:last-child { border-radius: 0 8px 8px 0; }
+  }
+  table > tbody > tr > td { border-color: var(--hairline) !important; }
+  .table-wrap table:not(.sheet) > tbody > tr:last-child > td { border-bottom: 1px solid var(--hairline); }
+  .sheet-wrap { border-color: var(--hairline) !important; }
+  .sheet > thead > tr > th { background: var(--tint) !important; color: var(--brand-ink) !important; }
+  .asset-hscroll { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+
+  /* ---- States: flat labels ---- */
+  :is(.pill, .health-pill, .due-today-tag, .urgency-tag, .type-badge, .position-badge, .action-tag, .acq-tag, .acct-badge, .count-badge) { border-radius: 6px !important; }
+  .count-badge { border-color: transparent !important; background: var(--tint-strong) !important; color: var(--brand-ink) !important; }
+
+  /* ---- Buttons: the ones of a row are tinted squares without a frame ---- */
+  :is(.btn-solid, .btn-teal, .schedule-btn-primary, .rpop-open) { font-weight: 600; }
+  table :is(.schedule-btn, .view-btn, .btn-sm):is(.btn-icon, .view-btn:not(.view-btn-text)):not(.btn-icon-delete, .btn-danger, .schedule-btn-danger, .schedule-btn-primary) {
+    border-color: transparent !important;
+    background: var(--tint) !important;
+    color: var(--brand-ink) !important;
+
+    &:hover { background: color-mix(in srgb, var(--brand) 10%, #fff) !important; box-shadow: none !important; }
+  }
+  table :is(.btn-icon-delete, .btn-icon.btn-danger, .btn-icon.schedule-btn-danger) {
+    border-color: transparent !important;
+    background: #fdf0f1 !important;
+
+    &:hover { background: #fbe7e9 !important; box-shadow: none !important; }
+  }
+  :is(.btn, .btn-sm, .btn-solid, .btn-ghost, .btn-outline, .schedule-btn, .smenu-trigger, .range-trigger):not(.sidebar *, :disabled):hover { box-shadow: none !important; }
+  .appearance-back-button.appearance-back-button { border: 0; border-radius: 50%; box-shadow: var(--sheet-edge); }
+
+  /* ---- Under the mouse: one soft step everywhere. On white it is a breath of the position's colour. ---- */
+  :is(a, button, label, summary, .btn, .btn-solid):not(:disabled):hover { filter: none !important; }
+  :is(.btn-ghost, .btn-outline, .btn-view, .btn-secondary, .schedule-btn, .acct-btn, .acct-menu-item, .fv-btn, .fv-tool, .fv-level, .fv-close, .menu > summary, .menu-btn, .topbar-notification,
+      .logout-cancel, .rpop-dismiss, .notif-action.is-secondary, .menu-list a, .filter-clear, .pager a, .pager button, .range-head button, .range-grid button,
+      .rf-nav, .rf-title, .rf-presets button, .rf-grid button, .rf-months button, .rf-foot button, .cal-nav, .stepper-btn, .smenu-trigger, .range-trigger, .preset, .sheet-option, .tabs a, .ws-tabs a):not(.btn-primary, .btn-main, .btn-solid, .btn-danger, .btn-icon-delete, .schedule-btn-primary, .schedule-btn-danger, .schedule-btn-accent, .acct-btn-primary, .acct-btn-danger, .fv-btn-primary, .rf-apply,
+      .logout-confirm, .is-edge, .in-range, .active, .is-danger, [aria-pressed="true"], [aria-selected="true"], :disabled, table *):hover { background-color: var(--hover) !important; }
+  /* The back buttons fill with the colour of the position. */
+  :is(.appearance-back-button, .acct-back) { transition: background-color .15s ease, color .15s ease; }
+  :is(.appearance-back-button, .acct-back):is(a, button):hover { border-color: transparent !important; background: var(--fill) !important; color: var(--on-fill) !important; }
+  .appearance-back-button:hover .appearance-back-chevron { border-color: var(--on-fill); }
+  .topbar-account.is-link:hover { background: color-mix(in srgb, var(--brand) 6%, transparent); }
+  :is(.btn-red, .logout-confirm):not(:disabled, .confirm-dialog:not(.is-danger) *):hover { border-color: transparent !important; background: color-mix(in srgb, var(--danger) 91%, #fff) !important; }
+
+  /* ---- Pop-ups ---- */
+  :is(.smenu-list, .menu-list, .range-pop) { border-color: transparent !important; border-radius: 10px !important; box-shadow: 0 0 0 1px rgb(20 26 38 / 8%), 0 12px 32px rgb(20 26 38 / 16%) !important; }
+  dialog:not(.file-viewer) { border: 0 !important; border-radius: 16px !important; box-shadow: 0 24px 70px rgb(20 26 38 / 28%) !important; }
+  dialog::backdrop { background: color-mix(in srgb, var(--shade) 58%, transparent); }
+  .rpop-actions { border-radius: 0 0 16px 16px; }
+
+  /* ---- The example in Appearance & Branding shows the same look ---- */
+  .pv-side { border-right: 0; padding-right: 0; background: var(--fill); }
+  .pv-side, .pv-side :not(i) { color: var(--on-fill) !important; }
+  .pv-side i { margin-right: 10px; background: color-mix(in srgb, var(--on-fill) 28%, transparent); }
+  .pv-side i.is-on { margin-right: 0; border-left: 3px solid var(--theme-accent, #8b0000); border-radius: 4px 0 0 4px; background: #fff; }
+  .pv-top { border-bottom: 0; background: none; }
+  .pv-top em, .preview strong { background: var(--fill); color: var(--on-fill); }
+  .pv-cards { gap: 1px; }
+  .pv-cards span { border: 0; border-top: 2px solid var(--brand); border-radius: 0; }
+}
+
+@media screen and (max-width: 760px) {
+  body.admin-body { --hdr-topbar-size: 1.125rem; }
+  .cards .card strong { font-size: 1.5rem; }
+  .panel:has(.sec-chart) { overflow: clip; }
+  td :is(.sec-event, .position-badge) { white-space: normal; }
+  .cards .card::before { inset: 18px auto auto 13px !important; }
+}

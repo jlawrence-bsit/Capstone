@@ -1,0 +1,120 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "macros.html" as m %}
+{% from "lab_custodian/_record.html" import row %}
+
+{# A deleted laboratory, maintenance or maintenance record in the Archive, read-only, as it was when it was deleted.
+   Needs: archived (records/routes.py) and data, the copy kept of it (services/deleted_records.py). #}
+{% macro deleted_rows() %}
+                {{ row('Deleted', row_deleted|display_datetime) }}
+                {{ row('Deleted By', archived.deleted_by or '—') }}
+{% endmacro %}
+{% block page_heading %}Archive{% endblock %}
+{% block title %}{{ archived.title }} · Archive{% endblock %}
+{% block content %}
+<div class="schedule-page event-compact record-view asset-page asset-detail">
+    <header class="page-head">
+        {{ m.back_button(back_url, 'Archive') }}
+        <div class="page-head-text"><h2>{{ archived.title }}</h2></div>
+        {% include "procurement_officer/_archived_actions.html" %}
+    </header>
+    {% if archived.kind == 'laboratories' %}
+    {% set lab = data.laboratory %}
+    <section class="schedule-panel" aria-labelledby="sec-record">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-record">Laboratory</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">Laboratory Details</h4>
+            <dl class="ad-rows">
+                {{ row('Name', lab.name) }}
+                {% if lab.room %}{{ row('Room', lab.room) }}{% endif %}
+                {% if lab.building %}{{ row('Building', lab.building) }}{% endif %}
+                {{ row('PCs', data.stations|length) }}
+            </dl>
+        </div><div class="ad-side">
+            <h4 class="ad-group">Archive</h4>
+            <dl class="ad-rows">{{ deleted_rows() }}</dl>
+        </div></div></div>
+    </section>
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-items">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">PCs</h3></div></div>
+        <div class="panel-body">
+            {% if data.rows %}
+            <div class="table-wrap">
+                <table class="event-table schedule-table asset-table card-table">
+                    <thead><tr>{% for heading in data.headings %}<th>{{ heading }}</th>{% endfor %}</tr></thead>
+                    <tbody>{% for cells in data.rows %}
+                        <tr>{% for value in cells %}<td data-label="{{ data.headings[loop.index0] }}">{{ value or '—' }}</td>{% endfor %}</tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            {% call m.empty_state('monitor', 'No PCs') %}{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+    {% elif archived.kind == 'maintenance' %}
+    {% set plan = data.schedule %}
+    <section class="schedule-panel" aria-labelledby="sec-record">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-record">Schedule</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">Maintenance</h4>
+            <dl class="ad-rows">
+                {{ row('Name', plan.name) }}
+                {{ row('Interval', rules.every(plan.interval_months)) }}
+                {{ row('Work to Do', plan.tasks or '—') }}
+            </dl>
+        </div><div class="ad-side">
+            <h4 class="ad-group">Archive</h4>
+            <dl class="ad-rows">{{ deleted_rows() }}</dl>
+        </div></div></div>
+    </section>
+    <section class="schedule-panel" aria-labelledby="sec-items">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">Items</h3></div></div>
+        <div class="panel-body">
+            {% if data['items'] %}
+            <div class="table-wrap">
+                <table class="event-table schedule-table mt-table card-table">
+                    <thead><tr><th class="mt-number">Property Number</th><th class="mt-item">Description</th><th>Next Due</th></tr></thead>
+                    <tbody>{% for item in data['items'] %}
+                        <tr>
+                            <td data-label="Property Number"><strong class="asset-number">{{ item.number }}</strong></td>
+                            <td data-label="Description" class="mt-item"><span class="mt-clip" data-desc-tip>{{ item.description or '—' }}</span></td>
+                            <td data-label="Next Due">{{ rules.day_text(iso_date(item.next_due)) }}</td>
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            {% call m.empty_state('monitor', 'No items') %}{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+    {% else %}
+    {% set record = data.record %}
+    <section class="schedule-panel" aria-labelledby="sec-record">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-record">Maintenance Record</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">Work</h4>
+            <dl class="ad-rows">
+                {{ row('Date Done', rules.day_text(iso_date(record.done_on))) }}
+                {{ row('Performed By', record.performed_by) }}
+                {{ row('Work Done', record.work_done) }}
+                {{ row('Condition After', record.condition or '—') }}
+                {{ row('Remarks', record.remarks or '—') }}
+            </dl>
+        </div><div class="ad-side">
+            <h4 class="ad-group">Item and Schedule</h4>
+            <dl class="ad-rows">
+                <div><dt>Property Number</dt><dd><a href="{{ url_for('records.it_asset_details', asset_id=record.asset_id) }}">{{ data.number }}</a></dd></div>
+                {{ row('Description', data.description or '—') }}
+                {{ row('Schedule', record.schedule_name or 'None') }}
+                {{ row('Was Due', rules.day_text(iso_date(record.due_on)) if record.due_on else '—') }}
+                {{ row('Recorded', (row_created|display_datetime) ~ (' by ' ~ record.recorded_by_name if record.recorded_by_name)) }}
+{{ deleted_rows() }}
+            </dl>
+        </div></div></div>
+    </section>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

@@ -17,7 +17,6 @@
     <div class="panel-header">
         <div class="panel-heading"><h3>Inventory</h3><p class="import-source">{{ record.file_name }}</p></div>
         <div class="panel-actions">
-            <a class="schedule-btn" href="{{ url_for('records.it_asset_imports') }}">{{ m.icon('clock', 15) }} Import History</a>
             <a class="schedule-btn" href="{{ url_for('records.export_latest_it_assets') }}" title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
             {% set back = "list" %}{% include "lab_custodian/_it_asset_import_button.html" %}
         </div>

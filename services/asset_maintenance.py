@@ -1,32 +1,33 @@
-"""IT asset maintenance (Laboratory Custodian): which items need maintenance, every how many months, and what was done.
+"""IT asset maintenance (Laboratory Custodian): which items need maintenance, how often, and what was done.
 
-A schedule has a name, an interval in months and the work to do. An IT asset follows one schedule at most. Recording a
-maintenance sets the item's next due date: the latest maintenance date plus the schedule's months. The records keep the
+A schedule has a name, an interval in months or weeks and the work to do. Both are kept in interval_months: 3 is every
+3 months, -3 is every 3 weeks (next_date, every). An IT asset follows one schedule at most. Recording a
+maintenance sets the item's next due date: the latest maintenance date plus the schedule's interval. The records keep the
 schedule's name and the due date as they were, so changing or deleting a schedule never changes them.
 """
 import calendar
-from datetime import date
+import re
+from datetime import date, timedelta
 
 from flask import current_app, g, has_app_context
-from sqlalchemy import case, false, func
+from sqlalchemy import Date, case, cast, false, func, text
 from sqlalchemy.orm import contains_eager, selectinload
 
 from database.connection import db
-from database.models import AssetMaintenance, ItAsset, Laboratory, LabStation, MaintenanceRecord, MaintenanceSchedule, utcnow
-from services import audit, it_assets, laboratories, listing
+from database.models import AdminActivityLog, AssetMaintenance, ItAsset, Laboratory, LabStation, MaintenanceRecord, MaintenanceSchedule, utcnow
+from services import audit, deleted_records, it_assets, laboratories, listing
 from services.filtering import count, equals, found, listed
 from services.search import matches
 
 SOON_DAYS = 30
-MAX_MONTHS = 60
+MAX_INTERVAL = 60  # weeks or months
+UNITS = {"weeks": "Weeks", "months": "Months"}
 MAX_ITEMS = 2000  # items in one form: all of a maintenance can be recorded together
 LONGEST = 4000
 MONITORED = {"overdue": "Overdue", "soon": "Due Soon", "ok": "Up to Date"}  # the items on a schedule
 STATUSES = {**MONITORED, "none": "No Schedule"}
 ITEM_STATES = {"overdue": "Overdue", "today": "Due Today", "soon": "Due Soon", "ok": "Up to Date"}  # the Status filter
 PLAN_STATES = {**ITEM_STATES, "empty": "No Items"}
-SORTS = {"due": "Next Due", "last": "Longest Since Maintenance", "property": "Property Number"}
-PLAN_SORTS = {"due": "Next Due", "name": "Name", "newest": "Newest first"}
 RECORD_SORTS = {"newest": "Newest first", "oldest": "Oldest first"}
 
 
@@ -37,24 +38,37 @@ def add_months(day, months):
     return date(year, month + 1, min(day.day, calendar.monthrange(year, month + 1)[1]))
 
 
-def every(months):
+def next_date(day, interval):
+    return day + timedelta(weeks=-interval) if interval < 0 else add_months(day, interval)
+
+
+def every(interval):
+    if interval < 0:
+        return "Every week" if interval == -1 else f"Every {-interval} weeks"
+    months = interval
     if months % 12 == 0:
         return "Every year" if months == 12 else f"Every {months // 12} years"
     return "Every month" if months == 1 else f"Every {months} months"
 
 
-def status_of(next_due, on=None):
+def soon_days(interval=None):
+    """How many days before its due date an item is "Due Soon": 30, or the last third of a shorter interval in weeks
+    (2 days of a week), or it would be due soon from the day it was maintained."""
+    return min(SOON_DAYS, -interval * 7 // 3) if interval and interval < 0 else SOON_DAYS
+
+
+def status_of(next_due, on=None, interval=None):
     if next_due is None:
         return "none"
     left = (next_due - (on or it_assets.today())).days
-    return "overdue" if left < 0 else "soon" if left <= SOON_DAYS else "ok"
+    return "overdue" if left < 0 else "soon" if left <= soon_days(interval) else "ok"
 
 
-def mark_class(next_due, on=None):
+def mark_class(next_due, on=None, interval=None):
     """The mark of a row or panel, as on the event schedule: red when due today or overdue, amber when due soon. It
     follows the due date only, so it stays until the maintenance is recorded (or the date is changed)."""
     on = on or it_assets.today()
-    return "is-due-today" if next_due and next_due <= on else "is-due-soon" if status_of(next_due, on) == "soon" else ""
+    return "is-due-today" if next_due and next_due <= on else "is-due-soon" if status_of(next_due, on, interval) == "soon" else ""
 
 
 def due_text(next_due, on=None):
@@ -99,7 +113,7 @@ def any_location(schedule_id):
 
 # ------------------------------------------------------------------ the maintenances and their items
 def list_filters(args, schedule_id):
-    status, sort = args.get("status", ""), args.get("sort", "due")
+    status = args.get("status", "")
     return {
         "q": args.get("q", "").strip()[:100],
         "status": status if status in ITEM_STATES else "",
@@ -107,7 +121,6 @@ def list_filters(args, schedule_id):
         "location": args.get("location", "").strip()[:255],
         "schedule": schedule_id,
         "lab": args.get("lab", type=int),
-        "sort": sort if sort in SORTS else "due",
         "per_page": listing.page_size(args, default=25),
     }
 
@@ -117,8 +130,13 @@ def _last_done():
             .group_by(MaintenanceRecord.asset_id).subquery())
 
 
-def _status_conditions(on, due=AssetMaintenance.next_due):
-    soon = date.fromordinal(on.toordinal() + SOON_DAYS)
+def _soon_days_of(schedule_id):
+    return soon_days(db.session.query(MaintenanceSchedule.interval_months).filter_by(schedule_id=schedule_id).scalar())
+
+
+def _status_conditions(on, due, days):
+    """days: how long before its date an item is due soon, as a number or as an SQL expression."""
+    soon = on + timedelta(days=days) if isinstance(days, int) else cast(on, Date) + days
     return {"overdue": due < on, "today": due == on, "soon": (due > on) & (due <= soon), "ok": due > soon}
 
 
@@ -134,7 +152,7 @@ def _item_conditions(filters, on):
         used["q"] = matches(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
                             A.location, A.accountable_person)
     if filters["status"]:
-        used["status"] = _status_conditions(on)[filters["status"]]
+        used["status"] = _status_conditions(on, AssetMaintenance.next_due, _soon_days_of(filters["schedule"]))[filters["status"]]
     for key in ("condition", "location"):
         if filters[key]:
             used[key] = equals(getattr(A, key), filters[key])
@@ -148,7 +166,7 @@ def item_options(filters):
     the items is left out."""
     A, M, on = ItAsset, AssetMaintenance, it_assets.today()
     base = db.session.query(A).select_from(M).join(A, A.asset_id == M.asset_id).filter(M.schedule_id == filters["schedule"])
-    n = count(base, _item_conditions(filters, on), {"status": _status_conditions(on), "condition": A.condition,
+    n = count(base, _item_conditions(filters, on), {"status": _status_conditions(on, M.next_due, _soon_days_of(filters["schedule"])), "condition": A.condition,
                                                     "location": A.location, "lab": _item_labs()})
     labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or lab_id == filters["lab"]}
     return {"status": listed("All Statuses", ITEM_STATES, n["status"]),
@@ -167,9 +185,7 @@ def items_query(filters=None, on=None, ids=None):
     if ids is not None:
         return query.filter(A.asset_id.in_(ids)).order_by(number)
     query = query.filter(M.schedule_id == filters["schedule"], *_item_conditions(filters, on or it_assets.today()).values())
-    order = {"due": (M.next_due.asc().nulls_last(), number), "last": (last.c.last.asc().nulls_first(), number),
-             "property": (number,)}[filters["sort"]]
-    return query.order_by(*order)
+    return query.order_by(M.next_due.asc().nulls_last(), number)
 
 
 def pick_list(schedule=None):
@@ -188,7 +204,7 @@ def ids_on(schedule_id):
 def ids_due(schedule_id, due=None):
     """The items of a maintenance to record now: those due by that date (a notification's), or, without one, those that
     are due soon, today or overdue. None is due: all of them."""
-    by = due or date.fromordinal(it_assets.today().toordinal() + SOON_DAYS)
+    by = due or it_assets.today() + timedelta(days=_soon_days_of(schedule_id))
     found = [i for (i,) in db.session.query(AssetMaintenance.asset_id).filter(
         AssetMaintenance.schedule_id == schedule_id, AssetMaintenance.next_due <= by)]
     return found or ([] if due else ids_on(schedule_id))
@@ -199,9 +215,9 @@ def items_on(schedule_id):
 
 
 def plan_filters(args):
-    status, sort = args.get("status", ""), args.get("sort", "due")
+    status, unit = args.get("status", ""), args.get("unit", "")
     return {"q": args.get("q", "").strip()[:100], "status": status if status in PLAN_STATES else "",
-            "every": args.get("every", type=int), "sort": sort if sort in PLAN_SORTS else "due", "per_page": listing.page_size(args)}
+            "unit": unit if unit in UNITS else "", "every": args.get("every", type=int), "per_page": listing.page_size(args)}
 
 
 def _all_plans():
@@ -224,7 +240,13 @@ def _with_item(like, _word):
 
 
 def _plan_states(items, due):
-    return {**_status_conditions(it_assets.today(), due), "empty": items == 0}
+    interval = MaintenanceSchedule.interval_months
+    days = case((interval < 0, func.least(SOON_DAYS, func.div(-interval * 7, 3).cast(db.Integer))), else_=SOON_DAYS)  # soon_days
+    return {**_status_conditions(it_assets.today(), due, days), "empty": items == 0}
+
+
+def _plan_units():
+    return {"weeks": MaintenanceSchedule.interval_months < 0, "months": MaintenanceSchedule.interval_months > 0}
 
 
 def _plan_conditions(filters, items, due):
@@ -234,6 +256,8 @@ def _plan_conditions(filters, items, due):
         used["q"] = matches(filters["q"], S.name, S.tasks, _with_item)
     if filters["status"]:
         used["status"] = _plan_states(items, due)[filters["status"]]
+    if filters["unit"]:
+        used["unit"] = _plan_units()[filters["unit"]]
     if filters["every"]:
         used["every"] = S.interval_months == filters["every"]
     return used
@@ -243,9 +267,10 @@ def plan_options(filters):
     """The choices of the list's dropdowns, with the maintenances each one has."""
     base, items, due = _all_plans()
     n = count(base, _plan_conditions(filters, items, due),
-              {"status": _plan_states(items, due), "every": MaintenanceSchedule.interval_months})
+              {"status": _plan_states(items, due), "unit": _plan_units(), "every": MaintenanceSchedule.interval_months})
     return {"status": listed("All Statuses", PLAN_STATES, n["status"]),
-            "every": found("All Intervals", n["every"], filters["every"] or "", key=int, text=lambda months: every(int(months)))}
+            "unit": listed("Weeks/Months", UNITS, n["unit"]),
+            "every": found("All Intervals", n["every"], filters["every"] or "", key=lambda n: next_date(date(2000, 1, 1), int(n)), text=lambda n: every(int(n)))}
 
 
 def plans_query(filters=None, schedule_id=None):
@@ -256,8 +281,7 @@ def plans_query(filters=None, schedule_id=None):
         return query.filter(S.schedule_id == schedule_id)
     query = query.filter(*_plan_conditions(filters, items, due).values())
     name = func.lower(S.name)
-    return query.order_by(*{"due": (due.asc().nulls_last(), name), "name": (name,),
-                            "newest": (S.schedule_id.desc(),)}[filters["sort"]])
+    return query.order_by(due.asc().nulls_last(), name)
 
 
 def attention():
@@ -280,7 +304,7 @@ def of(asset):
     item = db.session.get(AssetMaintenance, asset.asset_id)
     mine = MaintenanceRecord.query.filter_by(asset_id=asset.asset_id)
     return {"schedule": item.schedule if item else None, "next_due": item.next_due if item else None,
-            "status": status_of(item.next_due if item else None), "total": mine.count(),
+            "status": status_of(item.next_due, interval=item.schedule.interval_months) if item else "none", "total": mine.count(),
             "last": mine.order_by(MaintenanceRecord.done_on.desc(), MaintenanceRecord.record_id.desc()).first()}
 
 
@@ -302,9 +326,9 @@ def lock(ids):
     return assets, {row.asset_id: row for row in rows}
 
 
-def _latest(asset_ids):
+def _latest(asset_ids, *conditions):
     return dict(db.session.query(MaintenanceRecord.asset_id, func.max(MaintenanceRecord.done_on))
-                .filter(MaintenanceRecord.asset_id.in_(asset_ids)).group_by(MaintenanceRecord.asset_id))
+                .filter(MaintenanceRecord.asset_id.in_(asset_ids), *conditions).group_by(MaintenanceRecord.asset_id))
 
 
 def record_values(form):
@@ -346,37 +370,81 @@ def save_records(ids, values, user):
             condition=values["condition"] or asset.condition, performed_by=values["performed_by"],
             remarks=values["remarks"] or None, recorded_by=user.id, recorded_by_name=user.full_name))
         if item:  # an older maintenance added later does not move the date back
-            item.next_due = add_months(max(done, before.get(asset.asset_id) or done), item.schedule.interval_months)
+            item.next_due = next_date(max(done, before.get(asset.asset_id) or done), item.schedule.interval_months)
             item.updated_at, item.updated_by = utcnow(), user.id
-        if values["condition"]:  # logged as on the asset's own Edit page: the inventory reads these entries
-            for f, old, new in it_assets.apply_edit(asset, {"condition": values["condition"]}, user):
-                audit.log_event(it_assets.EDIT_ACTIONS[f.key], category="USER", remarks=it_assets.edit_remark(asset, f, old, new))
+        if values["condition"]:
+            _set_condition(asset, values["condition"], user)
     if assets:
         audit.log_event("ASSET_MAINTENANCE_RECORDED", category="USER", remarks=
                         f"Maintenance done on {day_text(done)} by {values['performed_by']} was recorded for {_items_text(assets)}")
     return assets
 
 
+def _condition_before(record):
+    """The condition the item had before this record changed it: saving the record logged the change (save_records). None when
+    the record changed nothing, or the log no longer says."""
+    if not record.condition:
+        return None
+    Log, moment = AdminActivityLog, timedelta(minutes=1)
+    logged = (db.session.query(Log.remarks).filter(
+        Log.action == it_assets.EDIT_ACTIONS["condition"],
+        Log.remarks.startswith(f"Property {record.asset.property_number} (", autoescape=True),
+        Log.created_at.between(record.created_at - moment, record.created_at + moment))
+        .order_by(func.abs(func.extract("epoch", Log.created_at - record.created_at))).all())
+    for (remarks,) in logged:
+        change = re.search(r"\): Condition changed from “([^”]*)” to “([^”]*)”$", remarks)
+        if change and change[2] == record.condition:
+            return change[1]
+    return None
+
+
+def _set_condition(asset, condition, user):
+    """Logged as on the asset's own Edit page: the inventory reads these entries."""
+    for f, old, new in it_assets.apply_edit(asset, {"condition": condition}, user):
+        audit.log_event(it_assets.EDIT_ACTIONS[f.key], category="USER", remarks=it_assets.edit_remark(asset, f, old, new))
+
+
 def delete_record(record, user):
-    """Remove a record made by mistake. If it was the latest, the next due date goes back to what it was before it."""
+    """Move a record made by mistake to the Archive. If it was the latest, its item's next due date and condition go back to
+    what they were before it (a condition changed again since then stays). Returns whether the Archive keeps the record."""
     asset, item = record.asset, db.session.get(AssetMaintenance, record.asset_id, with_for_update=True)
-    done, due = record.done_on, record.due_on
-    was_latest = _latest([record.asset_id]).get(record.asset_id) == done
+    done, due, others = record.done_on, record.due_on, MaintenanceRecord.record_id != record.record_id
+    left = _latest([asset.asset_id], others).get(asset.asset_id)
+    change = {"due": None, "due_after": None, "condition": None}
+    if item and (left is None or left < done):
+        after = next_date(left, item.schedule.interval_months) if left else due or item.next_due
+        change["due"], change["due_after"] = item.next_due.isoformat(), after.isoformat()
+        item.next_due, item.updated_at, item.updated_by = after, utcnow(), user.id
+    newer = db.session.query(MaintenanceRecord.record_id).filter(MaintenanceRecord.asset_id == asset.asset_id, others, (
+        MaintenanceRecord.done_on > done) | ((MaintenanceRecord.done_on == done) & (MaintenanceRecord.record_id > record.record_id)))
+    before = None if newer.first() or (asset.condition or "") != (record.condition or "") else _condition_before(record)
+    if before is not None:
+        change["condition"] = before
+        _set_condition(asset, before, user)
+    kept = deleted_records.keep_record(record, change, user)
     db.session.delete(record)
-    db.session.flush()
-    left = _latest([asset.asset_id]).get(asset.asset_id)
-    if item and was_latest and left != done:
-        item.next_due = add_months(left, item.schedule.interval_months) if left else due or item.next_due
-        item.updated_at, item.updated_by = utcnow(), user.id
     audit.log_event("ASSET_MAINTENANCE_DELETED", category="USER", remarks=
                     f"The maintenance record of property {asset.property_number} done on {day_text(done)} was deleted")
+    return kept
+
+
+def redo_record(record, change, user):
+    """A record restored from the Archive: its item's next due date and condition again as they were with it, unless they
+    were changed since it was deleted. change: what delete_record put back."""
+    asset, item = db.session.get(ItAsset, record.asset_id), db.session.get(AssetMaintenance, record.asset_id, with_for_update=True)
+    if item and _latest([asset.asset_id]).get(asset.asset_id) == record.done_on:
+        same = change["due"] and item.next_due.isoformat() == change["due_after"]
+        item.next_due = date.fromisoformat(change["due"]) if same else max(item.next_due, next_date(record.done_on, item.schedule.interval_months))
+        item.updated_at, item.updated_by = utcnow(), user.id
+    if change["condition"] is not None and (asset.condition or "") == change["condition"]:
+        _set_condition(asset, record.condition, user)
 
 
 def assign(ids, schedule, next_due, user):
-    """Put items on a schedule (None: take them off theirs). next_due None: counted from each item's latest maintenance,
-    or from today for one never maintained."""
+    """Put items on a schedule (None: take them off theirs). next_due None: today plus the interval; an item
+    already on the schedule keeps its due date."""
     assets, items = lock(ids)
-    latest, today = _latest(ids), it_assets.today()
+    first = next_due or (next_date(it_assets.today(), schedule.interval_months) if schedule else None)
     for asset in assets:
         item = items.get(asset.asset_id)
         if schedule is None:
@@ -386,8 +454,9 @@ def assign(ids, schedule, next_due, user):
         if item is None:
             item = AssetMaintenance(asset_id=asset.asset_id)
             db.session.add(item)
+        if next_due or item.schedule_id != schedule.schedule_id:
+            item.next_due = first
         item.schedule_id = schedule.schedule_id
-        item.next_due = next_due or add_months(latest.get(asset.asset_id) or today, schedule.interval_months)
         item.updated_at, item.updated_by = utcnow(), user.id
     if assets:
         what = f"put on the maintenance schedule “{schedule.name}”" if schedule else "set to no maintenance schedule"
@@ -401,8 +470,22 @@ def schedule_choices():
     return MaintenanceSchedule.query.order_by(func.lower(MaintenanceSchedule.name)).all()
 
 
+def weeks_ready():
+    """Whether migrations/manual/36_maintenance_weeks.sql was run: until then the database takes months only."""
+    if not _WEEKS:
+        rule = db.session.execute(text("SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'ck_maintenance_schedule_interval'")).scalar()
+        if rule is not None and "-60" not in rule:
+            return False
+        _WEEKS.append(True)
+    return True
+
+
+_WEEKS = []
+
+
 def schedule_values(form):
-    return {"name": it_assets.clean_text(form.get("name")), "months": form.get("months", "").strip(),
+    unit = form.get("unit", "months")
+    return {"name": it_assets.clean_text(form.get("name")), "length": form.get("length", "").strip(), "unit": unit if unit in UNITS else "months",
             "tasks": it_assets.clean_long(form.get("tasks"))}
 
 
@@ -416,25 +499,28 @@ def schedule_problems(values, schedule=None):
         same = MaintenanceSchedule.query.filter(func.lower(MaintenanceSchedule.name) == values["name"].lower()).first()
         if same is not None and same is not schedule:
             problems.append(f"There is already a maintenance named “{same.name}”.")
-    if not (values["months"].isascii() and values["months"].isdigit() and 1 <= int(values["months"][:4]) <= MAX_MONTHS):
-        problems.append(f"Enter the number of months, from 1 to {MAX_MONTHS}.")
+    length = values["length"]
+    if not (length.isascii() and length.isdigit() and len(length) <= 4 and 1 <= int(length) <= MAX_INTERVAL):
+        problems.append(f"Enter the number of {values['unit']}, from 1 to {MAX_INTERVAL}.")
+    elif values["unit"] == "weeks" and not weeks_ready():
+        problems.append("An interval in weeks can be used after the database is updated.")
     if len(values["tasks"]) > LONGEST:
         problems.append(f"Work to Do can have at most {LONGEST:,} characters.")
     return problems
 
 
 def save_schedule(schedule, values, user):
-    """Add or change a schedule. With new months, the items already maintained are due again from their latest
+    """Add or change a schedule. With a new interval, the items already maintained are due again from their latest
     maintenance; the others keep their due date. Returns (schedule, whether anything changed)."""
-    months, new = int(values["months"]), schedule is None
+    interval, new = int(values["length"]) * (-1 if values["unit"] == "weeks" else 1), schedule is None
     if new:
         schedule = MaintenanceSchedule()
         db.session.add(schedule)
-    elif (schedule.name, schedule.interval_months, schedule.tasks or "") == (values["name"], months, values["tasks"]):
+    elif (schedule.name, schedule.interval_months, schedule.tasks or "") == (values["name"], interval, values["tasks"]):
         return schedule, False
-    moved = not new and schedule.interval_months != months
+    moved = not new and schedule.interval_months != interval
     old = "" if new else schedule.name
-    schedule.name, schedule.interval_months, schedule.tasks = values["name"], months, values["tasks"] or None
+    schedule.name, schedule.interval_months, schedule.tasks = values["name"], interval, values["tasks"] or None
     schedule.updated_at, schedule.updated_by = utcnow(), user.id
     db.session.flush()
     if moved:
@@ -442,10 +528,10 @@ def save_schedule(schedule, values, user):
         latest = _latest([item.asset_id for item in items])
         for item in items:
             if latest.get(item.asset_id):
-                item.next_due = add_months(latest[item.asset_id], months)
+                item.next_due = next_date(latest[item.asset_id], interval)
     renamed = f" (was “{old}”)" if old and old != schedule.name else ""
     audit.log_event("MAINTENANCE_SCHEDULE_CREATED" if new else "MAINTENANCE_SCHEDULE_UPDATED", category="USER", remarks=
-                    f"Maintenance schedule “{schedule.name}”{renamed}, {every(months).lower()}, was {'added' if new else 'updated'}")
+                    f"Maintenance schedule “{schedule.name}”{renamed}, {every(interval).lower()}, was {'added' if new else 'updated'}")
     return schedule, True
 
 
@@ -462,11 +548,13 @@ def set_items(schedule, chosen, had, next_due, user):
 
 
 def delete_schedule(schedule, user):
-    """Its items have no schedule then; the maintenance records stay."""
+    """Move it to the Archive. Its items have no schedule then; the maintenance records stay. Returns whether the Archive keeps it."""
+    kept = deleted_records.keep_schedule(schedule, user)
     count = AssetMaintenance.query.filter_by(schedule_id=schedule.schedule_id).delete(synchronize_session=False)
     audit.log_event("MAINTENANCE_SCHEDULE_DELETED", category="USER", remarks=
                     f"Maintenance schedule “{schedule.name}” was deleted; {count} item{'s' if count != 1 else ''} followed it")
     db.session.delete(schedule)
+    return kept
 
 
 # ------------------------------------------------------------------ the records

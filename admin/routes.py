@@ -42,8 +42,8 @@ from database.models import (
     UserAuthentication,
     utcnow,
 )
-from services import audit, email_service, reports, sms_service
-from services import activity_text, date_filters, listing
+from services import audit, document_preview, email_service, reports, sms_service
+from services import activity_text, date_filters, listing, transfer_history
 from services.date_filters import MANILA
 
 
@@ -132,6 +132,11 @@ def _range_label(filters):
     return ""
 
 
+# The page of each report, for the Import & Export History.
+_REPORT_PAGES = {"users": "User Management", "activity-log": "Activity Logs", "activity": "Activity Logs", "my-activity": "Activity Logs",
+                 "security-events": "Security Monitoring", "backup-report": "Backup & Recovery"}
+
+
 def _export_response(fmt, **report):
     """Build the download and record the export in the audit trail."""
     response = reports.build_report(
@@ -146,7 +151,8 @@ def _export_response(fmt, **report):
         remarks=f"{report['title']} ({fmt.upper()}), {len(report['rows'])} record(s)",
     )
     db.session.commit()
-    return response
+    return transfer_history.exported(response, _REPORT_PAGES.get(report["stem"], report["title"]), len(report["rows"]),
+                                     [pair for pair in report["filters"] if pair[0] != "Sorted by"])
 
 
 def _verification_gap(user):
@@ -788,6 +794,9 @@ def certificate(user_id):
     if path is None:
         abort(404)
 
+    if request.args.get("preview") == "1":
+        return document_preview.respond(path, user.appointment_certificate_name)
+
     response = send_file(
         path,
         as_attachment=request.args.get("download") == "1",
@@ -1292,6 +1301,26 @@ def activity_export():
     )
 
 
+# Import and export history
+
+@admin_bp.route("/import-export-history")
+@admin_required
+def transfers():
+    return transfer_pages.page("admin/base.html")
+
+
+@admin_bp.route("/import-export-history/<int:transfer_id>")
+@admin_required
+def transfer_details(transfer_id):
+    return transfer_pages.details("admin/base.html", transfer_id)
+
+
+@admin_bp.route("/import-export-history/<int:transfer_id>/file")
+@admin_required
+def transfer_file(transfer_id):
+    return transfer_pages.file(transfer_id)
+
+
 # Administrator settings
 
 # Appearance settings
@@ -1639,4 +1668,4 @@ def change_password():
 
 
 # Additional Administrator panels register their routes on the same blueprint.
-from . import configuration, notifications, overview, profile  # noqa: E402,F401
+from . import configuration, notifications, overview, profile, transfer_pages  # noqa: E402,F401

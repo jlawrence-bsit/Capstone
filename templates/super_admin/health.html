@@ -271,7 +271,7 @@
         <p>One test {{ 'email' if key == 'email' else 'text message' }} will be sent.</p>
         <div class="field">
             <label for="test-{{ key }}-to">{{ label }}</label>
-            <input id="test-{{ key }}-to" name="to" type="{{ type }}" value="{{ value or '' }}" placeholder="{{ hint }}" maxlength="254" autocomplete="off" required>
+            <input id="test-{{ key }}-to" name="to" type="{{ type }}" value="{{ value or ('+63 ' if type == 'tel' else '') }}" placeholder="{{ hint }}" maxlength="254" autocomplete="off" required{% if type == 'tel' %} inputmode="tel" data-phone-mask{% endif %}>
         </div>
         <p class="service-test-result" role="status" hidden></p>
         <div class="logout-dialog-actions">
@@ -285,4 +285,5 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>
+<script src="{{ url_for('static', filename='js/phone_mask.js') }}"></script>
 <script src="{{ url_for('static', filename='super_admin/health.js') }}"></script>{% endblock %}

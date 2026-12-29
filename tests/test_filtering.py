@@ -15,6 +15,13 @@ def test_values_are_listed_once_whatever_their_capitals():
     assert choices == [("", "All Offices"), ("MIS Office", "MIS Office", 4), ("Registrar", "Registrar", 0), ("none", "No Office", 2)]
 
 
+def test_names_that_differ_only_in_capitals_or_spaces_are_one_choice():
+    choices = filtering.found("All", {"IRENE PINEDA": 12, "Irene  Pineda ": 3, "Irene P. Pineda": 1}, "irene pineda")
+    assert choices == [("", "All"), ("Irene P. Pineda", "Irene P. Pineda", 1), ("IRENE PINEDA", "IRENE PINEDA", 15)]
+    assert filtering.listed("All", {"Open": "Open"}, {"OPEN": 2, "open ": 1})[1] == ("Open", "Open", 3)
+    assert "irene pineda" in _sql(filtering.equals(column("name"), "IRENE  Pineda"))
+
+
 def test_the_blank_choice_needs_a_value_to_choose_from():
     assert filtering.found("All Locations", {"": 5}, blank="No Location") == [("", "All Locations")]
 

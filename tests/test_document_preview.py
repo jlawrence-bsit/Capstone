@@ -2,8 +2,11 @@
 
 import io
 import re
+import zipfile
 
 import pytest
+from flask import Flask
+from werkzeug.exceptions import NotFound
 
 from conftest import read
 from services import document_preview as preview
@@ -71,3 +74,42 @@ def test_viewer_links_ask_for_the_preview_only_for_previewable_files(generated):
             "|{{ m.view_file_button('/f/2', 'b.pdf') }}")
     docx, pdf = out.split("|")
     assert 'data-file-preview="/f/1?preview=1"' in docx and "data-file-preview" not in pdf
+
+
+# ---- The answer to ?preview=1 and the page header, without the system's own app (and so without its database)
+def _docx(body, header=""):
+    space = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    paragraph = "<w:p><w:r><w:t>{}</w:t></w:r></w:p>"
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as archive:
+        archive.writestr("word/document.xml", f"<w:document {space}><w:body>{paragraph.format(body)}</w:body></w:document>")
+        if header:
+            for number in (1, 2):  # the first page and the others usually have the same one
+                archive.writestr(f"word/header{number}.xml", f"<w:hdr {space}>{paragraph.format(header)}</w:hdr>")
+    return out.getvalue()
+
+
+def test_the_page_header_of_a_word_file_is_shown_once():
+    page = preview.render(_docx("The text", "Title of the proposal"), "docx", "x.docx")
+    assert page.count("Title of the proposal") == 1 and page.index("Title of the proposal") < page.index("The text")
+    assert "<header>" not in preview.render(_docx("The text"), "docx", "x.docx")
+
+
+def test_every_file_route_gets_the_same_safe_answer(tmp_path):
+    (tmp_path / "a.docx").write_bytes(_docx("The text"))
+    (tmp_path / "bad.docx").write_bytes(b"not a docx")
+    (tmp_path / "a.pdf").write_bytes(b"%PDF-1.4")
+    with Flask(__name__).test_request_context("/"):
+        response = preview.respond(tmp_path / "a.docx", "a.docx")
+        assert response.status_code == 200 and "The text" in response.get_data(as_text=True)
+        assert "default-src 'none'" in response.headers["Content-Security-Policy"]
+        assert response.headers["X-Frame-Options"] == "SAMEORIGIN"
+        assert preview.respond(tmp_path / "bad.docx", "bad.docx").status_code == 422
+        for name in ("a.pdf", "gone.docx"):
+            with pytest.raises(NotFound):
+                preview.respond(tmp_path / name, name)
+
+
+def test_which_files_have_a_preview_page():
+    assert all(map(preview.can_preview, ("a.docx", "B.XLSX", "c.csv")))
+    assert not any(map(preview.can_preview, ("a.pdf", "a.png", "docx", "", None)))

@@ -1,11 +1,11 @@
-/* An import's preview: the Condition is typed in place and sent with Confirm. (Its filters: static/js/table_filter.js.) */
+/* An import's preview: the Remarks and the Condition are typed in place and sent with Confirm. */
 (function () {
     "use strict";
 
     var table = document.querySelector("[data-import-rows]");
     if (!table) return;
 
-    // ---------------------------------------------------------------- the Condition (the preview only)
+    // ---------------------------------------------------------------- what is typed (the preview only)
     var sent = document.querySelector("[data-import-edits]");
     if (!sent) return;
     var edits = {};
@@ -19,7 +19,7 @@
         if (!Object.keys(edits[at]).length) delete edits[at];
         sent.value = Object.keys(edits).length ? JSON.stringify(edits) : "";
 
-        // Its note: the saved condition it would replace, or that the value shown is the saved one.
+        // Its note: the saved value it would replace, or that the value shown is the saved one.
         var replaces = !!saved && !!value && value !== saved;
         var kept = !!saved && value === saved && (cell.hasAttribute("data-carried") || value !== cell.defaultValue);
         cell.closest("td").classList.toggle("is-changed", replaces);
@@ -41,7 +41,7 @@
         var around = event.target.closest("td"), cell = around && around.querySelector("[data-edit]");
         if (cell && event.target !== cell && !String(window.getSelection())) cell.focus();
     });
-    // An emptied cell gets the saved condition back: a blank never erases it.
+    // An emptied cell gets the saved value back: a blank never erases it.
     table.addEventListener("focusout", function (event) {
         var cell = event.target.closest("[data-edit]");
         if (!cell || cell.value.trim() || !cell.dataset.saved) return;

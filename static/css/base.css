@@ -237,8 +237,8 @@ textarea:focus-visible {
   --navy-deep: color-mix(in srgb, var(--theme-primary, #000034) 66%, #000);
   --blue: var(--theme-primary, #000034);
   --blue-soft: color-mix(in srgb, var(--theme-primary, #000034) 8%, #fff);
-  --red: var(--theme-accent, #8B0000);
-  --red-soft: color-mix(in srgb, var(--theme-accent, #8B0000) 9%, #fff);
+  --red: var(--danger);
+  --red-soft: color-mix(in srgb, var(--danger) 9%, #fff);
 }
 
 a {

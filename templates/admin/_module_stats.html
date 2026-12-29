@@ -64,7 +64,7 @@
             {% set lb = laboratory %}
             <div class="mod-tiles">
                 {{ tile('monitor', 'navy', 'IT Assets', lb.assets, lb.placed ~ ' found in laboratories') }}
-                {{ tile('building', 'teal', 'Laboratories', lb.labs, lb.stations ~ (' station' if lb.stations == 1 else ' stations')) }}
+                {{ tile('building', 'teal', 'Laboratories', lb.labs, lb.stations ~ (' PC' if lb.stations == 1 else ' PCs')) }}
                 {{ tile('bell', 'amber' if lb.reminded else 'teal', 'Shelf Life Reminders', lb.reminded, lb.reminder_years ~ ' years left or less') }}
             </div>
             <div class="mod-section">

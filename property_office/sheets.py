@@ -8,7 +8,7 @@ from auth.authentication import property_officer_required
 from procurement.sheets import (DELIVERY_COLUMNS, ITEM_COLUMNS, ITEM_HELP, IMPORT_ENABLED, KINDS, Column, _confirm,
                                 _delivery_rows, _export, _import, import_required)
 from services import delivery as delivery_rules
-from services import sheets
+from services import sheets, transfer_history
 
 from . import property_bp
 from .delivery import get_record
@@ -17,8 +17,10 @@ from .delivery import get_record
 @property_bp.route("/delivery-acquisition/export")
 @property_officer_required
 def export_deliveries():
-    records = delivery_rules.records_query(delivery_rules.list_filters(request.args)).limit(sheets.MAX_ROWS + 1).all()
-    info = KINDS["deliveries"]
+    filters = delivery_rules.list_filters(request.args)
+    records = delivery_rules.records_query(filters).limit(sheets.MAX_ROWS + 1).all()
+    info = {**KINDS["deliveries"],
+            "filters": lambda: transfer_history.used(filters, delivery_rules.filter_options(filters), "Expected Delivery")}
     if not IMPORT_ENABLED:  # a plain list
         info = {**info, "help": None, "columns": [Column(c.key, c.label, c.kind, c.width) for c in DELIVERY_COLUMNS
                                                   if c.key != "item_id"]}

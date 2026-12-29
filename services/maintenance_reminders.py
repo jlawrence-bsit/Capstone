@@ -29,9 +29,9 @@ def _long_date(value):
     return f"{value:%A, %B} {value.day}, {value.year}"
 
 
-def trigger_of(due, on):
+def trigger_of(due, on, interval=None):
     """Which notification a due date needs on the day `on`, or None. Due today is still "due soon"."""
-    return {"overdue": OVERDUE, "soon": SOON}.get(rules.status_of(due, on))
+    return {"overdue": OVERDUE, "soon": SOON}.get(rules.status_of(due, on, interval))
 
 
 def key(trigger, schedule_id, due):
@@ -106,7 +106,9 @@ def create_notifications(on=None):
               .order_by(A.next_due, S.schedule_id).all())
     created = updated = 0
     for schedule_id, name, months, due, count in groups:
-        trigger = trigger_of(due, on)
+        trigger = trigger_of(due, on, months)
+        if trigger is None:  # an interval in weeks is due soon later
+            continue
         title, message = text(trigger, name, months, due, count, on)
         base = key(trigger, schedule_id, due)
         updated += N.query.filter(

@@ -234,6 +234,7 @@
 
     function place() {
       /* Left edges line up; the calendar moves left only as far as needed to stay in its panel. */
+      if (window.floatOpen && window.floatOpen(pop, trigger)) { return; }
       pop.style.left = "0"; pop.style.right = "auto";
       var box = (root.closest(".panel, .schedule-panel") || document.body).getBoundingClientRect();
       var r = pop.getBoundingClientRect(), at = root.getBoundingClientRect().left;
@@ -250,7 +251,7 @@
     }
 
     function close(back) {
-      pop.hidden = true; pending = ""; typed = null; trigger.setAttribute("aria-expanded", "false");
+      if (window.floatClose) { window.floatClose(pop); } pop.hidden = true; pending = ""; typed = null; trigger.setAttribute("aria-expanded", "false");
       if (back) { trigger.focus(); }
     }
 
@@ -380,6 +381,7 @@
 
   /* Single date field (date_field() macro): the same calendar with one month and one day to pick.
      data-min / data-max (ISO) make the days outside them unselectable; a required field has no Clear.
+     data-expected (ISO) is the date used when none is picked: it is shown, and the calendar opens on it.
      The ISO date goes into the hidden input, which fires "input" and "change" so page scripts see it. */
   function initSingle(root) {
     if (root.dataset.rangeReady) { return; }
@@ -402,9 +404,9 @@
     function bound(s) { var p = parse(s); return p ? monthKey(p.y, p.m) : null; }
 
     function text() {
-      var t = pretty(input.value) || placeholder;
-      label.textContent = t;
-      label.classList.toggle("is-empty", !input.value);
+      var t = pretty(input.value) || pretty(root.getAttribute("data-expected") || "");
+      label.textContent = t || placeholder;
+      label.classList.toggle("is-empty", !t);
     }
 
     function render() {
@@ -433,20 +435,21 @@
     }
 
     function place() {
+      if (window.floatOpen && window.floatOpen(pop, trigger)) { return; }
       pop.style.left = "0"; pop.style.right = "auto";
       var r = pop.getBoundingClientRect();
       if (r.right > window.innerWidth - 8) { pop.style.left = "auto"; pop.style.right = "0"; }
     }
 
     function open() {
-      var p = parse(input.value) || parse(max && today > max ? max : (min && today < min ? min : today));
+      var p = parse(input.value) || parse(root.getAttribute("data-expected") || "") || parse(max && today > max ? max : (min && today < min ? min : today));
       view = { y: p.y, m: p.m };
       render(); pop.hidden = false; trigger.setAttribute("aria-expanded", "true"); place();
       var focus = pop.querySelector("[data-day][aria-pressed]") || pop.querySelector("[data-day].is-today:not(:disabled)") || pop.querySelector("[data-day]:not(:disabled)");
       if (focus) { focus.focus(); }
     }
 
-    function close() { pop.hidden = true; trigger.setAttribute("aria-expanded", "false"); }
+    function close() { if (window.floatClose) { window.floatClose(pop); } pop.hidden = true; trigger.setAttribute("aria-expanded", "false"); }
 
     function commit(k) {
       var changed = input.value !== k;

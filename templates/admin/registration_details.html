@@ -58,28 +58,29 @@
     <section class="panel reg-panel" aria-labelledby="applicant-heading">
         <header class="reg-panel-head"><h2 id="applicant-heading">Account Information</h2></header>
 
-        <h3 class="reg-group">Profile</h3>
-        <dl class="reg-list">
-            <div class="reg-row">
+        <div class="ad-split"><div class="ad-side">
+        <h3 class="ad-group">Profile</h3>
+        <dl class="ad-rows">
+            <div>
                 <dt>Full name</dt>
-                <dd class="reg-strong">{{ user.full_name }}</dd>
+                <dd>{{ user.full_name }}</dd>
             </div>
-            <div class="reg-row">
+            <div>
                 <dt>Position</dt>
                 <dd>{{ m.user_badge(user) }}</dd>
             </div>
-            <div class="reg-row">
+            <div>
                 <dt>Email address</dt>
                 <dd><a class="reg-link" href="mailto:{{ user.email }}">{{ user.email }}</a>
                     {% if user.email_verified_at %}<span title="{{ user.email_verified_at|display_datetime }}">{{ chip('Verified') }}</span>{% else %}{{ chip('Not verified') }}{% endif %}</dd>
             </div>
-            <div class="reg-row">
+            <div>
                 <dt>Mobile number</dt>
                 <dd>{% if user.phone_number %}{{ user.phone_number }}
                     {% if user.phone_verified_at %}<span title="{{ user.phone_verified_at|display_datetime }}">{{ chip('Verified') }}</span>{% else %}{{ chip('Not verified') }}{% endif %}
                     {% else %}<span class="reg-muted">Not on file</span>{% endif %}</dd>
             </div>
-            <div class="reg-row" id="certificate">
+            <div id="certificate">
                 <dt>Appointment certificate</dt>
                 <dd>{% if certificate %}
                         {% if certificate.available %}
@@ -92,24 +93,26 @@
             </div>
         </dl>
 
-        <h3 class="reg-group">Timeline</h3>
-        <dl class="reg-list">
-            <div class="reg-row">
+        </div><div class="ad-side">
+        <h3 class="ad-group">Timeline</h3>
+        <dl class="ad-rows">
+            <div>
                 <dt>Registered</dt>
                 <dd>{{ user.created_at|display_datetime }}</dd>
             </div>
-            <div class="reg-row">
+            <div>
                 <dt>Approved</dt>
                 <dd>{% if user.approved_at %}{{ user.approved_at|display_datetime }}
                     {% set approver = user.account_status_record.approver %}
                     {% if approver %}<span class="reg-meta">by {{ approver.full_name or approver.email }}</span>{% endif %}
                     {% else %}<span class="reg-muted">{{ 'Not recorded' if registered else 'Not approved yet' }}</span>{% endif %}</dd>
             </div>
-            <div class="reg-row">
+            <div>
                 <dt>Last sign-in</dt>
                 <dd>{% if last_sign_in %}{{ last_sign_in|display_datetime }}{% else %}<span class="reg-muted">Never signed in</span>{% endif %}</dd>
             </div>
         </dl>
+        </div></div>
     </section>
 
     <!-- DECISION on a registration, or CONTROLS of an account -->

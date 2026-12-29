@@ -1,0 +1,47 @@
+/* ==========================================================================
+   Moving between pages, for every page of the system, the sign-in ones too (loaded last)
+   --------------------------------------------------------------------------
+   One page fades into the next, and the tab of the open page glides along the sidebar. Everything that is on both pages
+   stands still. Menus and pop-ups close as softly as they open. Nothing moves under the pointer (hover.css).
+   A page swapped in place (js/app.js, SIDEBAR NAVIGATION) uses the class "nav-glide": only the tab is animated there.
+   Browsers without these features, and people who asked their computer for less motion, get plain pages.
+   ========================================================================== */
+@media screen and (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+
+  ::view-transition { pointer-events: none; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; animation-timing-function: ease; }
+
+  @media (min-width: 801px) {
+    :is(.sidebar-nav > .sidebar-link, .sidebar-sublink).active { view-transition-name: nav-tab; }
+    ::view-transition-group(nav-tab) { animation-duration: .28s; animation-timing-function: cubic-bezier(.3, .7, .2, 1); }
+    ::view-transition-old(nav-tab), ::view-transition-new(nav-tab) { height: 100%; animation-duration: .18s; }
+    :root.nav-glide { view-transition-name: none; }
+  }
+
+  /* The new page settles in without moving. */
+  .content.page-enter > * { animation: page-fade .22s ease both !important; }
+
+  /* The pages of a sidebar group unfold and fold. */
+  :root { interpolate-size: allow-keywords; }
+  .sidebar-subnav {
+    overflow: clip;
+    min-height: 0;
+    flex: none;
+    transition: height .22s ease, opacity .18s ease, margin .22s ease, display .22s allow-discrete;
+    height: auto;
+  }
+  .sidebar-subnav[hidden] { height: 0; margin-block: 0; opacity: 0; }
+  @starting-style { .sidebar-subnav:not([hidden]) { height: 0; opacity: 0; } }
+
+  /* Pop-ups fade out too, and so does what is behind them. */
+  dialog { transition: opacity .16s ease, overlay .16s allow-discrete, display .16s allow-discrete; }
+  dialog:not([open]) { opacity: 0; pointer-events: none; }
+  dialog::backdrop { opacity: 0; transition: opacity .18s ease, overlay .18s allow-discrete, display .18s allow-discrete; }
+  dialog[open]::backdrop { opacity: 1; }
+  @starting-style { dialog[open]::backdrop { opacity: 0; } }
+
+  /* Export and other small menus */
+  details.menu[open] > :not(summary) { animation: page-fade .14s ease both; }
+}
+@keyframes page-fade { from { opacity: 0; } to { opacity: 1; } }

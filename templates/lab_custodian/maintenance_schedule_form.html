@@ -16,12 +16,12 @@
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <section class="schedule-panel" aria-labelledby="sec-schedule">
             <div class="panel-header"><div class="panel-heading"><h3 id="sec-schedule">Schedule</h3></div></div>
-            <div class="panel-body mt-form">
+            <div class="panel-body mt-form is-four">
                 <div class="field"><label for="ms-name">Name <span class="form-required">*</span></label><input type="text" id="ms-name" name="name" value="{{ values.name }}" maxlength="150" required autocomplete="off" placeholder="Desktop computers"></div>
-                <div class="field"><label for="ms-months">Interval (Months) <span class="form-required">*</span></label><input type="number" id="ms-months" name="months" value="{{ values.months }}" min="1" max="{{ rules.MAX_MONTHS }}" step="1" inputmode="numeric" required placeholder="3">
-                    </div>
-                <div class="field"><label id="due-label">Next Due{{ ' of Added Items' if schedule_id }}</label>{{ m.date_field('next_due', values.next_due, 'due-label', placeholder='Set automatically') }}
-                    <small class="field-help">By default, counted from the latest maintenance or from today.</small></div>
+                <div class="field"><label for="ms-length">Interval <span class="form-required">*</span></label><input type="number" id="ms-length" name="length" value="{{ values.length }}" min="1" max="{{ rules.MAX_INTERVAL }}" step="1" inputmode="numeric" required placeholder="3"></div>
+                <div class="field"><label for="ms-unit">Weeks/Months <span class="form-required">*</span></label>
+                    <select data-menu id="ms-unit" name="unit" aria-label="Weeks/Months">{% for unit, label in rules.UNITS.items() if unit == 'months' or rules.weeks_ready() %}<option value="{{ unit }}"{{ ' selected' if values.unit == unit }}>{{ label }}</option>{% endfor %}</select></div>
+                <div class="field" data-equivalent data-today="{{ today_iso() }}"><label id="due-label">Date Equivalent</label>{{ m.date_field('next_due', values.next_due, 'due-label', placeholder='Enter the interval') }}</div>
                 <div class="field is-wide"><label for="ms-tasks">Work to Do</label><textarea id="ms-tasks" name="tasks" rows="4" maxlength="4000" placeholder="One task per line">{{ values.tasks }}</textarea>
                     <small class="field-help">Used as the default Work Done of each record.</small></div>
             </div>
@@ -38,12 +38,13 @@
                     <table class="event-table schedule-table mt-table card-table" data-filter-table data-pick-table>
                         <thead><tr>
                             <th class="pick-cell" data-no-filter><input type="checkbox" data-pick-all aria-label="Select every item shown"></th>
-                            <th class="mt-item" data-no-filter>Item</th>{% if located %}<th>Location</th>{% endif %}<th>Condition</th><th>Current Schedule</th><th data-no-filter>Last Maintenance</th>
+                            <th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th>{% if located %}<th>Location</th>{% endif %}<th>Condition</th><th>Current Schedule</th><th data-no-filter>Last Maintenance</th>
                         </tr></thead>
                         <tbody>{% for asset, item, current, last in items %}
                             <tr>
                                 <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}"{{ ' checked' if asset.asset_id in chosen }} aria-label="Select property {{ asset.property_number }}"></td>
-                                <td data-label="Item" class="mt-item"><div><strong>{{ asset.property_number }}</strong> <span class="mt-desc" data-desc-tip>{{ asset.description or 'No description' }}</span></div></td>
+                                <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
+                                <td data-label="Description" class="mt-item"><span class="mt-clip" data-desc-tip>{{ asset.description or '—' }}</span></td>
                                 {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
                                 <td data-label="Condition">{{ asset.condition or '—' }}</td>
                                 <td data-label="Current Schedule">{{ current.name if current else '—' }}</td>
@@ -60,7 +61,7 @@
         </section>
         <div class="form-actions">
             <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
-            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">{{ 'Save Changes' if schedule_id else 'Save Maintenance' }}</button>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">{{ 'Save Changes' if schedule_id else 'Add Maintenance' }}</button>
         </div>
     </form>
 </div>

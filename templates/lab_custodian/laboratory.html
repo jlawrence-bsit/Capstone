@@ -25,11 +25,11 @@
             <h2>{{ lab.name }}</h2>
         </div>
         <div class="page-head-actions">
-            <a class="schedule-btn" href="{{ url_for('records.export_laboratory', lab_id=lab.lab_id) }}" title="Download {{ lab.name }} and its stations as an Excel file">{{ m.icon('download', 15) }} Export</a>
+            <a class="schedule-btn" href="{{ url_for('records.export_laboratory', lab_id=lab.lab_id) }}" title="Download {{ lab.name }} and its PCs as an Excel file">{{ m.icon('download', 15) }} Export</a>
             <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_laboratory', lab_id=lab.lab_id) }}" title="Edit" aria-label="Edit {{ lab.name }}">{{ m.icon('edit', 15) }}</a>
             {% set items = lab.stations|map(attribute='assets')|map('length')|sum %}
             <form method="post" action="{{ url_for('records.delete_laboratory', lab_id=lab.lab_id) }}"
-                  data-confirm="{{ lab.name }} and its {{ lab.stations|length }} station{{ 's' if lab.stations|length != 1 }} will be deleted.{% if items %} Its {{ items }} item{{ 's' if items != 1 }} will be taken off the stations and stay in IT Asset Management.{% endif %}" data-confirm-title="Delete laboratory?" data-confirm-label="Delete">
+                  data-confirm="{{ lab.name }} and its {{ lab.stations|length }} PC{{ 's' if lab.stations|length != 1 }} will be {{ 'moved to the Archive' if keeps_deleted() else 'deleted' }}.{% if items %} Its {{ items }} item{{ 's' if items != 1 }} will be taken off the PCs and stay in IT Asset Management.{% endif %}" data-confirm-title="Delete laboratory?" data-confirm-label="Delete">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {{ m.delete_button('Delete ' ~ lab.name) }}
             </form>
@@ -37,7 +37,7 @@
     </header>
 
     {% if wrong %}
-    <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>{% if wrong|length == 1 %}Station {{ wrong[0] }} has{% else %}{{ wrong|length }} stations have{% endif %} an item of an incorrect type, marked in red.</span></div>
+    <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>{% if wrong|length == 1 %}{{ wrong[0]|pc_name }} has{% else %}{{ wrong|length }} PCs have{% endif %} an item of an incorrect type, marked in red.</span></div>
     {% endif %}
     <section class="schedule-panel" aria-labelledby="sec-laboratory">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div></div>
@@ -50,10 +50,10 @@
                 {% if lab.building %}{{ row('Building', lab.building) }}{% endif %}
             </dl>
             </div><div class="ad-side">
-            <h4 class="ad-group">Station Records</h4>
+            <h4 class="ad-group">PC Records</h4>
             <dl class="ad-rows">
-                {{ row('Stations', lab.stations|length) }}
-                {% if imported %}{{ row('Stations File', imported.name) }}{% endif %}
+                {{ row('PCs', lab.stations|length) }}
+                {% if imported %}{{ row('PC File', imported.name) }}{% endif %}
                 {{ row('Last Updated', lab.updated_at|display_datetime) }}
             </dl>
             </div></div>

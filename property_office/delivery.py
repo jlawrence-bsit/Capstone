@@ -8,7 +8,6 @@ and the record rules (status, archive) in services/delivery.py. Deleted records 
 Records made before (typed, with their purchase order files and proofs) stay viewable, and take acquisitions too.
 """
 
-from html import escape
 from pathlib import Path
 
 from flask import (abort, current_app, flash, g, make_response, redirect, render_template, request,
@@ -30,8 +29,8 @@ from . import property_bp
 from procurement.schedule import MIME_TYPES, _extension
 
 FILE_EXTENSIONS = ("pdf", "png", "jpg", "jpeg", "xlsx")  # proofs and delivery documents that can be served
-# Uploading the documents of one step: every page of the notice and of the list, and the form.
-MAX_UPLOAD_REQUEST_BYTES = 64 * 1024 * 1024
+# Uploading the documents of one step: the files of one document at their largest, and the form.
+MAX_UPLOAD_REQUEST_BYTES = reading.MAX_FILES * reading.MAX_FILE_BYTES + 1024 * 1024
 # The files of a record (Purchase Order Information) are the project proposals read by Import from Proposal: the same
 # types and size. Files saved before that are PDF, PNG or JPG, which are among them.
 PO_FILE_EXTENSIONS = proposal_import.EXTENSIONS
@@ -42,9 +41,7 @@ PO_MIME_TYPES = {**MIME_TYPES, "odt": "application/vnd.oasis.opendocument.text",
 @property_bp.app_context_processor
 def _delivery_sidebar_counts():
     # A function, not a number: the query runs only where a sidebar asks for it (the Property Officer's).
-    # The record files the file viewer can preview (?preview=1), for every page that lists them.
-    return {"delivery_attention_counts": rules.attention_counts,
-            "preview_extensions": document_preview.PREVIEW_EXTENSIONS}
+    return {"delivery_attention_counts": rules.attention_counts}
 
 
 # ------------------------------------------------------------------ shared with the Archive (records/routes.py)
@@ -119,29 +116,7 @@ def send_po_file(record_id, file_id, archived=False):
 
 def _preview_file(directory, stored_name, shown_name):
     """?preview=1: a DOCX, XLSX or CSV file as a read-only HTML page for the file viewer (services/document_preview)."""
-    stored = Path(stored_name or "").name
-    extension = _extension(stored)
-    path = directory / stored
-    if extension not in document_preview.PREVIEW_EXTENSIONS or not path.is_file():
-        abort(404)
-    return _preview_response(path.read_bytes(), extension, shown_name)
-
-
-def _preview_response(data, extension, shown_name):
-    """The read-only HTML page of a DOCX, XLSX or CSV file, with headers that let nothing in it run."""
-    try:
-        page, status = document_preview.render(data, extension, shown_name), 200
-    except document_preview.PreviewError as error:
-        page, status = document_preview.PAGE.format(title="Preview", content=f"<p>{escape(str(error))}</p>"), 422
-    response = make_response(page, status)
-    response.headers["Content-Type"] = "text/html; charset=utf-8"
-    # Nothing from the file can run: no script, no outside requests; shown only inside this site's file viewer.
-    response.headers["Content-Security-Policy"] = ("default-src 'none'; style-src 'unsafe-inline'; img-src data:; "
-                                                   "frame-ancestors 'self'; base-uri 'none'; form-action 'none'")
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["Cache-Control"] = "no-store"
-    return response
+    return document_preview.respond(directory / Path(stored_name or "").name, shown_name)
 
 
 def send_proof(record_id, transaction_id, archived=False):
@@ -150,6 +125,8 @@ def send_proof(record_id, transaction_id, archived=False):
     tx = db.session.get(DeliveryTransaction, transaction_id)
     if tx is None or tx.item.record_id != record_id or not tx.proof_stored_name:
         abort(404)
+    if request.args.get("preview") == "1":
+        return _preview_file(_proof_directory(), tx.proof_stored_name, tx.proof_file_name)
     return _send_file(_proof_directory(), tx.proof_stored_name, tx.proof_file_name)
 
 

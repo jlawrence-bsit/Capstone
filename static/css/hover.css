@@ -1,0 +1,17 @@
+/* Hover, for every role (loaded last by app_shell.html). Nothing moves: a panel or tile under the pointer gets a thin edge
+   in the role's colour and a soft shadow, and buttons and menu items only change their shade (their own stylesheets). */
+@media (hover: hover) {
+  :is(.panel, .schedule-panel, .event-hero, .section-card, .activity-card, .summary-card, .card, .settings-card, .acct-card, .profile-card,
+      .notification-panel, .reg-panel, .notif-panel, .appearance-panel, .hl-banner, .asset-edit-form > .form-actions,
+      .mod-tile, .service-tile, .hl-item, .hl-channel, .reg-cell, .shelf-next, .shelf-stats, .file-entry, .reminders, .deadline-box, .position-card) {
+    transition: box-shadow .2s ease, border-color .2s ease, background-color .2s ease;
+
+    &:hover {
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--theme-primary, #000034) 22%, transparent), 0 6px 18px rgba(15, 23, 42, .10) !important;
+      transform: none !important;
+    }
+  }
+
+  :is(.btn-solid, .btn-primary, .appearance-back-button):hover:not(:active) { transform: none !important; }
+  .acct-menu-item:hover .acct-menu-chevron { transform: rotate(-90deg); }
+}

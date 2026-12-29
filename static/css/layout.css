@@ -1117,12 +1117,12 @@ a {
 }
 
 .flash-error {
-  border-left: 4px solid var(--theme-accent, #8B0000) !important;
+  border-left: 4px solid var(--danger) !important;
 }
 
 .flash-error .flash-title,
 .flash-error .flash-icon {
-  color: var(--theme-accent, #8B0000) !important;
+  color: var(--danger) !important;
 }
 
 .logout-dialog {
@@ -1231,20 +1231,20 @@ button.btn-primary:hover {
 .btn-red,
 .logout-confirm {
   color: #ffffff !important;
-  background: var(--theme-accent, #8B0000) !important;
-  border-color: var(--theme-accent, #8B0000) !important;
+  background: var(--danger) !important;
+  border-color: var(--danger) !important;
 }
 
 .btn-red:hover,
 .logout-confirm:hover {
   background: color-mix(
         in srgb,
-        var(--theme-accent, #8B0000) 82%,
+        var(--danger) 82%,
         #000
     ) !important;
   border-color: color-mix(
         in srgb,
-        var(--theme-accent, #8B0000) 82%,
+        var(--danger) 82%,
         #000
     ) !important;
 }
@@ -1269,11 +1269,11 @@ button.btn-primary:hover {
 }
 
 .card-red {
-  border-top-color: var(--theme-accent, #8B0000);
+  border-top-color: var(--danger);
 }
 
 .logout-dialog-icon {
-  color: var(--theme-accent, #8B0000) !important;
+  color: var(--danger) !important;
 }
 
 .settings-page {
@@ -2592,8 +2592,8 @@ button.btn-primary:hover {
 }
 
 .logout-confirm {
-  border: 1px solid var(--theme-accent, #b51f35);
-  background: var(--theme-accent, #b51f35);
+  border: 1px solid var(--danger);
+  background: var(--danger);
   color: #fff;
 }
 
@@ -2672,6 +2672,7 @@ button.btn-primary:hover {
 
   .admin-main > .content::after {
     content: "";
-    flex: 0 0 20px;
+    flex: 0 1 20px;  /* gives way first, so a page that is a few pixels too tall does not scroll */
+    min-height: 4px;
   }
 }

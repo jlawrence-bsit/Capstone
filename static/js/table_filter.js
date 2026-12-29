@@ -22,6 +22,7 @@
     var rows = Array.prototype.slice.call(table.tBodies[0].rows);
     var search = bar.querySelector("input[type=search]");
     var clear = bar.querySelector("[data-table-clear]");
+    var end = bar.querySelector("[data-table-dates]");  // the filters go before it
     var none = document.querySelector("[data-find-none]");
     var count = document.querySelector("[data-find-count]");
     var columns = [];
@@ -155,7 +156,7 @@
         root.querySelector(".range-trigger").setAttribute("aria-label", "Filter by " + column.name);
         root.querySelector(".range-pop").setAttribute("aria-label", column.name);
         root.querySelector("[data-range-clear]").setAttribute("aria-label", "Clear " + column.name);
-        bar.insertBefore(root, clear);
+        bar.insertBefore(root, end);
         column.dates = root;
         column.from = root.querySelector("[data-range-from]");
         column.to = root.querySelector("[data-range-to]");
@@ -179,7 +180,7 @@
             option.dataset.count = "0";
         });
         if (rows.some(function (row) { return !column.read(row).length; })) addOption(select, BLANK, "Blank").dataset.count = "0";
-        bar.insertBefore(select, clear);
+        bar.insertBefore(select, end);
         column.select = select;
     }
 

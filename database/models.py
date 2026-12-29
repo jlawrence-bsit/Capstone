@@ -2027,7 +2027,7 @@ class LabStation(db.Model):
 
 
 class MaintenanceSchedule(db.Model):
-    """How often a group of IT assets needs maintenance (every so many months) and the work to do
+    """How often a group of IT assets needs maintenance (every so many months, or weeks as a negative number) and the work to do
     (services/asset_maintenance.py)."""
 
     __tablename__ = "maintenance_schedules"
@@ -2042,7 +2042,7 @@ class MaintenanceSchedule(db.Model):
 
     __table_args__ = (
         CheckConstraint("BTRIM(name) <> ''", name="ck_maintenance_schedule_name"),
-        CheckConstraint("interval_months BETWEEN 1 AND 60", name="ck_maintenance_schedule_interval"),
+        CheckConstraint("interval_months BETWEEN -60 AND 60 AND interval_months <> 0", name="ck_maintenance_schedule_interval"),
         Index("uq_maintenance_schedules_name", func.lower(name), unique=True),
     )
 
@@ -2113,4 +2113,123 @@ class PropertyRecord(db.Model):
         CheckConstraint("section IN ('PROPERTY_MOOE', 'COMMON_USE')", name="ck_property_record_section"),
         CheckConstraint("jsonb_typeof(cells) = 'array'", name="ck_property_record_cells"),
         Index("idx_property_records_section", "section", "record_id"),
+    )
+
+
+class TransferHistory(db.Model):
+    """One file imported to or exported from the system (services/transfer_history.py). role: whose history it is in.
+    The file is kept in uploads/transfer_history under stored_name. filters: those an exported list had, as
+    [[label, value], ...]. Never edited or deleted."""
+
+    __tablename__ = "transfer_history"
+
+    transfer_id = db.Column(db.BigInteger, primary_key=True)
+    kind = db.Column(db.String(10), nullable=False)
+    role = db.Column(db.String(100), nullable=False)
+    page = db.Column(db.String(100), nullable=False)
+    file_name = db.Column(db.String(255), nullable=False)
+    stored_name = db.Column(db.String(255))
+    file_size = db.Column(db.BigInteger)
+    total_rows = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    added_count = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    updated_count = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    unchanged_count = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    skipped_count = db.Column(db.Integer, nullable=False, default=0, server_default=text("0"))
+    filters = db.Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+    done_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    done_by_name = db.Column(db.String(255), nullable=False)
+    done_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("stored_name", name="uq_transfer_history_stored"),
+        CheckConstraint("kind IN ('IMPORT', 'EXPORT')", name="ck_transfer_history_kind"),
+        Index("idx_transfer_history_role", func.lower(role), done_at.desc()),
+        Index("idx_transfer_history_at", done_at.desc()),
+    )
+
+
+class DeletedRecord(db.Model):
+    """A deleted laboratory, maintenance or maintenance record of the Laboratory Custodian, kept whole in `data` for the Archive
+    (services/deleted_records.py)."""
+
+    __tablename__ = "deleted_records"
+
+    deleted_id = db.Column(db.BigInteger, primary_key=True)
+    kind = db.Column(db.String(30), nullable=False)
+    title = db.Column(db.String(255), nullable=False)
+    summary = db.Column(db.String(500), nullable=False, default="", server_default=text("''"))  # the line under the title
+    details = db.Column(db.Text, nullable=False, default="", server_default=text("''"))  # more words to search in
+    data = db.Column(JSONB, nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False)  # of the record itself
+    deleted_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    deleted_by_name = db.Column(db.String(255), nullable=False)
+
+    is_deleted = True  # as the other records of an Archive
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('LABORATORY', 'MAINTENANCE', 'MAINTENANCE_RECORD')", name="ck_deleted_record_kind"),
+        CheckConstraint("jsonb_typeof(data) = 'object'", name="ck_deleted_record_data"),
+        Index("idx_deleted_records_kind", "kind", deleted_at.desc()),
+    )
+
+
+class SupplyDistribution(db.Model):
+    """One distribution of common-use supplies (services/supply_distribution.py): when, for which semester, and how many
+    people it served. A deleted one is only marked, for the Archive."""
+
+    __tablename__ = "supply_distributions"
+
+    distribution_id = db.Column(db.BigInteger, primary_key=True)
+    distributed_on = db.Column(db.Date, nullable=False)
+    school_year = db.Column(db.String(9), nullable=False)
+    semester = db.Column(db.String(10), nullable=False)
+    served = db.Column(db.String(10), nullable=False)
+    group_name = db.Column(db.String(150), nullable=False, default="", server_default=text("''"))  # "": all of them
+    people = db.Column(db.Integer, nullable=False)
+    remarks = db.Column(db.Text, nullable=False, default="", server_default=text("''"))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_by_name = db.Column(db.String(255), nullable=False)
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    is_deleted = db.Column(db.Boolean, nullable=False, default=False, server_default=text("false"))
+    deleted_at = db.Column(db.DateTime(timezone=True))
+    deleted_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    deleted_by_name = db.Column(db.String(255))
+
+    items = db.relationship("SupplyDistributionItem", order_by="SupplyDistributionItem.item_id", cascade="all, delete-orphan",
+                            passive_deletes=True, back_populates="distribution")
+
+    __table_args__ = (
+        CheckConstraint("school_year ~ '^[0-9]{4}-[0-9]{4}$'", name="ck_supply_distribution_year"),
+        CheckConstraint("semester IN ('FIRST', 'SECOND', 'SUMMER')", name="ck_supply_distribution_semester"),
+        CheckConstraint("served IN ('EMPLOYEES', 'STUDENTS')", name="ck_supply_distribution_served"),
+        CheckConstraint("people > 0", name="ck_supply_distribution_people"),
+        Index("idx_supply_distributions_date", distributed_on.desc(), distribution_id.desc()),
+    )
+
+
+class SupplyDistributionItem(db.Model):
+    """One item of a distribution. left_over: not used; lacking: how much more was needed. stock_taken: what was subtracted
+    from Common-Use Supplies, as [[record_id, quantity], ...]."""
+
+    __tablename__ = "supply_distribution_items"
+
+    item_id = db.Column(db.BigInteger, primary_key=True)
+    distribution_id = db.Column(db.BigInteger, db.ForeignKey("supply_distributions.distribution_id", ondelete="CASCADE"), nullable=False)
+    name = db.Column(db.String(255), nullable=False)
+    unit = db.Column(db.String(50), nullable=False)
+    quantity = db.Column(db.Numeric(14, 2), nullable=False)
+    left_over = db.Column(db.Numeric(14, 2), nullable=False, default=0, server_default=text("0"))
+    lacking = db.Column(db.Numeric(14, 2), nullable=False, default=0, server_default=text("0"))
+    stock_taken = db.Column(JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb"))
+
+    distribution = db.relationship("SupplyDistribution", back_populates="items")
+
+    __table_args__ = (
+        CheckConstraint("BTRIM(name) <> '' AND BTRIM(unit) <> ''", name="ck_supply_distribution_item_name"),
+        CheckConstraint("quantity > 0 AND lacking >= 0 AND left_over >= 0 AND left_over <= quantity",
+                        name="ck_supply_distribution_item_quantity"),
+        CheckConstraint("jsonb_typeof(stock_taken) = 'array'", name="ck_supply_distribution_item_taken"),
+        Index("idx_supply_distribution_items", "distribution_id", "item_id"),
     )

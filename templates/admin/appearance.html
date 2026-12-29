@@ -125,7 +125,7 @@
         <form method="post" action="{{ url_for(ns ~ '.appearance_settings') }}" id="theme-form" data-dirty-form>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             {{ color_field('primary_color', 'Primary Color', 'Sidebar, buttons and links', system_theme.primary_color|default('#1010CA')) }}
-            {{ color_field('secondary_color', 'Accent Color', 'Highlights and selected items', system_theme.secondary_color|default('#D61616')) }}
+            {{ color_field('secondary_color', 'Accent Color', 'Mark on the selected page', system_theme.secondary_color|default('#D61616')) }}
         </form>
 
         <div class="form-foot">
