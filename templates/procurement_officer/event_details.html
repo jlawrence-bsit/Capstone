@@ -170,11 +170,10 @@
             {% if documents %}
             <div class="table-wrap">
                 <table class="doc-table doc-files-table card-table">
-                    <thead><tr><th>File Name</th><th>Proposal No.</th><th>Type</th><th>Size</th><th>Uploaded</th><th class="col-actions">Actions</th></tr></thead>
+                    <thead><tr><th>Proposal No.</th><th>File Name</th><th>Date Uploaded</th><th class="col-actions">Actions</th></tr></thead>
                     <tbody>
                         {% for d in documents %}
                         <tr>
-                            <td class="doc-name" data-label="File Name">{{ d.document.file_name }}</td>
                             <td data-label="Proposal No.">
                                 {#- Verified before the upload and fixed after it (it becomes the PROP NO. on Submit). Only a document without one can be given it here. #}
                                 {% if can_edit and not d.link.proposal_number %}
@@ -188,9 +187,8 @@
                                 </form>
                                 {% else %}{{ d.link.proposal_number or '—' }}{% endif %}
                             </td>
-                            <td data-label="Type">{{ d.extension }}</td>
-                            <td data-label="Size">{{ d.size }}</td>
-                            <td class="nowrap" data-label="Uploaded">{{ d.document.uploaded_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</td>
+                            <td class="doc-name" data-label="File Name">{{ d.document.file_name }}</td>
+                            <td class="nowrap" data-label="Date Uploaded">{{ d.document.uploaded_at.astimezone().strftime('%b %d, %Y %I:%M %p') }}</td>
                             <td class="col-actions">
                                 <div class="doc-actions row-actions">
                                     {#- Every row has the same buttons: View (the file viewer), Download, then Delete. #}
