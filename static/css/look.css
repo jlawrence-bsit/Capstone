@@ -107,8 +107,8 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
   /* Beside the sidebar, the page title and the chips stand on the line of the logo (its centre is 50.5px down).
      The row is 2px lower than that: letters sit high in their line, and it is the letters that are seen. */
   @media (min-width: 801px) {
-    :root { --topbar-height: 81px; }
-    .topbar { padding-top: 24px !important; padding-bottom: 0 !important; }
+    :root { --topbar-height: 92px; }
+    .topbar { padding-top: 13px !important; padding-bottom: 0 !important; }
   }
   /* What is scrolled fades out under the top bar instead of being cut off. */
   .topbar::before { content: ""; position: absolute; z-index: 1; inset: 100% 0 auto; height: 14px; pointer-events: none;
@@ -148,7 +148,7 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
       var(--fill) !important;
     color: var(--on-fill) !important;
   }
-  .sidebar-brand { border-bottom-color: var(--line); padding-bottom: 9px; margin-bottom: 26px; }  /* its line is level with the one under the top bar */
+  .sidebar-brand { border-bottom-color: var(--line); padding-bottom: 20px; margin-bottom: 15px; }  /* its line is level with the one under the top bar, halfway between the logo and the menu */
   .sidebar-brand-text strong { font-size: 1.125rem; letter-spacing: .02em; }
   .sidebar :is(.sidebar-brand-text strong, .sidebar-brand-text small, .sidebar-admin-profile strong, .sidebar-admin-profile small, .sidebar-section, .sidebar-group-heading,
       .sidebar-link:not(.active), .sidebar-sublink:not(.active), .admin-avatar, .sidebar-logout button) { color: var(--on-fill) !important; }

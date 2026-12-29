@@ -32,7 +32,7 @@
   --field-lg: 480px;  /* a name, a sentence, a search standing alone */
 }
 /* Beside the sidebar the page starts level with the first heading of the menu, by its letters. */
-@media screen and (min-width: 801px) { :root { --page-pad-top: 33px; } }
+@media screen and (min-width: 801px) { :root { --page-pad-top: 22px; } }
 
 /* ---- The page: one top edge, one gap, and a right edge that meets the top bar's ---- */
 .admin-main > .content { gap: var(--page-gap) !important; }
