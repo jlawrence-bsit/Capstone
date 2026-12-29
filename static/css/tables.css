@@ -50,14 +50,12 @@ table :is(th, td) .row-form {
 .activity-log-table .action-name { white-space: normal; }
 .activity-log-table .details-cell { min-width: 0; max-width: none; }
 
-/* Procurement Officer: own activity. */
-.own-activity-table th:nth-child(1) { width: 17.7%; }  /* Time */
-.own-activity-table th:nth-child(2) { width: 22.6%; }  /* Action */
-.own-activity-table th:nth-child(3) { width: 59.7%; }  /* Details */
-.own-activity-table.is-shared th:nth-child(1) { width: 15%; }
-.own-activity-table.is-shared th:nth-child(2) { width: 18%; }  /* Performed By */
-.own-activity-table.is-shared th:nth-child(3) { width: 20%; }  /* Action */
-.own-activity-table.is-shared th:nth-child(4) { width: 47%; }  /* Details */
+/* Officers: the activity of the accounts of a position. */
+.own-activity-table th:nth-child(1) { width: 15%; }  /* Time */
+.own-activity-table th:nth-child(2) { width: 18%; }  /* Performed By */
+.own-activity-table th:nth-child(3) { width: 20%; }  /* Action */
+.own-activity-table th:nth-child(4) { width: 47%; }  /* Details */
+.own-activity-table .who-cell { white-space: normal; overflow-wrap: anywhere; }
 
 /* Event schedule. Automatic layout: a column still grows when its content needs more. */
 .event-list-table th:nth-child(1) { width: 14.8%; }  /* Event ID */

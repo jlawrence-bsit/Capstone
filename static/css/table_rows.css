@@ -7,6 +7,7 @@
    A status mark (a pill, tag, badge or file chip) is never sliced: its row grows to hold it, up to --row-most. A new kind
    of mark follows this on its own: by a class with "pill", "tag", "badge" or "chip" in it, or by its background or border.
    What is still too long ends after a whole line or mark, never in the middle of one (js/table_rows.js).
+   Who did something (.who-cell) is never shortened: the name takes the lines it needs.
    Only what is shown is shortened: the page, the exports and the printed records keep the full text.
    Not included: sheets being filled in (.acq-form), whose cells grow with what is typed, and phones, where a row is
    shown as a card with every value in full.
@@ -35,7 +36,7 @@
       &:is(.col-desc, .col-wide, .col-remarks, .details-cell, .mt-item, .mt-work) { max-width: var(--cell-widest-text) !important; }
       & .log-more { display: none; }  /* the "..." of the cell itself opens it */
     }
-    &:not(.col-actions, .pick-cell, :has(input:not([type="hidden"]), select, textarea, .range-field, .smenu), .is-open > td) {
+    &:not(.col-actions, .pick-cell, :has(input:not([type="hidden"]), select, textarea, .range-field, .smenu), .who-cell, .is-open > td) {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap !important;

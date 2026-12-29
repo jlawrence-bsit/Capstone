@@ -1,7 +1,7 @@
 """Activity Logs of the officers: one log for each position, shared by every account that has it.
 
-With one account in the position, the log is that user's own activity. With two or more, everyone sees what each of them
-did, who did it, and can filter by user. It reads the same audit table as the Administrator's Activity Logs.
+Every entry says who did it, also while the position has one account. With two or more, everyone sees what each of them
+did and can filter by user. It reads the same audit table as the Administrator's Activity Logs.
 """
 from flask import render_template, request
 from flask_login import current_user
@@ -57,7 +57,7 @@ def export():
     members = _members()
     filters, shared = _filters(members), len(members) > 1
     rows = [
-        [activity_text.timestamp(entry.created_at), *([members[actor.id]] if shared else []),
+        [activity_text.timestamp(entry.created_at), members[actor.id],
          audit.action_label(entry.action), activity_text.describe(entry.action, entry.remarks)]
         for entry, actor, _target in routes._activity_query(filters, **_scope(members)).limit(reports.MAX_ROWS).all()
     ]
@@ -72,7 +72,7 @@ def export():
         request.args.get("format", "csv"),
         title=f"{current_user.position.strip()} Activity Report",
         stem="activity" if shared else "my-activity",
-        columns=["Timestamp", *(["Performed By"] if shared else []), "Action", "Details"],
+        columns=["Timestamp", "Performed By", "Action", "Details"],
         rows=rows,
         filters=summary,
     )
