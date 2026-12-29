@@ -32,7 +32,7 @@ from users.shared.records_blueprint import records_bp
 # Each role's own sidebar and top bar.
 LAYOUTS = {
     "Laboratory Custodian": "lab_custodian/base.html",
-    "Supply and Property Officer": "property_officer/base.html",
+    "Supply and Property Officer": "property_manager/base.html",
 }
 NOTIFICATIONS_PER_PAGE = 15
 SORTS = {"newest": "Newest first", "oldest": "Oldest first"}
@@ -119,7 +119,7 @@ def notifications():
     inbox = notification_view.inbox(_base_query(), request.args, NOTIFICATIONS_PER_PAGE)
     statuses = notification_urgency.for_items(inbox["pagination"].items)
     return render_template(
-        "procurement_officer/notifications.html",
+        "shared/notifications.html",
         nav="notifications",
         statuses=statuses,
         **inbox,
@@ -143,7 +143,7 @@ def notification_details(notification_id):
     if notification_view.mark_read(item, utcnow()):
         db.session.commit()
     return render_template(
-        "procurement_officer/notification_details.html",
+        "shared/notification_details.html",
         nav="notifications",
         item=item,
         details=notification_view.details(item, "records"),
@@ -316,7 +316,7 @@ def archive():
     )
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = make_response(render_template(
-        "procurement_officer/_archive_results.html" if partial else "procurement_officer/archive.html", **context))
+        "shared/_archive_results.html" if partial else "shared/archive.html", **context))
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "X-Requested-With"
     return response
@@ -336,13 +336,13 @@ def archived_record(kind, record_id):
     }
     if kind == "deliveries":
         return render_delivery_details(
-            row, "property_officer/delivery_details.html", nav="archive", can_edit=False, archived=archived,
+            row, "property_manager/delivery_details.html", nav="archive", can_edit=False, archived=archived,
             back_url=archived["back_url"], back_label="Archive",
             proof_endpoint="records.archived_delivery_proof", po_file_endpoint="records.archived_delivery_po_file",
             record_endpoint="records.archived_delivery_record", document_endpoint="records.archived_delivery_document")
     if kind == "distributions":
         response = make_response(render_template(
-            "property_officer/distribution.html", nav="archive", record=row, rules=supply_distribution, archived=archived,
+            "property_manager/distribution.html", nav="archive", record=row, rules=supply_distribution, archived=archived,
             back_url=archived["back_url"]))
         response.headers["Cache-Control"] = "no-store"
         return response
@@ -352,7 +352,7 @@ def archived_record(kind, record_id):
         response.headers["Cache-Control"] = "no-store"
         return response
     return render_template(
-        "procurement_officer/notification_details.html", nav="archive", item=row, archived=archived,
+        "shared/notification_details.html", nav="archive", item=row, archived=archived,
         details=notification_view.details(row, "records"), status=notification_urgency.status(row),
         back_url=archived["back_url"])
 

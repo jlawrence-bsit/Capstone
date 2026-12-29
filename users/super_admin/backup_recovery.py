@@ -93,7 +93,7 @@ def maintenance():
     backups = backup_service.list_backups()
 
     return render_template(
-        "super_admin/maintenance.html",
+        "super_admin/backup_recovery.html",
         nav="maintenance",
         info=backup_service.system_information(),
         status=system_health.backup_check(backups),
@@ -205,7 +205,7 @@ def backup_details(filename):
     except BackupError as exc:
         flash(str(exc), "error")
         return redirect(url_for("superadmin.maintenance"))
-    return render_template("super_admin/backup.html", nav="maintenance", item=backup_service.describe(path), kinds=KINDS,
+    return render_template("super_admin/backup_details.html", nav="maintenance", item=backup_service.describe(path), kinds=KINDS,
                            rows=[r for r in rows if r["saved"] or r["now"]], changed=[r for r in rows if r["saved"] != r["now"]])
 
 

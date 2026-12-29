@@ -1,0 +1,86 @@
+{% extends "property_manager/base.html" %}
+{% import "shared/macros.html" as m %}
+{% from "shared/_record.html" import row %}
+
+{# One record of Property and MOOE or Common-Use Supplies, in the layout of an IT asset (lab_custodian/it_asset_details.html).
+   Left: what its file says, never edited here. Right: the condition and the other columns that can be edited. `editing`:
+   the same page, with a box around each value that can be edited.
+   Context: property_office/routes.py (_record_page) and services/property_records.py (details). #}
+{% macro kept(field) %}
+{% set key, label, value, longest = field %}
+{% if editing %}
+<div class="ad-box"><dt><label for="edit-{{ key }}">{{ label }}</label></dt>
+    <dd class="field">
+        {%- if is_long(key) %}<textarea id="edit-{{ key }}" name="c_{{ key }}" rows="{{ value.count('\n') + 1 }}" maxlength="{{ [longest, value|length]|max }}">{{ value }}</textarea>
+        {%- else %}<input type="text" id="edit-{{ key }}" name="c_{{ key }}" value="{{ value }}" maxlength="{{ [longest, value|length]|max }}" autocomplete="off">{% endif -%}
+    </dd></div>
+{% else %}{{ row(label, value or '—') }}{% endif %}
+{% endmacro %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% endblock %}
+{% block title %}{{ title }} · {{ section.title }}{% endblock %}
+{% block page_heading %}{{ section.title }}{% endblock %}
+
+{% block content %}
+{% set view_url = url_for('property.view_record', page=section.slug, record_id=record.record_id, back=back or None) %}
+{# Leaving Edit returns to where it was opened: the list or this record's page. #}
+{% set leave_url = back_url if from_list else view_url %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {% if editing %}{{ m.back_button(leave_url, section.title if from_list else 'Record Details') }}{% else %}{{ m.back_button(back_url, section.title) }}{% endif %}
+        <div class="page-head-text"><h2>{{ 'Edit ' if editing }}{{ title }}</h2></div>
+        {% if not editing %}
+        <div class="page-head-actions">
+            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('property.edit_record', page=section.slug, record_id=record.record_id, back=back or None) }}" aria-label="Edit {{ title }}">{{ m.icon('edit', 15) }} Edit</a>
+        </div>
+        {% endif %}
+    </header>
+
+    {% if problems %}
+    <div class="notice notice-danger" role="alert">{{ m.icon('alert', 16) }}<span>{{ problems|join(' ') }}</span></div>
+    {% endif %}
+
+    {% if editing %}
+    <form method="post" action="{{ url_for('property.edit_record', page=section.slug, record_id=record.record_id) }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-label="Edit {{ title }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="version" value="{{ version }}">
+        <input type="hidden" name="back" value="{{ back }}">
+        {% if from_list %}<input type="hidden" name="opened" value="list">{% endif %}
+    {% endif %}
+    <section class="schedule-panel" aria-labelledby="sec-record">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-record">{{ 'Property' if section.slug == 'property-mooe' else 'Supply' }} Information</h3></div></div>
+        <div class="panel-body">
+            <div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">{{ 'Property' if section.slug == 'property-mooe' else 'Supply' }} Details</h4>
+            <dl class="ad-rows">
+                {% for label, value in official %}{{ row(label, value or '—') }}{% endfor %}
+            </dl>
+            </div><div class="ad-side">
+            <h4 class="ad-group">Current Status</h4>
+            <dl class="ad-rows">
+                {{ kept(condition) }}
+            </dl>
+            {% if others %}
+            <h4 class="ad-group ad-group-next">Assignment</h4>
+            <dl class="ad-rows">
+                {% for field in others %}{{ kept(field) }}{% endfor %}
+            </dl>
+            {% endif %}
+            </div></div>
+        </div>
+    </section>
+    {% if editing %}
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ leave_url }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">Save Changes</button>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}{% if editing %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endif %}{% endblock %}

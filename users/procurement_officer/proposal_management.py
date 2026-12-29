@@ -211,7 +211,7 @@ def send_proposal_record(proposal, event, archived=False):
     audit.record_event("PROCUREMENT_PROPOSAL_EXPORTED", category="USER",
                        remarks=f"PROP NO. {proposal.proposal_code}: printable record")
     response = make_response(render_template(
-        "proposal_record_print.html", **_contents(proposal, event), archived=archived, **record_print.page_context()))
+        "procurement_officer/proposal_record_print.html", **_contents(proposal, event), archived=archived, **record_print.page_context()))
     response.headers["Cache-Control"] = "no-store"
     return response
 

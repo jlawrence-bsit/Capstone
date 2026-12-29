@@ -1,0 +1,35 @@
+{% extends "super_admin/base.html" %}
+{% import "shared/macros.html" as m %}
+
+{% set nav = 'maintenance' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/dashboard_home.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/system.css') }}">{% endblock %}
+{% block title %}Backup{% endblock %}
+
+{% block content %}
+<div class="ctl-back">{{ m.back_button(url_for('superadmin.maintenance'), 'Backup & Recovery') }}<h2>{{ kinds.get(item.kind, 'Manual backup') }}</h2></div>
+{% macro grid(rows) %}
+<div class="table-wrap"><table class="card-table"><thead><tr><th>Records</th><th>In the backup</th><th>Now</th><th>If restored</th></tr></thead>
+    <tbody>{% for r in rows %}{% set d = r.saved - r.now %}<tr><td data-label="Records">{{ r.table|plain_name }}</td><td data-label="In the backup">{{ '{:,}'.format(r.saved) }}</td><td data-label="Now">{{ '{:,}'.format(r.now) }}</td>
+        <td data-label="If restored">{{ '{:,} fewer'.format(-d) if d < 0 else '{:,} more'.format(d) if d else 'Same number' }}</td></tr>{% endfor %}</tbody></table></div>
+{% endmacro %}
+<section class="panel">
+    <div class="page-header"><div><h2>Backup Details</h2><p class="head-sub">{{ item.filename }}</p></div></div>
+    <dl class="ctl-facts">
+        <div><dt>Created</dt><dd>{{ (item.created_at or item.modified_at)|log_datetime }}{% if item.created_by %}, by {{ item.created_by }}{% endif %}</dd></div>
+        <div><dt>Size</dt><dd>{{ item.size|filesize }}</dd></div>
+        <div><dt>Contents</dt><dd>{{ '{:,}'.format(item.rows) }} records and {{ '{:,}'.format(item.files) }} uploaded files</dd></div>
+    </dl>
+</section>
+<section class="panel">
+    <div class="page-header"><div><h2>What Restoring Would Change</h2><p class="head-sub">Differences in the number of records. Edited records are not shown.</p></div></div>
+    {% if changed %}{{ grid(changed) }}{% else %}<p class="hl-none">{{ m.icon('check', 15) }} Every table has the same number of records as the backup.</p>{% endif %}
+</section>
+<section class="panel">
+    <div class="page-header"><div><h2>All Records</h2><p class="head-sub">Empty tables are not shown</p></div></div>
+    {{ grid(rows) }}
+</section>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>{% endblock %}

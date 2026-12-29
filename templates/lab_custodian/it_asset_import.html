@@ -1,6 +1,6 @@
 {% extends "lab_custodian/base.html" %}
-{% import "macros.html" as m %}
-{% import "lab_custodian/_import_cell.html" as typed %}
+{% import "shared/macros.html" as m %}
+{% import "shared/_import_cell.html" as typed %}
 
 {# The preview of an imported file in its own columns: each row says which asset it belongs to. The Remarks and the Condition (added when the file has none) are typed in place; the rest is read only. Nothing is saved before Confirm Import.
    Context: records/assets.py (review_it_asset_import) and services/asset_imports.py (build_plan). #}
@@ -31,7 +31,7 @@
         <input type="hidden" name="edits" value="" autocomplete="off" data-import-edits>
         <div class="panel-header"><div class="panel-heading"><h3 id="import-review">Import Preview</h3></div></div>
         <div class="panel-body">
-            {% with total = plan.rows|length, counts = [('check', plan.count('check')), ('add', plan.count('add')), ('update', plan.count('update')), ('same', plan.count('same')), ('repeat', plan.count('repeat'))] %}{% include "lab_custodian/_import_counts.html" %}{% endwith %}
+            {% with total = plan.rows|length, counts = [('check', plan.count('check')), ('add', plan.count('add')), ('update', plan.count('update')), ('same', plan.count('same')), ('repeat', plan.count('repeat'))] %}{% include "shared/_import_counts.html" %}{% endwith %}
 
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows>

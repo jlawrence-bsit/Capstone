@@ -1,0 +1,60 @@
+{% extends "layouts/app_shell.html" %}
+{% import "shared/macros.html" as m %}
+
+{% block title %}Delivery and Acquisition{% endblock %}
+{% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">{% endblock %}
+{% block nav_label %}Property Officer{% endblock %}
+
+{% block sidebar_nav %}
+            <p class="sidebar-section">Supply and Property</p>
+            <a
+                href="{{ url_for('property.delivery_acquisition') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'delivery_acquisition' else '' }}"
+                {% if nav|default('') == 'delivery_acquisition' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('package-check', 18) }}
+                <span>Delivery and Acquisition</span>
+                {{ m.attention_badge(delivery_attention_counts(), 'delivery', 'deliveries', 'expected today') }}
+            </a>
+
+            <a
+                href="{{ url_for('property.property_mooe') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'property_mooe' else '' }}"
+                {% if nav|default('') == 'property_mooe' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('boxes', 18) }}
+                <span>Property and MOOE</span>
+            </a>
+
+            <a
+                href="{{ url_for('property.common_use_supplies') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'common_use_supplies' else '' }}"
+                {% if nav|default('') == 'common_use_supplies' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('office-supplies', 18) }}
+                <span>Common-Use Supplies</span>
+            </a>
+
+            {# Not open yet. To open it: make this a link again, like the ones above (property.supply_distribution). #}
+            <span class="sidebar-link" aria-disabled="true">
+                {{ m.icon('users', 18) }}
+                <span>Supply Distribution</span>
+            </span>
+
+            {% include "shared/_records_nav.html" %}
+{% endblock %}
+
+{% block notification_link %}
+    <a
+        class="topbar-notification"
+        href="{{ url_for('records.notifications') }}"
+        aria-label="Notifications{% if admin_unread_notifications %}, {{ admin_unread_notifications }} unread{% endif %}"
+    >
+        <span class="topbar-bell" aria-hidden="true">{{ m.icon('bell', 20) }}</span>
+        {% if admin_unread_notifications %}
+            <span class="notification-count">{{ admin_unread_notifications if admin_unread_notifications < 100 else '99+' }}</span>
+        {% endif %}
+    </a>
+{% endblock %}
+
+{% block topbar_title %}{% block page_heading %}Delivery and Acquisition{% endblock %}{% endblock %}

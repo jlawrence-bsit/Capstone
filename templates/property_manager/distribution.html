@@ -1,0 +1,60 @@
+{% extends "property_manager/_distribution_base.html" %}
+{% import "shared/macros.html" as m %}
+{% from "shared/_record.html" import row %}
+
+{# One distribution, also from the Archive (archived: records/routes.py), read-only. #}
+{% block page_heading %}{{ 'Archive' if archived else 'Supply Distribution' }}{% endblock %}
+{% block content %}
+{% set used = record.items|selectattr('stock_taken')|list %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(back_url, 'Archive' if archived else 'Supply Distribution') }}
+        <div class="page-head-text"><h2>{{ rules.title(record) }}</h2></div>
+        {% if archived %}{% include "shared/_archived_actions.html" %}{% else %}
+        <div class="page-head-actions">
+            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('property.edit_distribution', record_id=record.distribution_id) }}">{{ m.icon('edit', 15) }} Edit</a>
+            <form method="post" action="{{ url_for('property.delete_distribution', record_id=record.distribution_id) }}" data-confirm="This distribution will be moved to the Archive and no longer counted in the usage.{{ ' Its quantities go back to Common-Use Supplies.' if used }}" data-confirm-title="Delete this distribution?" data-confirm-label="Delete">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ m.delete_button('Delete this distribution') }}</form>
+        </div>{% endif %}
+    </header>
+    <section class="schedule-panel" aria-labelledby="sec-details">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-details">Distribution Details</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <dl class="ad-rows">
+                {{ row('Date Distributed', rules.day_text(record.distributed_on)) }}
+                {{ row('School Year', record.school_year) }}
+                {{ row('Semester', rules.SEMESTERS[record.semester]) }}
+                {{ row('Remarks', record.remarks or '—') }}
+            </dl>
+        </div><div class="ad-side">
+            <dl class="ad-rows">
+                {{ row('Served', rules.SERVED[record.served]) }}
+                {{ row('Office or Group', record.group_name or 'All') }}
+                {{ row('People Served', '{:,}'.format(record.people)) }}
+                {{ row('Recorded', (record.created_at|display_datetime) ~ ' by ' ~ record.created_by_name) }}
+                {% if archived %}{{ row('Deleted', archived.deleted ~ ' by ' ~ (archived.deleted_by or '—')) }}{% endif %}
+            </dl>
+        </div></div></div>
+    </section>
+    <section class="schedule-panel" aria-labelledby="sec-items">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">Items</h3>{% if used and not archived %}<p class="import-source">Subtracted from Common-Use Supplies{{ ': ' ~ used|length ~ ' of ' ~ record.items|length ~ ' items' if used|length < record.items|length }}</p>{% endif %}</div></div>
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table schedule-table mt-table card-table">
+                    <thead><tr><th class="col-desc">Item</th><th>Unit</th><th>Quantity Given</th><th>Left Over</th><th>Lacking</th><th title="What was needed, for each person served">Usage per Person</th></tr></thead>
+                    <tbody>{% for item in record.items %}
+                        <tr>
+                            <td data-label="Item" class="col-desc"><strong>{{ item.name }}</strong></td>
+                            <td data-label="Unit">{{ item.unit }}</td>
+                            <td data-label="Quantity Given">{{ rules.number(item.quantity) }}</td>
+                            <td data-label="Left Over">{{ rules.number(item.left_over) if item.left_over else '—' }}</td>
+                            <td data-label="Lacking">{{ rules.number(item.lacking) if item.lacking else '—' }}</td>
+                            <td data-label="Usage per Person">{{ rules.per_person((item.quantity - item.left_over + item.lacking) / record.people) }}</td>
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}

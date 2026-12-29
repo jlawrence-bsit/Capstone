@@ -29,7 +29,7 @@ LABEL = {"email": "email address", "phone": "mobile number"}
 BASES = {
     "Procurement Officer": "procurement_officer/base.html",
     "Laboratory Custodian": "lab_custodian/base.html",
-    "Supply and Property Officer": "property_officer/base.html",
+    "Supply and Property Officer": "property_manager/base.html",
 }
 
 

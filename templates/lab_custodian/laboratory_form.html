@@ -1,6 +1,6 @@
 {% extends "lab_custodian/base.html" %}
-{% import "macros.html" as m %}
-{% from "lab_custodian/_record.html" import row, edit_row %}
+{% import "shared/macros.html" as m %}
+{% from "shared/_record.html" import row, edit_row %}
 
 {# Add a laboratory, with its stations read from a file (Import: one row a PC, its equipment in the other columns;
    the stations are counted from it and its contents shown; Confirm Import saves them at once), or edit one: its name,

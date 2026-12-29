@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 {% set nav = 'dashboard' %}
 
@@ -114,7 +114,7 @@
 </div>
 
 {% set activity_endpoint, shelf_life_endpoint = 'admin.activity', 'admin.shelf_life_settings' %}
-{% include "admin/_module_stats.html" %}
+{% include "shared/_module_stats.html" %}
 
 <div class="dash-row">
         <section class="panel">
@@ -168,7 +168,7 @@
                 </div>
                 <a class="btn-sm btn-view" href="{{ url_for('admin.activity') }}">View All</a>
             </div>
-            {% include "admin/_activity_feed.html" %}
+            {% include "shared/_activity_feed.html" %}
         </section>
 
 {% endblock %}

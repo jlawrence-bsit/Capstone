@@ -1,0 +1,42 @@
+{% extends "property_manager/base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# Property and MOOE, and Common-Use Supplies: one list with the columns of the imported files.
+   Context: property_office/routes.py (_list) and services/property_records.py (View). #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='property_officer/records.css') }}">
+{% endblock %}
+{% block title %}{{ section.title }}{% endblock %}
+{% block page_heading %}{{ section.title }}{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+    <section class="schedule-panel asset-panel record-panel">
+        <div class="panel-header">
+            <div class="panel-heading"><h3>{{ section.title }}{{ ' Records' if section.slug == 'property-mooe' }}</h3>{% if file_name %}<p class="import-source" title="The last file imported">{{ file_name }}</p>{% endif %}</div>
+            <div class="panel-actions">
+                <a class="schedule-btn" href="{{ url_for('property.export_records', page=section.slug) }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
+                {% with import_url = url_for('property.import_records', page=section.slug) %}{% include "shared/_it_asset_import_button.html" %}{% endwith %}
+            </div>
+        </div>
+        <div class="panel-body">
+            {% call m.filter_bar(url_for('property.' ~ section.nav), 'Filter ' ~ section.title, view.has_filters, q=view.q, search='any column', results='asset-results') %}
+                {% for name, label, options, chosen in view.filters %}
+                <select data-menu name="{{ name }}" data-prefix="{{ label }}" aria-label="Filter by {{ label }}">
+                    {% for option in options %}<option value="{{ option[0] }}"{% if option|length > 2 %} data-count="{{ option[2] }}"{% endif %}{{ ' selected' if option[0]|lower == chosen|lower }}>{{ option[1] }}</option>{% endfor %}
+                </select>
+                {% endfor %}
+            {% endcall %}
+            <div id="asset-results" class="live-results" aria-live="polite">
+                {% include "property_manager/_records_results.html" %}
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

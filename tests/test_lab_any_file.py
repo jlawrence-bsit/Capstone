@@ -90,7 +90,7 @@ def test_the_column_limit_counts_the_columns_of_the_file_only(context, monkeypat
 def test_a_long_log_entry_opens_with_its_button():
     from pathlib import Path
     from jinja2 import DictLoader, Environment
-    source = (Path(rules.__file__).parents[2] / "templates" / "macros.html").read_text(encoding="utf8")
+    source = (Path(rules.__file__).parents[2] / "templates" / "shared/macros.html").read_text(encoding="utf8")
     macro = source[source.index("{% macro log_text"):]
     page = Environment(autoescape=True, loader=DictLoader({"m": macro})).from_string(
         "{% import 'm' as m %}{{ m.log_text(text) }}")

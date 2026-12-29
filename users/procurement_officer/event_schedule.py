@@ -624,7 +624,7 @@ def event_record_html(event, archived=False):
                .filter_by(reference_type=event_reminders.REFERENCE_TYPE, reference_id=event.event_id, channel="SMS")
                .order_by(Notification.created_at).all())
     return render_template(
-        "event_record_print.html", event=event, row=row, schedules=schedules, documents=_document_rows(event),
+        "procurement_officer/event_record_print.html", event=event, row=row, schedules=schedules, documents=_document_rows(event),
         proposals=proposal_rules.event_proposals(event.event_id), history=history,
         submitter=db.session.get(User, event.submitted_by) if event.submitted_by else None, creator=_creator(event),
         stamp=proposal_rules.format_stamp, archived=archived, **record_print.page_context(),

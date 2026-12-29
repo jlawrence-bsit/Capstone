@@ -1,0 +1,46 @@
+{% extends "property_manager/_distribution_base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# How much of each item a person uses, by employees and by students. #}
+{% block title %}Usage Trends · Supply Distribution{% endblock %}
+{% block content %}
+<div class="schedule-page event-compact record-view">
+    <header class="page-head">
+        {{ m.back_button(url_for('property.supply_distribution'), 'Supply Distribution') }}
+        <div class="page-head-text"><h2>Usage Trends</h2></div>
+    </header>
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-usage">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-usage">Usage per Person</h3></div></div>
+        <div class="panel-body">
+            {% if items %}
+            {{ m.table_filter('the items') }}
+            <div class="table-wrap">
+                <table class="event-table schedule-table mt-table card-table" data-filter-table>
+                    <thead><tr><th class="col-desc" data-no-filter>Item</th><th data-no-filter>Unit</th><th>Served</th><th data-no-filter>Semesters</th><th data-no-filter>Total Given</th><th data-no-filter title="For each semester, the newest ones counting more">Average per Person</th><th data-no-filter>Latest Semester</th><th>Trend</th><th class="col-actions">Actions</th></tr></thead>
+                    <tbody>{% for item in items %}
+                        <tr>
+                            <td data-label="Item" class="col-desc"><strong>{{ item.name }}</strong></td>
+                            <td data-label="Unit">{{ item.unit }}</td>
+                            <td data-label="Served">{{ rules.SERVED[item.served] }}</td>
+                            <td data-label="Semesters">{{ item.periods|length }}</td>
+                            <td data-label="Total Given">{{ rules.number(item.given) }}</td>
+                            <td data-label="Average per Person">{{ rules.per_person(item.average) }}</td>
+                            <td data-label="Latest Semester">{{ rules.per_person(item.periods[-1].rate) }}</td>
+                            <td data-label="Trend"><span class="pill sd-trend {{ rules.TRENDS[item.trend][0] }}">{{ rules.TRENDS[item.trend][1] }}</span></td>
+                            <td class="col-actions"><div class="row-actions">{{ m.view_button(url_for('property.supply_usage_item', served=item.served, item=item.name, unit=item.unit), item.name) }}</div></td>
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {{ m.table_pager(items|length, 'Pages of items') }}
+            <div data-find-none hidden>{{ m.no_match('items', searched=True) }}</div>
+            {% else %}
+            {% call m.empty_state('activity', 'No usage yet') %}It is worked out from the distributions you record.{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>
+<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}

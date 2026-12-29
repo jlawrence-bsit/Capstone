@@ -1,5 +1,5 @@
 {% extends "lab_custodian/base.html" %}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 {# The main page of IT Asset Management: the newest import, in its file's own columns, each row with its asset's View
    and Edit. Context: records/assets.py (it_assets). #}
@@ -18,7 +18,7 @@
         <div class="panel-heading"><h3>Inventory</h3><p class="import-source">{{ record.file_name }}</p></div>
         <div class="panel-actions">
             <a class="schedule-btn" href="{{ url_for('records.export_latest_it_assets') }}" title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
-            {% set back = "list" %}{% include "lab_custodian/_it_asset_import_button.html" %}
+            {% set back = "list" %}{% include "shared/_it_asset_import_button.html" %}
         </div>
     </div>
     <div class="panel-body">

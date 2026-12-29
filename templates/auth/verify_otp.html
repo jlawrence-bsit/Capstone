@@ -1,0 +1,130 @@
+{% extends "auth/base.html" %}
+{% import "shared/macros.html" as m %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='auth/verify_otp.css') }}">{% endblock %}
+{% block title %}{{ 'Verify mobile number' if channel == 'sms' else 'Verify code' }}{% endblock %}
+
+{% block content %}
+
+{% if channel %}{% include "auth/_verify_steps.html" %}{% endif %}
+
+<h2>
+    {% if channel == 'email' %}Verify your email
+    {% elif channel == 'sms' %}Verify your mobile number
+    {% else %}{{ 'Verify your email' if purpose == 'registration' else 'Verify password reset' }}{% endif %}
+</h2>
+
+{% if channel and already_verified %}
+
+    <p class="subtitle">This email address has already been verified.</p>
+
+    <div class="sent-to is-verified">
+        <span class="sent-to-icon">{{ m.icon('check', 18) }}</span>
+        <span class="sent-to-text"><small>Verified email</small><strong>{{ masked }}</strong></span>
+        {% if change_url %}<a class="sent-to-change" href="{{ change_url }}">Change</a>{% endif %}
+    </div>
+
+    <div class="otp-actions">
+        {% if continue_url %}
+            <a class="btn btn-primary" href="{{ continue_url }}">Continue to mobile verification</a>
+        {% else %}
+            <a class="btn btn-primary" href="{{ url_for('auth.login') }}">Return to Login</a>
+        {% endif %}
+    </div>
+
+{% else %}
+
+    {% if channel == 'sms' and not sms_available %}
+        <div class="unavailable-note" role="alert">{{ m.icon('alert', 16) }} <span>{{ sms_unavailable_message }}</span></div>
+    {% elif channel %}
+        <p class="subtitle">Enter the 6-digit code sent to your {{ 'mobile number' if channel == 'sms' else 'email address' }}. The code expires in {{ expiry_minutes or 5 }} minutes.</p>
+    {% else %}
+        <p class="subtitle">
+            Enter the 6-digit code sent to <strong>{{ masked or email }}</strong>.
+            {% if expiry_minutes %}The code expires in {{ expiry_minutes }} minutes.{% else %}The code expires in five minutes.{% endif %}
+        </p>
+    {% endif %}
+
+    {% if channel %}
+    <div class="sent-to">
+        <span class="sent-to-icon">{{ m.icon('phone' if channel == 'sms' else 'mail', 18) }}</span>
+        <span class="sent-to-text"><small>Code sent to</small><strong>{{ masked or email }}</strong></span>
+        {% if change_url %}<a class="sent-to-change" href="{{ change_url }}">Change</a>{% endif %}
+    </div>
+    {% endif %}
+
+    {% if error %}
+        <p class="error-text form-error" role="alert">{{ error }}</p>
+    {% endif %}
+
+    <form method="post" novalidate id="verify-otp-form"
+          {% if channel %}data-expires-in="{{ expires_in }}"{% endif %}>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+            <label for="otp">Verification code</label>
+
+            <div class="input-wrap otp-wrap" id="otp-wrap">
+                <input
+                    id="otp"
+                    name="otp"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]{6}"
+                    maxlength="6"
+                    autocomplete="one-time-code"
+                    placeholder="••••••"
+                    required
+                    autofocus
+                    aria-describedby="otp-error otp-timer"
+                    aria-invalid="false"
+                    {% if channel == 'sms' and not sms_available %}disabled{% endif %}
+                >
+            </div>
+
+            <p class="error-text" id="otp-error" role="alert" hidden></p>
+
+            <div class="otp-meta">
+                {% if channel %}
+                    <p class="otp-timer" id="otp-timer" aria-live="polite">
+                        <span id="otp-countdown" data-seconds="{{ expires_in }}">
+                            {% if expires_in %}{{ m.icon('clock', 14) }} Expires in <strong id="otp-remaining"></strong>{% else %}No active code{% endif %}
+                        </span>
+                    </p>
+                {% else %}
+                    <span></span>
+                {% endif %}
+                <button class="text-button resend-button" type="submit" form="resend-form" id="resend-button"
+                        data-cooldown="{{ cooldown or 0 }}" data-label="Resend code"
+                        {% if channel == 'sms' and not sms_available %}disabled{% endif %}>
+                    Resend code
+                </button>
+            </div>
+            <span class="visually-hidden" id="resend-note" aria-live="polite"></span>
+        </div>
+
+        <button class="btn btn-primary" type="submit" id="verify-submit" data-loading-text="Verifying..."
+                {% if channel == 'sms' and not sms_available %}disabled{% endif %}>
+            Verify Code
+        </button>
+    </form>
+
+    <form method="post" action="{{ resend_endpoint }}" id="resend-form" hidden>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+
+    {% if dev_outbox %}
+        <p class="dev-note">Development mode: messages are not sent as SMS. <a href="{{ url_for('auth.dev_sms_outbox') }}" target="_blank" rel="noopener">View the development outbox</a></p>
+    {% endif %}
+
+{% endif %}
+
+<div class="verify-foot">
+    {% if channel == 'sms' %}
+        <a class="back-step" href="{{ back_url }}" title="{{ masked_email }} stays verified">{{ m.icon('back', 14) }} Email step</a>
+    {% endif %}
+    <a class="login-link" href="{{ url_for('auth.login') }}">Return to Login</a>
+</div>
+
+<script src="{{ url_for('static', filename='auth/verify_otp.js') }}"></script>
+{% endblock %}

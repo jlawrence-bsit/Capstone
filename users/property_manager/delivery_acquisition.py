@@ -50,7 +50,7 @@ def render_delivery_list(page_template, **extra):
     """The full page, or only the results when the live filters ask for them (X-Requested-With: fetch)."""
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = make_response(render_template(
-        "_delivery_results.html" if partial else page_template, **rules.list_context(request.args),
+        "property_manager/_delivery_results.html" if partial else page_template, **rules.list_context(request.args),
         acquisition_label=flow.acquisition_label, acquisition_class=flow.acquisition_class, **extra))
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "X-Requested-With"
@@ -155,7 +155,7 @@ def delivery_record_html(record, archived=False):
     offices = list(dict.fromkeys(tx.receiving_office for tx in accepted if tx.receiving_office)) or (
         [record.receiving_office] if record.receiving_office else [])
     return render_template(
-        "delivery_record_print.html", record=record, transactions=transactions, reversed_ids=reversed_ids,
+        "property_manager/delivery_record_print.html", record=record, transactions=transactions, reversed_ids=reversed_ids,
         reversible=rules.REVERSIBLE, history_labels=rules.HISTORY_LABELS, status_label=rules.status_label, peso=rules.peso,
         offices=offices, dates=sorted({tx.delivery_date for tx in accepted if tx.delivery_date}),
         proofs=_proofs(transactions), people=_record_people(record), manila_tz=rules.MANILA,
@@ -179,7 +179,7 @@ def send_delivery_record(record_id, archived=False):
 @property_bp.route("/delivery-acquisition")
 @property_officer_required
 def delivery_acquisition():
-    return render_delivery_list("property_officer/delivery_acquisition.html", nav="delivery_acquisition",
+    return render_delivery_list("property_manager/delivery_acquisition.html", nav="delivery_acquisition",
                                 can_edit=True, list_endpoint="property.delivery_acquisition",
                                 details_endpoint="property.delivery_details")
 
@@ -192,7 +192,7 @@ def _details_url(record_id, anchor=None):
 @property_officer_required
 def delivery_details(record_id):
     return render_delivery_details(
-        get_record(record_id), "property_officer/delivery_details.html", nav="delivery_acquisition", can_edit=True,
+        get_record(record_id), "property_manager/delivery_details.html", nav="delivery_acquisition", can_edit=True,
         back_url=url_for("property.delivery_acquisition"), back_label="Delivery and Acquisition",
         proof_endpoint="property.delivery_proof", po_file_endpoint="property.delivery_po_file",
         record_endpoint="property.delivery_record", document_endpoint="property.delivery_document",
@@ -368,7 +368,7 @@ def _pending_file(meta, number):
 
 
 # ------------------------------------------------------------------ delivery stage: a new record from the documents
-NEW_TEMPLATE = "property_officer/delivery_upload.html"
+NEW_TEMPLATE = "property_manager/delivery_upload.html"
 
 
 @property_bp.route("/delivery-acquisition/new", methods=["GET", "POST"])
@@ -481,7 +481,7 @@ def pending_document(token, number):
 
 def _render_review(values, meta=None, record=None, version=None, extracted=None, status_code=200, problems=None):
     return render_template(
-        "property_officer/delivery_review.html", nav="delivery_acquisition", values=values, meta=meta,
+        "property_manager/delivery_review.html", nav="delivery_acquisition", values=values, meta=meta,
         record=record, version=version, extracted=extracted or {}, kinds=flow.KINDS,
         standard_labels=[(key, label) for key, label, _ in reading.NOTICE_LABELS], max_items=flow.MAX_ITEMS,
         max_quantity=rules.MAX_QUANTITY, unsaved=status_code != 200, extensions=reading.UPLOAD_EXTENSIONS,
@@ -564,7 +564,7 @@ def delivery_remarks(record_id):
 
 
 # ------------------------------------------------------------------ acquisition stage
-ACQUISITION_TEMPLATE = "property_officer/acquisition_upload.html"
+ACQUISITION_TEMPLATE = "property_manager/acquisition_upload.html"
 
 
 def _acquirable(record):
@@ -631,7 +631,7 @@ def cancel_acquisition(record_id, token):
 
 def _render_acquisition(record, meta, values, comparison, found, status_code=200):
     return render_template(
-        "property_officer/acquisition_review.html", nav="delivery_acquisition", record=record, meta=meta,
+        "property_manager/acquisition_review.html", nav="delivery_acquisition", record=record, meta=meta,
         values=values, comparison=comparison, found=found, version=rules.version_of(record), kinds=flow.KINDS,
         match_labels=flow.MATCH_LABELS, findings=delivery_compare.FINDINGS, today_iso=rules.today().isoformat(),
         max_items=flow.MAX_ITEMS, unsaved=status_code != 200 or request.method == "POST",

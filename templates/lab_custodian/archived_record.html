@@ -1,6 +1,6 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
-{% import "macros.html" as m %}
-{% from "lab_custodian/_record.html" import row %}
+{% import "shared/macros.html" as m %}
+{% from "shared/_record.html" import row %}
 
 {# A deleted laboratory, maintenance or maintenance record in the Archive, read-only, as it was when it was deleted.
    Needs: archived (records/routes.py) and data, the copy kept of it (services/deleted_records.py). #}
@@ -15,7 +15,7 @@
     <header class="page-head">
         {{ m.back_button(back_url, 'Archive') }}
         <div class="page-head-text"><h2>{{ archived.title }}</h2></div>
-        {% include "procurement_officer/_archived_actions.html" %}
+        {% include "shared/_archived_actions.html" %}
     </header>
     {% if archived.kind == 'laboratories' %}
     {% set lab = data.laboratory %}

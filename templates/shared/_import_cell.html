@@ -1,0 +1,12 @@
+{# A column of an import's preview that is typed in place (Remarks, Condition): its heading and its field.
+   Used by it_asset_import.html and property_officer/records_import.html; the script is lab_custodian/it_asset_import.js. #}
+{% import "shared/macros.html" as m %}
+
+{% macro heading(added) %} <span class="col-edit" title="Can be edited">{{ m.icon('edit', 12) }}</span>{% if added %}<span class="col-note">Added column</span>{% endif %}{% endmacro %}
+
+{# was: the saved value it replaces. carried: the file gives none, the saved one is shown. #}
+{% macro cell(field, value, at, name, saved, was, carried) %}
+{%- set about %}autocomplete="off" maxlength="{{ field.max_length }}" aria-label="{{ field.label }} of {{ name }}" title="Click to edit" data-edit="{{ field.key }}" data-at="{{ at }}" data-saved="{{ saved or '' }}"{{ ' data-carried' if carried }}{% endset -%}
+<div>{% if field.kind == 'long' %}<textarea class="cell-edit" rows="1" {{ about }}>{{ value }}</textarea>{% else %}<input type="text" class="cell-edit" value="{{ value }}" spellcheck="false" {{ about }}>{% endif %}
+{%- if was or carried %}<span class="import-change" data-was>{{ 'Previous record: ' ~ was if was else 'From previous record' }}</span>{% endif %}</div>
+{%- endmacro %}

@@ -1,5 +1,5 @@
 {# Results of Maintenance Records; reloaded on its own when the search or dates change. #}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 {% if pagination.items %}
 <p class="asset-total">{{ '{:,}'.format(pagination.total) }} record{{ 's' if pagination.total != 1 }}</p>
 <div class="table-wrap">

@@ -1,0 +1,197 @@
+{% extends "shared/_record_print.html" %}
+{#- The Delivery Record of one delivery, for documentation and proof. Context: property_office.delivery.delivery_record_html. -#}
+{%- macro qty(n) -%}{{ '{:,}'.format(n or 0) }}{%- endmacro -%}
+{%- macro stamp(value) -%}{{ value.astimezone(manila_tz).strftime('%b %d, %Y %I:%M %p') if value else '—' }}{%- endmacro -%}
+{%- macro size(n) -%}{% if n %}{{ '%.1f MB'|format(n / 1048576) if n >= 1048576 else '%d KB'|format((n / 1024)|round(0, 'ceil')) }}{% else %}—{% endif %}{%- endmacro -%}
+{%- macro person(user_id) -%}{% set u = people.get(user_id) %}{{ u.full_name if u else '—' }}{%- endmacro -%}
+{% block title %}{{ record.delivery_code }} Delivery Record{% endblock %}
+{% block area %}Supply and Property Office · Delivery and Acquisition{% endblock %}
+{% block doc_title %}Delivery Record{% endblock %}
+{% block doc_code %}{{ record.delivery_code }}{% endblock %}
+{% block archived_note %}
+  {% if archived %}
+  <p class="archived-note">This record is in the Archive. It was deleted on {{ stamp(record.deleted_at) }}{% if record.deleted_by_name %} by {{ record.deleted_by_name }}{% endif %}.</p>
+  {% endif %}
+{% endblock %}
+
+{% block body %}
+{%- set status = record.status %}
+  <h2>{{ 'Notice of Delivery' if record.from_documents else 'Delivery Information' }}</h2>
+  <dl class="facts">
+    <div><dt>Delivery ID</dt><dd>{{ record.delivery_code }}</dd></div>
+    <div><dt>Status</dt><dd>{{ status_label(status) }} ({{ record.progress_percent }}%){% if record.acquisition_status %}<span class="small">Acquisition: {{ acquisition_label(record.acquisition_status) }}</span>{% endif %}</dd></div>
+    {% for f in record.notice_fields %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}
+    {% if record.category %}<div><dt>Supply Category</dt><dd>{{ record.category }}</dd></div>{% endif %}
+    {% if record.po_reference_no %}<div><dt>PO Reference No.</dt><dd>{{ record.po_reference_no }}</dd></div>{% endif %}
+    <div><dt>Expected Delivery</dt><dd>{{ record.expected_date.strftime('%B %d, %Y') if record.expected_date else '—' }}</dd></div>
+    <div><dt>Delivery Date{{ 's' if dates|length > 1 }}</dt><dd>{% for d in dates %}{{ d.strftime('%b %d, %Y') }}{{ ', ' if not loop.last }}{% else %}—{% endfor %}</dd></div>
+    <div><dt>Receiving Office</dt><dd>{{ offices|join(', ') or '—' }}</dd></div>
+    <div><dt>Created</dt><dd>{{ stamp(record.created_at) }}<span class="small">by {{ person(record.created_by) }}</span></dd></div>
+    <div><dt>Last Updated</dt><dd>{{ stamp(record.updated_at) }}<span class="small">by {{ person(record.updated_by or record.created_by) }}</span></dd></div>
+    <div class="wide"><dt>Remarks</dt><dd>{{ record.remarks or '—' }}</dd></div>
+  </dl>
+
+  <h2>Items</h2>
+  <div class="table-scroll">
+  {% if record.from_documents %}
+  {% set columns = item_columns(record) %}
+  <table>
+    <thead>
+      <tr><th class="c">#</th>{% for c in columns %}<th{% if c.key == 'quantity' %} class="num"{% endif %}>{{ c.label }}</th>{% endfor %}<th class="num">Delivered</th><th class="num">Remaining</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for item in record['items'] %}
+      <tr>
+        <td class="c">{{ loop.index }}</td>
+        {% for c in columns %}{% set value = column_value(item, c) %}<td{% if c.key == 'quantity' %} class="num"{% endif %}>{{ value if value != '' else '—' }}</td>{% endfor %}
+        <td class="num">{{ qty(item.delivered_quantity) }}</td>
+        <td class="num">{{ qty(item.remaining_quantity) }}</td>
+        <td>{{ status_label('DELIVERED' if item.is_delivered else 'PARTIAL' if item.delivered_quantity else 'PENDING') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <table>
+    <thead>
+      <tr><th class="c">#</th><th>Particulars</th><th class="num">Qty</th><th>Unit</th><th class="num">Unit Cost</th><th class="num">Total</th><th>AIP Ref. No.</th><th class="num">Delivered</th><th class="num">Remaining</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+      {% for item in record['items'] %}
+      <tr>
+        <td class="c">{{ loop.index }}</td>
+        <td>{% if item.item_no %}{{ item.item_no }}. {% endif %}{{ item.item_name }}{% if item.expense_class %} <span class="small">({{ item.expense_class }})</span>{% endif %}</td>
+        <td class="num">{{ qty(item.quantity) }}</td>
+        <td>{{ item.unit or '—' }}</td>
+        <td class="num">{{ peso(item.unit_cost) or '—' }}</td>
+        <td class="num">{{ peso(item.total_cost) or '—' }}</td>
+        <td>{{ item.aip_reference_number or '—' }}</td>
+        <td class="num">{{ qty(item.delivered_quantity) }}</td>
+        <td class="num">{{ qty(item.remaining_quantity) }}</td>
+        <td>{{ status_label('DELIVERED' if item.is_delivered else 'PARTIAL' if item.delivered_quantity else 'PENDING') }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+    {% set priced = record['items']|selectattr('unit_cost', 'ne', none)|list %}
+    {% if record['items']|length > 1 or priced %}
+    <tfoot>
+      <tr>
+        <td colspan="2">Total ({{ record['items']|length }} {{ 'item' if record['items']|length == 1 else 'items' }})</td>
+        <td class="num">{{ qty(record['items']|sum(attribute='quantity')) }}</td>
+        <td></td>
+        <td></td>
+        <td class="num">{{ peso(priced|sum(attribute='total_cost')) if priced else '—' }}</td>
+        <td></td>
+        <td class="num">{{ qty(record['items']|sum(attribute='delivered_quantity')) }}</td>
+        <td class="num">{{ qty(record['items']|sum(attribute='remaining_quantity')) }}</td>
+        <td>{{ record.progress_percent }}% delivered</td>
+      </tr>
+    </tfoot>
+    {% endif %}
+  </table>
+  {% endif %}
+  </div>
+
+  {% if record.acquisitions %}
+  <h2>Acquisitions</h2>
+  {% for a in record.acquisitions %}
+  {% set s = a.comparison.summary if a.comparison else {} %}
+  <dl class="facts">
+    <div><dt>Acquisition {{ loop.index }}</dt><dd>{{ a.delivery_date.strftime('%B %d, %Y') if a.delivery_date else '—' }}<span class="small">Confirmed by {{ a.confirmed_by_name or '—' }}, {{ stamp(a.confirmed_at) }}</span></dd></div>
+    <div><dt>Result</dt><dd>{{ 'Complete Delivery' if a.result == 'COMPLETE' else 'With Discrepancy' }}{% if a.findings %}<span class="small">{% for f in a.findings %}{{ findings[f] }}{{ ', ' if not loop.last }}{% endfor %}</span>{% endif %}</dd></div>
+    {% if s %}<div><dt>Accounted For</dt><dd>{{ s.percent }}%<span class="small">{{ qty(s.accounted) }} of {{ qty(s.outstanding) }} expected</span></dd></div>{% endif %}
+    {% if a.remarks %}<div class="wide"><dt>Remarks</dt><dd>{{ a.remarks }}</dd></div>{% endif %}
+    {% if a.discrepancy_reason %}<div class="wide"><dt>Reason for the Discrepancy</dt><dd>{{ a.discrepancy_reason }}</dd></div>{% endif %}
+    {% if a.follow_up %}<div class="wide"><dt>Follow-up Actions</dt><dd>{{ a.follow_up }}</dd></div>{% endif %}
+  </dl>
+  {% if a.rows %}
+  {% set delivered_columns = item_columns(a) %}
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th class="c">#</th>{% for c in delivered_columns %}<th{% if c.key == 'quantity' %} class="num"{% endif %}>{{ c.label }}</th>{% endfor %}<th>Result</th></tr></thead>
+    <tbody>
+      {% for r in a.rows|sort(attribute='position') %}
+      <tr><td class="c">{{ loop.index }}</td>{% for c in delivered_columns %}{% set value = column_value(r, c) %}<td{% if c.key == 'quantity' %} class="num"{% endif %}>{{ value if value != '' else '—' }}</td>{% endfor %}<td>{{ match_labels.get(r.match, '—') }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% if a.comparison and a.comparison.rows %}
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Expected Item</th><th class="num">Expected</th><th>Delivered Item</th><th class="num">Delivered</th><th>Result</th></tr></thead>
+    <tbody>
+      {% for r in a.comparison.rows %}
+      <tr>
+        <td>{{ r.expected.description if r.expected else '—' }}</td>
+        <td class="num">{{ (qty(r.expected.outstanding) ~ ' ' ~ (r.expected.unit or '')) if r.expected else '—' }}</td>
+        <td>{{ r.delivered.description if r.delivered else '—' }}</td>
+        <td class="num">{{ (qty(r.delivered.quantity) ~ ' ' ~ (r.delivered.unit or '')) if r.delivered else '—' }}</td>
+        <td>{{ r.label }}{% if r.note %}<span class="small">{{ r.note }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+  {% endfor %}
+  {% endif %}
+
+  <h2>Delivery Transactions</h2>
+  {% if transactions %}
+  <div class="table-scroll">
+  <table>
+    <thead>
+      <tr><th>Delivery Date</th><th>Item</th><th class="num">Quantity</th><th>Received By</th><th>Reference / Proof</th><th>Recorded</th></tr>
+    </thead>
+    <tbody>
+      {% for tx in transactions %}
+      {% set undone = tx.transaction_id in reversed_ids %}
+      <tr class="{{ 'reversed' if undone }}">
+        <td>{{ tx.delivery_date.strftime('%b %d, %Y') if tx.delivery_date else '—' }}</td>
+        <td>{{ tx.item.item_name }}
+          {% if undone %}<span class="small tag">Reversed</span>{% elif tx.action not in reversible %}<span class="small tag">{{ history_labels[tx.action] }}</span>{% endif %}</td>
+        <td class="num">{{ '+' if tx.quantity > 0 }}{{ qty(tx.quantity) }} {{ tx.item.unit or '' }}</td>
+        <td>{{ tx.received_by or '—' }}{% if tx.receiving_office %}<span class="small">{{ tx.receiving_office }}</span>{% endif %}</td>
+        <td>{% if tx.reference_number %}Ref. {{ tx.reference_number }}{% endif %}
+          {% if tx.proof_file_name %}<span class="small">{{ tx.proof_file_name }}</span>{% endif %}
+          {% if tx.remarks %}<span class="small">{{ tx.remarks }}</span>{% endif %}
+          {% if not (tx.reference_number or tx.proof_file_name or tx.remarks) %}—{% endif %}</td>
+        <td>{{ tx.created_by_name or '—' }}<span class="small">{{ stamp(tx.created_at) }}</span></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="none">No deliveries recorded yet.</p>
+  {% endif %}
+
+  <h2>Attachments</h2>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th>Document</th><th>File Name</th><th class="num">Size</th><th>Uploaded</th></tr></thead>
+    <tbody>
+      {% for d in record.documents %}
+      <tr><td>{{ kinds[d.kind] }}</td><td>{{ d.file_name }}{% if d.read_method %}<span class="small">Read as {{ d.read_method }}</span>{% endif %}</td><td class="num">{{ size(d.file_size) }}</td><td>{{ stamp(d.uploaded_at) }}</td></tr>
+      {% endfor %}
+      {% for f in record.po_files %}
+      <tr><td>Purchase Order</td><td>{{ f.file_name }}</td><td class="num">{{ size(f.file_size) }}</td><td>{{ stamp(f.uploaded_at) }}</td></tr>
+      {% endfor %}
+      {% for tx in proofs %}
+      <tr><td>Proof of Delivery</td><td>{{ tx.proof_file_name or 'Proof of delivery' }}</td><td class="num">{{ size(tx.proof_file_size) }}</td><td>{{ stamp(tx.created_at) }}</td></tr>
+      {% endfor %}
+      {% if not record.po_files and not proofs and not record.documents %}<tr><td colspan="4" class="muted">No files attached.</td></tr>{% endif %}
+    </tbody>
+  </table>
+  </div>
+{% endblock %}
+
+{% block sign_2 %}
+    <div>
+      <p>Received and Inspected by:</p>
+      <div class="line"></div>
+      <div class="role">Supply and Property Officer</div>
+    </div>
+{% endblock %}

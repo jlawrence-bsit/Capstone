@@ -1,0 +1,70 @@
+{% extends "property_manager/_distribution_base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# A new distribution, or one being edited, with its items. The names and units come from Common-Use Supplies; others can be typed. #}
+{% macro choices(name, options, chosen, id) %}<select data-menu name="{{ name }}" id="{{ id }}">{% for value, text in options %}<option value="{{ value }}"{{ ' selected' if value == chosen }}>{{ text }}</option>{% endfor %}</select>{% endmacro %}
+{% macro item_row(item) %}
+<tr data-item>
+    <td data-label="Item" class="sd-item"><input type="text" name="item_name" value="{{ item.name }}" maxlength="255" list="sd-supplies" autocomplete="off" aria-label="Item"></td>
+    <td data-label="Unit" class="sd-unit"><input type="text" name="item_unit" value="{{ item.unit }}" maxlength="50" autocomplete="off" aria-label="Unit"></td>
+    <td data-label="Quantity Given"><input type="text" name="quantity" value="{{ item.quantity }}" maxlength="14" inputmode="decimal" autocomplete="off" aria-label="Quantity given"></td>
+    <td data-label="Left Over"><input type="text" name="left_over" value="{{ item.left_over }}" maxlength="14" inputmode="decimal" autocomplete="off" aria-label="Left over"></td>
+    <td data-label="Lacking"><input type="text" name="lacking" value="{{ item.lacking }}" maxlength="14" inputmode="decimal" autocomplete="off" aria-label="Lacking"></td>
+    <td class="col-actions"><button type="button" class="schedule-btn schedule-btn-danger btn-icon-delete" data-item-remove title="Remove" aria-label="Remove this item">{{ m.icon('trash', 15) }}</button></td>
+</tr>
+{% endmacro %}
+
+{% block content %}
+{% set year_choices = [] %}{% for year in years %}{% set _ = year_choices.append((year, year)) %}{% endfor %}
+{% set heading = 'Edit Distribution' if record else 'New Distribution' %}
+{% set back_url = url_for('property.distribution_details', record_id=record.distribution_id) if record else url_for('property.supply_distribution') %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(back_url, 'Distribution Details' if record else 'Supply Distribution') }}
+        <div class="page-head-text"><h2>{{ heading }}</h2></div>
+    </header>
+    {% if problems %}<div class="notice notice-danger" role="alert">{{ m.icon('alert', 16) }}<span>{{ problems[:6]|join(' ') }}{{ ' And ' ~ (problems|length - 6) ~ ' more.' if problems|length > 6 }}</span></div>{% endif %}
+    <form method="post" action="{{ url_for('property.edit_distribution', record_id=record.distribution_id) if record else url_for('property.new_distribution') }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if changed }} aria-label="{{ heading }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="version" value="{{ version }}">
+        <section class="schedule-panel" aria-labelledby="sec-details">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-details">Distribution Details</h3></div></div>
+            <div class="panel-body mt-form">
+                <div class="field"><label id="sd-date-label">Date Distributed <span class="form-required">*</span></label>{{ m.date_field('distributed_on', values.distributed_on, 'sd-date-label', max=today_iso(), required=True) }}</div>
+                <div class="field"><label for="sd-year">School Year <span class="form-required">*</span></label>{{ choices('school_year', year_choices, values.school_year, 'sd-year') }}</div>
+                <div class="field"><label for="sd-semester">Semester <span class="form-required">*</span></label>{{ choices('semester', rules.SEMESTERS.items(), values.semester, 'sd-semester') }}</div>
+                <div class="field"><label for="sd-served">Served <span class="form-required">*</span></label>{{ choices('served', rules.SERVED.items(), values.served, 'sd-served') }}</div>
+                <div class="field"><label for="sd-group">Office or Group</label><input type="text" id="sd-group" name="group_name" value="{{ values.group_name }}" maxlength="150" list="sd-groups" autocomplete="off" placeholder="Leave blank if all were served"></div>
+                <div class="field"><label for="sd-people">People Served <span class="form-required">*</span></label><input type="text" id="sd-people" name="people" value="{{ values.people }}" maxlength="9" inputmode="numeric" required autocomplete="off"></div>
+                <div class="field is-wide"><label for="sd-remarks">Remarks</label><textarea id="sd-remarks" name="remarks" rows="2" maxlength="4000">{{ values.remarks }}</textarea></div>
+            </div>
+        </section>
+        <section class="schedule-panel" aria-labelledby="sec-items">
+            <div class="panel-header">
+                <div class="panel-heading"><h3 id="sec-items">Items</h3></div>
+                <div class="panel-actions"><button type="button" class="schedule-btn" data-item-add>{{ m.icon('plus', 15) }} Add Item</button></div>
+            </div>
+            <div class="panel-body">
+                <p class="sd-note">Left Over is what was not used. Lacking is how much more was needed. Leave both blank if the quantity was just enough.</p>
+                <div class="table-wrap">
+                    <table class="event-table schedule-table mt-table card-table sd-form" data-items data-own-columns>
+                        <thead><tr><th class="sd-item">Item <span class="form-required">*</span></th><th class="sd-unit">Unit <span class="form-required">*</span></th><th>Quantity Given <span class="form-required">*</span></th><th>Left Over</th><th>Lacking</th><th class="col-actions"><span class="visually-hidden">Remove</span></th></tr></thead>
+                        <tbody>{% for item in values['items'] %}{{ item_row(item) }}{% endfor %}</tbody>
+                    </table>
+                </div>
+                <template data-item-new>{{ item_row({}) }}</template>
+                <label class="sd-stock"><input type="checkbox" name="from_stock" value="1"{{ ' checked' if values.from_stock }}> <span>Subtract these quantities from Common-Use Supplies<small>Leave this off for past distributions: their quantities are already gone from the stock.</small></span></label>
+            </div>
+        </section>
+        <datalist id="sd-supplies">{% for supply in supplies %}<option value="{{ supply.name }}" data-unit="{{ supply.unit }}">{{ supply.unit }}{% if supply.stock is not none %} · {{ rules.number(supply.stock) }} in stock{% endif %}</option>{% endfor %}</datalist>
+        <datalist id="sd-groups">{% for group in (groups.EMPLOYEES + groups.STUDENTS)|unique %}<option value="{{ group }}"></option>{% endfor %}</datalist>
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">{{ 'Save Changes' if record else 'Save Distribution' }}</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
+<script src="{{ url_for('static', filename='property_officer/distribution.js') }}"></script>{% endblock %}

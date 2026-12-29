@@ -1,0 +1,341 @@
+
+{% extends "auth/base.html" %}
+{% import "shared/macros.html" as m %}
+
+{% set terms_submission_matches = request.form.get('terms_version', '') == (terms_version|string if terms_version is not none else '') %}
+{% set terms_was_read = terms_submission_matches and request.form.get('terms_read') == 'yes' %}
+{% set terms_was_accepted = terms_was_read and request.form.get('terms_accepted') == 'yes' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='auth/register.css') }}">{% endblock %}
+{% block title %}Register{% endblock %}
+{% block body_class %}register-page{% endblock %}
+
+{% block content %}
+<h2>Create your account</h2>
+<p class="subtitle">Register as authorized CCSFP personnel.</p>
+
+<div class="step-indicator">
+    <span class="{{ 'active' if start_step == 1 }}" data-step-indicator="1">Personal</span>
+    <span class="{{ 'active' if start_step == 2 }}" data-step-indicator="2">Institutional</span>
+    <span class="{{ 'active' if start_step == 3 }}" data-step-indicator="3">Security</span>
+</div>
+
+<form method="post"
+      action="{{ url_for('auth.register') }}"
+      enctype="multipart/form-data"
+      novalidate
+      id="register-form"
+      data-email-check-url="{{ url_for('auth.check_registration_email') }}">
+
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <input type="hidden"
+           name="terms_accepted"
+           id="terms-accepted"
+           value="{{ 'yes' if terms_was_accepted else '' }}">
+
+    <input type="hidden"
+           name="terms_read"
+           id="terms-read"
+           value="{{ 'yes' if terms_was_read else '' }}">
+
+    <input type="hidden"
+           name="terms_version"
+           id="terms-version"
+           value="{{ terms_version or '' }}">
+
+    <!-- SECTION 1: PERSONAL INFORMATION -->
+    <section class="register-step {{ 'active' if start_step == 1 }}" data-step="1">
+        <h3>Personal Information</h3>
+
+        <div class="field-stack">
+        {% for key,label,required in [('first_name','First Name',true),('middle_name','Middle Name',false),('last_name','Last Name',true),('suffix','Suffix',false)] %}
+        <div class="field">
+            <label for="{{ key }}">
+                {{ label }}
+                {% if required %}
+                    <span class="required">*</span>
+                {% else %}
+                    <span class="muted">(Optional)</span>
+                {% endif %}
+            </label>
+
+            <div class="input-wrap {{ 'has-error' if errors.get(key) }}">
+                <span class="input-icon">{{ m.icon('user',16) }}</span>
+
+                <input id="{{ key }}"
+                       name="{{ key }}"
+                       type="text"
+                       value="{{ form.get(key,'') }}"
+                       maxlength="{{ 20 if key == 'suffix' else 100 }}"
+                       {% if required %}required{% endif %}
+                       {% if key == 'first_name' and start_step == 1 and not errors %}autofocus{% endif %}>
+            </div>
+
+            {% if errors.get(key) %}
+                <p class="error-text" role="alert">{{ errors[key] }}</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="field field-wide">
+            <label for="email">Email Address <span class="required">*</span></label>
+
+            <div class="input-wrap {{ 'has-error' if errors.get('email') }}">
+                <span class="input-icon">{{ m.icon('mail',16) }}</span>
+
+                <input id="email"
+                       name="email"
+                       type="email"
+                       value="{{ form.get('email','') }}"
+                       autocomplete="email"
+                       required>
+            </div>
+
+            {% if errors.get('email') %}
+                <p class="error-text" role="alert">{{ errors.email }}</p>
+            {% endif %}
+        </div>
+
+        <div class="field field-wide">
+            <label for="phone">Mobile Number <span class="required">*</span></label>
+
+            <div class="input-wrap {{ 'has-error' if errors.get('phone') }}">
+                <span class="input-icon">{{ m.icon('phone',16) }}</span>
+
+                <input id="phone"
+                       name="phone"
+                       type="tel"
+                       value="{{ form.get('phone') or '+63 ' }}"
+                       placeholder="+63 917 123 4567"
+                       autocomplete="tel"
+                       inputmode="tel"
+                       maxlength="17"
+                       data-phone-mask
+                       aria-describedby="phone-help"
+                       required>
+            </div>
+
+            <p class="help-text" id="phone-help">
+                Philippine mobile number. A verification code will be sent to it.
+            </p>
+
+            {% if errors.get('phone') %}
+                <p class="error-text" role="alert">{{ errors.phone }}</p>
+            {% endif %}
+        </div>
+
+        </div>
+
+        <div class="step-actions">
+            <button type="button" class="btn btn-primary next-step">
+                Next
+            </button>
+        </div>
+    </section>
+
+    <!-- SECTION 2: INSTITUTIONAL INFORMATION -->
+    <section class="register-step {{ 'active' if start_step == 2 }}" data-step="2">
+        <h3>Institutional Information</h3>
+
+        <div class="field">
+            <label for="position">Position <span class="required">*</span></label>
+
+            <div class="input-wrap {{ 'has-error' if errors.get('position') }}">
+                <span class="input-icon">{{ m.icon('briefcase',16) }}</span>
+
+                <select id="position" name="position" required>
+                    <option value="">Select your position</option>
+
+                    {% for p in positions %}
+                        <option value="{{ p }}" {{ 'selected' if form.get('position') == p }}>
+                            {{ p }}
+                        </option>
+                    {% endfor %}
+                    <option value="{{ admin_position }}" {{ 'selected' if form.get('position') == admin_position }}>
+                        {{ admin_position }}
+                    </option>
+                </select>
+            </div>
+
+            {% if errors.get('position') %}
+                <p class="error-text" role="alert">{{ errors.position }}</p>
+            {% endif %}
+        </div>
+
+
+        <div class="field">
+            <label for="certificate">
+                Appointment Certificate <span class="required">*</span>
+            </label>
+
+            <div class="upload {{ 'has-error' if errors.get('certificate') }}"
+                 id="certificate-upload"
+                 role="group"
+                 aria-label="Appointment certificate upload">
+
+                <div class="upload-row">
+                    <span class="upload-icon">{{ m.icon('file',18) }}</span>
+
+                    <div class="upload-text">
+                        <strong>Attach your appointment certificate</strong>
+                        <small>PDF only · Maximum 5 MB</small>
+                        <small>Drag and drop your file here or browse your device.</small>
+                    </div>
+
+                    <label for="certificate" class="btn btn-outline btn-sm">
+                        Choose file
+                    </label>
+
+                    <input id="certificate"
+                           name="certificate"
+                           type="file"
+                           accept=".pdf,application/pdf"
+                           hidden
+                           required>
+                </div>
+
+                <div class="upload-file-details">
+                    <p class="upload-name" id="file-name" aria-live="polite">
+                        No file selected
+                    </p>
+
+                    <button type="button"
+                            class="btn btn-outline btn-sm"
+                            id="remove-certificate"
+                            hidden>
+                        Remove file
+                    </button>
+                </div>
+            </div>
+
+            {% if errors.get('certificate') %}
+                <p class="error-text" role="alert">{{ errors.certificate }}</p>
+            {% endif %}
+        </div>
+
+        <div class="step-actions">
+            <button type="button" class="btn btn-secondary prev-step">
+                Back
+            </button>
+
+            <button type="button" class="btn btn-primary next-step">
+                Next
+            </button>
+        </div>
+    </section>
+
+    <!-- SECTION 3: ACCOUNT SECURITY -->
+    <section class="register-step {{ 'active' if start_step == 3 }}" data-step="3">
+        <h3>Account Security</h3>
+
+        <div class="security-grid">
+        {% for key,label in [('password','Password'),('confirm_password','Confirm Password')] %}
+        <div class="field">
+            <label for="{{ key }}">
+                {{ label }} <span class="required">*</span>
+            </label>
+
+            <div class="input-wrap {{ 'has-error' if errors.get(key) }}">
+                <span class="input-icon">{{ m.icon('lock',16) }}</span>
+
+                <input id="{{ key }}"
+                       name="{{ key }}"
+                       type="password"
+                       autocomplete="new-password"
+                       minlength="{{ password_min }}"
+                       required>
+
+                <button type="button"
+                        class="toggle-pw"
+                        data-target="{{ key }}"
+                        aria-label="Show or hide password">
+                    {{ m.icon('eye',16) }}
+                </button>
+            </div>
+
+            {% if errors.get(key) %}
+                <p class="error-text" role="alert">{{ errors[key] }}</p>
+            {% endif %}
+
+            {% if key == 'password' %}
+                <p class="help-text">
+                    At least {{ password_min }} characters, with letters{{ ', numbers and a symbol (! or #)' if password_symbol else ' and numbers' }}.
+                </p>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="terms-row">
+            <label class="terms-checkbox-label" for="terms-checkbox">
+                <input
+                    type="checkbox"
+                    id="terms-checkbox"
+                    {{ 'checked' if terms_was_accepted }}
+                    {{ 'disabled' if not terms_was_read }}
+                >
+
+                <span>
+                    I have read and agree to the
+                    <button type="button" class="text-button" id="open-terms">
+                        Terms and Conditions
+                    </button>.
+                </span>
+            </label>
+
+            {% if errors.get('terms') %}
+                <p class="error-text" role="alert">{{ errors.terms }}</p>
+            {% endif %}
+
+            <p id="terms-state" class="help-text" aria-live="polite">
+                {% if terms_was_accepted %}
+                Terms accepted.
+                {% elif terms_was_read %}
+                Terms and Conditions read. Agreement is required to register.
+                {% endif %}
+            </p>
+        </div>
+
+        </div>
+
+        <div class="step-actions">
+            <button type="button" class="btn btn-secondary prev-step">
+                Back
+            </button>
+
+            <button
+                type="submit"
+                class="btn btn-primary"
+                id="create-account"
+                disabled
+            >
+                Create Account {{ m.icon('arrow',14) }}
+            </button>
+        </div>
+    </section>
+</form>
+
+<div class="switch">
+    Already have an account?
+    <a href="{{ url_for('auth.login') }}">Sign in</a>
+</div>
+
+<dialog id="terms-dialog" class="terms-dialog">
+    <div class="terms-content" id="terms-content">
+        <div class="terms-document">{{ terms_content or '' }}</div>
+    </div>
+
+    <div class="terms-actions">
+        <button type="button" class="btn btn-secondary" id="decline-terms">
+            Decline
+        </button>
+
+        <button type="button"
+                class="btn btn-primary"
+                id="accept-terms"
+                disabled>
+            Accept
+        </button>
+    </div>
+</dialog>
+{% endblock %}

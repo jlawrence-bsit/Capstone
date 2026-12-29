@@ -763,12 +763,12 @@ def create_app(config_class=Config) -> Flask:
         if not blocked and not closed or current_user.is_authenticated and current_user.is_super_admin:
             return None
         if blocked:
-            return render_template("system_notice.html", title="Access blocked", message=(
+            return render_template("shared/system_notice.html", title="Access blocked", message=(
                 "Access from your network has been blocked for security reasons. "
                 "Please contact the system administrator.")), 403
         if request.endpoint in ("auth.login", "auth.logout", "system_theme_api"):
             return None
-        page = render_template("system_notice.html", title="System under maintenance", retry=True, message=(
+        page = render_template("shared/system_notice.html", title="System under maintenance", retry=True, message=(
             closed.get("message") or "The system is temporarily unavailable. Please try again later."))
         return page, 503, {"Retry-After": "300", "Cache-Control": "no-store"}
 
@@ -781,7 +781,7 @@ def create_app(config_class=Config) -> Flask:
         state, message = module_access.state(module)
         name = module_access.MODULES[module][0]
         if state == module_access.CLOSED:
-            return render_template("system_notice.html", title=f"{name} is closed", retry=True, message=(
+            return render_template("shared/system_notice.html", title=f"{name} is closed", retry=True, message=(
                 message or "This part of the system is not available right now. Please try again later.")), 503, {"Cache-Control": "no-store"}
         if state == module_access.VIEW:
             g.module_notice = f"{name} is view only right now. " + (message or "Changes cannot be saved.")
@@ -1017,7 +1017,7 @@ def create_app(config_class=Config) -> Flask:
             )
 
         return render_template(
-            "error.html",
+            "shared/error.html",
             code=403,
             title="Access denied",
             message="You do not have permission to view this page."
@@ -1026,7 +1026,7 @@ def create_app(config_class=Config) -> Flask:
     @app.errorhandler(404)
     def not_found(_):
         return render_template(
-            "error.html",
+            "shared/error.html",
             code=404,
             title="Page not found",
             message="The page you requested does not exist."
@@ -1044,12 +1044,12 @@ def create_app(config_class=Config) -> Flask:
             if app.create_url_adapter(request).test(path, "GET"):
                 flash(message, "error")
                 return redirect(path + (f"?{came_from.query}" if came_from.query else ""), 303)
-        return render_template("error.html", code=413, title="File too large", message=message), 413
+        return render_template("shared/error.html", code=413, title="File too large", message=message), 413
 
     @app.errorhandler(CSRFError)
     def csrf_error(_):
         return render_template(
-            "error.html",
+            "shared/error.html",
             code=400,
             title="Session expired",
             message=(
@@ -1061,7 +1061,7 @@ def create_app(config_class=Config) -> Flask:
     @app.errorhandler(500)
     def server_error(_):
         return render_template(
-            "error.html",
+            "shared/error.html",
             code=500,
             title="Something went wrong",
             message="An unexpected error occurred."
@@ -1073,7 +1073,7 @@ def create_app(config_class=Config) -> Flask:
         app.logger.error("Database connection lost", exc_info=True)
 
         return render_template(
-            "error.html",
+            "shared/error.html",
             code=503,
             title="Database unavailable",
             message=(

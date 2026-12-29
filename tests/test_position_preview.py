@@ -11,7 +11,7 @@ from services.shared import positions
 TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
 SIDEBARS = {
     "Laboratory Custodian": "lab_custodian/base.html",
-    "Supply and Property Officer": "property_officer/base.html",
+    "Supply and Property Officer": "property_manager/base.html",
     "Procurement Officer": "procurement_officer/base.html",
 }
 
@@ -21,11 +21,11 @@ def _sidebar(path):
     source = (TEMPLATES / path).read_text(encoding="utf-8")
     source = re.search(r"{% block sidebar_nav %}(.*?){% endblock %}", source, re.S).group(1)
     own = re.search(r"{% set role_records %}(.*?){% endset %}", source, re.S)
-    records = (TEMPLATES / "_records_nav.html").read_text(encoding="utf-8")
+    records = (TEMPLATES / "shared/_records_nav.html").read_text(encoding="utf-8")
     records = records.replace("{{ role_records|default('') }}", own.group(1) if own else "")
     if own:
         source = source.replace(own.group(0), "")
-    source = source.replace('{% include "_records_nav.html" %}', records)
+    source = source.replace('{% include "shared/_records_nav.html" %}', records)
     sections = []
     for section, icon, page in re.findall(
             r'<p class="sidebar-section">(.*?)</p>|m\.icon\(\'([\w-]+)\', 18\) }}\s*<span>(.*?)</span>', source):

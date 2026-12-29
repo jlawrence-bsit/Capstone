@@ -1,6 +1,6 @@
 {% extends "procurement_officer/base.html" %}
 {% import "procurement_officer/_event_fields.html" as f %}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
@@ -43,7 +43,7 @@
         {% elif not archived and head_extra|trim %}
         <div class="page-head-actions">{{ head_extra }}</div>
         {% endif %}
-        {% if archived %}{% include "procurement_officer/_archived_actions.html" %}{% endif %}
+        {% if archived %}{% include "shared/_archived_actions.html" %}{% endif %}
     </header>
 
     <!-- OVERVIEW -->

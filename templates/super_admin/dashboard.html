@@ -1,5 +1,5 @@
 {% extends "super_admin/base.html" %}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 {% set nav = 'dashboard' %}
 
@@ -109,7 +109,7 @@
 </div>
 
 {% set activity_endpoint, shelf_life_endpoint = 'superadmin.activity', none %}
-{% include "admin/_module_stats.html" %}
+{% include "shared/_module_stats.html" %}
 
 <section class="panel services-panel">
     <div class="page-header">
@@ -138,7 +138,7 @@
                 <a class="btn-sm btn-view" href="{{ url_for('superadmin.activity') }}">View All</a>
             </div>
 
-            {% with feed = recent %}{% include "admin/_activity_feed.html" %}{% endwith %}
+            {% with feed = recent %}{% include "shared/_activity_feed.html" %}{% endwith %}
         </section>
 
 {% endblock %}

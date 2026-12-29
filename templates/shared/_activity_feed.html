@@ -1,0 +1,19 @@
+{# Recent Activity on a dashboard: `feed` is a list of (entry, actor, target). #}
+{% import "shared/macros.html" as m %}
+{% if feed %}
+<ul class="activity-list">
+    {% for entry, actor, target in feed %}
+        <li>
+            <span class="activity-dot activity-{{ entry.category|lower }}" aria-hidden="true"></span>
+            <div class="activity-head">
+                <strong>{{ action_label(entry.action) }}</strong>
+                <span class="muted">by {{ actor.full_name if actor else 'the system' }}</span>
+            </div>
+            <time datetime="{{ entry.created_at.isoformat() }}" title="{{ entry.created_at|log_datetime }}">{{ entry.created_at|log_when }}</time>
+            <p class="activity-remarks">{{ m.log_text(activity_details(entry, target)) }}</p>
+        </li>
+    {% endfor %}
+</ul>
+{% else %}
+<p class="empty">No activity has been recorded yet.</p>
+{% endif %}

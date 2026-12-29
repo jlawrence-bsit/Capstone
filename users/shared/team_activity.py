@@ -40,7 +40,7 @@ def page():
     pagination = routes._activity_query(filters, **_scope(members)).paginate(
         page=request.args.get("page", 1, type=int), per_page=filters["per_page"], error_out=False)
     return render_template(
-        "procurement_officer/activity.html",
+        "shared/activity.html",
         nav="activity",
         pagination=pagination,
         filters=filters,

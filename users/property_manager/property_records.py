@@ -34,7 +34,7 @@ def _list(slug):
     view = rules.View(section, request.args)
     page = "_records_results" if request.headers.get("X-Requested-With") == "fetch" else "records"
     file_name = rules.newest_file(section) if page == "records" and view.found.records else None
-    response = _no_store(render_template(f"property_officer/{page}.html", nav=section.nav, section=section, view=view,
+    response = _no_store(render_template(f"property_manager/{page}.html", nav=section.nav, section=section, view=view,
                                          found=view.found, pagination=view.pagination(), is_amount=rules.is_amount,
                                          file_name=file_name))
     response.headers["Vary"] = "X-Requested-With"
@@ -86,7 +86,7 @@ def _record_page(section, record, editing=False, typed=None, problems=(), status
         condition, *others = [(key, name, typed.get(f"c_{key}", value), longest) for key, name, value, longest in (condition, *others)]
     back = request.values.get("back", "")
     return _no_store((render_template(
-        "property_officer/record.html", nav=section.nav, section=section, record=record, title=title, official=official,
+        "property_manager/record.html", nav=section.nav, section=section, record=record, title=title, official=official,
         condition=condition, others=others, is_long=rules.is_long, editing=editing, problems=problems, unsaved=typed is not None,
         version=rules.version(record), back=back, back_url=_home(section) + (f"?{back}" if back else ""),
         from_list=request.values.get("opened") == "list"), status))
@@ -170,7 +170,7 @@ def review_records(page, token):
     if data is None:
         return redirect(_home(section))
     plan = rules.build_plan(section, data)
-    return _no_store(render_template("property_officer/records_import.html", nav=section.nav, section=section, data=data,
+    return _no_store(render_template("property_manager/records_import.html", nav=section.nav, section=section, data=data,
                                      token=token, plan=plan, digest=plan.digest(), kinds=rules.KINDS, fields=rules.KEPT,
                                      places={at: name for name, at in plan.kept.items()}))
 

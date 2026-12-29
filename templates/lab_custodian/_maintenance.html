@@ -1,5 +1,5 @@
 {# Shared by the pages of Asset Maintenance. rules: services/asset_maintenance.py. #}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 {% macro status_pill(rules, next_due, no_items='', interval=none) -%}
 {% set status = rules.status_of(next_due, interval=interval) %}{% set today = status == 'soon' and rules.mark_class(next_due) == 'is-due-today' %}<span class="pill mt-pill is-{{ 'overdue' if today else status }}">{{ 'Due Today' if today else no_items if no_items and status == 'none' else rules.STATUSES[status] }}</span>

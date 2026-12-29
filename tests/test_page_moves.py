@@ -17,6 +17,6 @@ def test_every_script_of_the_shell_is_known_to_the_page_swap():
 def test_the_font_is_served_from_here_at_the_address_that_is_preloaded():
     names = re.findall(r'url\("\.\./(fonts/[^?]+)\?v=1"\)', (ROOT / "static/css/fonts.css").read_text(encoding="utf-8"))
     assert len(names) == 2 and all((ROOT / "static" / name).stat().st_size > 10_000 for name in names)
-    for page in ("templates/layouts/app_shell.html", "templates/auth_base.html"):
+    for page in ("templates/layouts/app_shell.html", "templates/auth/base.html"):
         text = (ROOT / page).read_text(encoding="utf-8")
         assert f"filename='{names[0]}', v=1" in text and "fonts.googleapis" not in text

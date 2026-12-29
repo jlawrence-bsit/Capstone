@@ -1,7 +1,7 @@
 {# Import of an edited Excel file (delivery records): choose the file, review the changes, confirm.
    Nothing is saved before Confirm (procurement/sheets.py). #}
-{% extends "property_officer/base.html" %}
-{% import "macros.html" as m %}
+{% extends "property_manager/base.html" %}
+{% import "shared/macros.html" as m %}
 
 {% set start = url_for(info.start) %}
 {% set ready = plan and token %}

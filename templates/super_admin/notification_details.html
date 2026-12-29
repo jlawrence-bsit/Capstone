@@ -8,5 +8,5 @@
 {% set read_url = url_for('superadmin.mark_notification', notification_id=item.notification_id) %}
 {% set delete_url = None %}
 {% set urgency_url = url_for('superadmin.notification_urgency_state') %}
-{% include "_notification_details.html" %}
+{% include "shared/_notification_details.html" %}
 {% endblock %}

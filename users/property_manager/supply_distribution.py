@@ -19,7 +19,7 @@ _HERE = "/supply-distribution"
 
 
 def _render(page, status=200, **values):
-    return _no_store((render_template(f"property_officer/{page}.html", nav=NAV, rules=rules, **values), status))
+    return _no_store((render_template(f"property_manager/{page}.html", nav=NAV, rules=rules, **values), status))
 
 
 def _get(record_id, lock=False):

@@ -39,7 +39,7 @@
 
 <a class="skip-link" href="#main-content">Skip to main content</a>
 
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 <div class="admin-shell">
 
@@ -266,7 +266,7 @@
 </dialog>
 {% endif %}
 
-{% include "_file_viewer.html" %}
+{% include "shared/_file_viewer.html" %}
 
 <script src="{{ url_for('static', filename='js/app.js') }}"></script>
 <script src="{{ url_for('static', filename='js/file_viewer.js') }}" defer></script>

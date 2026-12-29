@@ -1,5 +1,5 @@
 {# The filters of the rows on an import's page (static/js/table_filter.js), and how many rows each status has.
    Context: counts ([(kind, how many)]), kinds, total. #}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 {{ m.table_filter('the rows of this import') }}
-{% include "lab_custodian/_import_counts.html" %}
+{% include "shared/_import_counts.html" %}

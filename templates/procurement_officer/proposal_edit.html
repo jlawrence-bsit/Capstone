@@ -1,6 +1,6 @@
 {# Update a proposal: route it to the next office or back to a previous one, with the rest of the proposal in view. Only the office can change. #}
 {% extends "procurement_officer/base.html" %}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">

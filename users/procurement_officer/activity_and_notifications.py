@@ -93,7 +93,7 @@ def _back():
 def notifications():
     inbox = notification_view.inbox(_base_query(), request.args, NOTIFICATIONS_PER_PAGE)
     return render_template(
-        "procurement_officer/notifications.html",
+        "shared/notifications.html",
         nav="notifications",
         statuses=notification_urgency.for_items(inbox["pagination"].items),
         **inbox,
@@ -118,7 +118,7 @@ def notification_details(notification_id):
     if notification_view.mark_read(item, utcnow()):
         db.session.commit()
     return render_template(
-        "procurement_officer/notification_details.html",
+        "shared/notification_details.html",
         nav="notifications",
         item=item,
         details=notification_view.details(item, "procurement"),

@@ -1,0 +1,134 @@
+{# Acquisition stage, steps 2 and 3: review and correct the rows read from the Delivered Items List, see them compared
+   with the items still expected (Compare Again after a correction), then confirm, with remarks, the reason for any
+   discrepancy and the follow-up actions. Nothing is saved before Confirm Acquisition. #}
+{% extends "property_manager/base.html" %}
+{% import "shared/macros.html" as m %}
+{% import "property_manager/_acquisition_parts.html" as acq with context %}
+{% set back = url_for('property.delivery_details', record_id=record.record_id) %}
+{% set flagged = values.rows|selectattr('review')|list|length %}
+{% set discrepancy = comparison and comparison.result == 'DISCREPANCY' %}
+
+{% set row_columns = values.columns %}
+{% macro row(r) -%}
+<tr class="{{ 'is-flagged' if r.review }}" data-acq-item>
+    {{ acq.sheet_cells(r, row_columns, 'row') }}
+    <td><select name="row_match" class="sheet-cell acq-match" aria-label="Expected item it matches">
+        <option value="">Automatic</option>
+        <option value="0"{{ ' selected' if r.match == '0' }}>Not on the expected list</option>
+        {% for item in record['items'] %}<option value="{{ item.item_id }}"{{ ' selected' if r.match == item.item_id|string }}>{{ (item.item_no ~ '. ') if item.item_no }}{{ item.item_name|truncate(70) }}</option>{% endfor %}
+    </select></td>
+    <td class="acq-row-tools"><button type="button" class="acq-remove" data-acq-remove title="Remove row" aria-label="Remove this row">&times;</button></td>
+</tr>
+{%- endmacro %}
+
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
+{% endblock %}
+{% block title %}Record Acquisition · {{ record.delivery_code }}{% endblock %}
+{% block page_heading %}Delivery and Acquisition{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact acq-page">
+    <header class="page-head">
+        {{ m.back_button(back, 'Delivery Details') }}
+        <div class="page-head-text">
+            <h2>Record Acquisition</h2>
+            <p>{{ record.delivery_code }}{% if record.reference %} · {{ record.reference }}{% endif %}</p>
+        </div>
+    </header>
+    {{ acq.steps(['Upload delivered list', 'Review and compare', 'Confirm'], 2) }}
+
+    <section class="schedule-panel acq-docs-panel">
+        <div class="panel-header"><div class="panel-heading"><h3>Uploaded Document</h3></div></div>
+        <div class="panel-body">
+            {{ acq.pending_files(meta, 'DELIVERED_LIST', kinds, record.record_id) }}
+            {% if flagged %}<p class="acq-flag-banner">{{ m.icon('alert', 15) }} {{ flagged }} highlighted row{{ 's' if flagged != 1 }} to check</p>{% endif %}
+        </div>
+    </section>
+
+    <form method="post" class="schedule-panel event-edit delivery-form acq-form" data-acq-review data-acq-acquisition data-guard-changes{{ ' data-changed' if unsaved }} data-max-rows="{{ max_items }}"
+          action="{{ url_for('property.review_acquisition', record_id=record.record_id, token=meta.token) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="version" value="{{ version }}">
+
+        <section class="delivery-section" aria-labelledby="sec-rows">
+            <div class="panel-header">
+                <div class="panel-heading"><h3 id="sec-rows">Delivered Items <span class="reference-count" data-acq-count="item">{{ values.rows|length }}</span></h3></div>
+                <div class="panel-actions">
+                    <button type="button" class="schedule-btn" data-acq-add-item-col>{{ m.icon('plus', 15) }} Add Column</button>
+                    <button type="button" class="schedule-btn" data-acq-add="item">{{ m.icon('plus', 15) }} Add Row</button>
+                    <button type="submit" class="schedule-btn" name="action" value="compare" formnovalidate data-loading-text="Comparing...">{{ m.icon('refresh', 15) }} Compare Again</button>
+                </div>
+            </div>
+            <div class="panel-body">
+                <div class="sheet-wrap">
+                    <table class="sheet acq-items acq-items-match acq-items-flex" aria-labelledby="sec-rows" data-acq-item-table>
+                        <thead><tr><th class="sheet-no">#</th>{% for c in row_columns %}{{ acq.sheet_head(c, 'row') }}{% endfor %}<th class="acq-match-col">Match to</th><th class="acq-tools-col"><span class="visually-hidden">Remove</span></th></tr></thead>
+                        <tbody data-acq-rows="item">
+                            {% for r in values.rows %}{{ row(r) }}{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <p class="acq-empty" data-acq-empty="item"{{ ' hidden' if values.rows }}>No rows were read.</p>
+                <template data-acq-template="item">{{ row({'key': '', 'no': '', 'description': '', 'quantity': '', 'unit': '', 'details': {}, 'review': false, 'note': '', 'match': ''}) }}</template>
+                {{ acq.column_templates('row') }}
+                <p class="acq-muted acq-stale" data-acq-stale hidden>{{ m.icon('alert', 14) }} Rows changed. A new comparison is required.</p>
+            </div>
+        </section>
+
+        {% if comparison %}
+        <section class="delivery-section" aria-labelledby="sec-compare">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-compare">Comparison</h3></div></div>
+            <div class="panel-body">
+                {{ acq.summary(comparison, findings) }}
+                {{ acq.comparison_table(comparison, 'sec-compare') }}
+            </div>
+        </section>
+        {% endif %}
+
+        <section class="delivery-section" aria-labelledby="sec-verify">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-verify">Verification</h3></div></div>
+            <div class="panel-body acq-grid">
+                <div class="field">
+                    <span class="field-label" id="date-label">Delivery Date <span class="form-required">*</span></span>
+                    {{ m.date_field('delivery_date', values.delivery_date, label_id='date-label', max=today_iso, required=True) }}
+                </div>
+                <label class="field">
+                    <span class="field-label">Remarks <span class="field-optional">Optional</span></span>
+                    <input type="text" name="remarks" value="{{ values.remarks }}" maxlength="2000">
+                </label>
+                {% if discrepancy or values.discrepancy_reason or values.follow_up %}
+                <label class="field acq-wide">
+                    <span class="field-label">Reason for the discrepancy</span>
+                    <textarea name="discrepancy_reason" rows="2" maxlength="2000" class="delivery-remarks-box" placeholder="e.g. Partial delivery; remaining items on back order">{{ values.discrepancy_reason }}</textarea>
+                </label>
+                <label class="field acq-wide">
+                    <span class="field-label">Follow-up actions</span>
+                    <textarea name="follow_up" rows="2" maxlength="2000" class="delivery-remarks-box" placeholder="e.g. Delivery of remaining items by Friday">{{ values.follow_up }}</textarea>
+                </label>
+                {% endif %}
+            </div>
+        </section>
+
+        {% if flagged %}
+        <label class="acq-confirm">
+            <input type="checkbox" name="reviewed" value="1" data-acq-reviewed>
+            <span>I checked the highlighted rows.</span>
+        </label>
+        {% endif %}
+        <div class="form-actions">
+            <button type="submit" class="schedule-btn" form="acq-discard" formnovalidate>Cancel</button>
+            <button type="submit" class="schedule-btn schedule-btn-primary" name="action" value="confirm" data-acq-confirm
+                    data-result="{{ comparison.result if comparison else '' }}" data-loading-text="Confirming...">Confirm Acquisition</button>
+        </div>
+    </form>
+    <form method="post" id="acq-discard" action="{{ url_for('property.cancel_acquisition', record_id=record.record_id, token=meta.token) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/acquisition.js') }}"></script>
+<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endblock %}

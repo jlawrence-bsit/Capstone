@@ -1,5 +1,5 @@
 {# Results of the IT Asset Management inventory; reloaded on its own when the search or filters change. #}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 {% set back = request.query_string.decode('latin-1') or 'all' %}
 {% if pagination.items %}
 <p class="asset-total">{{ '{:,}'.format(pagination.total) }} asset{{ 's' if pagination.total != 1 }}</p>

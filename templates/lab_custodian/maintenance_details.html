@@ -1,6 +1,6 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
-{% import "macros.html" as m %}
-{% from "lab_custodian/_record.html" import row %}
+{% import "shared/macros.html" as m %}
+{% from "shared/_record.html" import row %}
 {% from "lab_custodian/_maintenance.html" import delete_plan, due_line, status_pill %}
 
 {# One maintenance: its schedule, then all its items. Ticked items, or all of them, are recorded together. #}

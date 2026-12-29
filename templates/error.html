@@ -1,8 +1,0 @@
-{% extends "auth_base.html" %}
-{% import "macros.html" as m %}
-{% block title %}{{ title }}{% endblock %}
-{% block content %}
-<h2>{{ title }}</h2>
-<p class="subtitle">{{ message }}</p>
-<a class="btn btn-primary" href="{{ url_for('auth.index') }}">Go to home {{ m.icon('arrow', 14) }}</a>
-{% endblock %}

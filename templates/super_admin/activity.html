@@ -1,5 +1,5 @@
 {% extends "super_admin/base.html" %}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 {% set nav = 'activity' %}
 
@@ -34,7 +34,7 @@
     {% endcall %}
 
 
-    {% include "admin/_activity_table.html" %}
+    {% include "shared/_activity_table.html" %}
 
     {{ m.pager(pagination, 'superadmin.activity', 'Activity log pagination', sizes=True) }}
 

@@ -70,7 +70,7 @@ def test_viewer_links_ask_for_the_preview_only_for_previewable_files(generated):
     with application.app.test_request_context("/"):
         from flask import render_template_string
         out = render_template_string(
-            "{% import 'macros.html' as m %}{{ m.view_file_button('/f/1', 'a.docx', preview='/f/1?preview=1') }}"
+            "{% import 'shared/macros.html' as m %}{{ m.view_file_button('/f/1', 'a.docx', preview='/f/1?preview=1') }}"
             "|{{ m.view_file_button('/f/2', 'b.pdf') }}")
     docx, pdf = out.split("|")
     assert 'data-file-preview="/f/1?preview=1"' in docx and "data-file-preview" not in pdf

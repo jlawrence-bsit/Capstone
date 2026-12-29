@@ -570,7 +570,7 @@ def _details_page(app, record, user):
     from users.property_manager.delivery_acquisition import render_delivery_details
     login_user(db.session.get(User, user.id))
     return render_delivery_details(
-        record, "property_officer/delivery_details.html", nav="delivery_acquisition", can_edit=True, back_url="/",
+        record, "property_manager/delivery_details.html", nav="delivery_acquisition", can_edit=True, back_url="/",
         back_label="Delivery and Acquisition", proof_endpoint="property.delivery_proof",
         po_file_endpoint="property.delivery_po_file", record_endpoint="property.delivery_record",
         document_endpoint="property.delivery_document").get_data(as_text=True)

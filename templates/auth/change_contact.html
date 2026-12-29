@@ -1,0 +1,63 @@
+{% extends "auth/base.html" %}
+{% import "shared/macros.html" as m %}
+
+{% set is_email = channel == 'email' %}
+
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='auth/verify_otp.css') }}">{% endblock %}
+{% block title %}{{ 'Change email address' if is_email else 'Change mobile number' }}{% endblock %}
+
+{% block content %}
+
+{% include "auth/_verify_steps.html" %}
+
+<a class="change-back" href="{{ back_url }}">{{ m.icon('back', 14) }} Back to verification</a>
+
+<h2>{{ 'Change email address' if is_email else 'Change mobile number' }}</h2>
+<p class="subtitle">
+    A verification code will be sent to the new {{ 'email address' if is_email else 'mobile number' }}.
+</p>
+
+<div class="sent-to is-current">
+    <span class="sent-to-icon">{{ m.icon('mail' if is_email else 'phone', 18) }}</span>
+    <span class="sent-to-text"><small>Current {{ 'email address' if is_email else 'mobile number' }}</small><strong>{{ current }}</strong></span>
+</div>
+
+<form method="post" action="{{ action }}" novalidate id="change-contact-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+        <label for="new_value">New {{ 'email address' if is_email else 'mobile number' }}</label>
+        <div class="input-wrap {{ 'has-error' if error }}">
+            <span class="input-icon">{{ m.icon('mail' if is_email else 'phone', 16) }}</span>
+            <input id="new_value" name="new_value" required autofocus
+                   type="{{ 'email' if is_email else 'tel' }}"
+                   {% if not is_email %}inputmode="tel" data-phone-mask{% endif %}
+                   autocomplete="{{ 'email' if is_email else 'tel' }}"
+                   maxlength="{{ 255 if is_email else 20 }}"
+                   value="{{ value or ('' if is_email else '+63 ') }}"
+                   placeholder="{{ 'name@example.com' if is_email else '+63 917 123 4567' }}"
+                   aria-describedby="{% if not is_email %}new-value-help{% endif %}{% if error %} new-value-error{% endif %}"
+                   aria-invalid="{{ 'true' if error else 'false' }}">
+        </div>
+        {% if error %}<p class="error-text" id="new-value-error" role="alert">{{ error }}</p>{% endif %}
+        {% if not is_email %}<p class="help-text" id="new-value-help">Philippine mobile number, e.g. +63 917 123 4567</p>{% endif %}
+    </div>
+
+    <ul class="change-notes">
+        <li>{{ m.icon('shield', 14) }} The new {{ 'address' if is_email else 'number' }} must be verified to continue.</li>
+        {% if is_email and mobile_after_email %}
+            <li>{{ m.icon('phone', 14) }} Mobile number verification follows.</li>
+        {% endif %}
+        <li>{{ m.icon('check', 14) }} All other registration details are retained.</li>
+    </ul>
+
+    <div class="change-actions">
+        <a class="btn btn-secondary" href="{{ back_url }}">Cancel</a>
+        <button class="btn btn-primary" type="submit" data-loading-text="Saving...">Save and Send Code</button>
+    </div>
+</form>
+
+<div class="verify-foot">
+    <a class="login-link" href="{{ url_for('auth.login') }}">Return to Login</a>
+</div>
+{% endblock %}

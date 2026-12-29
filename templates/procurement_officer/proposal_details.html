@@ -1,5 +1,5 @@
 {% extends "procurement_officer/base.html" %}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
@@ -21,7 +21,7 @@
             <h2>{{ document.name if document else event.event_title }}</h2>
             <p>PROP NO. {{ proposal.proposal_code }} &middot; Event ID {{ event.event_code }}</p>
         </div>
-        {% if archived %}{% include "procurement_officer/_archived_actions.html" %}{% else %}
+        {% if archived %}{% include "shared/_archived_actions.html" %}{% else %}
         <div class="page-head-actions">
             {{ head_extra }}
             {#- Once it has been at every office, its process is confirmed as complete; it then stays where it is. #}

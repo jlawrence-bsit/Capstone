@@ -90,7 +90,7 @@ def archive():
     # The filters reload only the results (fetch); a normal visit or a reload gets the whole page.
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = make_response(render_template(
-        "procurement_officer/_archive_results.html" if partial else "procurement_officer/archive.html", **context))
+        "shared/_archive_results.html" if partial else "shared/archive.html", **context))
     response.headers["Cache-Control"] = "no-store"
     response.headers["Vary"] = "X-Requested-With"
     return response
@@ -186,7 +186,7 @@ def archived_record(kind, record_id):
                                **{**proposal_contents(row, event), "nav": "archive", "archived": archived})
     # Looking at a deleted notification does not mark it read.
     return render_template(
-        "procurement_officer/notification_details.html", nav="archive", item=row, archived=archived,
+        "shared/notification_details.html", nav="archive", item=row, archived=archived,
         details=notification_view.details(row, "procurement"), status=notification_urgency.status(row),
         back_url=archived["back_url"])
 

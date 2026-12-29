@@ -1,5 +1,5 @@
 {% extends "layouts/app_shell.html" %}
-{% import "macros.html" as m %}
+{% import "shared/macros.html" as m %}
 
 {% block title %}Notifications{% endblock %}
 {% block workspace_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">{% endblock %}
@@ -45,7 +45,7 @@
                 <span>Maintenance History</span>
             </a>
             {% endset %}
-            {% include "_records_nav.html" %}
+            {% include "shared/_records_nav.html" %}
 {% endblock %}
 
 {% block notification_link %}

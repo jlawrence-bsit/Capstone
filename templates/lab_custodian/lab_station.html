@@ -1,6 +1,6 @@
 {% extends "lab_custodian/base.html" %}
-{% import "macros.html" as m %}
-{% from "lab_custodian/_record.html" import row, edit_row %}
+{% import "shared/macros.html" as m %}
+{% from "shared/_record.html" import row, edit_row %}
 
 {# One station of a laboratory that is not the record of one IT asset (services/laboratories.py record_assets): its View
    page and, with `editing`, its Edit page, laid out like an asset's (it_asset_details.html): what stays as it is on the left

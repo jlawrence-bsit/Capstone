@@ -24,7 +24,7 @@ SYSTEM_NAME_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 .,&'()/-]{1,99}$")
 @staff_required
 def sign_in_preview():
     """The real sign-in page, shown small inside Appearance & Branding. Only this system may frame it."""
-    response = make_response(render_template("login.html", preview=True, email=""))
+    response = make_response(render_template("auth/login.html", preview=True, email=""))
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
     return response
 

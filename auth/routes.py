@@ -258,7 +258,7 @@ def login():
                 )
 
     return render_template(
-        "login.html",
+        "auth/login.html",
         email=email_value,
         email_error=email_error,
         password_error=password_error,
@@ -752,7 +752,7 @@ def _register_view():
         start_step = 1
 
     return render_template(
-        "register.html",
+        "auth/register.html",
         errors=errors,
         form=form,
         start_step=start_step,
@@ -870,7 +870,7 @@ def verify_registration_otp():
         if request.method == "POST":
             return redirect(url_for("auth.verify_mobile") if _sms_required(user) else url_for("auth.login"))
 
-        return render_template("verify_otp.html", **_email_context(user, already_verified=True))
+        return render_template("auth/verify_otp.html", **_email_context(user, already_verified=True))
 
     error = None
 
@@ -894,7 +894,7 @@ def verify_registration_otp():
         error = message
         db.session.commit()
 
-    return render_template("verify_otp.html", **_email_context(user, error=error))
+    return render_template("auth/verify_otp.html", **_email_context(user, error=error))
 
 
 @auth_bp.route("/resend-registration-otp", methods=["POST"])
@@ -962,7 +962,7 @@ def forgot_password():
 
         return redirect(url_for("auth.verify_reset_otp"))
 
-    return render_template("forgot_password.html")
+    return render_template("auth/forgot_password.html")
 
 
 @auth_bp.route("/verify-reset-otp", methods=["GET", "POST"])
@@ -1002,7 +1002,7 @@ def verify_reset_otp():
             db.session.commit()
 
     return render_template(
-        "verify_otp.html",
+        "auth/verify_otp.html",
         purpose="password_reset",
         error=error,
         email=user.email if user else "your registered email",
@@ -1091,7 +1091,7 @@ def reset_password():
             return redirect(url_for("auth.login"))
 
     return render_template(
-        "reset_password.html",
+        "auth/reset_password.html",
         error=error
     )
 
@@ -1197,7 +1197,7 @@ def verify_mobile():
             error = message
             db.session.commit()
 
-    return render_template("verify_otp.html", **_mobile_context(user, error=error))
+    return render_template("auth/verify_otp.html", **_mobile_context(user, error=error))
 
 
 @auth_bp.route("/resend-mobile-otp", methods=["POST"])
@@ -1262,7 +1262,7 @@ def _change_page(user, channel, value="", error=None, status=200):
     email = channel == "email"
     back = url_for("auth.verify_registration_otp") if email or not user.email_verified_at else url_for("auth.verify_mobile")
     return render_template(
-        "change_contact.html",
+        "auth/change_contact.html",
         channel=channel,
         current=mask_email(user.email) if email else sms_service.mask_phone(user.phone_number),
         value=value,
@@ -1385,4 +1385,4 @@ def dev_sms_outbox():
     ):
         abort(404)
 
-    return render_template("dev_sms_outbox.html", messages=sms_service.read_dev_outbox())
+    return render_template("auth/dev_sms_outbox.html", messages=sms_service.read_dev_outbox())

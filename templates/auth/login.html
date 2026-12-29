@@ -1,0 +1,99 @@
+
+{% extends "auth/base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# `preview`: shown inside Appearance & Branding. Read-only, so the browser does not fill in a saved account. #}
+{% block title %}Sign in{% endblock %}
+
+{% block content %}
+<h2>Welcome back</h2>
+<p class="subtitle">Sign in with your registered email address.</p>
+
+<form method="post" action="{{ url_for('auth.login') }}" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+        <label for="email">Email address</label>
+
+        <div class="input-wrap {{ 'has-error' if email_error else '' }}">
+            <span class="input-icon">{{ m.icon('mail', 16) }}</span>
+
+            <input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="name@example.com"
+                value="{{ email }}"
+                autocomplete="email"
+                required
+                {{ 'readonly' if preview else 'autofocus' }}
+                aria-invalid="{{ 'true' if email_error else 'false' }}"
+                {% if email_error %}aria-describedby="email-error"{% endif %}
+            >
+        </div>
+
+        {% if email_error %}
+            <p class="error-text" id="email-error" role="alert">
+                {{ email_error }}
+            </p>
+        {% endif %}
+    </div>
+
+    <div class="field">
+        <div class="label-row">
+            <label for="password">Password</label>
+
+            <a href="{{ url_for('auth.forgot_password') }}" class="link-small">
+                Forgot password?
+            </a>
+        </div>
+
+        <div class="input-wrap {{ 'has-error' if password_error else '' }}">
+            <span class="input-icon">{{ m.icon('lock', 16) }}</span>
+
+            <input
+                id="password"
+                name="password"
+                type="{{ 'text' if preview else 'password' }}"
+                {% if preview %}readonly{% endif %}
+                placeholder="Password"
+                autocomplete="current-password"
+                required
+                aria-invalid="{{ 'true' if password_error else 'false' }}"
+                {% if password_error %}aria-describedby="password-error"{% endif %}
+            >
+
+            <button
+                type="button"
+                class="toggle-pw"
+                data-target="password"
+                aria-label="Show or hide password"
+            >
+                {{ m.icon('eye', 16) }}
+            </button>
+        </div>
+
+        {% if password_error %}
+            <p class="error-text" id="password-error" role="alert">
+                {{ password_error }}
+            </p>
+        {% endif %}
+    </div>
+
+    {% if general_error %}
+        <p class="error-text" role="alert">
+            {{ general_error }}
+        </p>
+    {% endif %}
+
+    <button type="submit" class="btn btn-primary">
+        Sign In {{ m.icon('arrow', 14) }}
+    </button>
+</form>
+
+
+<div class="switch">
+    Don't have an account?
+    <a href="{{ url_for('auth.register') }}">Register</a>
+</div>
+{% endblock %}
