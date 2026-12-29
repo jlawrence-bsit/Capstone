@@ -257,7 +257,7 @@ def restore_backup(filename):
         flash("Your password is incorrect. The database was not changed.", "error")
         return redirect(url_for("superadmin.maintenance"))
 
-    admin_email = current_user.email
+    admin_email, admin_id = current_user.email, current_user.id  # the restore closes the session the account is read from
     # Nobody else can save anything while the data is being replaced.
     was_closed = system_controls.get("maintenance")
     if not was_closed:
@@ -267,13 +267,14 @@ def restore_backup(filename):
         result = backup_service.restore_backup(filename, restored_by=admin_email)
     except BackupError as exc:
         db.session.rollback()
-        audit.record_event("BACKUP_FAILED", category="SYSTEM", remarks=f"Recovery refused ({filename}): {exc}")
+        audit.record_event("BACKUP_FAILED", category="SYSTEM", actor_id=admin_id, remarks=f"Recovery refused ({filename}): {exc}")
         flash(f"Recovery was not performed: {exc}", "error")
         return redirect(url_for("superadmin.maintenance"))
     except Exception as exc:  # noqa: BLE001 - the transaction was rolled back; data is unchanged
         db.session.rollback()
         current_app.logger.exception("Restore failed")
-        audit.record_event("BACKUP_FAILED", category="SYSTEM", remarks=f"Recovery failed ({filename}): {exc.__class__.__name__}")
+        audit.record_event("BACKUP_FAILED", category="SYSTEM", actor_id=admin_id,
+                           remarks=f"Recovery failed ({filename}): {exc.__class__.__name__}")
         flash("Recovery failed and the database was left unchanged. See Recent Errors in System Health.", "error")
         return redirect(url_for("superadmin.maintenance"))
     finally:

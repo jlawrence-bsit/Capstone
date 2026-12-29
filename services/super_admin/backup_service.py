@@ -23,7 +23,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from flask import current_app
-from sqlalchemy import Integer, func, inspect, select, text
+from sqlalchemy import JSON, Integer, bindparam, func, inspect, select, text
+from sqlalchemy.dialects.postgresql import JSONB
 
 from database.connection import db
 from database.models import User
@@ -328,17 +329,26 @@ def _self_reference_order(table, rows):
     return ordered
 
 
+def _json_parameters(table, columns):
+    """The JSON columns, named as such: the INSERT below is plain SQL, so nothing else says how a list or a dictionary is
+    written. A backup keeps an empty value and a JSON null both as null: a column that cannot be empty held a JSON null."""
+    return [bindparam(c, type_=JSONB(none_as_null=table.c[c].nullable))
+            for c in columns if c in table.c and isinstance(table.c[c].type, JSON)]
+
+
 def _insert_rows(conn, table, rows):
     if not rows:
         return
     columns = list(rows[0].keys())
+    json_parameters = _json_parameters(table, columns)
     for start in range(0, len(rows), 500):
         chunk = rows[start:start + 500]
         if _is_postgres():
             col_sql = ", ".join(f'"{c}"' for c in columns)
             val_sql = ", ".join(f":{c}" for c in columns)
             conn.execute(
-                text(f'INSERT INTO "{table.name}" ({col_sql}) OVERRIDING SYSTEM VALUE VALUES ({val_sql})'),
+                text(f'INSERT INTO "{table.name}" ({col_sql}) OVERRIDING SYSTEM VALUE VALUES ({val_sql})')
+                .bindparams(*json_parameters),
                 chunk,
             )
         else:
