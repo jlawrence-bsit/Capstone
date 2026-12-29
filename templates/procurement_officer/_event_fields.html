@@ -64,10 +64,10 @@
 
 <section class="reminders" data-reminders data-max-offset="{{ max_offset }}" data-max-reminders="20" aria-labelledby="reminders-title">
     <header class="reminders-head">
-        <h4 id="reminders-title">SMS Reminders <span class="form-required">*</span></h4>
+        <h4 id="reminders-title">Reminders <span class="form-required">*</span></h4>
         <span class="reminders-count" id="reminder-count" aria-live="polite">No reminders</span>
     </header>
-    <p class="field-error reminder-error" id="reminder-error" role="alert" hidden>Add at least one SMS reminder.</p>
+    <p class="field-error reminder-error" id="reminder-error" role="alert" hidden>Add at least one reminder.</p>
 
     <div class="reminder-presets" role="group" aria-label="Quick reminders">
         {% for timing, days in suggested %}

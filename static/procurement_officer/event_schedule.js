@@ -1,4 +1,4 @@
-/* Add Event / Event Details: live period + deadline calculation and the SMS reminder editor.
+/* Add Event / Event Details: live period + deadline calculation and the reminder editor.
    The server recalculates everything; this only shows the result before saving. */
 (function () {
     "use strict";
@@ -495,7 +495,7 @@
                 }
             });
             if (bad) { event.preventDefault(); bad.reportValidity(); return; }
-            // At least one SMS reminder is required.
+            // At least one reminder is required.
             if (!rowsBox.querySelector("[data-reminder-row]:not(.is-leaving)")) {
                 event.preventDefault();
                 reminderError.hidden = false;

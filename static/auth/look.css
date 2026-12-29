@@ -108,7 +108,7 @@ body.auth-body .step-indicator span:has(~ .active)::before { content: "\2713"; b
 body.auth-body .step-indicator span:has(~ .active)::after { background: var(--brand); }
 
 /* ---- The main button takes the registered colour itself ---- */
-body.auth-body :is(.btn-primary, .is-current .step-dot) { --theme-primary: var(--fill); --auth-primary: var(--fill); color: var(--on-fill) !important; }
+body.auth-body .btn-primary { --theme-primary: var(--fill); --auth-primary: var(--fill); color: var(--on-fill) !important; }
 body.auth-body .toggle-pw:hover { background: var(--tint); }
 body.auth-body .btn-primary.btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; filter: none; }
 

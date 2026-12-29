@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError
 
 from users.admin import routes as _admin
 from auth.authentication import (
-    clear_otp, end_sessions, normalize_email, normalize_name, normalize_phone, super_admin_required,
+    clear_otp, end_sessions, normalize_email, normalize_name, super_admin_required,
 )
 from config import STATUS_APPROVED
 from database.connection import db
@@ -79,7 +79,6 @@ def _read_form():
         errors["position"] = "Select a position."
 
     form["email"] = request.form.get("email", "").strip()
-    form["phone"] = request.form.get("phone", "").strip()
     email, problem = normalize_email(form["email"])
     if not problem and len(email) > 255:
         problem = "Use at most 255 characters."
@@ -89,17 +88,6 @@ def _read_form():
         errors["email"] = problem
     else:
         form["email"] = email
-
-    if form["phone"].replace(" ", "") in ("", "+63"):
-        form["phone"] = ""
-    else:
-        phone, problem = normalize_phone(form["phone"])
-        if not problem and any(not u.is_rejected for u in User.query.filter_by(phone_number=phone)):
-            problem = "Another account already uses this mobile number."
-        if problem:
-            errors["phone"] = problem
-        else:
-            form["phone"] = phone
 
     return form, errors
 
@@ -139,7 +127,7 @@ def _details(user):
 @super_admin_required
 def create_user():
     if request.method == "GET":
-        return _render_form({key: "" for key in (*NAME_LIMITS, "position", "email", "phone")})
+        return _render_form({key: "" for key in (*NAME_LIMITS, "position", "email")})
 
     form, errors = _read_form()
     if errors:
@@ -150,7 +138,6 @@ def create_user():
     user = User(
         **{key: form[key] or None for key in NAME_LIMITS},
         email=form["email"],
-        phone_number=form["phone"] or None,
         position=form["position"],
         account_role=_role_of(form["position"]),
     )

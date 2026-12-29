@@ -255,7 +255,7 @@ form.acct-section-aside { margin-bottom: 0; }
 
 .acct-badge-ok { background: #e3f5ec; color: #16754a; }
 
-/* Email / mobile row. The Change button sits at the right of the value; opening it adds the form below
+/* Email row. The Change button sits at the right of the value; opening it adds the form below
    without moving the button. */
 .acct-contact {
   position: relative;

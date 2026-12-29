@@ -196,33 +196,11 @@ def reminder_date(deadline, offset):
 # deadline" is no longer possible, so the overdue reminder asks for it as soon as possible.
 COORDINATE = "Please coordinate with the Event Head and ensure that the required document is submitted on or before the specified deadline."
 COORDINATE_OVERDUE = "Please coordinate with the Event Head and ensure that the required document is submitted as soon as possible."
-SMS_LENGTH = 160  # one text message
-
-
-def reminder_message(title, event_id, deadline, offset):
-    """The SMS text, kept within one message (SMS_LENGTH) by shortening a long event title. It depends only on the
-    offset (not on the clock), so a retry sends the same words."""
-    title = " ".join((title or "").split())
-    when = f"{deadline.strftime('%b')} {deadline.day}, {deadline.year}"
-    days = f"{abs(offset)} day{'s' if abs(offset) != 1 else ''}"
-    ask = "Please coordinate with the Event Head to submit it"
-
-    if offset < 0:
-        rest = f"is due {when} ({days} left). {ask} on time."
-    elif offset == 0:
-        rest = f"is due today, {when}. {ask} today."
-    else:
-        rest = f"was due {when} ({days} overdue). {ask} now."
-
-    room = SMS_LENGTH - len(f'CCSFP: Proposal for "" ({event_id}) {rest}')
-    if len(title) > room:
-        title = title[:room - 3].rstrip() + "..."
-    return f'CCSFP: Proposal for "{title}" ({event_id}) {rest}'
 
 
 def in_app_reminder_text(title, event_code, deadline, offset):
-    """(title, message) for the reminder in the officer's notification panel. Written for the screen, so it is
-    fuller than the SMS: the event, its ID, the full deadline date and what to do."""
+    """(title, message) for the reminder in the officer's notification panel. It says
+    the event, its ID, the full deadline date and what to do."""
     name = " ".join((title or "").split()) or "this event"
     event = f"{name} (Event ID {event_code})" if event_code else name
     when = f"{deadline.strftime('%A, %B')} {deadline.day}, {deadline.year}"

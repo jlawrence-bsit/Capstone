@@ -98,7 +98,7 @@
 .service-test-result.is-ok { color: #17603a; }
 .service-test-result.is-bad { color: #a21e34; }
 
-.hl-channels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hl-channels { display: grid; gap: 10px; }
 .hl-channel { padding: 14px; border: 1px solid var(--ws-line); border-radius: 12px; background: #fbfcfe; }
 .hl-channel.has-failed { border-color: #efc3cb; }
 .hl-channel-name { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; color: var(--ws-ink); font-size: 13.5px; font-weight: 650; }

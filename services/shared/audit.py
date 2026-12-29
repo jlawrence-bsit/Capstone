@@ -233,7 +233,7 @@ ACTION_FILTER = {
     },
     "Accounts & Registration": {
         "Registration submitted": ("REGISTRATION_SUBMITTED", "REGISTRATION_CONTACT_CHANGED"),
-        "Email or mobile verified": ("EMAIL_VERIFIED", "MOBILE_VERIFIED"),
+        "Email verified": ("EMAIL_VERIFIED", "MOBILE_VERIFIED"),
         "Certificate reviewed": ("CERTIFICATE_VERIFIED", "CERTIFICATE_REJECTED"),
         "Account approved or rejected": ("ACCOUNT_APPROVED", "ACCOUNT_REJECTED"),
         "Account created": ("ACCOUNT_CREATED",),
@@ -273,7 +273,7 @@ ACTION_FILTER = {
         "Security actions": ("ADDRESS_BLOCKED", "ADDRESS_UNBLOCKED", "AUTO_BLOCK_UPDATED", "ALL_SIGNED_OUT",
                              "SECURITY_REVIEWED", "SESSION_ENDED", "ACCOUNT_LOCKED", "ACCOUNT_UNLOCKED",
                              "SECURITY_POLICY_UPDATED", "INCIDENT_CREATED", "INCIDENT_UPDATED"),
-        "Email and SMS tests": ("SERVICE_TEST_SENT", "SERVICE_TEST_FAILED"),
+        "Email tests": ("SERVICE_TEST_SENT", "SERVICE_TEST_FAILED"),
         "Reports exported": ("REPORT_EXPORTED",),
     },
     "Events": {

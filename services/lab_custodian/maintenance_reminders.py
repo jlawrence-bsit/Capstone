@@ -4,7 +4,7 @@ Every approved Laboratory Custodian gets one notification for the items of one s
 (not one per item): the first when that date is SOON_DAYS away or less, and another once it has passed with items still
 not maintained. The number of items is reworded as they are maintained. Recording the maintenance, or giving the items
 another due date, completes it; the next due date gets its own. Like the other follow-ups they pop up at every sign-in
-while they are open (services.shared.notification_popups.STANDING). They are not sent as text messages. Safe to run often: the
+while they are open (services.shared.notification_popups.STANDING). Safe to run often: the
 deduplication key is unique. Run with the event reminders (services/procurement_officer/event_reminders.py) and at the Laboratory
 Custodian's sign-in (account/routes.py new_notifications), and after every change in Asset Maintenance (refresh).
 """

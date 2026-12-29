@@ -19,7 +19,6 @@ CREATE TABLE IF NOT EXISTS users (
     last_name VARCHAR(100) NOT NULL,
     suffix VARCHAR(20),
     email VARCHAR(255) NOT NULL,
-    phone_number VARCHAR(20),
     account_role VARCHAR(30) NOT NULL DEFAULT 'OPERATIONAL',
     username VARCHAR(50),
     position VARCHAR(100) NOT NULL,
@@ -29,14 +28,6 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_lower
     ON users (LOWER(email));
-
-ALTER TABLE users DROP CONSTRAINT IF EXISTS ck_users_phone_format;
-ALTER TABLE users
-    ADD CONSTRAINT ck_users_phone_format
-    CHECK (phone_number IS NULL OR phone_number ~ '^\+639[0-9]{9}$');
-
-CREATE INDEX IF NOT EXISTS ix_users_phone_number
-    ON users (phone_number);
 
 ALTER TABLE users DROP CONSTRAINT IF EXISTS ck_users_account_role;
 ALTER TABLE users
@@ -57,7 +48,6 @@ CREATE TABLE IF NOT EXISTS user_authentication (
         REFERENCES users(user_id) ON DELETE CASCADE,
     password_hash VARCHAR(255) NOT NULL,
     email_verified_at TIMESTAMPTZ,
-    phone_verified_at TIMESTAMPTZ,
     password_changed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -93,7 +83,7 @@ CREATE TABLE IF NOT EXISTS user_otp_records (
         REFERENCES users(user_id) ON DELETE CASCADE,
     otp_hash VARCHAR(64) NOT NULL,
     otp_purpose VARCHAR(30) NOT NULL,
-    -- The new email address or mobile number a profile change code is waiting to confirm.
+    -- The new email address a profile change code is waiting to confirm.
     otp_target VARCHAR(255),
     otp_expires_at TIMESTAMPTZ NOT NULL,
     otp_attempts INTEGER NOT NULL DEFAULT 0,
@@ -102,7 +92,7 @@ CREATE TABLE IF NOT EXISTS user_otp_records (
     consumed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT ck_user_otp_purpose
-        CHECK (otp_purpose IN ('registration', 'registration_sms', 'password_reset', 'email_change', 'phone_change')),
+        CHECK (otp_purpose IN ('registration', 'password_reset', 'email_change')),
     CONSTRAINT ck_user_otp_attempts
         CHECK (otp_attempts >= 0),
     CONSTRAINT ck_user_otp_resend_count
@@ -668,7 +658,7 @@ CREATE TABLE IF NOT EXISTS notifications (
     deleted_by_name VARCHAR(255),
     CONSTRAINT ck_notification_deleted CHECK (is_deleted = (deleted_at IS NOT NULL)),
     CONSTRAINT ck_notification_channel
-        CHECK (channel IN ('IN_SYSTEM', 'EMAIL', 'SMS')),
+        CHECK (channel IN ('IN_SYSTEM', 'EMAIL')),
     CONSTRAINT ck_notification_delivery_status
         CHECK (delivery_status IN ('PENDING', 'SENT', 'FAILED')),
     CONSTRAINT ck_notification_recipient
@@ -676,8 +666,6 @@ CREATE TABLE IF NOT EXISTS notifications (
             (channel = 'IN_SYSTEM' AND recipient_user_id IS NOT NULL)
             OR
             (channel = 'EMAIL' AND recipient_email IS NOT NULL)
-            OR
-            (channel = 'SMS' AND recipient_user_id IS NOT NULL)
         ),
     CONSTRAINT ck_notification_attempt_count
         CHECK (attempt_count >= 0)
@@ -714,7 +702,7 @@ CREATE TABLE IF NOT EXISTS procurement_notification_settings (
 
 
 -- Table 25: procurement_event_notification_schedules
--- One SMS reminder per row, relative to the event's submission deadline:
+-- One reminder per row, relative to the event's submission deadline:
 -- days_offset < 0 = days before, 0 = on the deadline, > 0 = days after.
 CREATE TABLE IF NOT EXISTS procurement_event_notification_schedules (
     schedule_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

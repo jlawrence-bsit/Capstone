@@ -1,6 +1,6 @@
-"""My Profile for every role, the Super Administrator included: name, email and mobile number (each confirmed with a code sent to the
-new address or number), password and sign-in activity. Every change is written to the shared activity log and announced
-by notification, email and SMS."""
+"""My Profile for every role, the Super Administrator included: name, email (confirmed with a code sent to the
+new address), password and sign-in activity. Every change is written to the shared activity log and announced
+by email."""
 from datetime import timedelta
 from zoneinfo import ZoneInfo
 from functools import wraps
@@ -11,12 +11,12 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from auth.authentication import (
-    clear_otp, end_other_sessions, generate_otp, home_for, keep_this_session, mask_email, normalize_email, normalize_phone, set_otp, validate_password, verify_otp,
+    clear_otp, end_other_sessions, generate_otp, home_for, keep_this_session, mask_email, normalize_email, set_otp, validate_password, verify_otp,
 )
 from database.connection import db
 from database.models import AdminActivityLog, Notification, TermsAndConditionsVersion, User, utcnow
 from extensions import limiter
-from services.shared import audit, email_service, notification_popups, notification_view, sms_service, terms_notice
+from services.shared import audit, email_service, notification_popups, notification_view, terms_notice
 from services.lab_custodian import maintenance_reminders, shelf_life_reminders
 
 from . import account_bp
@@ -24,8 +24,8 @@ from . import account_bp
 MANILA = ZoneInfo("Asia/Manila")
 
 NAME_LIMITS = {"first_name": 100, "middle_name": 100, "last_name": 100, "suffix": 20}
-PURPOSE = {"email": "email_change", "phone": "phone_change"}
-LABEL = {"email": "email address", "phone": "mobile number"}
+PURPOSE = {"email": "email_change"}
+LABEL = {"email": "email address"}
 BASES = {
     "Procurement Officer": "procurement_officer/base.html",
     "Laboratory Custodian": "lab_custodian/base.html",
@@ -73,15 +73,8 @@ def _fail(message, anchor, remarks=None, category="SECURITY"):
     return _here(anchor)
 
 
-def _display_phone(value):
-    digits = (value or "")
-    if digits.startswith("+639") and len(digits) == 13:
-        return f"+63 {digits[3:6]} {digits[6:9]} {digits[9:]}"
-    return digits or "Not set"
-
-
 def _pending(channel):
-    """The unexpired code waiting to confirm a new email or number, or None."""
+    """The unexpired code waiting to confirm a new email address, or None."""
     record = current_user._active_otp(purpose=PURPOSE[channel])
     if record is None or not record.otp_target or record.otp_expires_at <= utcnow():
         return None
@@ -91,7 +84,7 @@ def _pending(channel):
 def _resend_blocked(channel):
     config, now = current_app.config, utcnow()
     purpose = PURPOSE[channel]
-    cooldown = config["SMS_OTP_RESEND_COOLDOWN"] if channel == "phone" else config["OTP_RESEND_COOLDOWN_SECONDS"]
+    cooldown = config["OTP_RESEND_COOLDOWN_SECONDS"]
     window = timedelta(minutes=config["OTP_RATE_LIMIT_WINDOW_MINUTES"])
     sends = sorted(r.otp_last_sent_at for r in current_user.otp_records if r.otp_purpose == purpose and r.otp_last_sent_at)
 
@@ -111,10 +104,10 @@ def _timers(channel):
     if record is None:
         return None
     config, now = current_app.config, utcnow()
-    cooldown = config["SMS_OTP_RESEND_COOLDOWN"] if channel == "phone" else config["OTP_RESEND_COOLDOWN_SECONDS"]
+    cooldown = config["OTP_RESEND_COOLDOWN_SECONDS"]
     return {
         "target": record.otp_target,
-        "shown": _display_phone(record.otp_target) if channel == "phone" else record.otp_target,
+        "shown": record.otp_target,
         "expires": max(0, int((record.otp_expires_at - now).total_seconds())),
         "cooldown": max(0, int(cooldown - (now - record.otp_last_sent_at).total_seconds())) if record.otp_last_sent_at else 0,
     }
@@ -132,13 +125,11 @@ def _render(errors=None, form=None):
         nav="profile",
         errors=errors or {},
         form=form or _name_form(),
-        pending={"email": _timers("email"), "phone": _timers("phone")},
-        phone_display=_display_phone(current_user.phone_number),
+        pending={"email": _timers("email")},
         sign_ins=history.limit(10).all(),
         last_sign_in=history.filter(AdminActivityLog.action == "LOGIN_SUCCESS").first(),
         alert_actions=audit.SECURITY_ALERT_ACTIONS,
         action_label=audit.action_label,
-        sms_ready=sms_service.is_available(),
         code_length=current_app.config["OTP_LENGTH"],
         must_choose_password=must_choose_password(current_user),
     )
@@ -169,7 +160,7 @@ def profile():
 
 # ------------------------------------------------------------------ notices
 def _try(callable_, *args, **kwargs):
-    """Notices are best effort: a failed email or text never undoes a change that already happened."""
+    """Notices are best effort: a failed email never undoes a change that already happened."""
     try:
         return callable_(*args, **kwargs)
     except Exception:  # noqa: BLE001
@@ -177,29 +168,15 @@ def _try(callable_, *args, **kwargs):
         return None
 
 
-def _text(to, message):
-    if to and sms_service.is_available():
-        _try(sms_service.send_sms, to, message, purpose="account-notice")
-
-
 # Profile changes are recorded in Activity Logs only; they do not add an entry to the user's Notifications.
-# The security notices below (email and text to the account's contacts) still go out.
-def _announce_contact_change(user, channel, old, new):
-    if channel == "email":
-        _try(email_service.send_account_notice, user, new,
-             "Your CCSFP email address was changed",
-             f"This address is now the sign-in and contact email for your CCSFP account (previously {mask_email(old)}).")
-        _try(email_service.send_account_notice, user, old,
-             "Your CCSFP email address was changed",
-             f"The email address on your CCSFP account was changed to {mask_email(new)}.")
-        _text(user.phone_number, f"CCSFP: The email address on your account was changed to {mask_email(new)}.")
-    else:
-        _text(new, "CCSFP: This number is now the verified mobile number for your account.")
-        if old and old != new:
-            _text(old, f"CCSFP: The mobile number on your account was changed to {sms_service.mask_phone(new)}.")
-        _try(email_service.send_account_notice, user, user.email,
-             "Your CCSFP mobile number was changed",
-             f"The mobile number on your CCSFP account was changed to {sms_service.mask_phone(new)}.")
+# The security notices below (emails to the account's addresses) still go out.
+def _announce_email_change(user, old, new):
+    _try(email_service.send_account_notice, user, new,
+         "Your CCSFP email address was changed",
+         f"This address is now the sign-in and contact email for your CCSFP account (previously {mask_email(old)}).")
+    _try(email_service.send_account_notice, user, old,
+         "Your CCSFP email address was changed",
+         f"The email address on your CCSFP account was changed to {mask_email(new)}.")
 
 
 # ------------------------------------------------------------------ name
@@ -233,23 +210,13 @@ def update_name():
     return _here("personal")
 
 
-# ------------------------------------------------------------------ email / mobile
-def _send_code(channel, target, code):
-    if channel == "email":
-        result = email_service.send_contact_change_otp(current_user, target, code)
-        return result.ok
-    result = sms_service.send_otp(target, code, current_app.config["SMS_OTP_EXPIRY_MINUTES"])
-    return result.accepted
-
-
+# ------------------------------------------------------------------ email
 def _issue(channel, target):
-    purpose = PURPOSE[channel]
     code = generate_otp()
-    minutes = current_app.config["SMS_OTP_EXPIRY_MINUTES"] if channel == "phone" else None
-    record = set_otp(current_user, purpose, code, minutes)
+    record = set_otp(current_user, PURPOSE[channel], code)
     record.otp_target = target
     db.session.commit()
-    return _send_code(channel, target, code)
+    return email_service.send_contact_change_otp(current_user, target, code).ok
 
 
 @account_bp.route("/profile/<channel>/request", methods=["POST"])
@@ -264,22 +231,12 @@ def request_change(channel):
         return _fail("Your current password is incorrect.", anchor,
                      f"{LABEL[channel].capitalize()} change refused: wrong password")
 
-    raw = request.form.get("new_value", "")
-    if channel == "email":
-        target, error = normalize_email(raw)
-        if not error and len(target) > 255:
-            error = "Email address must not exceed 255 characters."
-        current = (current_user.email or "").lower()
-        other = User.query.filter(func.lower(User.email) == target).first() if target else None
-        taken = bool(other and other.id != current_user.id)
-    else:
-        target, error = normalize_phone(raw)
-        current = current_user.phone_number
-        taken = False
-        if target:
-            taken = any(u.id != current_user.id and not u.is_rejected for u in User.query.filter_by(phone_number=target))
-        if not error and not sms_service.is_available():
-            error = "SMS is not available right now, so a code cannot be sent. Please try again later."
+    target, error = normalize_email(request.form.get("new_value", ""))
+    if not error and len(target) > 255:
+        error = "Email address must not exceed 255 characters."
+    current = (current_user.email or "").lower()
+    other = User.query.filter(func.lower(User.email) == target).first() if target else None
+    taken = bool(other and other.id != current_user.id)
 
     if error:
         return _fail(error, anchor)
@@ -349,8 +306,7 @@ def verify_change(channel):
         return _fail("This code has expired. Request a new one.", channel)
 
     target = record.otp_target
-    maximum = current_app.config["SMS_OTP_MAX_ATTEMPTS"] if channel == "phone" else None
-    ok, message = verify_otp(current_user, request.form.get("code", ""), PURPOSE[channel], maximum)
+    ok, message = verify_otp(current_user, request.form.get("code", ""), PURPOSE[channel])
 
     if not ok:
         audit.log_event("PROFILE_CHANGE_FAILED", category="SECURITY",
@@ -359,24 +315,16 @@ def verify_change(channel):
         flash(message, "error")
         return _here(channel)
 
-    if channel == "email":
-        old = current_user.email
-        taken = User.query.filter(func.lower(User.email) == target, User.id != current_user.id).first()
-    else:
-        old = current_user.phone_number
-        taken = any(u.id != current_user.id and not u.is_rejected for u in User.query.filter_by(phone_number=target))
+    old = current_user.email
+    taken = User.query.filter(func.lower(User.email) == target, User.id != current_user.id).first()
 
     if taken:
         db.session.commit()
         return _fail(f"That {LABEL[channel]} is now used by another account.", channel)
 
     try:
-        if channel == "email":
-            current_user.email = target
-            current_user.email_verified_at = utcnow()
-        else:
-            current_user.phone_number = target
-            current_user.phone_verified_at = utcnow()
+        current_user.email = target
+        current_user.email_verified_at = utcnow()
         audit.log_event(f"PROFILE_{channel.upper()}_CHANGED", category="SECURITY",
                         remarks=f"{LABEL[channel].capitalize()} changed from {old or 'none'} to {target} (verified by code)")
         db.session.commit()
@@ -384,7 +332,7 @@ def verify_change(channel):
         db.session.rollback()
         return _fail(f"That {LABEL[channel]} is already used by another account.", channel)
 
-    _announce_contact_change(current_user, channel, old, target)
+    _announce_email_change(current_user, old, target)
     flash(f"Your {LABEL[channel]} was changed and verified.", "success")
     return _here(channel)
 
@@ -415,7 +363,6 @@ def change_password():
                     remarks="Changed own password" + (", required at first sign-in" if first_time else ""))
     db.session.commit()
     _try(email_service.send_password_changed_email, current_user)
-    _text(current_user.phone_number, "CCSFP: Your account password was changed.")
     if first_time:
         flash("Your new password has been saved.", "success")
         return redirect(home_for(current_user))

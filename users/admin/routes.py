@@ -42,7 +42,7 @@ from database.models import (
     UserAuthentication,
     utcnow,
 )
-from services.shared import audit, document_preview, email_service, reports, sms_service
+from services.shared import audit, document_preview, email_service, reports
 from services.shared import activity_text, appearance_images, date_filters, listing, transfer_history
 from services.shared.date_filters import MANILA
 
@@ -156,12 +156,9 @@ def _export_response(fmt, **report):
 
 
 def _verification_gap(user):
-    """Which contact detail still blocks review, or None. Accounts with no mobile on file
-    (created before mobile numbers were collected) are judged on their email alone."""
+    """The contact detail that still blocks review, or None."""
     if not user.email_verified_at:
         return "email address"
-    if user.phone_number and not user.phone_verified_at:
-        return "mobile number"
     return None
 
 
@@ -395,12 +392,8 @@ USER_STATUS_CHOICES = (STATUS_PENDING, STATUS_APPROVED, STATUS_SUSPENDED, STATUS
 
 
 def _ready_clause():
-    """Verified email and verified mobile number. Accounts created before mobile numbers were
-    collected have none; they are judged on their email alone."""
-    return and_(
-        UserAuthentication.email_verified_at.isnot(None),
-        or_(UserAuthentication.phone_verified_at.isnot(None), User.phone_number.is_(None)),
-    )
+    """Registrations whose email address is verified."""
+    return UserAuthentication.email_verified_at.isnot(None)
 
 
 def _user_filters():
@@ -456,14 +449,9 @@ def _verification_conditions():
 
 
 def _user_search(text):
-    """Every word typed, in the name, email, position, mobile number or User ID. A mobile number can be typed with
-    spaces or dashes."""
-    found = matches(text, User.first_name, User.middle_name, User.last_name, User.email, User.position, User.phone_number,
-                    lambda _like, word: User.id == int(word) if word.isascii() and word.isdigit() and len(word) <= 9 else false())
-    digits = "".join(ch for ch in text if ch.isdigit())
-    if len(digits) >= 4 and not any(ch.isalpha() for ch in text):
-        found = or_(found, User.phone_number.ilike(f"%{digits[-10:]}%"))
-    return found
+    """Every word typed, in the name, email, position or User ID."""
+    return matches(text, User.first_name, User.middle_name, User.last_name, User.email, User.position,
+                   lambda _like, word: User.id == int(word) if word.isascii() and word.isdigit() and len(word) <= 9 else false())
 
 
 def _user_conditions(filters):
@@ -487,7 +475,7 @@ def _user_conditions(filters):
 
 def _user_options(people, filters, positions):
     """The choices of the dropdowns, with the accounts each one has. people: the query of every account of the list.
-    Only pending registrations wait for their email and mobile to be verified, so Verification counts those."""
+    Only pending registrations wait for their email to be verified, so Verification counts those."""
     pending = UserAccountStatus.account_status == STATUS_PENDING
     n = count(people, _user_conditions(filters), {
         "position": func.lower(User.position), "status": UserAccountStatus.account_status,
@@ -648,9 +636,8 @@ def users_export():
     for u in people:
         reviewer, reviewed_at = reviews.get(u.id, ("", None))
         rows.append([
-            u.id, u.full_name, u.email, u.phone_number or "", u.position,
+            u.id, u.full_name, u.email, u.position,
             yes_no(u.email_verified_at),
-            yes_no(u.phone_verified_at) if u.phone_number else "No mobile on file",
             u.account_status, u.certificate_verification_status,
             u.created_at, u.approved_at, sign_ins.get(u.id),
             reviewer, reviewed_at,
@@ -661,7 +648,7 @@ def users_export():
         request.args.get("format", "csv"),
         title="Users Report",
         stem="users",
-        columns=["User ID", "Full name", "Email", "Mobile number", "Position", "Email verified", "Mobile verified",
+        columns=["User ID", "Full name", "Email", "Position", "Email verified",
                  "Account status", "Certificate status", "Registered at", "Approved at", "Last sign-in",
                  "Rejected by", "Rejected at", "Reason"],
         rows=rows,
@@ -968,7 +955,7 @@ def approve(user_id):
             _log(
                 "ACCOUNT_APPROVED",
                 user,
-                "Registration approved after email, mobile and certificate verification",
+                "Registration approved after email and certificate verification",
             )
 
             db.session.commit()
@@ -993,19 +980,13 @@ def approve(user_id):
             )
 
         result = email_service.send_approval_email(user)
-        sms = sms_service.notify_user(
-            user, "REGISTRATION_APPROVED", "Registration approved",
-            "CCSFP: Your registration has been approved. You can now sign in to the system.",
-        )
-        db.session.commit()
         flash(
             "Registration approved."
             + (
                 " Email notification accepted by Resend."
                 if result.ok
                 else " Email notification was not sent."
-            )
-            + (" Text message sent." if sms and sms.is_real else " Text message recorded (development mock)." if sms and sms.is_mock else ""),
+            ),
             "success",
         )
 
@@ -1074,19 +1055,13 @@ def reject(user_id):
     db.session.commit()
 
     result = email_service.send_rejection_email(user)
-    sms = sms_service.notify_user(
-        user, "REGISTRATION_REJECTED", "Registration not approved",
-        "CCSFP: Your registration was not approved. Please check your email for the reason.",
-    )
-    db.session.commit()
     flash(
         "Registration rejected."
         + (
             " Email notification accepted by Resend."
             if result.ok
             else " Email notification was not sent."
-        )
-        + (" Text message sent." if sms and sms.is_real else " Text message recorded (development mock)." if sms and sms.is_mock else ""),
+        ),
         "success",
     )
 

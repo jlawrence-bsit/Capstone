@@ -55,7 +55,7 @@
     }
 
     /* My Profile shows one view at a time: the overview, or the section named in the address
-       (#personal, #email, #phone, #password, #activity). Links and Back change the hash, so the browser's Back button
+       (#personal, #email, #password, #activity). Links and Back change the hash, so the browser's Back button
        also returns to the overview; after a save or an error the server sends the user back to the same
        section. Without this script every section stays visible. */
     var page = document.querySelector("[data-profile-sections]");

@@ -11,7 +11,7 @@ from sqlalchemy import func, text
 
 from database.connection import db
 from database.models import AdminActivityLog, Notification, User, utcnow
-from services.shared import activity_text, email_service, sms_service, system_controls
+from services.shared import activity_text, email_service, system_controls
 from services.super_admin import backup_service
 from services.shared.notification_service import as_utc
 
@@ -19,7 +19,7 @@ LEVELS = ("ok", "warn", "bad")
 GB = 1024 ** 3
 LOW_DISK = 2 * GB            # worth attention
 CRITICAL_DISK = GB // 4      # backups and uploads may soon fail
-FAILED_DAYS = 7              # period of the "Message Delivery" check
+FAILED_DAYS = 7              # period of the "Email Delivery" check
 DELIVERY_DAYS = 30           # period of the delivery table
 
 
@@ -56,34 +56,27 @@ def _email():
     return _check("email", "Email Service", "warn", "Not set up", "Verification codes and account emails cannot be sent")
 
 
-def _sms():
-    available, reason = sms_service.availability()
-    if available:
-        return _tested(_check("sms", "SMS Service", "ok", "Active", "Sends mobile codes, event reminders and notifications"), "SMS")
-    return _check("sms", "SMS Service", "warn", "Not available", reason.rstrip("."))
-
-
 def _messages():
     failed = Notification.query.filter(
-        Notification.channel.in_(("EMAIL", "SMS")), Notification.delivery_status == "FAILED", Notification.is_deleted.is_(False),
+        Notification.channel == "EMAIL", Notification.delivery_status == "FAILED", Notification.is_deleted.is_(False),
         Notification.created_at >= utcnow() - timedelta(days=FAILED_DAYS),
     ).count()
     if failed:
-        return _check("messages", "Message Delivery", "warn", f"{failed} failed",
-                      f"{failed} {'message was' if failed == 1 else 'messages were'} not delivered in the last {FAILED_DAYS} days")
-    return _check("messages", "Message Delivery", "ok", "No failures", f"Last {FAILED_DAYS} days")
+        return _check("messages", "Email Delivery", "warn", f"{failed} failed",
+                      f"{failed} {'email was' if failed == 1 else 'emails were'} not delivered in the last {FAILED_DAYS} days")
+    return _check("messages", "Email Delivery", "ok", "No failures", f"Last {FAILED_DAYS} days")
 
 
 def _reminders():
     thread = getattr(current_app, "_event_reminder_thread", None)
     if system_controls.get("reminders_paused"):
-        return _check("reminders", "Event Reminders", "warn", "Paused", "No reminder is sent until it is resumed")
+        return _check("reminders", "Event Reminders", "warn", "Paused", "No reminder is created until it is resumed")
     if not current_app.config.get("REMINDER_SCHEDULER_ENABLED", True):
         return _check("reminders", "Event Reminders", "warn", "Off", "Turned off in the server configuration")
     if thread is not None and thread.is_alive():
         minutes = max(1, int(current_app.config.get("REMINDER_SCHEDULER_INTERVAL_SECONDS", 300)) // 60)
         return _check("reminders", "Event Reminders", "ok", "Running", f"Checked every {minutes} {'minute' if minutes == 1 else 'minutes'}")
-    return _check("reminders", "Event Reminders", "bad", "Stopped", "Reminders are not being sent")
+    return _check("reminders", "Event Reminders", "bad", "Stopped", "Reminders are not being created")
 
 
 def backup_check(backups=None):
@@ -110,8 +103,8 @@ def _storage():
 
 _CHECKS = (
     ("database", "Database", _database), ("backups", "Backups", backup_check), ("storage", "Disk Space", _storage),
-    ("email", "Email Service", _email), ("sms", "SMS Service", _sms),
-    ("messages", "Message Delivery", _messages), ("reminders", "Event Reminders", _reminders),
+    ("email", "Email Service", _email),
+    ("messages", "Email Delivery", _messages), ("reminders", "Event Reminders", _reminders),
 )
 
 
@@ -135,26 +128,26 @@ def overall(results):
     return {"level": level, "label": label, "issues": len(issues)}
 
 
-# ------------------------------------------------------------------ email and SMS deliveries
+# ------------------------------------------------------------------ email deliveries
 def delivery_totals():
     """[(channel name, sent, waiting, failed)] for the last DELIVERY_DAYS days."""
     counts = {
         (channel, status): total for channel, status, total in
         db.session.query(Notification.channel, Notification.delivery_status, func.count())
-        .filter(Notification.channel.in_(("EMAIL", "SMS")), Notification.is_deleted.is_(False),
+        .filter(Notification.channel == "EMAIL", Notification.is_deleted.is_(False),
                 Notification.created_at >= utcnow() - timedelta(days=DELIVERY_DAYS))
         .group_by(Notification.channel, Notification.delivery_status)
     }
     return [(name, *(counts.get((channel, status), 0) for status in ("SENT", "PENDING", "FAILED")))
-            for channel, name in (("EMAIL", "Email"), ("SMS", "SMS"))]
+            for channel, name in (("EMAIL", "Email"),)]
 
 
 def recent_failures(limit=5):
-    """The latest undelivered messages: (notification, recipient or None)."""
+    """The latest undelivered emails: (notification, recipient or None)."""
     return (
         db.session.query(Notification, User)
         .outerjoin(User, User.id == Notification.recipient_user_id)
-        .filter(Notification.channel.in_(("EMAIL", "SMS")), Notification.delivery_status == "FAILED", Notification.is_deleted.is_(False),
+        .filter(Notification.channel == "EMAIL", Notification.delivery_status == "FAILED", Notification.is_deleted.is_(False),
                 Notification.created_at >= utcnow() - timedelta(days=DELIVERY_DAYS))
         .order_by(Notification.created_at.desc(), Notification.notification_id.desc())
         .limit(limit).all()

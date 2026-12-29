@@ -156,7 +156,7 @@ def world(app, monkeypatch, tmp_path):
     pending.mkdir()
     monkeypatch.setattr(rules, "import_folder", lambda: tmp_path)
     monkeypatch.setattr(rules, "_pending_folder", lambda: pending)
-    monkeypatch.setattr(application, "start_background_sender", lambda *args: None)
+    monkeypatch.setattr(application, "start_background_reminders", lambda *args: None)
     monkeypatch.setattr(audit, "log_event", lambda *args, **kw: None)
     with app.app_context():
         connection = db.engine.connect()

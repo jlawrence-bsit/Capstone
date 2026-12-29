@@ -108,7 +108,7 @@ def due_reminders():
 
     keys = {
         event_reminders.in_app_dedup_key(event.event_id, event_reminders.in_app_key_offset(event, offset), deadline, user.id): (event, deadline)
-        for event, offset, deadline, _message in active
+        for event, offset, deadline in active
     }
     items = (
         Notification.query

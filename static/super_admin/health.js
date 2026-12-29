@@ -1,4 +1,4 @@
-/* System Health: "Send Test" of the Email and SMS services. The answer is shown in the dialog; closing it afterwards
+/* System Health: "Send Test" of the email service. The answer is shown in the dialog; closing it afterwards
    opens the page again, so the card, the banner and the counts show the test. */
 (function () {
     "use strict";
@@ -19,9 +19,7 @@
             say("");
             dialog.showModal();
             input.focus();
-            // A mobile number keeps its +63: only what follows it is selected.
-            if (input.hasAttribute("data-phone-mask")) input.setSelectionRange(4, input.value.length);
-            else if (input.value) input.select();
+            if (input.value) input.select();
         });
         close.addEventListener("click", function () { dialog.close(); });
         dialog.addEventListener("cancel", function (event) { if (sending) event.preventDefault(); });

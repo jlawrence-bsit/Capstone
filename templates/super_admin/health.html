@@ -8,10 +8,10 @@
 {% block title %}System Health{% endblock %}
 
 {% block content %}
-{%- set icons = {'database': 'database', 'backups': 'archive', 'storage': 'boxes', 'email': 'mail', 'sms': 'phone',
+{%- set icons = {'database': 'database', 'backups': 'archive', 'storage': 'boxes', 'email': 'mail',
                  'messages': 'bell', 'reminders': 'clock'} %}
 {%- set groups = [('Data & Storage', ['database', 'backups', 'storage']),
-                  ('Messaging', ['email', 'sms', 'messages']),
+                  ('Messaging', ['email', 'messages']),
                   ('Background Jobs', ['reminders'])] %}
 {%- set by_key = {} %}{% for c in checks %}{% set _ = by_key.update({c.key: c}) %}{% endfor %}
 {%- set issues = checks|rejectattr('level', 'equalto', 'ok')|list %}
@@ -113,16 +113,16 @@
     <div class="page-header">
         <div>
             <h2>Event Reminders</h2>
-            <p class="head-sub">Automatic reminders and text messages to officers</p>
+            <p class="head-sub">Automatic reminders to officers</p>
         </div>
         {% if reminders_on %}
         <div class="page-actions">
             {% if paused %}{{ post('superadmin.control_reminders', 'resume', 'Resume', 'restore', 'btn-main') }}
             {% else %}
             {{ post('superadmin.control_reminders', 'run', 'Send Due Reminders', 'bell', loading='Sending...', title='Send due reminders now?', accept='Send Now',
-                    confirm='All reminders and text messages currently due will be sent to the officers.') }}
+                    confirm='All reminders currently due will be shown to the officers.') }}
             {{ post('superadmin.control_reminders', 'pause', 'Pause', 'clock', title='Pause reminders?', accept='Pause',
-                    confirm='No reminders or text messages will be sent until resumed. Reminders missed by more than one day are not sent.') }}
+                    confirm='No reminders will be created until resumed. Reminders missed by more than one day are not created.') }}
             {% endif %}
             {% if not paused and by_key.reminders.level == 'bad' %}{{ post('superadmin.control_reminders', 'resume', 'Start Again', 'refresh', 'btn-main') }}{% endif %}
         </div>
@@ -175,8 +175,8 @@
     <section class="panel" id="messages">
         <div class="page-header">
             <div>
-                <h2>Message Delivery</h2>
-                <p class="head-sub">Emails and text messages, last {{ delivery_days }} days</p>
+                <h2>Email Delivery</h2>
+                <p class="head-sub">Last {{ delivery_days }} days</p>
             </div>
         </div>
 
@@ -184,7 +184,7 @@
             {% for name, sent, waiting, failed in deliveries %}
             {%- set total = sent + waiting + failed %}
             <div class="hl-channel {{ 'has-failed' if failed }}">
-                <p class="hl-channel-name">{{ m.icon('mail' if name == 'Email' else 'phone', 15) }} {{ name }}
+                <p class="hl-channel-name">{{ m.icon('mail', 15) }} {{ name }}
                     <span>{{ '{:,}'.format(total) }} total</span></p>
                 <dl>
                     <div><dt>Sent</dt><dd>{{ '{:,}'.format(sent) }}</dd></div>
@@ -205,19 +205,18 @@
                     <li>
                         <div>
                             <strong>{{ item.title }}</strong>
-                            <span>{{ 'SMS' if item.channel == 'SMS' else 'Email' }} to {{ user.full_name if user else item.recipient_email or 'unknown recipient' }}{% if item.error_message %} &middot; {{ item.error_message|truncate(120) }}{% endif %}</span>
+                            <span>Email to {{ user.full_name if user else item.recipient_email or 'unknown recipient' }}{% if item.error_message %} &middot; {{ item.error_message|truncate(120) }}{% endif %}</span>
                         </div>
                         <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at|log_datetime }}</time>
                         <form method="post" class="failure-actions" action="{{ url_for('superadmin.handle_failed_message', notification_id=item.notification_id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            {% if item.channel == 'SMS' and sms_on and user and user.phone_number %}<button type="submit" class="hl-test-btn" name="action" value="retry">Send Again</button>{% endif %}
                             <button type="submit" class="hl-test-btn" name="action" value="dismiss">Dismiss</button>
                         </form>
                     </li>
                 {% endfor %}
             </ul>
         {% else %}
-            <p class="hl-none">{{ m.icon('check', 15) }} No message failed in the last {{ delivery_days }} days.</p>
+            <p class="hl-none">{{ m.icon('check', 15) }} No email failed in the last {{ delivery_days }} days.</p>
         {% endif %}
     </section>
 
@@ -261,17 +260,15 @@
 </dialog>
 {% endif %}
 
-{% for key, title, label, type, value, hint in [
-    ('email', 'Test Email Service', 'Send to', 'email', current_user.email, 'name@example.com'),
-    ('sms', 'Test SMS Service', 'Send to', 'tel', current_user.phone_number, '+63 917 123 4567')] if by_key[key] and by_key[key].testable %}
-<dialog class="logout-dialog confirm-dialog service-test" id="test-{{ key }}" aria-labelledby="test-{{ key }}-title">
-    <form method="post" action="{{ url_for('superadmin.test_service', service=key) }}" class="logout-dialog-content" novalidate>
+{% if by_key['email'] and by_key['email'].testable %}
+<dialog class="logout-dialog confirm-dialog service-test" id="test-email" aria-labelledby="test-email-title">
+    <form method="post" action="{{ url_for('superadmin.test_service', service='email') }}" class="logout-dialog-content" novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <h3 id="test-{{ key }}-title">{{ title }}</h3>
-        <p>One test {{ 'email' if key == 'email' else 'text message' }} will be sent.</p>
+        <h3 id="test-email-title">Test Email Service</h3>
+        <p>One test email will be sent.</p>
         <div class="field">
-            <label for="test-{{ key }}-to">{{ label }}</label>
-            <input id="test-{{ key }}-to" name="to" type="{{ type }}" value="{{ value or ('+63 ' if type == 'tel' else '') }}" placeholder="{{ hint }}" maxlength="254" autocomplete="off" required{% if type == 'tel' %} inputmode="tel" data-phone-mask{% endif %}>
+            <label for="test-email-to">Send to</label>
+            <input id="test-email-to" name="to" type="email" value="{{ current_user.email }}" placeholder="name@example.com" maxlength="254" autocomplete="off" required>
         </div>
         <p class="service-test-result" role="status" hidden></p>
         <div class="logout-dialog-actions">
@@ -280,10 +277,9 @@
         </div>
     </form>
 </dialog>
-{% endfor %}
+{% endif %}
 
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='super_admin/dialogs.js') }}"></script>
-<script src="{{ url_for('static', filename='js/phone_mask.js') }}"></script>
 <script src="{{ url_for('static', filename='super_admin/health.js') }}"></script>{% endblock %}

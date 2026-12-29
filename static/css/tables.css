@@ -96,13 +96,6 @@ table :is(th, td) .row-form {
 .archive-table th:nth-child(6) { width: 15%; }  /* Deleted by */
 .archive-table th:nth-child(7) { width: 13.5%; }  /* Actions */
 
-/* Event details: SMS reminder history. */
-.doc-reminders-table th:nth-child(1) { width: 20%; }  /* Reminder */
-.doc-reminders-table th:nth-child(2) { width: 22%; }  /* Scheduled for */
-.doc-reminders-table th:nth-child(3) { width: 14%; }  /* Status */
-.doc-reminders-table th:nth-child(4) { width: 22%; }  /* Last attempt */
-.doc-reminders-table th:nth-child(5) { width: 22%; }  /* Note */
-
 /* Administrator: accounts to review. */
 .review-table th:nth-child(1) { width: 32%; }  /* Applicant */
 .review-table th:nth-child(2) { width: 27%; }  /* Position */

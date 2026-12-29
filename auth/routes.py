@@ -1,10 +1,8 @@
 
 """Email/password login, registration, OTP verification and recovery."""
 
-from datetime import timedelta
-
 from flask import (
-    Blueprint, abort, current_app, flash, jsonify, redirect, render_template,
+    Blueprint, current_app, flash, jsonify, redirect, render_template,
     request, session, url_for
 )
 from flask_login import current_user, login_required, logout_user
@@ -27,11 +25,11 @@ from database.models import (
     utcnow,
 )
 from extensions import limiter
-from services.shared import email_service, sms_service
+from services.shared import email_service
 from .authentication import (
     approved_user_required, clear_otp, clear_remember_cookie, delete_certificate_file,
     generate_otp, home_for, mask_email, normalize_email, normalize_name,
-    normalize_phone, save_certificate, set_otp, start_session,
+    save_certificate, set_otp, start_session,
     validate_certificate, validate_password, verify_otp
 )
 
@@ -87,10 +85,10 @@ def _notify_registration_ready(user):
     notify(
         "REGISTRATION_READY",
         "New registration awaiting review",
-        f"{user.full_name} registered as {user.position}. Email and mobile number are verified. Review the appointment certificate and approve or reject the request.",
+        f"{user.full_name} registered as {user.position}. The email address is verified. Review the appointment certificate and approve or reject the request.",
         reference_type="user",
         reference_id=user.id,
-        dedup_key=f"registration-ready:{user.id}:{max(t for t in (user.email_verified_at, user.phone_verified_at) if t).strftime('%Y%m%d%H%M%S') if (user.email_verified_at or user.phone_verified_at) else 'x'}",
+        dedup_key=f"registration-ready:{user.id}:{user.email_verified_at:%Y%m%d%H%M%S}",
     )
 
 
@@ -201,17 +199,6 @@ def login():
                         url_for("auth.verify_registration_otp")
                     )
 
-                elif (
-                    user.is_pending
-                    and _sms_required(user)
-                    and not user.phone_verified_at
-                ):
-                    session["registration_otp_user_id"] = user.id
-                    flash(
-                        "Please verify your mobile number to complete your registration.",
-                        "warning"
-                    )
-                    return redirect(url_for("auth.verify_mobile"))
                 elif not user.is_approved:
                     record_event(
                         "LOGIN_BLOCKED",
@@ -281,42 +268,6 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
-SMS_PURPOSE = "registration_sms"
-
-
-def _phone_holder(phone):
-    """Another account that already uses this number. Rejected applications do not block it."""
-    for holder in User.query.filter_by(phone_number=phone).all():
-        if not holder.is_rejected:
-            return holder
-    return None
-
-
-def _sms_required(user):
-    """New applications always have a mobile number. Accounts created before mobile
-    verification existed have none and are not asked for one."""
-    return user.phone_number is not None
-
-
-def _registration_stage(user):
-    if not user.email_verified_at:
-        return "email"
-    if _sms_required(user) and not user.phone_verified_at:
-        return "mobile"
-    return "complete"
-
-
-def _verification_steps(user, current):
-    """Progress shown above the verification pages: [(label, state)], state is done / current / todo.
-
-    Returns an empty list when only the email has to be verified (accounts that need no mobile step)."""
-    if not _sms_required(user):
-        return []
-    email_state = "current" if current == "email" else ("done" if user.email_verified_at else "todo")
-    mobile_state = "current" if current == "mobile" else ("done" if user.phone_verified_at else "todo")
-    return [("Email address", email_state), ("Mobile number", mobile_state)]
-
-
 def _otp_timers(user, purpose, cooldown_seconds):
     """Seconds left on the active code and on the resend cooldown (for the on-screen countdowns)."""
     now = utcnow()
@@ -325,51 +276,6 @@ def _otp_timers(user, purpose, cooldown_seconds):
     expires = max(0, int((record.otp_expires_at - now).total_seconds())) if record else 0
     cooldown = max(0, int(cooldown_seconds - (now - max(sent)).total_seconds())) if sent else 0
     return expires, cooldown
-
-
-def _issue_sms_otp(user):
-    """Create a fresh SMS code (invalidating the previous one) and text it. Returns the SmsResult."""
-    config = current_app.config
-
-    if not sms_service.is_available():
-        return sms_service.send_sms(user.phone_number, "", purpose="registration-otp")
-
-    code = generate_otp()
-    set_otp(user, SMS_PURPOSE, code, config["SMS_OTP_EXPIRY_MINUTES"])
-    db.session.commit()
-    return sms_service.send_otp(user.phone_number, code, config["SMS_OTP_EXPIRY_MINUTES"])
-
-
-def _sms_resend_blocked(user):
-    """Cooldown and cap for SMS codes, counted across the recent window so waiting out a code cannot reset them."""
-    config, now = current_app.config, utcnow()
-    window = timedelta(minutes=config["OTP_RATE_LIMIT_WINDOW_MINUTES"])
-    sends = sorted(r.otp_last_sent_at for r in user.otp_records if r.otp_purpose == SMS_PURPOSE and r.otp_last_sent_at)
-
-    if sends:
-        elapsed = (now - sends[-1]).total_seconds()
-        if elapsed < config["SMS_OTP_RESEND_COOLDOWN"]:
-            return f"Please wait {int(config['SMS_OTP_RESEND_COOLDOWN'] - elapsed)} seconds before requesting another code."
-
-    if len([t for t in sends if now - t < window]) > config["OTP_MAX_RESENDS"]:
-        return "You have reached the resend limit. Please try again later."
-
-    return None
-
-
-@auth_bp.route("/register/check-phone", methods=["POST"])
-@limiter.limit("20 per hour")
-def check_registration_phone():
-    """Live check used by the registration form: valid Philippine mobile and not used by another account."""
-    phone, error = normalize_phone(request.form.get("phone", ""))
-
-    if error:
-        return jsonify({"valid": False, "message": error})
-
-    if _phone_holder(phone):
-        return jsonify({"valid": False, "message": "This mobile number is already registered. Please use a different number or contact the administrator."})
-
-    return jsonify({"valid": True, "message": ""})
 
 
 @auth_bp.route("/register/check-email", methods=["POST"])
@@ -440,7 +346,7 @@ def _register_view():
     if request.method == "POST":
         keys = (
             "first_name", "middle_name", "last_name",
-            "suffix", "email", "phone", "position"
+            "suffix", "email", "position"
         )
 
         form = {
@@ -474,11 +380,6 @@ def _register_view():
 
         if len(form["suffix"]) > 20:
             errors["suffix"] = "Suffix must not exceed 20 characters."
-
-        phone, phone_error = normalize_phone(form["phone"])
-
-        if phone_error:
-            errors["phone"] = phone_error
 
         if err:
             errors["email"] = err
@@ -555,13 +456,6 @@ def _register_view():
                     )
                 else:
                     reusing_rejected = True
-        if phone and not errors.get("phone") and not errors.get("email"):
-            holder = _phone_holder(phone)
-            if holder and not (existing and holder.id == existing.id):
-                errors["phone"] = (
-                    "This mobile number is already registered. "
-                    "Please use a different number or contact the administrator."
-                )
         if not errors:
             cert = request.files.get("certificate")
             stored = save_certificate(cert, ext) if ext else None
@@ -594,8 +488,6 @@ def _register_view():
                     user.last_name = form["last_name"]
                     user.suffix = form["suffix"] or None
                     user.email = email
-                    user.phone_number = phone
-                    user.phone_verified_at = None
                     user.position = form["position"]
                     user.account_role = role  # the position chosen now decides who reviews the new application
 
@@ -624,7 +516,6 @@ def _register_view():
                         last_name=form["last_name"],
                         suffix=form["suffix"] or None,
                         email=email,
-                        phone_number=phone,
                         position=form["position"],
                         account_role=role,
                         account_status=STATUS_PENDING,
@@ -672,7 +563,7 @@ def _register_view():
                 delete_certificate_file(stored)
 
                 errors["email"] = (
-                    "An account with this email or mobile number already exists."
+                    "An account with this email already exists."
                 )
             except Exception:
                 db.session.rollback()
@@ -727,8 +618,7 @@ def _register_view():
         "middle_name",
         "last_name",
         "suffix",
-        "email",
-        "phone"
+        "email"
     )
 
     step_two_errors = (
@@ -821,37 +711,16 @@ def _email_context(user, error=None, already_verified=False):
     expires, cooldown = _otp_timers(user, "registration", config["OTP_RESEND_COOLDOWN_SECONDS"])
     return dict(
         purpose="registration",
-        channel="email",
         masked=mask_email(user.email),
         email=user.email,
         error=error,
         already_verified=already_verified,
         resend_endpoint=url_for("auth.resend_registration_otp"),
         change_url=url_for("auth.change_registration_email"),
-        continue_url=url_for("auth.verify_mobile") if _sms_required(user) else None,
-        steps=_verification_steps(user, "email"),
         expires_in=expires,
         cooldown=cooldown,
         expiry_minutes=config["OTP_EXPIRY_MINUTES"],
     )
-
-
-def _after_email_verified(user):
-    """Email is verified: start the separate mobile verification (or finish for pre-mobile accounts)."""
-    if _sms_required(user):
-        sms = _issue_sms_otp(user)
-
-        if sms.accepted:
-            flash("Email verified. Now enter the code sent to your mobile number.", "success")
-        elif sms.status == sms_service.STATUS_UNAVAILABLE:
-            flash("Email verified. Mobile verification is temporarily unavailable.", "warning")
-        else:
-            flash("Email verified. The mobile code could not be sent yet. Use Resend code.", "warning")
-
-        return redirect(url_for("auth.verify_mobile"))
-
-    _notify_registration_ready(user)
-    return _finish_registration()
 
 
 @auth_bp.route("/verify-email", methods=["GET", "POST"])
@@ -868,7 +737,7 @@ def verify_registration_otp():
 
     if user.email_verified_at:
         if request.method == "POST":
-            return redirect(url_for("auth.verify_mobile") if _sms_required(user) else url_for("auth.login"))
+            return redirect(url_for("auth.login"))
 
         return render_template("auth/verify_otp.html", **_email_context(user, already_verified=True))
 
@@ -889,7 +758,8 @@ def verify_registration_otp():
                 actor_id=user.id, target_id=user.id,
                 remarks="Registration email verified",
             )
-            return _after_email_verified(user)
+            _notify_registration_ready(user)
+            return _finish_registration()
 
         error = message
         db.session.commit()
@@ -1122,121 +992,8 @@ def user_dashboard():
     return render_template("general_user/dashboard.html", nav="dashboard")
 
 
-# ------------------------------------------------------------------ mobile (SMS) verification
-SMS_UNAVAILABLE_MESSAGE = (
-    "Mobile verification is temporarily unavailable. Your registration is saved. "
-    "Please try again later or contact the administrator."
-)
-
-
-def _mobile_context(user, error=None):
-    config = current_app.config
-    expires, cooldown = _otp_timers(user, SMS_PURPOSE, config["SMS_OTP_RESEND_COOLDOWN"])
-    return dict(
-        purpose="registration_sms",
-        channel="sms",
-        masked=sms_service.mask_phone(user.phone_number),
-        error=error,
-        already_verified=False,
-        resend_endpoint=url_for("auth.resend_mobile_otp"),
-        change_url=url_for("auth.change_registration_mobile"),
-        back_url=url_for("auth.verify_registration_otp"),
-        steps=_verification_steps(user, "mobile"),
-        masked_email=mask_email(user.email),
-        expires_in=expires,
-        cooldown=cooldown,
-        expiry_minutes=config["SMS_OTP_EXPIRY_MINUTES"],
-        sms_available=sms_service.is_available(),
-        sms_unavailable_message=SMS_UNAVAILABLE_MESSAGE,
-        dev_outbox=sms_service.is_development() and config["SMS_PROVIDER"] == "mock",
-    )
-
-
-@auth_bp.route("/verify-mobile", methods=["GET", "POST"])
-@limiter.limit(_verification_window, methods=["POST"])
-def verify_mobile():
-    user = _registration_user()
-
-    if not user:
-        flash("Start registration or sign in to continue your verification.", "info")
-        return redirect(url_for("auth.register"))
-
-    stage = _registration_stage(user)
-
-    if stage == "email":
-        flash("Please verify your email address first.", "warning")
-        return redirect(url_for("auth.verify_registration_otp"))
-
-    if stage == "complete":
-        return _finish_registration()
-
-    error = None
-
-    if request.method == "POST":
-        if not sms_service.is_available():
-            error = SMS_UNAVAILABLE_MESSAGE
-        else:
-            ok, message = verify_otp(
-                user,
-                request.form.get("otp", ""),
-                SMS_PURPOSE,
-                current_app.config["SMS_OTP_MAX_ATTEMPTS"],
-            )
-
-            if ok:
-                user.phone_verified_at = utcnow()
-                db.session.commit()
-                record_event(
-                    "MOBILE_VERIFIED", category="USER",
-                    actor_id=user.id, target_id=user.id,
-                    remarks="Registration mobile number verified",
-                )
-                _notify_registration_ready(user)
-                return _finish_registration()
-
-            error = message
-            db.session.commit()
-
-    return render_template("auth/verify_otp.html", **_mobile_context(user, error=error))
-
-
-@auth_bp.route("/resend-mobile-otp", methods=["POST"])
-@limiter.limit(
-    lambda: f"5 per {current_app.config['OTP_RATE_LIMIT_WINDOW_MINUTES']} minutes"
-)
-def resend_mobile_otp():
-    user = _registration_user()
-
-    if not user:
-        flash("Start registration or sign in to request a new code.", "info")
-        return redirect(url_for("auth.register"))
-
-    if _registration_stage(user) != "mobile":
-        flash("A mobile code cannot be sent for this registration right now.", "warning")
-        return redirect(url_for("auth.verify_registration_otp"))
-
-    if not sms_service.is_available():
-        flash(SMS_UNAVAILABLE_MESSAGE, "warning")
-        return redirect(url_for("auth.verify_mobile"))
-
-    blocked = _sms_resend_blocked(user)
-
-    if blocked:
-        flash(blocked, "warning")
-    else:
-        result = _issue_sms_otp(user)
-        flash(
-            "A new code was sent to your mobile number."
-            if result.accepted else
-            "The code could not be sent. Please try again in a moment.",
-            "success" if result.accepted else "warning",
-        )
-
-    return redirect(url_for("auth.verify_mobile"))
-
-
 def _finish_registration():
-    """Both contact details are verified: go to the sign-in page with a pop-up notice."""
+    """The email address is verified: go to the sign-in page with a pop-up notice."""
     session.pop("registration_complete_user_id", None)
     session.pop("registration_otp_user_id", None)
     flash(
@@ -1252,25 +1009,20 @@ def registration_complete():
     return redirect(url_for("auth.login"))
 
 
-# ------------------------------------------------------------------ changing a contact detail mid-verification
+# ------------------------------------------------------------------ changing the email address before it is verified
 def _change_limit():
     return f"5 per {current_app.config['OTP_RATE_LIMIT_WINDOW_MINUTES']} minutes"
 
 
-def _change_page(user, channel, value="", error=None, status=200):
-    """The separate page for correcting the email address or mobile number during registration."""
-    email = channel == "email"
-    back = url_for("auth.verify_registration_otp") if email or not user.email_verified_at else url_for("auth.verify_mobile")
+def _change_page(user, value="", error=None, status=200):
+    """The separate page for correcting the email address during registration."""
     return render_template(
         "auth/change_contact.html",
-        channel=channel,
-        current=mask_email(user.email) if email else sms_service.mask_phone(user.phone_number),
+        current=mask_email(user.email),
         value=value,
         error=error,
-        action=url_for("auth.change_registration_email" if email else "auth.change_registration_mobile"),
-        back_url=back,
-        steps=_verification_steps(user, "email" if email else "mobile"),
-        mobile_after_email=email and _sms_required(user),
+        action=url_for("auth.change_registration_email"),
+        back_url=url_for("auth.verify_registration_otp"),
     ), status
 
 
@@ -1283,11 +1035,11 @@ def change_registration_email():
         flash("Start registration or sign in to continue your verification.", "info")
         return redirect(url_for("auth.register"))
 
-    if _registration_stage(user) == "complete":
+    if user.email_verified_at:
         return _finish_registration()
 
     if request.method == "GET":
-        return _change_page(user, "email")
+        return _change_page(user)
 
     raw = request.form.get("new_value", "")
     email, error = normalize_email(raw)
@@ -1302,7 +1054,7 @@ def change_registration_email():
             error = "An account with this email already exists."
 
     if error:
-        return _change_page(user, "email", value=raw.strip(), error=error, status=400)
+        return _change_page(user, value=raw.strip(), error=error, status=400)
 
     user.email = email
     user.email_verified_at = None
@@ -1322,67 +1074,3 @@ def change_registration_email():
         "success" if result.ok else "warning",
     )
     return redirect(url_for("auth.verify_registration_otp"))
-
-
-@auth_bp.route("/registration/change-mobile", methods=["GET", "POST"])
-@limiter.limit(_change_limit, methods=["POST"])
-def change_registration_mobile():
-    user = _registration_user()
-
-    if not user:
-        flash("Start registration or sign in to continue your verification.", "info")
-        return redirect(url_for("auth.register"))
-
-    if _registration_stage(user) == "complete":
-        return _finish_registration()
-
-    if request.method == "GET":
-        return _change_page(user, "mobile")
-
-    raw = request.form.get("new_value", "")
-    phone, error = normalize_phone(raw)
-    holder = _phone_holder(phone) if phone else None
-
-    if not error:
-        if phone == user.phone_number:
-            error = "That is already the mobile number on this registration."
-        elif holder and holder.id != user.id:
-            error = "This mobile number is already registered. Please use a different number."
-
-    if error:
-        return _change_page(user, "mobile", value=raw.strip(), error=error, status=400)
-
-    user.phone_number = phone
-    user.phone_verified_at = None
-    clear_otp(user, SMS_PURPOSE)
-    db.session.commit()
-    record_event(
-        "REGISTRATION_CONTACT_CHANGED", category="USER",
-        actor_id=user.id, target_id=user.id, remarks="Mobile number changed; verification restarted",
-    )
-
-    if user.email_verified_at:
-        result = _issue_sms_otp(user)
-        flash(
-            "Mobile number updated. Enter the code sent to your new number."
-            if result.accepted else
-            "Mobile number updated. The code could not be sent yet. Use Resend code.",
-            "success" if result.accepted else "warning",
-        )
-        return redirect(url_for("auth.verify_mobile"))
-
-    flash("Mobile number updated. It will be verified after your email.", "success")
-    return redirect(url_for("auth.verify_registration_otp"))
-
-
-@auth_bp.route("/dev/sms-outbox")
-def dev_sms_outbox():
-    """Development only: test SMS messages (including codes) captured by the mock provider."""
-    if (
-        not sms_service.is_development()
-        or current_app.config.get("SMS_PROVIDER") != "mock"
-        or request.remote_addr not in ("127.0.0.1", "::1")
-    ):
-        abort(404)
-
-    return render_template("auth/dev_sms_outbox.html", messages=sms_service.read_dev_outbox())

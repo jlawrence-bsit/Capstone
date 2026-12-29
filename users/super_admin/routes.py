@@ -289,9 +289,8 @@ def users_export():
     sign_ins = _admin.last_sign_ins([u.id for u in people])
 
     rows = [[
-        u.id, u.full_name, u.email, u.phone_number or "", u.position,
+        u.id, u.full_name, u.email, u.position,
         yes_no(u.email_verified_at),
-        yes_no(u.phone_verified_at) if u.phone_number else "No mobile on file",
         u.account_status, u.created_at, u.approved_at, sign_ins.get(u.id), u.rejection_reason or u.status_reason or "",
     ] for u in people]
 
@@ -307,7 +306,7 @@ def users_export():
         request.args.get("format", "csv"),
         title="Users Report",
         stem="users",
-        columns=["User ID", "Full name", "Email", "Mobile number", "Position", "Email verified", "Mobile verified",
+        columns=["User ID", "Full name", "Email", "Position", "Email verified",
                  "Account status", "Registered at", "Approved at", "Last sign-in", "Reason"],
         rows=rows,
         filters=summary,

@@ -49,10 +49,6 @@
     var emailCheckValue = "";
     var emailCheckValid = false;
 
-    var phoneInput = document.getElementById("phone");
-    var phoneCheckRequest = null;
-    var phoneCheckValue = "";
-    var phoneCheckValid = false;
     /* =====================================================
        FIELD ERROR HELPERS
     ===================================================== */
@@ -452,140 +448,6 @@
       }
     }
 
-    /* =====================================================
-       MOBILE NUMBER VALIDATION (Philippine mobile numbers)
-    ===================================================== */
-
-    function validatePhoneFormat(value) {
-      var cleaned = value.replace(/[\s\-().]/g, "");
-
-      if (!cleaned || cleaned === "+63") {
-        return "Mobile number is required.";
-      }
-
-      if (!/^\+?\d+$/.test(cleaned)) {
-        return "Use digits only, for example +63 917 123 4567.";
-      }
-
-      var national = cleaned;
-
-      if (national.indexOf("+63") === 0) {
-        national = national.slice(3);
-      } else if (national.indexOf("63") === 0) {
-        national = national.slice(2);
-      } else if (national.charAt(0) === "0") {
-        national = national.slice(1);
-      }
-
-      if (!/^9\d{9}$/.test(national)) {
-        return "Enter a valid Philippine mobile number, for example +63 917 123 4567.";
-      }
-
-      return null;
-    }
-
-    async function checkPhoneAvailability() {
-      if (!phoneInput) return true;
-
-      var value = phoneInput.value.trim();
-      var formatError = validatePhoneFormat(value);
-
-      if (formatError) {
-        showFieldError(phoneInput, formatError);
-        phoneCheckValid = false;
-        return false;
-      }
-
-      if (phoneCheckValue === value && phoneCheckValid) {
-        return true;
-      }
-
-      clearFieldError(phoneInput);
-
-      if (phoneCheckRequest) {
-        phoneCheckRequest.abort();
-      }
-
-      phoneCheckRequest = new AbortController();
-
-      try {
-        var csrfToken = form.querySelector('input[name="csrf_token"]');
-        var body = new URLSearchParams();
-
-        body.append("phone", value);
-
-        if (csrfToken) {
-          body.append("csrf_token", csrfToken.value);
-        }
-
-        var response = await fetch(form.dataset.phoneCheckUrl || "/register/check-phone", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-            "X-Requested-With": "XMLHttpRequest"
-          },
-          body: body.toString(),
-          signal: phoneCheckRequest.signal
-        });
-
-        if (!response.ok) {
-          showFieldError(phoneInput, "Unable to check this number right now. Please try again.");
-          phoneCheckValid = false;
-          return false;
-        }
-
-        var result = await response.json();
-
-        if (phoneInput.value.trim() !== value) {
-          return false;
-        }
-
-        phoneCheckValue = value;
-
-        if (!result.valid) {
-          showFieldError(phoneInput, result.message || "This mobile number cannot be used.");
-          phoneCheckValid = false;
-          return false;
-        }
-
-        clearFieldError(phoneInput);
-        phoneCheckValid = true;
-        return true;
-
-      } catch (error) {
-        if (error.name === "AbortError") {
-          return false;
-        }
-
-        showFieldError(phoneInput, "Unable to check this number right now. Please try again.");
-        phoneCheckValid = false;
-        return false;
-
-      } finally {
-        phoneCheckRequest = null;
-      }
-    }
-
-    if (phoneInput) {
-      phoneInput.addEventListener("input", function () {
-        phoneCheckValid = false;
-        phoneCheckValue = "";
-
-        if (phoneCheckRequest) {
-          phoneCheckRequest.abort();
-          phoneCheckRequest = null;
-        }
-
-        clearFieldError(phoneInput);
-      });
-
-      phoneInput.addEventListener("blur", function () {
-        if (phoneInput.value.replace(/[^0-9]/g, "").replace(/^63/, "")) {
-          checkPhoneAvailability();
-        }
-      });
-    }
-
     if (emailInput) {
       emailInput.addEventListener("input", function () {
         emailCheckValid = false;
@@ -739,17 +601,6 @@
         }
       }
 
-      if (phoneInput) {
-        var phoneFormatError = validatePhoneFormat(phoneInput.value);
-
-        if (phoneFormatError) {
-          showFieldError(phoneInput, phoneFormatError);
-          valid = false;
-        } else {
-          clearFieldError(phoneInput);
-        }
-      }
-
       return valid;
     }
 
@@ -881,15 +732,11 @@
           return false;
         }
 
-        var emailOk = true;
-
         if (emailInput && !emailInput.readOnly) {
-          emailOk = await checkEmailAvailability();
+          return checkEmailAvailability();
         }
 
-        var phoneOk = await checkPhoneAvailability();
-
-        return emailOk && phoneOk;
+        return true;
       }
 
       if (currentStep === 2) {
@@ -957,9 +804,6 @@
           }
         }
 
-        if (!await checkPhoneAvailability()) {
-          return;
-        }
         showStep(2);
 
         if (!validateStepTwo()) {

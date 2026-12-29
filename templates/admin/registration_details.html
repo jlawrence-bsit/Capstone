@@ -32,7 +32,7 @@
 <div class="reg-page record-view">
 
 {% set registered = user.account_status in ('Approved', 'Suspended', 'Inactive') %}
-{% set verified = user.email_verified_at and (user.phone_verified_at or not user.phone_number) %}
+{% set verified = user.email_verified_at %}
 {% set full_control = ns == 'superadmin' %}  {# password, devices and sign-in history: Super Administrator only #}
 
 <header class="page-head">
@@ -73,12 +73,6 @@
                 <dt>Email address</dt>
                 <dd><a class="reg-link" href="mailto:{{ user.email }}">{{ user.email }}</a>
                     {% if user.email_verified_at %}<span title="{{ user.email_verified_at|display_datetime }}">{{ chip('Verified') }}</span>{% else %}{{ chip('Not verified') }}{% endif %}</dd>
-            </div>
-            <div>
-                <dt>Mobile number</dt>
-                <dd>{% if user.phone_number %}{{ user.phone_number }}
-                    {% if user.phone_verified_at %}<span title="{{ user.phone_verified_at|display_datetime }}">{{ chip('Verified') }}</span>{% else %}{{ chip('Not verified') }}{% endif %}
-                    {% else %}<span class="reg-muted">Not on file</span>{% endif %}</dd>
             </div>
             <div id="certificate">
                 <dt>Appointment certificate</dt>
@@ -126,7 +120,6 @@
         {% set can_check_certificate = verified and user.has_certificate and user.certificate_verification_status == 'Pending' %}
         <ul class="check-list" aria-label="Requirements">
             {{ requirement('Email address', user.email_verified_at, 'Waiting for the applicant') }}
-            {% if user.phone_number %}{{ requirement('Mobile number', user.phone_verified_at, 'Waiting for the applicant') }}{% endif %}
             {% if needs_certificate %}
             {% call requirement('Appointment certificate', certificate_ok, 'Not submitted' if not user.has_certificate else ('Rejected' if user.certificate_verification_status == 'Rejected' else 'To be checked')) %}
                 {% if can_check_certificate %}

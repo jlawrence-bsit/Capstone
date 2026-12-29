@@ -765,7 +765,7 @@ def _backup_file(done):
 
 
 def _service_test(done):
-    """The remark is only the service tested, "Email" or "SMS": no address or number is kept."""
+    """The remark is only the service tested, "Email" (older entries also "SMS"): no address is kept."""
     return lambda r, _t: r and f"A test {'email' if r == 'Email' else 'text message'} {done}."
 
 
@@ -855,7 +855,7 @@ FIXED = {
     "ACCOUNT_SIGNED_OUT": "{account} was signed out on all devices.",
     "CERTIFICATE_VERIFIED": "The appointment certificate of {target} was reviewed and verified.",
     "CERTIFICATE_REJECTED": "The appointment certificate of {target} was reviewed and rejected.",
-    "ACCOUNT_APPROVED": "The registration of {target} was approved following verification of the email address, mobile number and appointment certificate.",
+    "ACCOUNT_APPROVED": "The registration of {target} was approved following verification of the email address and appointment certificate.",
     "PASSWORD_RESET_COMPLETED": "The account password was reset through the Forgot Password process.",
     "EMAIL_VERIFIED": "The email address was verified during registration.",
     "MOBILE_VERIFIED": "The mobile number was verified during registration.",
@@ -864,7 +864,7 @@ FIXED = {
     "SYSTEM_LOGO_RESET": "The system logo was restored to the default CCSFP logo.",
     "LOGIN_BACKGROUND_UPDATED": "A new background image was uploaded for the sign-in page.",
     "LOGIN_BACKGROUND_RESET": "The background image of the sign-in page was restored to the default.",
-    "ACCOUNT_CANCEL_CHANGE": "A pending change of email address or mobile number was cancelled.",
+    "ACCOUNT_CANCEL_CHANGE": "A pending change of email address was cancelled.",
     "SUPERADMIN_MARK_ALERTS_READ": "The security alerts were marked as read.",
     "PROCUREMENT_MARK_NOTIFICATION": "A notification was marked as read.",
     "PROCUREMENT_OPEN_NOTIFICATION": "A notification was opened.",

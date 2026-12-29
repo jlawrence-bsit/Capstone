@@ -40,7 +40,6 @@
         <h3 class="user-group">Contact</h3>
         <div class="user-grid">
             {{ field('email', 'Email address', true, 'email', 255) }}
-            {{ field('phone', 'Mobile number', type='tel', maxlength=20, extra='inputmode="tel" placeholder="+63 917 123 4567" data-phone-mask') }}
         </div>
 
         <h3 class="user-group">Access</h3>
@@ -63,5 +62,3 @@
     </form>
 </div>
 {% endblock %}
-
-{% block page_scripts %}<script src="{{ url_for('static', filename='js/phone_mask.js') }}"></script>{% endblock %}

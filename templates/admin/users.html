@@ -50,10 +50,10 @@
     {% endif %}
 
     <!-- FILTERS -->
-    {% call m.filter_bar(url_for(ns ~ '.users'), 'Filter users', has_filters, q=filters.q, search='name, User ID, email or mobile', sorts=sorts, sort=filters.sort) %}
+    {% call m.filter_bar(url_for(ns ~ '.users'), 'Filter users', has_filters, q=filters.q, search='name, User ID or email', sorts=sorts, sort=filters.sort) %}
         {{ m.select_filter('position', options.position, filters.position, 'Filter by Position') }}
         {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
-        {# Only pending registrations wait for their email and mobile to be verified. #}
+        {# Only pending registrations wait for their email to be verified. #}
         {% if filters.status == 'Pending' or filters.verification %}
         {{ m.select_filter('verification', options.verification, filters.verification, 'Filter by Verification') }}
         {% endif %}
@@ -73,7 +73,6 @@
                     {{ sort_th('User ID', 'id_asc', 'id_desc') }}
                     {{ sort_th('User Name', 'name', 'name_desc') }}
                     {{ sort_th('Position', 'position', 'position') }}
-                    <th>Mobile No.</th>
                     {{ sort_th('Last Sign‑in', 'sign_in', 'sign_in_desc') }}
                     {{ sort_th('Account Status', 'status', 'status') }}
                     <th class="col-actions">Actions</th>
@@ -81,13 +80,12 @@
             </thead>
             <tbody>
                 {% for u in pagination.items %}
-                    {% set ready = u.email_verified_at and (u.phone_verified_at or not u.phone_number) %}
+                    {% set ready = u.email_verified_at %}
                     <tr>
                         {% if manages %}<td class="pick-cell" data-label="Select">{% if u.account_status in selectable %}<input type="checkbox" name="user_id" value="{{ u.id }}" form="users-bulk" data-bulk-item aria-label="Select {{ u.full_name }}">{% endif %}</td>{% endif %}
                         <td class="nowrap id-cell" data-label="User ID">{{ u.id }}</td>
                         <td class="name-cell" data-label="User Name"><div><strong>{{ u.full_name }}</strong><span class="user-email">{{ u.email }}</span></div></td>
                         <td data-label="Position">{{ m.position_badge(u.position) }}</td>
-                        <td class="nowrap" data-label="Mobile No.">{{ u.phone_number or '—' }}</td>
                         <td class="nowrap" data-label="Last Sign-in"><div>{% if last_sign_ins.get(u.id) %}{{ last_sign_ins[u.id]|log_date }}<br><span class="muted">{{ last_sign_ins[u.id]|log_time }}</span>{% else %}<span class="muted">Never</span>{% endif %}</div></td>
                         <td data-label="Account Status">{{ m.status_pill(u.account_status) }}</td>
                         <td class="row-action col-actions">
@@ -95,7 +93,7 @@
                         </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="{{ 8 if manages else 7 }}" class="empty">No users yet.</td></tr>
+                    <tr><td colspan="{{ 7 if manages else 6 }}" class="empty">No users yet.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

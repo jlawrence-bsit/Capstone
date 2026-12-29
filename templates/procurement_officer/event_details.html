@@ -83,7 +83,7 @@
             </div></div>
 
             <div class="event-reminders">
-            <h4 class="ad-group">SMS Reminders</h4>
+            <h4 class="ad-group">Reminders</h4>
             {% if schedules %}
                 <ul class="reminder-list">
                     {% for s in schedules %}
@@ -95,16 +95,6 @@
                 </ul>
             {% else %}<span class="muted">None configured.</span>{% endif %}
             </div>
-
-            {% if archived %}
-            {% elif schedules and not row.submitted %}
-                {% if not sms_ready %}
-                    <div class="schedule-note warn">SMS reminders are unavailable ({{ sms_reason }}).</div>
-                {% elif not recipient_count %}
-                    <div class="schedule-note warn">No SMS recipient: no approved Procurement Officer has a registered mobile number.</div>
-                {% endif %}
-            {% elif schedules and row.submitted %}
-            {% endif %}
         </div>
     </section>
 
@@ -197,36 +187,6 @@
         </div>
     </section>
 
-    <!-- REMINDER HISTORY -->
-    {% if history %}
-    <section class="schedule-panel">
-        <div class="panel-header">
-            <div class="panel-heading">
-                <h3>Reminder History</h3>
-            </div>
-        </div>
-        <div class="panel-body">
-            <div class="table-wrap">
-                <table class="doc-table doc-reminders-table card-table">
-                    <thead><tr><th>Reminder</th><th>Scheduled For</th><th>Status</th><th>Last Attempt</th><th>Note</th></tr></thead>
-                    <tbody>
-                        {% for n in history %}
-                        <tr>
-                            <td data-label="Reminder">{{ n.title.split(':')[0] }}</td>
-                            <td data-label="Scheduled">{{ n.scheduled_for.astimezone().strftime('%b %d, %Y %I:%M %p') if n.scheduled_for else '—' }}</td>
-                            <td data-label="Status">
-                                <span class="pill {{ 'pill-approved' if n.delivery_status == 'SENT' else 'pill-rejected' if n.delivery_status == 'FAILED' else 'pill-pending' }}">{{ n.delivery_status|capitalize }}</span>
-                            </td>
-                            <td data-label="Last Attempt">{{ n.last_attempt_at.astimezone().strftime('%b %d, %Y %I:%M %p') if n.last_attempt_at else '—' }}{% if n.attempt_count > 1 %} <span class="muted">({{ n.attempt_count }} attempts)</span>{% endif %}</td>
-                            <td class="muted" data-label="Note">{{ n.error_message or '—' }}</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </section>
-    {% endif %}
 </div>
 {% endblock %}
 

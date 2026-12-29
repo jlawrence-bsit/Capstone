@@ -46,7 +46,7 @@ from services.shared import notification_popups
 from services.super_admin import auto_backup, error_log, performance
 from services.shared import module_access, system_controls, user_sessions
 from services.shared.notification_service import as_utc, unread_count
-from services.procurement_officer.event_reminders import process_event_sms_reminders, start_background_sender
+from services.procurement_officer.event_reminders import process_reminders, start_background_reminders
 from services.shared import positions as positions_service
 from services.shared.positions import ensure_default_positions, position_color
 from extensions import limiter
@@ -183,8 +183,7 @@ def verify_database(app: Flask) -> None:
     REQUIRED_COLUMNS = {
         "system_color": {"background_image_path", "logo_image_path", "theme_mode", "updated_by", "system_name"},
         "user_account_status": {"status_reason"},
-        "users": {"phone_number", "account_role", "username"},
-        "user_authentication": {"phone_verified_at"},
+        "users": {"account_role", "username"},
         "admin_activity_logs": {"category", "ip_address"},
         "procurement_proposals": {"event_id", "office_id", "tracked_at", "event_document_id", "proposal_code", "is_deleted", "deleted_with_event", "purged_at"},
         "procurement_event_documents": {"proposal_number"},
@@ -810,7 +809,7 @@ def create_app(config_class=Config) -> Flask:
     @app.before_request
     def _start_event_reminder_sender():
         # Started by the first web request (not at import) so CLI commands such as "flask db upgrade" never run it.
-        start_background_sender(app)
+        start_background_reminders(app)
         auto_backup.start(app)
 
     app.register_blueprint(auth_bp)
@@ -1138,33 +1137,19 @@ def create_app(config_class=Config) -> Flask:
         verify_database(app)
         click.echo("PostgreSQL connection OK. Required tables found.")
 
-    def _echo_event_sms_results(results):
-        click.echo(f"On-screen reminders created: {results.get('popups', 0)}")
-        if results["unavailable"]:
-            click.echo("Event SMS reminders skipped: SMS delivery is not available (see the application log).")
-        else:
-            texts = results.get("notifications", {})
-            click.echo(f"Notification SMS sent: {texts.get('sent', 0)}, failed: {texts.get('failed', 0)}")
-            click.echo(
-                "Event SMS reminders complete. "
-                f"Sent: {results['sent']}, "
-                f"Failed: {results['failed']}, "
-                f"Skipped: {results['skipped']}"
-            )
-
-    @app.cli.command("send-event-sms-reminders")
-    def send_event_sms_reminders_command():
-        """Send due SMS reminders for Program and Activity Schedule events (run from cron, e.g. every 15 minutes)."""
+    @app.cli.command("create-event-reminders")
+    def create_event_reminders_command():
+        """Create due on-screen reminders and notifications (run from cron, e.g. every 15 minutes)."""
         try:
-            _echo_event_sms_results(process_event_sms_reminders())
+            click.echo(f"On-screen reminders created: {process_reminders()}")
         except Exception:
             db.session.rollback()
-            app.logger.exception("Event SMS reminder processing failed.")
-            raise click.ClickException("Event SMS reminder processing failed. Check the application logs.")
+            app.logger.exception("Event reminder processing failed.")
+            raise click.ClickException("Event reminder processing failed. Check the application logs.")
 
     @app.cli.command("send-procurement-reminders")
     def send_procurement_reminders_command():
-        """Send configured procurement deadline reminders and due retries (email), then due event SMS reminders."""
+        """Send configured procurement deadline reminders and due retries (email), then the on-screen reminders."""
         try:
             results = process_procurement_reminders(app)
 
@@ -1176,11 +1161,11 @@ def create_app(config_class=Config) -> Flask:
             )
 
             try:
-                _echo_event_sms_results(process_event_sms_reminders())
+                click.echo(f"On-screen reminders created: {process_reminders()}")
             except Exception:
                 db.session.rollback()
-                app.logger.exception("Event SMS reminder processing failed.")
-                click.echo("Event SMS reminder processing failed. Check the application logs.")
+                app.logger.exception("Event reminder processing failed.")
+                click.echo("Event reminder processing failed. Check the application logs.")
 
         except Exception:
             db.session.rollback()

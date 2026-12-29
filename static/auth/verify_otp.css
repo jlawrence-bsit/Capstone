@@ -1,47 +1,4 @@
-/* Authentication: email and mobile verification pages, registration confirmation */
-
-/* Progress: Step 1 email, Step 2 mobile */
-.verify-progress {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 0 0 22px;
-  padding: 0;
-  list-style: none;
-}
-
-.verify-progress li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 0 0 12px;
-  border-bottom: 3px solid #e3e8f0;
-  color: #8a96a8;
-  font-size: 0.82rem;
-  font-weight: 600;
-}
-
-.verify-progress li.is-current { border-bottom-color: var(--theme-primary, #000034); color: #1f2a3d; }
-.verify-progress li.is-done { border-bottom-color: #12665d; color: #12665d; }
-
-.step-dot {
-  display: inline-grid;
-  flex: 0 0 26px;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-  font-size: 0.75rem;
-  font-weight: 700;
-}
-
-.verify-progress li.is-current .step-dot { border-color: var(--theme-primary, #000034); background: var(--theme-primary, #000034); color: #fff; }
-.verify-progress li.is-done .step-dot { border-color: #12665d; background: #12665d; color: #fff; }
-
-.step-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.step-text small { color: #8a96a8; font-size: 0.68rem; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
+/* Authentication: email verification pages, registration confirmation */
 
 /* "Code sent to" / current value card */
 .sent-to {
@@ -122,29 +79,6 @@
 
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.verified-note,
-.unavailable-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 0 0 16px;
-  padding: 12px 14px;
-  border-radius: 8px;
-  font-size: 0.86rem;
-  line-height: 1.5;
-}
-
-.unavailable-note { border: 1px solid #f2dcae; background: #fff8e8; color: #7a4d06; }
-
-.dev-note {
-  margin: 14px 0 0;
-  padding: 8px 10px;
-  border: 1px dashed #c9d3e1;
-  border-radius: 8px;
-  color: #6b7a90;
-  font-size: 0.76rem;
-}
-
 .otp-actions { margin-top: 8px; }
 
 /* Footer links */
@@ -159,13 +93,11 @@
   font-size: 0.84rem;
 }
 
-.verify-foot:has(.back-step) { justify-content: space-between; }
 .verify-foot a { color: var(--navy, #000034); font-weight: 600; text-decoration: none; }
 .verify-foot a:hover { text-decoration: underline; }
-.back-step, .change-back { display: inline-flex; align-items: center; gap: 6px; }
-.back-step { color: #53647c !important; }
+.change-back { display: inline-flex; align-items: center; gap: 6px; }
 
-/* Change email / mobile page */
+/* Change email page */
 .change-back {
   margin: 0 0 14px;
   color: #53647c;
@@ -198,7 +130,6 @@
 .change-actions .btn { margin-top: 0; }
 
 @media (max-width: 420px) {
-  .step-text small { display: none; }
   .sent-to { padding: 10px 12px; }
   .change-actions { grid-template-columns: 1fr; }
   .change-actions .btn-primary { order: -1; }
@@ -246,18 +177,4 @@
   color: #3d4f66;
   font-size: 0.84rem;
   line-height: 1.7;
-}
-
-.dev-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.8rem;
-}
-
-.dev-table th,
-.dev-table td {
-  padding: 8px;
-  border-bottom: 1px solid #e8edf4;
-  text-align: left;
-  vertical-align: top;
 }

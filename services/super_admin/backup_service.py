@@ -45,6 +45,8 @@ REMOVED_COLUMNS = {
         "confirmed_at", "confirmed_by",
     },
     "delivery_transactions": {"previous_status", "new_status"},
+    "users": {"phone_number"},  # mobile numbers and text messages were removed (42_remove_sms_and_phone.sql)
+    "user_authentication": {"phone_verified_at"},
 }
 # Columns renamed since older backups were made (migrations/manual/23_descriptive_column_names.sql):
 # table -> {name inside the backup: current name}.
@@ -53,6 +55,13 @@ RENAMED_COLUMNS = {
     "delivery_items": {"aip_ref_no": "aip_reference_number"},
     "delivery_transactions": {"reference_no": "reference_number"},
 }
+
+
+def _is_text_message(table, row):
+    """Older backups: a text message, the notice that one failed, or a code for a mobile number. These are not restored."""
+    if table == "notifications":
+        return row.get("channel") == "SMS" or row.get("event_trigger") == "EVENT_REMINDER_FAILED"
+    return table == "user_otp_records" and row.get("otp_purpose") in ("registration_sms", "phone_change")
 
 
 def _current_name(table, column):
@@ -447,7 +456,8 @@ def _load_tables(conn, archive, manifest):
         meta, stored = stored_tables.get(table.name, (None, None))
         removed = REMOVED_COLUMNS.get(table.name, set())
         rows = converted[table.name] if table.name in converted else _read_rows(archive, stored) if meta else []
-        rows = [{_current_name(table.name, k): v for k, v in row.items() if k not in removed} for row in rows]
+        rows = [{_current_name(table.name, k): v for k, v in row.items() if k not in removed}
+                for row in rows if not _is_text_message(table.name, row)]
         if table.name == "delivery_records" and "delivery_po_files" not in stored_tables:
             legacy_po_files = _legacy_po_files(rows)
         if table.name == "delivery_po_files" and not meta:

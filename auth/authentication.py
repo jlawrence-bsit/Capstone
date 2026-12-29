@@ -144,11 +144,11 @@ def clear_otp(user, purpose=None):
             record.consumed_at = utcnow()
 
 
-def set_otp(user, purpose, code, expiry_minutes=None):
+def set_otp(user, purpose, code):
     """Store a new code for one purpose. Any earlier unused code for that purpose is invalidated."""
     clear_otp(user, purpose)
     now = utcnow()
-    minutes = expiry_minutes or current_app.config["OTP_EXPIRY_MINUTES"]
+    minutes = current_app.config["OTP_EXPIRY_MINUTES"]
     record = UserOTPRecord(
         otp_hash=otp_digest(code),
         otp_purpose=purpose,
@@ -161,10 +161,10 @@ def set_otp(user, purpose, code, expiry_minutes=None):
     return record
 
 
-def verify_otp(user, code, purpose, max_attempts=None):
+def verify_otp(user, code, purpose):
     """Check a code for one purpose. Returns (ok, message); a correct code is consumed."""
     now = utcnow()
-    limit = max_attempts or current_app.config["OTP_MAX_ATTEMPTS"]
+    limit = current_app.config["OTP_MAX_ATTEMPTS"]
     code = (code or "").strip()
 
     if not re.fullmatch(rf"\d{{{current_app.config['OTP_LENGTH']}}}", code):
@@ -194,35 +194,6 @@ def verify_otp(user, code, purpose, max_attempts=None):
 
     record.consumed_at = now
     return True, None
-
-
-def normalize_phone(value):
-    """Return (+639XXXXXXXXX, None) for a valid Philippine mobile number, else (None, message).
-
-    Accepts 09171234567, 9171234567, 639171234567 and +639171234567, with spaces, dashes or brackets."""
-    raw = (value or "").strip()
-
-    if not raw:
-        return None, "Enter your mobile number."
-
-    cleaned = re.sub(r"[\s\-().]", "", raw)
-
-    if not re.fullmatch(r"\+?\d+", cleaned):
-        return None, "Use digits only, for example +63 917 123 4567."
-
-    if cleaned.startswith("+63"):
-        national = cleaned[3:]
-    elif cleaned.startswith("63"):
-        national = cleaned[2:]
-    elif cleaned.startswith("0"):
-        national = cleaned[1:]
-    else:
-        national = cleaned
-
-    if not re.fullmatch(r"9\d{9}", national):
-        return None, "Enter a valid Philippine mobile number, for example +63 917 123 4567."
-
-    return f"+63{national}", None
 
 
 def mask_email(email):

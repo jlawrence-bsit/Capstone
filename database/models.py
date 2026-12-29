@@ -40,7 +40,6 @@ class User(UserMixin, db.Model):
     last_name = db.Column(db.String(100), nullable=False)
     suffix = db.Column(db.String(20))
     email = db.Column(db.String(255), nullable=False)
-    phone_number = db.Column(db.String(20))
     account_role = db.Column(db.String(30), nullable=False, default="OPERATIONAL", server_default=text("'OPERATIONAL'"))
     username = db.Column(db.String(50))
     position = db.Column(db.String(100), nullable=False)
@@ -70,7 +69,7 @@ class User(UserMixin, db.Model):
         return self.certificates[0] if self.certificates else None
 
     def _active_otp(self, create=False, purpose=None):
-        """The newest unused OTP, optionally restricted to one purpose (email and SMS codes are separate)."""
+        """The newest unused OTP, optionally restricted to one purpose (each purpose has its own codes)."""
         record = next(
             (item for item in self.otp_records
              if item.consumed_at is None and (purpose is None or item.otp_purpose == purpose)),
@@ -114,17 +113,6 @@ class User(UserMixin, db.Model):
         record = self._authentication(create=value is not None)
         if record is not None:
             record.email_verified_at = value
-
-    @property
-    def phone_verified_at(self):
-        record = self._authentication()
-        return record.phone_verified_at if record else None
-
-    @phone_verified_at.setter
-    def phone_verified_at(self, value):
-        record = self._authentication(create=value is not None)
-        if record is not None:
-            record.phone_verified_at = value
 
     @property
     def account_status(self):
@@ -345,7 +333,6 @@ class UserAuthentication(db.Model):
     user_id = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="CASCADE"), primary_key=True)
     password_hash = db.Column(db.String(255), nullable=False)
     email_verified_at = db.Column(db.DateTime(timezone=True))
-    phone_verified_at = db.Column(db.DateTime(timezone=True))
     password_changed_at = db.Column(db.DateTime(timezone=True))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=utcnow)
@@ -664,7 +651,7 @@ class ProgramEvent(db.Model):
 
 
 class ProcurementEventNotificationSchedule(db.Model):
-    """One SMS reminder relative to the event's submission deadline (<0 before, 0 on, >0 after)."""
+    """One reminder relative to the event's submission deadline (<0 before, 0 on, >0 after)."""
 
     __tablename__ = "procurement_event_notification_schedules"
 
@@ -1493,7 +1480,7 @@ class Notification(db.Model):
     __table_args__ = (
         CheckConstraint("is_deleted = (deleted_at IS NOT NULL)", name="ck_notification_deleted"),
         CheckConstraint(
-            "channel IN ('IN_SYSTEM', 'EMAIL', 'SMS')",
+            "channel IN ('IN_SYSTEM', 'EMAIL')",
             name="ck_notification_channel"
         ),
         CheckConstraint(
@@ -1502,8 +1489,7 @@ class Notification(db.Model):
         ),
         CheckConstraint(
             "(channel = 'IN_SYSTEM' AND recipient_user_id IS NOT NULL) "
-            "OR (channel = 'EMAIL' AND recipient_email IS NOT NULL) "
-            "OR (channel = 'SMS' AND recipient_user_id IS NOT NULL)",
+            "OR (channel = 'EMAIL' AND recipient_email IS NOT NULL)",
             name="ck_notification_recipient"
         ),
         CheckConstraint(

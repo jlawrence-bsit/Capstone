@@ -37,7 +37,7 @@
 .ad-rows dd .reg-link { font-weight: 500; }
 :is(.ad-split, .event-reminders) + .schedule-note { margin-top: 16px; }
 .reminder-list { margin: 0; }
-/* Event Overview: the two sides hold the same rows, and the SMS reminders are listed under both, their dates in line with the values above. */
+/* Event Overview: the two sides hold the same rows, and the reminders are listed under both, their dates in line with the values above. */
 .event-reminders { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--hairline); }
 .event-reminders .reminder-list.reminder-list { display: grid; gap: 6px; }
 @media (min-width: 641px) { .event-reminders .reminder-list.reminder-list li { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 10px; } }

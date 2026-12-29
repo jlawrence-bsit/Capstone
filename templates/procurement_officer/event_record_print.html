@@ -26,7 +26,7 @@
     <div class="wide"><dt>Description</dt><dd>{{ event.event_description or '—' }}</dd></div>
   </dl>
 
-  <h2>SMS Reminders</h2>
+  <h2>Reminders</h2>
   {% if schedules %}
   <div class="table-scroll">
   <table>
@@ -66,25 +66,6 @@
     <tbody>
       {% for proposal, office in proposals %}
       <tr><td>{{ proposal.proposal_code }}{% if proposal.is_deleted %}<span class="small tag">Deleted</span>{% endif %}</td><td>{{ office.office_name }}</td><td>{{ stamp(proposal.tracked_at) }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  {% endif %}
-
-  {% if history %}
-  <h2>Reminder History</h2>
-  <div class="table-scroll">
-  <table>
-    <thead><tr><th>Reminder</th><th>Scheduled For</th><th>Status</th><th>Last Attempt</th></tr></thead>
-    <tbody>
-      {% for n in history %}
-      <tr>
-        <td>{{ n.title.split(':')[0] }}</td>
-        <td>{{ stamp(n.scheduled_for) if n.scheduled_for else '—' }}</td>
-        <td>{{ n.delivery_status|capitalize }}{% if n.error_message %}<span class="small">{{ n.error_message }}</span>{% endif %}</td>
-        <td>{{ stamp(n.last_attempt_at) if n.last_attempt_at else '—' }}{% if n.attempt_count > 1 %}<span class="small">{{ n.attempt_count }} attempts</span>{% endif %}</td>
-      </tr>
       {% endfor %}
     </tbody>
   </table>

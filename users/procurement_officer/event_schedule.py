@@ -1,8 +1,8 @@
 """Program and Activity Schedule: schedule list, Add Event, Event Details, proposal documents and Submit.
 
 Reuses program_events (the event), procurement_proposals (one per document), shared_documents (uploaded files),
-notifications (SMS history) and audit.log_event (activity log). See services/procurement_officer/event_schedule.py for the period/deadline rules and
-services/procurement_officer/event_reminders.py for SMS delivery.
+audit.log_event (activity log). See services/procurement_officer/event_schedule.py for the period/deadline rules and
+services/procurement_officer/event_reminders.py for the reminders.
 """
 import uuid
 import zipfile
@@ -28,7 +28,6 @@ from database.connection import db
 from database.models import (
     AdminActivityLog,
     ProgramEvent,
-    Notification,
     ProcurementEventDocument,
     ProcurementEventNotificationSchedule,
     ProcurementProposal,
@@ -36,7 +35,7 @@ from database.models import (
     User,
     utcnow,
 )
-from services.shared import audit, document_preview, event_ids, listing, record_print, sms_service
+from services.shared import audit, document_preview, event_ids, listing, record_print
 from services.procurement_officer import event_reminders
 from services.procurement_officer import event_schedule as rules
 from services.procurement_officer import proposal_number as number_rules
@@ -290,7 +289,7 @@ def _read_event_form():
     lead = rules.parse_lead_days(form.get("lead_days"))
     offsets = rules.parse_reminders(form.getlist("reminder_timing"), form.getlist("reminder_days"))
     if not offsets:
-        raise rules.ScheduleError("Add at least one SMS reminder.")
+        raise rules.ScheduleError("Add at least one reminder.")
 
     return {"title": title, "description": description, "start": start, "end": end, "lead": lead, "offsets": offsets}
 
@@ -520,13 +519,6 @@ def _render_details(event, values=None, archived=None, open_edit=False, from_pro
     row = _row(event)  # an archived event keeps its status (Due, Overdue, Due Soon) as it would be today
     deadline = row["deadline"]
     submitter = db.session.get(User, event.submitted_by) if event.submitted_by else None
-    history = (
-        Notification.query
-        .filter_by(reference_type=event_reminders.REFERENCE_TYPE, reference_id=event.event_id, channel="SMS")
-        .order_by(Notification.created_at.desc())
-        .limit(20)
-        .all()
-    )
     schedules = [{
         "offset": s.days_offset,
         "label": rules.offset_label(s.days_offset),
@@ -535,7 +527,6 @@ def _render_details(event, values=None, archived=None, open_edit=False, from_pro
     } for s in event.notification_schedules]
 
     can_edit = event.submission_status == STATUS_PENDING and not archived
-    sms_ready, sms_reason = sms_service.availability()
 
     return render_template(
         "procurement_officer/event_details.html",
@@ -546,16 +537,12 @@ def _render_details(event, values=None, archived=None, open_edit=False, from_pro
         submitter=submitter,
         schedules=schedules,
         documents=_document_rows(event),
-        history=history,
         can_edit=can_edit,
         editing=can_edit and (values is not None or open_edit),
         unsaved=can_edit and values is not None,
         # Cancel goes back where the edit was started: the list, or the event's own page.
         cancel_url=url_for("procurement.program_activity_schedule") if open_edit else
         url_for("procurement.event_details", event_id=event.event_id),
-        sms_ready=sms_ready,
-        sms_reason=sms_reason,
-        recipient_count=len(event_reminders.recipients()),
         allowed_extensions=ALLOWED_DOCUMENT_EXTENSIONS,
         max_mb=MAX_DOCUMENT_BYTES // (1024 * 1024),
         max_files=MAX_FILES_PER_UPLOAD,
@@ -608,7 +595,7 @@ def _creator(event):
 
 
 def event_record_html(event, archived=False):
-    """The printable Event Record: overview, reminders, documents, proposals and reminder history."""
+    """The printable Event Record: overview, reminders, documents and proposals."""
     row = _row(event)
     deadline = row["deadline"]
     schedules = [{
@@ -616,12 +603,9 @@ def event_record_html(event, archived=False):
         "kind": rules.offset_kind(s.days_offset),
         "date": rules.reminder_date(deadline, s.days_offset) if deadline else None,
     } for s in event.notification_schedules]
-    history = (Notification.query
-               .filter_by(reference_type=event_reminders.REFERENCE_TYPE, reference_id=event.event_id, channel="SMS")
-               .order_by(Notification.created_at).all())
     return render_template(
         "procurement_officer/event_record_print.html", event=event, row=row, schedules=schedules, documents=_document_rows(event),
-        proposals=proposal_rules.event_proposals(event.event_id), history=history,
+        proposals=proposal_rules.event_proposals(event.event_id),
         submitter=db.session.get(User, event.submitted_by) if event.submitted_by else None, creator=_creator(event),
         stamp=proposal_rules.format_stamp, archived=archived, **record_print.page_context(),
     )

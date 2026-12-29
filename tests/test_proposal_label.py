@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from services.shared import activity_text, notification_view, sms_notifications
+from services.shared import activity_text, notification_view
 
 ROOT = Path(__file__).resolve().parents[1]
 LABELS = ("Proposal No.", "PROP NO.", "PROP ID")
@@ -24,7 +24,6 @@ def test_saved_entries_read_proposal_no(label):
     item = SimpleNamespace(title=f"Proposal needs follow-up: {label} 2027-CCSFP-03",
                            message=f"The proposal with {label} 2027-CCSFP-03 for Days has remained at GSO since Monday.")
     assert activity_text.proposal_label(item.title) == "Proposal needs follow-up: Proposal No. 2027-CCSFP-03"
-    assert sms_notifications._not_moving([item]).startswith("Proposal No. 2027-CCSFP-03 needs follow-up.")
     named = notification_view.PURGED["PROPOSAL"][1](item)
     assert (named["id_label"], named["id_value"], named["title"]) == ("Proposal No.", "2027-CCSFP-03", "Days")
 
