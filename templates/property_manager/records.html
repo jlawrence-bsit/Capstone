@@ -4,10 +4,10 @@
 {# Property and MOOE, and Common-Use Supplies: one list with the columns of the imported files.
    Context: property_office/routes.py (_list) and services/property_records.py (View). #}
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='property_officer/records.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='property_manager/records.css') }}">
 {% endblock %}
 {% block title %}{{ section.title }}{% endblock %}
 {% block page_heading %}{{ section.title }}{% endblock %}
@@ -39,4 +39,4 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
-<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

@@ -4,7 +4,7 @@
 {# Add Account. Afterwards only the owner changes these details, in My Profile. #}
 {% set back = url_for('superadmin.users') %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/users.css') }}">{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/super_admin_users.css') }}">{% endblock %}
 {% block title %}Add Account{% endblock %}
 
 {% macro field(key, label, required=false, type='text', maxlength=none, extra='') -%}

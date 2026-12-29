@@ -6,9 +6,9 @@
 {% set back = url_for('property.delivery_details', record_id=record.record_id) %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/delivery.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='property_manager/delivery.css') }}">
 {% endblock %}
 {% block title %}Record Acquisition · {{ record.delivery_code }}{% endblock %}
 {% block page_heading %}Delivery and Acquisition{% endblock %}
@@ -45,5 +45,5 @@
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='procurement_officer/pdf_password.js') }}"></script>
-<script src="{{ url_for('static', filename='procurement_officer/acquisition.js') }}"></script>{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/pdf_password.js') }}"></script>
+<script src="{{ url_for('static', filename='property_manager/acquisition.js') }}"></script>{% endblock %}

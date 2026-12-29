@@ -8,9 +8,9 @@
    it, by Property Number). An asset that is at another station moves here when it is saved.
    origin: where an item's details page returns to ({"station": id}). #}
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}{{ station.name }} · {{ lab.name }}{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
@@ -142,4 +142,4 @@
 {% endblock %}
 
 {% block page_scripts %}{% if editing %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>{% endif %}
-<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

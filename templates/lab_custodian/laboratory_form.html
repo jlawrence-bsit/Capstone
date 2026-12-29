@@ -9,9 +9,9 @@
    (laboratory.html) as it is, with a box around each value that can be changed and Replace beside its file; Add is the same page,
    empty. #}
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}{{ 'Edit ' ~ lab.name if lab else 'Add Laboratory' }}{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
@@ -100,5 +100,5 @@
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
 <script src="{{ url_for('static', filename='lab_custodian/laboratory_form.js') }}"></script>
-<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
 <script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endblock %}

@@ -50,9 +50,9 @@
 {% endmacro %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}{{ asset.property_number }} · IT Asset{% endblock %}
 {% block page_heading %}{{ 'Laboratory Management' if from_lab else 'IT Asset Management' }}{% endblock %}

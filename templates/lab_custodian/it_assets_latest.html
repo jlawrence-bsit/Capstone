@@ -4,9 +4,9 @@
 {# The main page of IT Asset Management: the newest import, in its file's own columns, each row with its asset's View
    and Edit. Context: records/assets.py (it_assets). #}
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}IT Asset Management{% endblock %}
 {% block page_heading %}IT Asset Management{% endblock %}
@@ -52,5 +52,5 @@
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
 <script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endblock %}

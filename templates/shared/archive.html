@@ -2,10 +2,10 @@
 {% import "shared/macros.html" as m %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/proposals.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/archive.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/proposals.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/archive.css') }}">
 {% endblock %}
 {% block title %}Archive{% endblock %}
 {% block page_heading %}Archive{% endblock %}
@@ -36,4 +36,4 @@
 {% block page_scripts %}
 <script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
 <script src="{{ url_for('static', filename='js/bulk_select.js') }}"></script>
-<script src="{{ url_for('static', filename='procurement_officer/archive.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/archive.js') }}"></script>{% endblock %}

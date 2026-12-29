@@ -5,10 +5,10 @@
 {# The preview of an imported file in its own columns: each row says which asset it belongs to. The Remarks and the Condition (added when the file has none) are typed in place; the rest is read only. Nothing is saved before Confirm Import.
    Context: records/assets.py (review_it_asset_import) and services/asset_imports.py (build_plan). #}
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/sheet_import.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/sheet_import.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}Import Preview{% endblock %}
 {% block page_heading %}IT Asset Management{% endblock %}
@@ -67,5 +67,5 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
-<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
-<script src="{{ url_for('static', filename='lab_custodian/it_asset_import.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='js/it_asset_import.js') }}"></script>{% endblock %}

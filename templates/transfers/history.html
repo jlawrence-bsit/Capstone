@@ -5,8 +5,8 @@
    Context: admin/transfer_pages.py (page) and services/transfer_history.py. #}
 {% set office = ns not in ('admin', 'superadmin') %}
 {% block page_css %}
-{% if office %}<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">{% endif %}
+{% if office %}<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">{% endif %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/transfers.css') }}">
 {% endblock %}
 {% block title %}Import &amp; Export History{% endblock %}

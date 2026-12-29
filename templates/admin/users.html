@@ -3,8 +3,8 @@
 
 {% set nav = 'users' %}
 
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/users.css') }}">{% if ns == 'superadmin' %}
-<link rel="stylesheet" href="{{ url_for('static', filename='super_admin/users.css') }}">{% endif %}{% endblock %}
+{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_users.css') }}">{% if ns == 'superadmin' %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/super_admin_users.css') }}">{% endif %}{% endblock %}
 {% set manages = ns == 'superadmin' %}  {# adds accounts and changes several at once #}
 {% set selectable = ('Approved', 'Suspended', 'Inactive') %}
 {% block title %}User Management{% endblock %}
@@ -139,4 +139,4 @@
 {% endblock %}
 
 {% block page_scripts %}{% if ns == 'superadmin' %}<script src="{{ url_for('static', filename='js/bulk_select.js') }}"></script>
-<script src="{{ url_for('static', filename='super_admin/users.js') }}"></script>{% endif %}{% endblock %}
+<script src="{{ url_for('static', filename='js/super_admin_users.js') }}"></script>{% endif %}{% endblock %}

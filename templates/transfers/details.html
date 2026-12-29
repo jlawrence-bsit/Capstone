@@ -8,9 +8,9 @@
 {% set word = kinds[item.kind] %}
 {% set back_url = url_for(ns ~ '.transfers') ~ ('?' ~ back if back) %}
 {% block page_css %}
-{% if office %}<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">{% endif %}
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
+{% if office %}<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">{% endif %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/transfers.css') }}">
 {% endblock %}
 {% block title %}{{ item.file_name }} · {{ word }}{% endblock %}
@@ -73,5 +73,5 @@
 {% endif %}
 {% endblock %}
 
-{% block page_scripts %}{% if tables %}<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>
+{% block page_scripts %}{% if tables %}<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
 <script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endif %}{% endblock %}

@@ -12,9 +12,9 @@
 {% endmacro %}
 
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/sheet_import.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/sheet_import.css') }}">
 {% endblock %}
 {% block title %}Import {{ info.noun|title }}s{% endblock %}
 {% block page_heading %}{{ info.heading }}{% endblock %}

@@ -5,10 +5,10 @@
 {# The IT assets of one shelf life reminder: where each is, to assess it and to replace it or take it out of its laboratory.
    The reminder is completed once none is left here. The red mark is on the first panel only. #}
 {% block page_css %}
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/program_activity_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='procurement_officer/event_schedule.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/it_assets.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/maintenance.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/maintenance.css') }}">
 {% endblock %}
 {% block title %}Assets Acquired in {{ year }} · Laboratory Management{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
@@ -71,4 +71,4 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/table_filter.js') }}"></script>
-<script src="{{ url_for('static', filename='lab_custodian/it_assets.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}
