@@ -1,37 +1,36 @@
-/* Every chip of the system, for every role (loaded last by app_shell.html): fully rounded, a half-faded colour, soft white words.
-   One colour per meaning. White is hard to read on colours this light, so the words are semi-bold with a faint shadow
-   (--chip-shadow): keep both, and do not make the colours lighter. The size is set here too, the same for every chip.
+/* Every chip of the system, for every role (loaded last by app_shell.html): fully rounded, a very pale tint of its colour, the
+   words and the mark in the full colour. One colour per meaning (--chip); the tint is made from it and lets a coloured row
+   show through. Each colour is dark enough to read on its tint (4.5 to 1). The size is set here too, the same for every chip.
    A new chip: add its class to the first rule, and to a colour below when grey does not say enough. */
 :root {
-  --chip-green: #529f74;   /* done, approved, working */
-  --chip-orange: #db8244;  /* in progress, pending, soon */
-  --chip-red: #d86b67;     /* needs action, rejected, overdue */
-  --chip-blue: #5f90d1;    /* information, changed */
-  --chip-violet: #947fcf;  /* more than expected; another kind */
-  --chip-shadow: 0 1px 1px rgba(20, 30, 50, .22);
-  --chip-words: #f3f5f9;   /* a soft white */
-  --chip-grey: #8190a3;    /* counts, and nothing to say */
+  --chip-green: #1a7146;   /* done, approved, working */
+  --chip-orange: #9a4508;  /* in progress, pending, soon */
+  --chip-red: #b3202f;     /* needs action, rejected, overdue */
+  --chip-blue: #1d5fb4;    /* information, changed */
+  --chip-violet: #6244b5;  /* more than expected; another kind */
+  --chip-grey: #475569;    /* counts, and nothing to say */
 }
 
 body.admin-body :is(.pill, .health-pill, .due-today-tag, .urgency-tag, .type-badge, .position-badge, .action-tag, .acq-tag, .acct-badge,
     .acct-role, .reg-chip, .sec-event, .trend-change, .range-chip, .shelf-rule-chip, .shelf-next-in, .shelf-next-to, .shelf-status,
     .notif-deleted, .notif-type, .notif-state, .terms-status, .backup-kind, .backup-contents span, .when-tag, .sheet-tag,
     .count-badge, .reference-count, .reg-count, .reminders-count) {
+  --chip-tint: color-mix(in srgb, var(--chip, var(--chip-grey)) 11%, transparent);
   border: 0 !important;
   border-radius: 999px !important;
-  background: var(--chip, var(--chip-grey)) !important;
-  color: var(--chip-words) !important;
+  background: var(--chip-tint) !important;
+  color: var(--chip, var(--chip-grey)) !important;
   font-weight: 600 !important;
   min-height: 0 !important;
   padding: 1px 8px !important;
   gap: 5px !important;
   font-size: 11px !important;
   line-height: 1.5 !important;
-  text-shadow: var(--chip-shadow);
 
+  @supports (color: oklch(from red l c h)) { & { --chip-tint: oklch(from var(--chip, var(--chip-grey)) .68 calc(c * 1.3) h / .15); } }  /* a cleaner tint, from a brighter shade */
   & :is(small, strong, b, span:not([class*="dot"]), svg) { color: inherit !important; }
   /* The mark in front of the words. */
-  &::before, & :is(.due-today-dot, .urgency-dot, .terms-status-dot) { flex: none !important; width: 6px !important; height: 6px !important; background: var(--chip-words) !important; box-shadow: none !important; animation: none !important; }
+  &::before, & :is(.due-today-dot, .urgency-dot, .terms-status-dot) { flex: none !important; width: 6px !important; height: 6px !important; background: currentColor !important; box-shadow: none !important; animation: none !important; }
 }
 
 body.admin-body {
@@ -53,12 +52,12 @@ body.admin-body {
   & :is(.pill-navy, .acq-tag.is-over, .acq-tag.is-excess, .type-deliveries, .type-maintenance-records) { --chip: var(--chip-violet); }
 
   /* A position keeps its own colour, faded like the others. */
-  & .position-badge { --chip: color-mix(in srgb, var(--position-color) 88%, #fff); }
-  & .acct-role { --chip: color-mix(in srgb, var(--acct-accent) 88%, #fff); }
+  & .position-badge { --chip: color-mix(in srgb, var(--position-color) 70%, #000); }
+  & .acct-role { --chip: color-mix(in srgb, var(--acct-accent) 70%, #000); }
 }
 @supports (color: oklch(from red l c h)) {
   body.admin-body {
-    & .position-badge { --chip: oklch(from var(--position-color) clamp(.63, l, .69) min(c, .118) h); }
-    & .acct-role { --chip: oklch(from var(--acct-accent) clamp(.63, l, .69) min(c, .118) h); }
+    & .position-badge { --chip: oklch(from var(--position-color) clamp(.38, l, .46) min(c, .15) h); }
+    & .acct-role { --chip: oklch(from var(--acct-accent) clamp(.38, l, .46) min(c, .15) h); }
   }
 }
