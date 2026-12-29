@@ -1001,7 +1001,7 @@
 
     // Loaded by the shell on every page (some only when they have something to show once). A script of
     // layouts/app_shell.html that is missing here makes every page load in full (tests/test_page_moves.py).
-    var SHELL_SCRIPTS = ["js/app.js", "js/file_viewer.js", "js/table_rows.js", "js/import_send.js", "js/floating.js", "js/select_menu.js", "js/date_range.js",
+    var SHELL_SCRIPTS = ["js/app.js", "js/file_viewer.js", "js/table_columns.js", "js/table_rows.js", "js/import_send.js", "js/floating.js", "js/select_menu.js", "js/date_range.js",
         "js/notification_urgency.js", "js/notification_popup.js", "js/terms_notice.js"];
     // Page scripts that can stay loaded for the next page: they only listen on the document, or act once on opening.
     var KEEPABLE_SCRIPTS = ["js/unsaved.js", "procurement_officer/reminder_popup.js"];
