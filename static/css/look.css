@@ -104,10 +104,11 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
   /* ---- The desk: the top bar is part of it ---- */
   body.admin-body, .admin-main, .content { background: var(--desk) !important; }
   .topbar { border-bottom: 0 !important; background: var(--desk) !important; }
-  /* Beside the sidebar, the page title and the chips stand on the line of the logo (its centre is 50.5px down). */
+  /* Beside the sidebar, the page title and the chips stand on the line of the logo (its centre is 50.5px down).
+     The row is 2px lower than that: letters sit high in their line, and it is the letters that are seen. */
   @media (min-width: 801px) {
     :root { --topbar-height: 81px; }
-    .topbar { padding-top: 20px !important; padding-bottom: 0 !important; }
+    .topbar { padding-top: 24px !important; padding-bottom: 0 !important; }
   }
   /* What is scrolled fades out under the top bar instead of being cut off. */
   .topbar::before { content: ""; position: absolute; z-index: 1; inset: 100% 0 auto; height: 14px; pointer-events: none;
