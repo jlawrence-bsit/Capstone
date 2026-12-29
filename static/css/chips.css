@@ -1,7 +1,7 @@
 /* Every chip of the system, for every role (loaded last by app_shell.html): fully rounded, a half-faded colour, soft white words.
    One colour per meaning. White is hard to read on colours this light, so the words are semi-bold with a faint shadow
-   (--chip-shadow): keep both, and do not make the colours lighter. The sizes of a chip stay in
-   its own stylesheet. A new chip: add its class to the first rule, and to a colour below when grey does not say enough. */
+   (--chip-shadow): keep both, and do not make the colours lighter. The size is set here too, the same for every chip.
+   A new chip: add its class to the first rule, and to a colour below when grey does not say enough. */
 :root {
   --chip-green: #529f74;   /* done, approved, working */
   --chip-orange: #db8244;  /* in progress, pending, soon */
@@ -17,16 +17,21 @@ body.admin-body :is(.pill, .health-pill, .due-today-tag, .urgency-tag, .type-bad
     .acct-role, .reg-chip, .sec-event, .trend-change, .range-chip, .shelf-rule-chip, .shelf-next-in, .shelf-next-to, .shelf-status,
     .notif-deleted, .notif-type, .notif-state, .terms-status, .backup-kind, .backup-contents span, .when-tag, .sheet-tag,
     .count-badge, .reference-count, .reg-count, .reminders-count) {
-  border-color: transparent !important;
+  border: 0 !important;
   border-radius: 999px !important;
   background: var(--chip, var(--chip-grey)) !important;
   color: var(--chip-words) !important;
   font-weight: 600 !important;
+  min-height: 0 !important;
+  padding: 1px 8px !important;
+  gap: 5px !important;
+  font-size: 11px !important;
+  line-height: 1.5 !important;
   text-shadow: var(--chip-shadow);
 
   & :is(small, strong, b, span:not([class*="dot"]), svg) { color: inherit !important; }
   /* The mark in front of the words. */
-  &::before, & :is(.due-today-dot, .urgency-dot, .terms-status-dot) { background: var(--chip-words) !important; box-shadow: none !important; animation: none !important; }
+  &::before, & :is(.due-today-dot, .urgency-dot, .terms-status-dot) { flex: none !important; width: 6px !important; height: 6px !important; background: var(--chip-words) !important; box-shadow: none !important; animation: none !important; }
 }
 
 body.admin-body {
