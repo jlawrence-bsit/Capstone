@@ -148,7 +148,7 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
       var(--fill) !important;
     color: var(--on-fill) !important;
   }
-  .sidebar-brand { border-bottom: 0; padding-bottom: 14px; margin-bottom: 12px; }
+  .sidebar-brand { border-bottom-color: var(--line); padding-bottom: 9px; margin-bottom: 26px; }  /* its line is level with the one under the top bar */
   .sidebar-brand-text strong { font-size: 1.125rem; letter-spacing: .02em; }
   .sidebar :is(.sidebar-brand-text strong, .sidebar-brand-text small, .sidebar-admin-profile strong, .sidebar-admin-profile small, .sidebar-section, .sidebar-group-heading,
       .sidebar-link:not(.active), .sidebar-sublink:not(.active), .admin-avatar, .sidebar-logout button) { color: var(--on-fill) !important; }
