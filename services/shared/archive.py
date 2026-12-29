@@ -102,9 +102,9 @@ def restore_notification(item):
 
 
 # ------------------------------------------------------------------ permanent delete
-# An event or proposal that other records still refer to cannot simply vanish: the proposal would lose its event,
-# the notification its "Completed". Permanent delete therefore hides the row everywhere
-# (purged_at) and remove_unreferenced() erases it as soon as nothing refers to it, usually at once.
+# A permanently deleted proposal is erased at once, so its Proposal No. can be used again; an event is kept hidden
+# (purged_at) while it still has proposals or notifications ("Completed"). A notification about an erased proposal stays, named from its own text
+# (services/shared/notification_view.py).
 def purge_event(event):
     """Permanently delete an archived event and the files no proposal uses. Returns (files) to remove after the
     commit, so a failed transaction never loses a file. Call remove_unreferenced() afterwards."""
@@ -140,36 +140,46 @@ def _delete_documents(links):
 
 
 def remove_unreferenced():
-    """Erase permanently deleted events and proposals that no other record refers to any more.
+    """Erase the permanently deleted proposals, and the permanently deleted events that no other record refers to any more.
 
     Returns the files to remove after the commit. Call it after anything that may drop the last reference.
     """
     db.session.flush()
-    E, P = ProgramEvent, ProcurementProposal
+    E, P, D = ProgramEvent, ProcurementProposal, ProcurementEventDocument
 
-    def notified(kind, record_id):
-        return exists().where(Notification.reference_type == kind, Notification.reference_id == record_id,
-                              Notification.channel == "IN_SYSTEM")
-
-    # A proposal is still listed on its event until the event is permanently deleted too.
-    proposals = (
-        P.query.join(E, E.event_id == P.event_id)
-        .filter(P.purged_at.isnot(None), E.purged_at.isnot(None),
-                ~notified(PROPOSAL, P.proposal_id)).all()
-    )
-    for proposal in proposals:
+    for proposal in P.query.filter(P.purged_at.isnot(None)).all():
+        # Its event keeps the file, but no longer holds the number.
+        D.query.filter_by(event_document_id=proposal.event_document_id).update({"proposal_number": None}, synchronize_session="fetch")
         ProcurementProposalTracking.query.filter_by(proposal_id=proposal.proposal_id).delete(synchronize_session=False)
         db.session.delete(proposal)  # versions and AIP allocations go with it (ON DELETE CASCADE)
     db.session.flush()
 
-    events = E.query.filter(
-        E.purged_at.isnot(None), ~exists().where(P.event_id == E.event_id), ~notified(EVENT, E.event_id)).all()
-    paths = []
-    for event in events:
-        paths += _delete_documents(ProcurementEventDocument.query.filter_by(event_id=event.event_id).all())
+    # A permanently deleted event keeps only the files its proposals use.
+    paths = _delete_documents(D.query.join(E, E.event_id == D.event_id).filter(
+        E.purged_at.isnot(None), ~exists().where(P.event_document_id == D.event_document_id)).all())
+    notified = exists().where(Notification.reference_type == EVENT, Notification.reference_id == E.event_id,
+                              Notification.channel == "IN_SYSTEM")
+    for event in E.query.filter(E.purged_at.isnot(None), ~exists().where(P.event_id == E.event_id), ~notified).all():
+        db.session.expire(event, ["event_documents"])  # erased just above
         db.session.delete(event)  # reminder schedules go with it (ON DELETE CASCADE)
     db.session.flush()
     return paths
+
+
+def erase_leftovers():
+    """Erase what was permanently deleted before proposals were erased at once: it was hidden, but still held its Proposal No.
+    Run when the application starts; it changes nothing when there is none."""
+    try:
+        if ProcurementProposal.query.filter(ProcurementProposal.purged_at.isnot(None)).first() is None:
+            return
+        paths = remove_unreferenced()
+        db.session.commit()
+    except Exception:  # noqa: BLE001 - never keeps the application from starting
+        db.session.rollback()
+        current_app.logger.exception("Could not erase the permanently deleted proposals.")
+        return
+    remove_files(paths)
+    current_app.logger.info("Permanently deleted proposals that were still kept have been erased.")
 
 
 def purge_notification(item):

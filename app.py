@@ -40,7 +40,7 @@ from database.models import (
 )
 from services.shared.audit import record_event, register_request_audit
 from services.shared.formatting import duration, filesize
-from services.shared import activity_text, appearance_images, date_filters, document_preview, listing
+from services.shared import activity_text, appearance_images, archive, date_filters, document_preview, listing
 from services.lab_custodian import asset_imports, it_assets
 from services.shared import notification_popups
 from services.super_admin import auto_backup, error_log, performance
@@ -1094,6 +1094,7 @@ def create_app(config_class=Config) -> Flask:
             ensure_super_admin(app)
             ensure_default_positions()
             ensure_temp_accounts(app)  # TEMPORARY: remove before deployment
+            archive.erase_leftovers()
         else:
             app.logger.warning(
                 "Legacy authentication schema detected. "

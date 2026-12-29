@@ -138,8 +138,10 @@ def _same_stay(item, proposal):
 
 def _proposal_not_moving(item, now):
     proposal = db.session.get(ProcurementProposal, item.reference_id) if item.reference_id else None
-    # As above: what was done stays done, whatever is deleted later.
-    if proposal is None or proposal.proposal_status in FINISHED_PROPOSAL_STATUSES or not _same_stay(item, proposal):
+    if proposal is None:  # permanently deleted
+        return _state(GONE, note="The proposal was deleted.")
+    # As above: what was done stays done when the proposal is moved to the Archive later.
+    if proposal.proposal_status in FINISHED_PROPOSAL_STATUSES or not _same_stay(item, proposal):
         return _state(RESOLVED)
     if proposal.is_deleted:  # the mark stays as it was; there is just nothing left to do
         return _state(GONE, _mark("urgent", "Needs follow-up"), "The proposal was deleted.")
