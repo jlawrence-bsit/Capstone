@@ -192,6 +192,16 @@ def test_only_the_condition_and_the_operational_columns_are_edited(monkeypatch):
     assert rules.edit(SECTION, record, {"c_condition": "x" * 101}, N(id=5))[1] and record.cells == before
 
 
+def test_the_accountable_person_is_shown_but_never_edited(monkeypatch):
+    from types import SimpleNamespace as N
+    from database.models import utcnow
+    listed(monkeypatch, ["Property No.", "Accountable Officer"], [["1", "Ana Cruz"]])
+    record = N(record_id=1, cells=[["Property No.", "1"], ["Accountable Officer", "Ana Cruz"]], updated_at=utcnow())
+    before = record.cells
+    assert ("accountableofficer", "Accountable Officer", "Ana Cruz", None) in rules.details(SECTION, record)[3]
+    assert rules.edit(SECTION, record, {"c_accountableofficer": "Someone"}, N(id=5)) == ({}, []) and record.cells == before
+
+
 # ---- the Type filter: property from 50,000, MOOE below
 def view(monkeypatch, headers, rows, slug="property-mooe", **args):
     from werkzeug.datastructures import MultiDict

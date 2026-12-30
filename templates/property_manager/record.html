@@ -8,7 +8,7 @@
    Context: users/property_manager/property_records.py (_record_page) and services/property_manager/property_records.py (details). #}
 {% macro kept(field) %}
 {% set key, label, value, longest = field %}
-{% if editing %}
+{% if editing and longest %}{# without a longest length: fixed, only shown #}
 <div class="ad-box"><dt><label for="edit-{{ key }}">{{ label }}</label></dt>
     <dd class="field">
         {%- if is_long(key) %}<textarea id="edit-{{ key }}" name="c_{{ key }}" rows="{{ value.count('\n') + 1 }}" maxlength="{{ [longest, value|length]|max }}">{{ value }}</textarea>

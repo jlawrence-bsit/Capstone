@@ -401,6 +401,17 @@ def test_edit_has_only_the_columns_of_the_newest_import(world):
     assert (asset.condition, asset.remarks, asset.location) == ("Good", None, "Room 9")
 
 
+def test_the_accountable_person_is_shown_but_never_edited(world):
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Accountable Person", "Location"], ["ZZ-T-1", "ANA CRUZ", "Room 9"]])))
+    url = f"/my/it-assets/{_asset('ZZ-T-1').asset_id}/edit"
+    page = world.get(url).get_data(as_text=True)
+    assert 'name="accountable_person"' not in page and 'name="location"' in page and "<dt>Accountable Person</dt><dd>ANA CRUZ</dd>" in page
+    world.post(url, data={"csrf_token": _token(page), "version": re.search(r'name="version" value="([^"]*)"', page)[1],
+                          "accountable_person": "SOMEONE", "location": "Room 10"})
+    asset = _asset("ZZ-T-1")
+    assert (asset.accountable_person, asset.location) == ("ANA CRUZ", "Room 10")
+
+
 def test_the_assets_page_has_what_its_newest_import_has(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "New Property Code", "Location", "Date Acquired"],
                                           ["ZZ-T-1", "ZZ-T-1", "Room 9", "05/30/2023"]])))

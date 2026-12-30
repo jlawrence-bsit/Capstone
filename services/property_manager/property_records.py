@@ -5,7 +5,7 @@ has all the same values, else the only one with its number and description, its 
 is a new record. Importing never deletes.
 
 As in IT Asset Management, what a file says is not edited here, except the Condition and the columns of EDITABLE (location,
-accountable person, assigned user, remarks), on a record's Edit page. The tables of the lists leave
+assigned user, remarks; the accountable person is only shown), on a record's Edit page. The tables of the lists leave
 the Condition and the Remarks out: they are in the import's preview, where they can be typed, and on a record's View and Edit pages. A blank one in a file
 never empties a saved one.
 """
@@ -598,7 +598,8 @@ def save(section, plan, user):
 # ------------------------------------------------------------------ one record: its View and Edit pages
 def details(section, record):
     """(name, official, condition, others): what the record is called, the columns of its file that are not edited,
-    [(name, value)], and those that are: (key, name, value, longest), the condition and a list of the others."""
+    [(name, value)], and those that are: (key, name, value, longest), the condition and a list of the others.
+    Without a longest length (the accountable person) it is only shown."""
     found = load(section)
     cells = {plain(name) or name: (name, value) for name, value in record.cells}
     key = found.kept.get("condition") or "condition"
@@ -609,7 +610,8 @@ def details(section, record):
         if own == key:
             continue
         if own in EDITABLE or own == remarks:
-            editable.append((own, readable(name), value, EDITABLE.get(own, REMARKS).max_length))
+            field_ = EDITABLE.get(own, REMARKS)
+            editable.append((own, readable(name), value, None if field_.key == it_assets.FIXED else field_.max_length))
         elif value or own in found.headers:
             official.append((readable(name), value))
     if remarks and remarks not in cells:
@@ -632,7 +634,7 @@ def edit(section, record, form, user):
     title, _, condition, others = details(section, record)
     changed, problems = {}, []
     for key, name, old, longest in (condition, *others):
-        if f"c_{key}" not in form:
+        if f"c_{key}" not in form or not longest:
             continue
         clean = it_assets.clean_long if is_long(key) else it_assets.clean_text
         new = clean(form[f"c_{key}"])

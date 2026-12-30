@@ -109,6 +109,7 @@ FIELDS = (
 )
 FIELD_BY_KEY = {f.key: f for f in FIELDS}
 EDITABLE = tuple(f for f in FIELDS if not f.official)  # condition, location, accountable person, assigned to, remarks
+FIXED = "accountable_person"  # shown on the Edit pages, never changed there: only an import gives it
 
 SHELF_LIFE = {
     "within": "Within Shelf Life",
@@ -848,7 +849,7 @@ def edit_values(form):
     import)."""
     values = {}
     for f in EDITABLE:
-        if f.key not in form:
+        if f.key not in form or f.key == FIXED:
             continue
         raw = form[f.key]
         values[f.key] = clean_long(raw) if f.kind == "long" else clean_text(raw)

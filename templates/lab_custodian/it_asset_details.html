@@ -122,7 +122,7 @@
             {% if kept %}
             <h4 class="ad-group ad-group-next">Assignment</h4>
             <dl class="ad-rows">
-                {% for key in kept %}{% if editing %}{{ edit_row(key, fields[key].label, values[key]) }}{% else %}{{ fact(key) }}{% endif %}{% endfor %}
+                {% for key in kept %}{% if editing and key != 'accountable_person' %}{{ edit_row(key, fields[key].label, values[key]) }}{% else %}{{ fact(key) }}{% endif %}{% endfor %}
             </dl>
             {% endif %}
             </div></div>

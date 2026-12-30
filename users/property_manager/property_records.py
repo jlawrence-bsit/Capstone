@@ -83,7 +83,7 @@ def _record_page(section, record, editing=False, typed=None, problems=(), status
     """The record; editing: the same page with boxes around what can be edited. typed: the form that was not saved."""
     title, official, condition, others = rules.details(section, record)
     if typed is not None:
-        condition, *others = [(key, name, typed.get(f"c_{key}", value), longest) for key, name, value, longest in (condition, *others)]
+        condition, *others = [(key, name, typed.get(f"c_{key}", value) if longest else value, longest) for key, name, value, longest in (condition, *others)]
     back = request.values.get("back", "")
     return _no_store((render_template(
         "property_manager/record.html", nav=section.nav, section=section, record=record, title=title, official=official,
