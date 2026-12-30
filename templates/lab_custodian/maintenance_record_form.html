@@ -10,7 +10,7 @@
 {% set one = items|length == 1 %}
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
-        {{ m.back_button(back_url, 'Asset Maintenance') }}
+        {{ m.back_button(back_url, 'IT Maintenance') }}
         <div class="page-head-text"><h2>Record Maintenance</h2>{% if plan %}<p>{{ plan.name }} · {{ rules.every(plan.interval_months) }}</p>{% endif %}</div>
     </header>
     {{ problems_notice(problems) }}

@@ -55,7 +55,7 @@
     <section class="panel mod-panel">
         <div class="page-header">
             <div>
-                <h2>IT Assets &amp; Laboratories</h2>
+                <h2>IT Equipments &amp; Laboratories</h2>
                 <p class="head-sub">Laboratory Custodian</p>
             </div>
             <a class="btn-sm btn-view btn-plain" href="{{ url_for(activity_endpoint, position='Laboratory Custodian') }}">View Activity</a>
@@ -63,7 +63,7 @@
         {% if laboratory %}
             {% set lb = laboratory %}
             <div class="mod-tiles">
-                {{ tile('monitor', 'navy', 'IT Assets', lb.assets, lb.placed ~ ' found in laboratories') }}
+                {{ tile('monitor', 'navy', 'IT Equipments', lb.assets, lb.placed ~ ' found in laboratories') }}
                 {{ tile('building', 'teal', 'Laboratories', lb.labs, lb.stations ~ (' PC' if lb.stations == 1 else ' PCs')) }}
                 {{ tile('bell', 'amber' if lb.reminded else 'teal', 'Serviceable Life Reminders', lb.reminded, 'PCs with ' ~ lb.reminder_years ~ ' years left or less') }}
             </div>
@@ -72,7 +72,7 @@
                 {{ stack([('done', 'Within Serviceable Life', lb.life.within), ('partial', 'Ending Soon', lb.life.ending), ('over', 'Beyond Serviceable Life', lb.life.beyond), ('pending', 'No Valid Date', lb.life.unknown)], 'Laboratory PCs by serviceable life') }}
             </div>
         {% else %}
-            <p class="empty">The IT asset figures could not be read.</p>
+            <p class="empty">The IT equipment figures could not be read.</p>
         {% endif %}
     </section>
 

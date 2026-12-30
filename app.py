@@ -41,7 +41,7 @@ from database.models import (
 from services.shared.audit import record_event, register_request_audit
 from services.shared.formatting import duration, filesize
 from services.shared.neat_text import neat
-from services.shared import activity_text, appearance_images, archive, date_filters, document_preview, listing
+from services.shared import activity_text, appearance_images, archive, date_filters, document_preview, listing, transfer_history
 from services.lab_custodian import asset_imports, it_assets
 from services.shared import notification_popups
 from services.super_admin import auto_backup, error_log, performance
@@ -962,6 +962,7 @@ def create_app(config_class=Config) -> Flask:
     app.jinja_env.filters["lab_life"] = lab_life_text  # a laboratory item's serviceable life, Beyond Serviceable Life once passed
     # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
     app.jinja_env.globals["activity_details"] = activity_text.describe_entry
+    app.jinja_env.filters["page_name"] = transfer_history.page_name
     app.jinja_env.filters["proposal_label"] = activity_text.proposal_label  # older notifications say PROP NO.
     app.jinja_env.filters["log_date"] = activity_text.short_date
     app.jinja_env.filters["log_time"] = activity_text.short_time

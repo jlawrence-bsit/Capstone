@@ -192,7 +192,7 @@ def _restore_record(row, user):
     from services.lab_custodian import asset_maintenance as rules
     kept = row.data["record"]
     if not _locked([kept["asset_id"]]):
-        raise ArchiveError(f"Property {row.data['number']} is no longer in IT Asset Management.")
+        raise ArchiveError(f"Property {row.data['number']} is no longer in IT Equipments.")
     record = _write(MaintenanceRecord, [kept])[kept["record_id"]]
     rules.redo_record(record, row.data["change"], user)
     return ""

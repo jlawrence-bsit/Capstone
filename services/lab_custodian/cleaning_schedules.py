@@ -1,4 +1,4 @@
-"""The cleaning schedules that an import sets by itself (Asset Maintenance, Laboratory Custodian): PCs every week,
+"""The cleaning schedules that an import sets by itself (IT Maintenance, Laboratory Custodian): PCs every week,
 printers every three months, air conditioners every six months.
 
 The files say when an item was acquired but not when it was cleaned, so its dates are counted from its acquisition date: every

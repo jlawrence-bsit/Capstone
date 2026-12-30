@@ -298,7 +298,7 @@ def locate(record, user):
             asset.location, asset.updated_at, asset.updated_by = name, labs.now(), user.id
         count = len(changed[name])
         audit.log_event(assets.EDIT_ACTIONS["location"], category="USER", remarks=(
-            f"Location of {count} asset{'s' if count != 1 else ''} changed to “{name}”; "
+            f"Location of {count} equipment{'s' if count != 1 else ''} changed to “{name}”; "
             f"from the import of “{record.file_name}”; before: {before}"))
     db.session.flush()
     return {asset.asset_id for group in changed.values() for asset in group}

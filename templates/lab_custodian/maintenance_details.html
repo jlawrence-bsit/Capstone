@@ -4,11 +4,11 @@
 {% from "lab_custodian/_maintenance.html" import delete_plan, due_rows, status_pill %}
 
 {# One maintenance: its schedule, then all its items. Ticked items, or all of them, are recorded together. #}
-{% block title %}{{ plan.name }} · Asset Maintenance{% endblock %}
+{% block title %}{{ plan.name }} · IT Maintenance{% endblock %}
 {% block content %}
 <div class="schedule-page event-compact record-view asset-page asset-detail">
     <header class="page-head">
-        {{ m.back_button(url_for('records.maintenance'), 'Asset Maintenance') }}
+        {{ m.back_button(url_for('records.maintenance'), 'IT Maintenance') }}
         <div class="page-head-text"><h2>{{ plan.name }}</h2></div>
         <div class="page-head-actions">
             {% if total %}<a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.record_maintenance', plan=plan.schedule_id, whole=1) }}" title="Record maintenance of all items">{{ m.icon('wrench', 15) }} Record Maintenance</a>

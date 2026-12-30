@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}{{ reference }} · Import{% endblock %}
-{% block page_heading %}IT Asset Management{% endblock %}
+{% block page_heading %}IT Equipments{% endblock %}
 
 {% block content %}
 <div class="schedule-page event-compact record-view">
@@ -28,14 +28,14 @@
     </header>
 
     <section class="schedule-panel import-panel" aria-labelledby="sec-rows">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-rows">Imported Assets</h3></div></div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-rows">Imported Equipments</h3></div></div>
         <div class="panel-body">
             {% set ns = namespace(counts=[]) %}
             {% for kind in kinds %}{% set ns.counts = ns.counts + [(kind, shown.rows|selectattr('kind', 'equalto', kind)|list|length)] %}{% endfor %}
             {% with total = shown.rows|length, counts = ns.counts %}{% include "lab_custodian/_it_asset_import_find.html" %}{% endwith %}
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows data-filter-table data-filter-skip="condition" data-filter-facts='{"type": "Type"}'>
-                    <thead><tr><th>Status</th>{% for header in shown.headers %}{% if loop.index0 not in hidden %}<th>{{ header|heading }}</th>{% endif %}{% endfor %}<th class="col-derived" title="Today, from the asset's acquisition date">Serviceable Life</th></tr></thead>
+                    <thead><tr><th>Status</th>{% for header in shown.headers %}{% if loop.index0 not in hidden %}<th>{{ header|heading }}</th>{% endif %}{% endfor %}<th class="col-derived" title="Today, from the equipment's acquisition date">Serviceable Life</th></tr></thead>
                     <tbody>
                         {% for row in shown.rows %}
                         {% set pill = kinds[row.kind] %}
@@ -43,7 +43,7 @@
                         <tr data-fact-type="{{ row.type }}">
                             <td data-label="Status" data-filter="{{ pill[1] }}"><div class="import-number">
                                 <span class="pill {{ pill[0] }}">{{ pill[1] }}</span>
-                                {% if row.asset in lives %}<a class="asset-number" href="{{ url_for('records.it_asset_details', asset_id=row.asset) }}">View asset</a>{% endif %}
+                                {% if row.asset in lives %}<a class="asset-number" href="{{ url_for('records.it_asset_details', asset_id=row.asset) }}">View equipment</a>{% endif %}
                                 {% if row.note %}<span class="{{ 'import-note' if row.kind in ('check', 'repeat') else 'import-change' }}">{{ row.note }}</span>{% endif %}
                             </div></td>
                             {% for cell in row.cells %}{% if loop.index0 not in hidden %}

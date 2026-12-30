@@ -72,7 +72,7 @@ def list_filters(args):
 
 
 # ------------------------------------------------------------------ the condition of a station
-# A station's condition is worked out from the conditions its items have in IT Asset Management (never typed in):
+# A station's condition is worked out from the conditions its items have in IT Equipments (never typed in):
 # any item Unserviceable -> Unserviceable; else any For Repair -> For Repair; else Serviceable. No items: none.
 STATE_LABEL = {1: "Serviceable", 2: "For Repair", 3: "Unserviceable"}
 
@@ -378,7 +378,7 @@ tidy_heading = assets.tidy_heading
 
 def record_assets(lab, matched, asset_ids):
     """{station id: IT asset id} of the stations that are the record of one IT asset: named by its serial number, and
-    with no column that holds items. They are viewed and edited on that asset's pages, as in IT Asset Management; the
+    with no column that holds items. They are viewed and edited on that asset's pages, as in IT Equipments; the
     others (no match, or several items) on the station's own. `matched`: match_serials; `asset_ids`: by Property Number."""
     if any(key not in text_columns(lab) for key, _ in shown_columns(lab)):
         return {}
@@ -841,7 +841,7 @@ def station_problems(values, station):
             continue
         asset = find_asset(number)
         if asset is None:
-            problems.append(f"{label}: there is no asset with Property Number “{number}” in the inventory.")
+            problems.append(f"{label}: there is no equipment with Property Number “{number}” in the inventory.")
         elif asset.asset_id in seen:
             problems.append(f"{label}: property {asset.property_number} is already the {seen[asset.asset_id]} of this PC.")
         elif not fits(asset, key) and not _kept(asset, station, key):
@@ -867,7 +867,7 @@ def take_asset(asset, user, note="", log=True):
 
 def place_asset(asset, station, slot, user, log=True):
     """Put an asset at a station (it is free by now); logged unless imported. Its own fields (Location, Assigned To, ...) stay as
-    imported in IT Asset Management: the laboratory never changes them."""
+    imported in IT Equipments: the laboratory never changes them."""
     from services.shared import audit
     asset.station, asset.station_slot = station, slot
     if log:
@@ -1104,7 +1104,7 @@ def plan_import(table, mapping, lab=None, new=None):
         records = assets.auto_map(table["headers"])
         if "property_number" in records and ("description" in records or "location" in records):
             plan.errors.append(
-                "This is a property records file. Import it in IT Asset Management instead.")
+                "This is a property records file. Import it in IT Equipments instead.")
         else:
             plan.errors.append("The file needs a Laboratory column (one row per PC: Laboratory, PC, then the "
                                "equipment columns). Export the laboratories to get a file in this layout, or import a "

@@ -1,4 +1,4 @@
-"""In-system notifications for IT assets that need maintenance (Asset Maintenance, Laboratory Custodian).
+"""In-system notifications for IT assets that need maintenance (IT Maintenance, Laboratory Custodian).
 
 Every approved Laboratory Custodian gets one notification for the items of one schedule that are due on the same date
 (not one per item): the first when that date is SOON_DAYS away or less, and another once it has passed with items still
@@ -6,7 +6,7 @@ not maintained. The number of items is reworded as they are maintained. Recordin
 another due date, completes it; the next due date gets its own. Like the other follow-ups they pop up at every sign-in
 while they are open (services.shared.notification_popups.STANDING). Safe to run often: the
 deduplication key is unique. Run with the event reminders (services/procurement_officer/event_reminders.py) and at the Laboratory
-Custodian's sign-in (account/routes.py new_notifications), and after every change in Asset Maintenance (refresh).
+Custodian's sign-in (account/routes.py new_notifications), and after every change in IT Maintenance (refresh).
 """
 from datetime import date, timedelta
 
@@ -22,8 +22,8 @@ from services.shared import notification_service
 SOON, OVERDUE = "MAINTENANCE_DUE_SOON", "MAINTENANCE_OVERDUE"
 TRIGGERS = (SOON, OVERDUE)
 REFERENCE_TYPE = "MAINTENANCE_SCHEDULE"
-FOLLOW_UP = {SOON: "Completion must be recorded in Asset Maintenance.",
-             OVERDUE: "No maintenance has been recorded in Asset Maintenance."}
+FOLLOW_UP = {SOON: "Completion must be recorded in IT Maintenance.",
+             OVERDUE: "No maintenance has been recorded in IT Maintenance."}
 
 
 def _long_date(value):

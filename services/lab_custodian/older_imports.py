@@ -21,7 +21,7 @@ from services.lab_custodian import it_assets, laboratories
 from services.shared.transfer_history import FROM_LOGS, IMPORT, folder, ready
 
 ROLE = "Laboratory Custodian"
-ASSETS, LABS = "IT Asset Management", "Laboratory Management"
+ASSETS, LABS = "IT Asset Management", "Laboratory Management"  # as saved in the history (transfer_history.SAVED_PAGES)
 SAME = timedelta(seconds=60)  # an import, its log entry, its kept file and its history are saved within moments
 _REMARK = re.compile(r"Imported “(?P<name>.+)”(?: (?:into|as the new laboratory) (?P<lab>.+?))?: (?P<did>.*)", re.S)
 _COUNT = re.compile(r"([\d,]+) (added|new|updated|unchanged|skipped)\b")

@@ -8,7 +8,7 @@
 {% set back_url = url_for('records.maintenance_details', schedule_id=schedule_id) if schedule_id else url_for('records.maintenance') %}
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
-        {{ m.back_button(back_url, 'Maintenance' if schedule_id else 'Asset Maintenance') }}
+        {{ m.back_button(back_url, 'Maintenance' if schedule_id else 'IT Maintenance') }}
         <div class="page-head-text"><h2>{{ heading }}</h2></div>
     </header>
     {{ problems_notice(problems) }}
@@ -54,7 +54,7 @@
                 {% elif any_assets %}
                 {% call m.empty_state('monitor', 'Every item already has a schedule') %}{% endcall %}
                 {% else %}
-                {% call m.empty_state('monitor', 'No Asset Records Found') %}{% endcall %}
+                {% call m.empty_state('monitor', 'No Equipment Records Found') %}{% endcall %}
                 {% endif %}
             </div>
         </section>

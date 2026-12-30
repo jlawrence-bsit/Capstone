@@ -395,14 +395,14 @@ def test_the_location_of_a_file_becomes_the_laboratory(empty, monkeypatch):
     assert "COM LAB 4" not in page and "Registrar" in page and page.count("<div>Laboratory 1</div>") == 40
     moved = [remarks for action, remarks in logged if action == "IT_ASSET_LOCATION_UPDATED"]
     assert moved == [
-        "Location of 42 assets changed to “Storage Room”; from the import of “zz.xlsx”; before: COM LAB 4 NEW WEST BUILDING (41), blank (1)",
-        "Location of 40 assets changed to “Laboratory 1”; from the import of “zz.xlsx”; before: Storage Room (40)",
-        "Location of 2 assets changed to “Laboratory 2”; from the import of “zz.xlsx”; before: Storage Room (2)"]
+        "Location of 42 equipments changed to “Storage Room”; from the import of “zz.xlsx”; before: COM LAB 4 NEW WEST BUILDING (41), blank (1)",
+        "Location of 40 equipments changed to “Laboratory 1”; from the import of “zz.xlsx”; before: Storage Room (40)",
+        "Location of 2 equipments changed to “Laboratory 2”; from the import of “zz.xlsx”; before: Storage Room (2)"]
     assert activity_text._asset_changed(moved[0], None) == (
         "The location of 42 PCs was changed to “Storage Room”, as they are not assigned to a laboratory. Inventory file: “zz.xlsx”. "
         "Before: COM LAB 4 NEW WEST BUILDING (41), blank (1).")
     assert activity_text._asset_changed(moved[2], None) == (
-        "The location of 2 assets was changed to “Laboratory 2”, the laboratory they are in. Inventory file: “zz.xlsx”. "
+        "The location of 2 equipments was changed to “Laboratory 2”, the laboratory they are in. Inventory file: “zz.xlsx”. "
         "Before: Storage Room (2).")
     logged.clear()  # the same file again changes nothing, and does not bring the old Location back
     assert "No changes detected." in send() and _asset("ZZ-PC-1").location == "Laboratory 1"
@@ -411,7 +411,7 @@ def test_the_location_of_a_file_becomes_the_laboratory(empty, monkeypatch):
     from database.connection import db
     _asset("ZZ-PC-3").location = "COM LAB 4 NEW WEST BUILDING"
     db.session.flush()
-    assert "1 asset updated." in send() and _asset("ZZ-PC-3").location == "Laboratory 1"
+    assert "1 equipment updated." in send() and _asset("ZZ-PC-3").location == "Laboratory 1"
     # a file without a Location column sets it too, for the PCs
     _asset("ZZ-PC-3").location = "Elsewhere"
     db.session.flush()
@@ -430,6 +430,6 @@ def test_a_pc_in_no_laboratory_is_in_the_storage_room(empty):
     db.session.flush()
     _confirm(empty, _upload(empty, body))
     page = empty.get("/my/it-assets").get_data(as_text=True)
-    assert "2 assets updated." in page and page.count("<div>Storage Room</div>") == 3 and "COM LAB 4" not in page
+    assert "2 equipments updated." in page and page.count("<div>Storage Room</div>") == 3 and "COM LAB 4" not in page
     _confirm(empty, _upload(empty, body))
     assert "No changes detected." in empty.get("/my/it-assets").get_data(as_text=True)

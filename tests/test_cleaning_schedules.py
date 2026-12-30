@@ -132,7 +132,7 @@ def test_items_of_another_schedule_are_not_listed_to_choose_from(clean):
     assert listed("/my/maintenance/new") == {"ZZ-PJ-1", "ZZ-PT-1"}
     _post(clean, "/my/maintenance/assign", asset=[_asset("ZZ-PJ-1").asset_id, _asset("ZZ-PT-1").asset_id], schedule=pcs, next_due="")
     page = clean.get("/my/maintenance/new").get_data(as_text=True)
-    assert "Every item already has a schedule" in page and "No Asset Records Found" not in page
+    assert "Every item already has a schedule" in page and "No Equipment Records Found" not in page
     assert _item("ZZ-AC-1").schedule_id == aircons
 
 

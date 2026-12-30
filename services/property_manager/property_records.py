@@ -5,7 +5,7 @@ list of Common-Use Supplies those its files have; a record's View page shows all
 has all the same values, else the only one with its number and description, its number, or its description; any other row
 is a new record. Importing never deletes.
 
-As in IT Asset Management, what a file says is not edited here, except the Condition and the columns of EDITABLE (location,
+As in IT Equipments, what a file says is not edited here, except the Condition and the columns of EDITABLE (location,
 assigned user, remarks; the accountable person is only shown), on a record's Edit page. The tables of the lists leave
 the Condition and the Remarks out: they are in the import's preview, read only like the rest, and on a record's View and Edit pages. A blank one in a file
 never empties a saved one.

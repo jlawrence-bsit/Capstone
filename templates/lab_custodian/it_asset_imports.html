@@ -7,12 +7,12 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}Import History{% endblock %}
-{% block page_heading %}IT Asset Management{% endblock %}
+{% block page_heading %}IT Equipments{% endblock %}
 
 {% block content %}
 <div class="schedule-page event-compact">
     <header class="page-head">
-        {{ m.back_button(url_for('records.it_assets'), 'IT Asset Management') }}
+        {{ m.back_button(url_for('records.it_assets'), 'IT Equipments') }}
         <div class="page-head-text"><h2>Import History</h2></div>
         <div class="page-head-actions">
             {% set back = "imports" %}{% include "shared/_it_asset_import_button.html" %}

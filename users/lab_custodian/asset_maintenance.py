@@ -1,4 +1,4 @@
-"""Laboratory Custodian: Asset Maintenance.
+"""Laboratory Custodian: IT Maintenance.
 
 The list (one row a maintenance), one maintenance (its schedule, every how many months, and all its items), recording it as
 done one item at a time, and the history of what was done. The rules are in
@@ -116,7 +116,7 @@ def maintenance_dates(asset_id):
                    pagination=listing.page_of(cleaning_schedules.timeline(asset)))
 
 
-def _export(name, title, columns, query, row, back, used, page="Asset Maintenance"):
+def _export(name, title, columns, query, row, back, used, page="IT Maintenance"):
     found = query.limit(sheets.MAX_ROWS + 1).all()
     if len(found) > sheets.MAX_ROWS:
         flash(f"There are more than {sheets.MAX_ROWS:,} rows. Use the search or filters to export fewer.", "warning")
@@ -140,7 +140,7 @@ def export_maintenance():
         return {"name": plan.name, "every": rules.every(plan.interval_months), "items": items,
                 "late": int(late), "last": last, "due": due, "status": rules.STATUSES[rules.status_of(due, interval=plan.interval_months)] if items else "No Items"}
     filters = rules.plan_filters(request.args)
-    return _export("asset-maintenance", "Asset Maintenance", columns, rules.plans_query(filters), row, url_for("records.maintenance"),
+    return _export("it-maintenance", "IT Maintenance", columns, rules.plans_query(filters), row, url_for("records.maintenance"),
                    lambda: transfer_history.used(filters, rules.plan_options(filters)))
 
 

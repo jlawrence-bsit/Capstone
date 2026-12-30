@@ -1,4 +1,4 @@
-"""In-system reminders for items near the end of their serviceable life (IT Asset Management, Laboratory Custodian).
+"""In-system reminders for items near the end of their serviceable life (IT Equipments, Laboratory Custodian).
 
 The PCs in a laboratory (services.lab_custodian.laboratories.pcs_in_labs) and the items added in Laboratory Management >
 Serviceable Life (services.lab_custodian.serviceable_life_items) are counted, each item with its own years. An asset's serviceable life

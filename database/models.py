@@ -467,7 +467,7 @@ class SystemColor(db.Model):
     logo_image_path = db.Column(db.String(500))
     theme_mode = db.Column(db.String(10), nullable=False, default="system", server_default=text("'system'"))
     system_name = db.Column(db.String(100))
-    # IT Asset Management (Laboratory Management > Serviceable Life): years from the acquisition year, and how many
+    # IT Equipments (Laboratory Management > Serviceable Life): years from the acquisition year, and how many
     # years before its end the Laboratory Custodian is reminded (migrations/manual/32_shelf_life_settings.sql).
     # The two columns keep the names they were made with: every computer that uses the database reads them.
     serviceable_life_years = db.Column("shelf_life_years", db.SmallInteger, nullable=False, default=5, server_default=text("5"))
@@ -1917,7 +1917,7 @@ class DeliveryReceivedRow(db.Model):
 
 
 class ItAssetImport(db.Model):
-    """One imported Excel, PDF or CSV file of property records (IT Asset Management, Laboratory Custodian), with its own
+    """One imported Excel, PDF or CSV file of property records (IT Equipments, Laboratory Custodian), with its own
     display: report holds its columns and rows as JSON, each row with the asset it is connected to
     (services/lab_custodian/asset_imports.py). The file itself is kept in uploads/it_asset_imports under stored_name."""
 

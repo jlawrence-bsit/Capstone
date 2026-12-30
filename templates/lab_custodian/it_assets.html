@@ -6,23 +6,23 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
-{% block title %}IT Asset Management{% endblock %}
-{% block page_heading %}IT Asset Management{% endblock %}
+{% block title %}IT Equipments{% endblock %}
+{% block page_heading %}IT Equipments{% endblock %}
 
 {% block content %}
 <div class="schedule-page">
 <section class="schedule-panel asset-panel">
     <div class="panel-header">
-        <div class="panel-heading"><h3>All Assets</h3></div>
+        <div class="panel-heading"><h3>All Equipments</h3></div>
         <div class="panel-actions">
-            <a class="schedule-btn" href="{{ url_for('records.export_it_assets') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the assets as an Excel file">{{ m.icon('download', 15) }} Export</a>
+            <a class="schedule-btn" href="{{ url_for('records.export_it_assets') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the equipments as an Excel file">{{ m.icon('download', 15) }} Export</a>
             {% set back = "list" %}{% include "shared/_it_asset_import_button.html" %}
         </div>
     </div>
 
     <div class="panel-body">
         {% include "lab_custodian/_pcs_waiting.html" %}
-        {% call m.filter_bar(url_for('records.all_it_assets'), 'Filter assets', has_filters, q=filters.q, search='Property Number, property codes, description, accountable person, assigned user, office, location or remarks', sorts=sorts, sort=filters.sort, results='asset-results', empty=not pagination.items) %}
+        {% call m.filter_bar(url_for('records.all_it_assets'), 'Filter equipments', has_filters, q=filters.q, search='Property Number, property codes, description, accountable person, assigned user, office, location or remarks', sorts=sorts, sort=filters.sort, results='asset-results', empty=not pagination.items) %}
             {{ m.select_filter('office', options.office, filters.office, 'Filter by Office') }}
             {{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}
             {{ m.select_filter('accountable', options.accountable, filters.accountable, 'Filter by Accountable Person') }}

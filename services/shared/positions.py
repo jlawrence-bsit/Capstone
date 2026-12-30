@@ -20,7 +20,7 @@ MIN_DISTANCE = 60   # between two positions (Euclidean RGB distance)
 _ACCOUNT = ("Account", (("bell", "Notifications"), ("user", "My Profile")))
 NAVIGATION = {
     "Laboratory Custodian": (
-        ("Inventory", (("monitor", "IT Asset Management"), ("wrench", "Asset Maintenance"), ("building", "Laboratory Management"))),
+        ("Inventory", (("monitor", "IT Equipments"), ("wrench", "IT Maintenance"), ("building", "Laboratory Management"))),
         ("Records", (("clipboard-list", "Activity Logs"), ("clock", "Maintenance History"),
                      ("transfer", "Import & Export History"), ("archive", "Archive"))),
         _ACCOUNT,

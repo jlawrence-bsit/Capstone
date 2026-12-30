@@ -133,7 +133,10 @@ def proposal_label(text):
     """A saved text about a proposal, with its label and Event IDs as the system writes them now: older ones say "PROP NO."
     or "PROP ID", and EVT-2026-0001.
     Only the first one: what follows can be the name of a file, which stays as it is."""
-    return re.sub(r"\bPROP (?:ID|NO\.)", "Proposal No.", event_ids.current(text), count=1)
+    text = event_ids.current(text)
+    if text and text.endswith(" in Asset Maintenance."):  # a maintenance reminder from before the page was renamed
+        text = text.removesuffix("Asset Maintenance.") + "IT Maintenance."
+    return re.sub(r"\bPROP (?:ID|NO\.)", "Proposal No.", text, count=1)
 
 
 def _curly(text):
@@ -413,22 +416,22 @@ def _assets_imported(r, _t):
                  r"(?:, ([\d,]+) removed)?", r or "", re.S)
     if not m:
         return None
-    parts = [f"{_count(m[2], 'asset')} added", f"{m[3]} updated", f"{m[4]} unchanged"]
+    parts = [f"{_count(m[2], 'equipment')} added", f"{m[3]} updated", f"{m[4]} unchanged"]
     if m[5] != "0":
         parts.append(f"{_count(m[5], 'row')} skipped")
     if m[6]:
-        parts.append(f"{_count(m[6], 'asset')} not in the file removed from the inventory (kept in the import history)")
+        parts.append(f"{_count(m[6], 'equipment')} not in the file removed from the inventory (kept in the import history)")
     return f"The inventory file {_quote(m[1])} was imported: {', '.join(parts[:-1])} and {parts[-1]}"
 
 
 def _asset_changed(r, _t):
     """Property 2019-01-001 (Desktop computer): Location changed from “Lab 1” to “Lab 2”."""
-    m = re.match(r"Location of (\d+) assets? changed to “(.+)”; from the import of “(.+)”; before: (.+)$", r or "", re.S)
+    m = re.match(r"Location of (\d+) (?:assets?|equipments?) changed to “(.+)”; from the import of “(.+)”; before: (.+)$", r or "", re.S)
     if m and m[2] == "Storage Room":  # its PCs in no laboratory
         return (f"The location of {_count(m[1], 'PC')} was changed to {_quote(m[2])}, as {'it is' if m[1] == '1' else 'they are'} not assigned "
                 f"to a laboratory. Inventory file: {_quote(m[3])}. Before: {m[4]}.")
     if m:  # an import: the laboratory its assets are in
-        return (f"The location of {_count(m[1], 'asset')} was changed to {_quote(m[2])}, the laboratory "
+        return (f"The location of {_count(m[1], 'equipment')} was changed to {_quote(m[2])}, the laboratory "
                 f"{'it is' if m[1] == '1' else 'they are'} in. Inventory file: {_quote(m[3])}. Before: {m[4]}.")
     m = re.match(r"Property (.+?) \((.*)\): (.+?) changed from “(.*)” to “(.*)”$", r or "", re.S)
     if not m:
@@ -765,12 +768,17 @@ def _terms_restored(r, _t):
 _FILE_KINDS = {"XLSX": "an Excel file", "CSV": "a CSV file", "PDF": "a PDF file"}
 
 
+# Exported lists by the names they were logged with: their pages were called IT Asset Management and Asset Maintenance.
+_LISTS = {"laboratory IT assets": "laboratory IT equipments", "asset maintenance": "IT maintenance", "it maintenance": "IT maintenance"}
+
+
 def _report(r, _t):
     m = re.match(r"(.*) \((\w+)\), (\d+) record", r)
     if not m:
         return None
     title = m[1].removesuffix(" for editing")
-    what = f"list of {title}" if title[:1].islower() else title
+    title = _LISTS.get(title, title)
+    what = f"list of {title}" if title[:1].islower() or title.startswith("IT ") else title
     return f"The {what} was exported as {_FILE_KINDS.get(m[2], m[2])} ({_count(m[3], 'record')})."
 
 

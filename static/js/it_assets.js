@@ -1,4 +1,4 @@
-/* IT Asset Management, Import: the button opens the device's file picker and the chosen file is sent at once to
+/* IT Equipments, Import: the button opens the device's file picker and the chosen file is sent at once to
    be read; its review opens next (nothing is saved before Confirm Import). */
 (function () {
     "use strict";

@@ -13,7 +13,7 @@
                 {% if nav|default('') == 'it_assets' %}aria-current="page"{% endif %}
             >
                 {{ m.icon('monitor', 18) }}
-                <span>IT Asset Management</span>
+                <span>IT Equipments</span>
             </a>
             <a
                 href="{{ url_for('records.maintenance') }}"
@@ -21,7 +21,7 @@
                 {% if nav|default('') == 'maintenance' %}aria-current="page"{% endif %}
             >
                 {{ m.icon('wrench', 18) }}
-                <span>Asset Maintenance</span>
+                <span>IT Maintenance</span>
                 {{ m.attention_badge(maintenance_attention(), 'maintenance', 'maintenances') }}
             </a>
             <a

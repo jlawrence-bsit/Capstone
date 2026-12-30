@@ -64,3 +64,14 @@ def test_a_file_that_is_nowhere_cannot_be_downloaded(other_computer):
     other_computer.scalar, other_computer.scalars = lambda query: None, lambda query: []
     item = SimpleNamespace(transfer_id=3, stored_name="b.xlsx")
     assert history.kept([item]) == set() and history.file_path(item) is None
+
+
+def test_renamed_pages_keep_their_saved_name_and_show_the_new_one():
+    from services.shared import activity_text, transfer_history as history
+    assert history.page_name("IT Asset Management") == "IT Equipments" and history.page_name("Asset Maintenance") == "IT Maintenance"
+    assert history.page_name("Laboratory Management") == "Laboratory Management"
+    assert history.SAVED_PAGES["IT Equipments"] == "IT Asset Management"
+    for remark, words in (("laboratory IT assets (XLSX), 2 record(s)", "laboratory IT equipments"), ("asset maintenance (XLSX), 2 record(s)", "IT maintenance"),
+                          ("it maintenance (XLSX), 2 record(s)", "IT maintenance")):
+        assert f"list of {words} was" in activity_text._report(remark, None)
+    assert activity_text.proposal_label("Completion must be recorded in Asset Maintenance.").endswith("in IT Maintenance.")

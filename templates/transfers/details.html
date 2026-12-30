@@ -20,7 +20,7 @@
 
 {% macro about() %}
 <dl class="transfer-facts">
-    <div><dt>Page</dt><dd>{{ item.page }}</dd></div>
+    <div><dt>Page</dt><dd>{{ item.page|page_name }}</dd></div>
     <div><dt>Date &amp; Time</dt><dd>{{ item.done_at|log_datetime }}</dd></div>
     <div><dt>Done By</dt><dd>{{ item.done_by_name }}{% if ns == 'superadmin' and item.role != item.done_by_name %}<small>{{ item.role }}</small>{% endif %}</dd></div>
     <div><dt>File Size</dt><dd>{{ item.file_size|filesize if item.file_size else '—' }}</dd></div>

@@ -67,7 +67,7 @@ def reference(record):
 
 
 # ------------------------------------------------------------------ Import History
-RESULTS = {"added": "Added Assets", "updated": "Updated Assets", "skipped": "Skipped Rows"}
+RESULTS = {"added": "Added Equipments", "updated": "Updated Equipments", "skipped": "Skipped Rows"}
 
 
 def _day(text):
@@ -595,7 +595,7 @@ class Index:
         if len(by_number) > 1:
             by_number = by_number & by_serial
             if len(by_number) != 1:
-                return None, "More than one asset has this property code"
+                return None, "More than one equipment has this property code"
         if by_number:
             id_ = next(iter(by_number))
             if serial and id_ not in by_serial and self.of_asset.get(id_):
@@ -607,8 +607,8 @@ class Index:
         if number:
             return "new", ""
         if by_serial:
-            return None, "More than one asset has this Serial Number"
-        return None, "No Property Number, and no saved asset has this Serial Number" if serial else \
+            return None, "More than one equipment has this Serial Number"
+        return None, "No Property Number, and no saved equipment has this Serial Number" if serial else \
             "No Property Number or Serial Number"
 
 
@@ -757,7 +757,7 @@ def _match_row(raw, width, mapping, index, used):
             if serial not in index.of_asset[found]:
                 row["serial"] = ""  # not this asset's own: later files are not matched by it
     if key in used:
-        row.update(kind="repeat", note=f"Same asset as row {used[key]}; the asset takes its details from that row")
+        row.update(kind="repeat", note=f"Same equipment as row {used[key]}; the equipment takes its details from that row")
     else:
         used[key] = raw[0]
     return row

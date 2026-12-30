@@ -210,7 +210,7 @@ PROPERTY_OFFICER = "Supply and Property Officer"
 CUSTODIAN_KINDS = {"laboratories": archive_service.LABORATORY, "maintenance": archive_service.MAINTENANCE,
                    "maintenance-records": archive_service.MAINTENANCE_RECORD}
 OFFICER_KINDS = {"deliveries": archive_service.DELIVERY, "distributions": archive_service.DISTRIBUTION}
-HOMES = {"deliveries": "Delivery and Acquisition", "laboratories": "Laboratory Management", "maintenance": "Asset Maintenance",
+HOMES = {"deliveries": "Delivery and Acquisition", "laboratories": "Laboratory Management", "maintenance": "IT Maintenance",
          "maintenance-records": "Maintenance History", "distributions": "Supply Distribution", KIND: "Notifications"}
 PLURALS = {"deliveries": "Deliveries", "laboratories": "Laboratories", "maintenance": "Maintenance",
            "maintenance-records": "Maintenance Records", "distributions": "Supply Distributions", KIND: "Notifications"}

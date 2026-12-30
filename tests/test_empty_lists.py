@@ -55,7 +55,7 @@ def test_an_empty_imported_list_says_only_its_title(app, monkeypatch):
     from services.shared import listing
     client, real = client_for(app, "Laboratory Custodian"), listing.page_of
     monkeypatch.setattr(listing, "page_of", lambda records: real([]))
-    for path, title in (("/my/it-assets/all", "No Asset Records Found"), ("/my/laboratories", "No Laboratory Records Found"),
+    for path, title in (("/my/it-assets/all", "No Equipment Records Found"), ("/my/laboratories", "No Laboratory Records Found"),
                         ("/my/maintenance", "No Maintenance Records Found")):
         html = client.get(path).get_data(as_text=True)
         assert title in html and "empty-panel-text" not in html, path

@@ -9,7 +9,7 @@
 {% block content %}
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
-        {{ m.back_button(url_for('records.it_asset_details', asset_id=asset.asset_id), 'Asset Details') }}
+        {{ m.back_button(url_for('records.it_asset_details', asset_id=asset.asset_id), 'Equipment Details') }}
         <div class="page-head-text"><h2>Maintenance Dates of {{ asset.property_number }}</h2></div>
     </header>
     <section class="schedule-panel" aria-labelledby="sec-schedule">

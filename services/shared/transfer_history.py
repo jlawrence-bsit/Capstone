@@ -37,6 +37,16 @@ _LABELS = {"status": "Status", "office": "Office", "building": "Building", "stat
            "accountable": "Accountable Person", "serviceable": "Serviceable Life", "served": "Served", "year": "School Year", "semester": "Semester", "acquired": "Acquisition Year"}
 
 
+# Two pages were renamed. The history keeps the names it was saved with, also for new entries, so each page stays one
+# choice of the filter; page_name() is what is shown.
+SAVED_PAGES = {"IT Equipments": "IT Asset Management", "IT Maintenance": "Asset Maintenance"}
+_PAGE_NAMES = {saved: name for name, saved in SAVED_PAGES.items()}
+
+
+def page_name(saved):
+    return _PAGE_NAMES.get(saved, saved)
+
+
 def ready():
     """Whether migrations/manual/35_transfer_history.sql was run."""
     if not _READY:
@@ -83,7 +93,7 @@ def _keep(kind, page, file_name, body, **values):
             path.write_bytes(body)
         filters = values.pop("filters", ())
         item = TransferHistory(
-            kind=kind, role=role_of(current_user)[:100], page=page[:100], file_name=name[-255:], stored_name=path.name if path else None,
+            kind=kind, role=role_of(current_user)[:100], page=SAVED_PAGES.get(page, page)[:100], file_name=name[-255:], stored_name=path.name if path else None,
             file_size=len(body) if body else None, filters=[[label, str(value)] for label, value in (filters() if callable(filters) else filters)],
             done_by=current_user.id, done_by_name=current_user.full_name[:255], **values)
         db.session.add(item)
@@ -154,7 +164,8 @@ def list_filters(args):
 def _conditions(filters):
     T, found = TransferHistory, {}
     if filters["q"]:
-        found["q"] = search.matches(filters["q"], T.file_name, T.page, T.done_by_name)
+        renamed = [saved for name, saved in SAVED_PAGES.items() if filters["q"].lower() in name.lower()]
+        found["q"] = search.matches(filters["q"], T.file_name, T.page, T.done_by_name) | T.page.in_(renamed)
     if filters["type"]:
         found["type"] = T.kind == filters["type"]
     if filters["page"]:
@@ -172,7 +183,7 @@ def options(filters):
     T = TransferHistory
     n = filtering.count(visible(), _conditions(filters), {"type": T.kind, "module": T.page, "role": T.role})
     choices = {"type": filtering.listed("Import and Export", KINDS, n["type"]),
-               "module": filtering.found("All Pages", n["module"], filters["page"])}
+               "module": filtering.found("All Pages", n["module"], filters["page"], text=page_name)}
     if current_user.is_super_admin:
         choices["role"] = filtering.found("All Roles", n["role"], filters["role"])
     return choices

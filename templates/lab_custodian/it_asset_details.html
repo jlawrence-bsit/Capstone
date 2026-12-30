@@ -55,8 +55,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
-{% block title %}{{ asset.property_number }} · IT Asset{% endblock %}
-{% block page_heading %}{{ 'Laboratory Management' if from_lab else 'IT Asset Management' }}{% endblock %}
+{% block title %}{{ asset.property_number }} · IT Equipment{% endblock %}
+{% block page_heading %}{{ 'Laboratory Management' if from_lab else 'IT Equipments' }}{% endblock %}
 
 {% block content %}
 {% set details_url = url_for('records.it_asset_details', asset_id=asset.asset_id, back=back_query or None, **origin) %}
@@ -64,7 +64,7 @@
 {% set leave_url = back_url if from_list else details_url %}
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
-        {% if editing %}{{ m.back_button(leave_url, back_label if from_list else 'Asset Details') }}{% else %}{{ m.back_button(back_url, back_label) }}{% endif %}
+        {% if editing %}{{ m.back_button(leave_url, back_label if from_list else 'Equipment Details') }}{% else %}{{ m.back_button(back_url, back_label) }}{% endif %}
         <div class="page-head-text">
             <h2>{{ 'Edit ' if editing }}{{ asset.property_number }}</h2>
         </div>
@@ -137,7 +137,7 @@
         </div>
     </section>
     {% endif %}
-    {#- Its maintenance (Asset Maintenance): the same on View and Edit; kept there, not on this form. Not shown
+    {#- Its maintenance (IT Maintenance): the same on View and Edit; kept there, not on this form. Not shown
         for an asset that has no schedule and was never maintained. -#}
     {% if upkeep.schedule or upkeep.total %}
     <section class="schedule-panel {{ maint.mark_class(upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}" aria-labelledby="sec-maintenance">

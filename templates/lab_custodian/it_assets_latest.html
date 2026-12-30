@@ -1,15 +1,15 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# The main page of IT Asset Management: the newest import, in the standard columns (rules.STANDARD); the other columns
+{# The main page of IT Equipments: the newest import, in the standard columns (rules.STANDARD); the other columns
    of its file are on the asset's View page, and found by the search. Each row opens its asset and has its Edit. Context: users/lab_custodian/it_assets.py (it_assets). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
-{% block title %}IT Asset Management{% endblock %}
-{% block page_heading %}IT Asset Management{% endblock %}
+{% block title %}IT Equipments{% endblock %}
+{% block page_heading %}IT Equipments{% endblock %}
 
 {% block content %}
 <div class="schedule-page">
@@ -23,8 +23,8 @@
     </div>
     <div class="panel-body">
         {% include "lab_custodian/_pcs_waiting.html" %}
-        {{ m.table_filter('the assets of this list') }}
-        <p class="asset-total" data-find-count data-noun="asset" aria-live="polite">{{ '{:,}'.format(shown.rows|length) }} asset{{ 's' if shown.rows|length != 1 }}</p>
+        {{ m.table_filter('the equipments of this list') }}
+        <p class="asset-total" data-find-count data-noun="equipment" aria-live="polite">{{ '{:,}'.format(shown.rows|length) }} equipment{{ 's' if shown.rows|length != 1 }}</p>
         <div class="table-wrap" data-hscroll-source>
             <table class="event-table asset-changes-table asset-file-table card-table" data-filter-table data-filter-facts='{"type": "Type", {% if waiting %}"assigned": "Assignment", {% endif %}"office": "Office", "user": "Assigned To", "life": "Serviceable Life"}'>
                 <thead><tr>{% for label in columns.values() %}<th>{{ label }}</th>{% endfor %}<th class="col-actions">Actions</th></tr></thead>
@@ -48,7 +48,7 @@
             </table>
         </div>
         <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-        <div data-find-none hidden>{{ m.no_match('assets', searched=True) }}</div>
+        <div data-find-none hidden>{{ m.no_match('equipments', searched=True) }}</div>
     </div>
 </section>
 </div>

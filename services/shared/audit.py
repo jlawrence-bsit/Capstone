@@ -156,13 +156,13 @@ ACTION_LABELS = {
     "PROCUREMENT_DELIVERIES_IMPORTED": "Delivery records imported",
     "PROCUREMENT_PROPOSAL_ITEMS_READ": "Delivery documents read",
     "PROPERTY_CANCEL_DELIVERY": "Delivery draft cancelled",
-    # IT Asset Management (Laboratory Custodian)
+    # IT Equipments (Laboratory Custodian)
     "IT_ASSETS_IMPORTED": "Inventory file imported",
-    "IT_ASSET_CONDITION_UPDATED": "Asset condition updated",
-    "IT_ASSET_LOCATION_UPDATED": "Asset location changed",
+    "IT_ASSET_CONDITION_UPDATED": "Equipment condition updated",
+    "IT_ASSET_LOCATION_UPDATED": "Equipment location changed",
     "IT_ASSET_ACCOUNTABLE_UPDATED": "Accountable person changed",
     "IT_ASSET_ASSIGNEE_UPDATED": "Assigned user changed",
-    "IT_ASSET_REMARKS_UPDATED": "Asset remarks updated",
+    "IT_ASSET_REMARKS_UPDATED": "Equipment remarks updated",
     "IT_ASSET_DATE_FILLED": "Acquisition date filled in",
     "PROPERTY_RECORDS_IMPORTED": "Property or supplies file imported",
     "PROPERTY_RECORDS_DELETED": "Property or supplies records deleted",
@@ -326,7 +326,7 @@ ACTION_FILTER = {
         "Supply distribution deleted": ("SUPPLY_DISTRIBUTION_DELETED", "SUPPLY_DISTRIBUTION_PURGED"),
         "Supply distribution restored": ("SUPPLY_DISTRIBUTION_RESTORED",),
     },
-    "IT Asset Management": {
+    "IT Equipments": {
         "Inventory file imported": ("IT_ASSETS_IMPORTED",),
         "Condition updated": ("IT_ASSET_CONDITION_UPDATED",),
         "Location changed": ("IT_ASSET_LOCATION_UPDATED",),
@@ -335,7 +335,7 @@ ACTION_FILTER = {
         "Remarks updated": ("IT_ASSET_REMARKS_UPDATED",),
         "Acquisition date filled in": ("IT_ASSET_DATE_FILLED",),
     },
-    "Asset Maintenance": {
+    "IT Maintenance": {
         "Maintenance recorded": ("ASSET_MAINTENANCE_RECORDED",),
         "Maintenance record deleted": ("ASSET_MAINTENANCE_DELETED", "ASSET_MAINTENANCE_PURGED"),
         "Schedule of items set": ("ASSET_MAINTENANCE_ASSIGNED",),

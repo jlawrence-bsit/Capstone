@@ -12,7 +12,7 @@
             <tr data-open="{{ open_url }}">
                 <td data-label="Date &amp; Time"><div><span class="nowrap">{{ item.done_at|log_date }}</span><span class="cell-time">{{ item.done_at|log_time }}</span></div></td>
                 <td data-label="Type"><span class="transfer-kind is-{{ item.kind|lower }}">{{ m.icon('upload' if item.kind == 'IMPORT' else 'download', 13) }}{{ kinds[item.kind] }}</span></td>
-                <td data-label="Page">{{ item.page }}</td>
+                <td data-label="Page">{{ item.page|page_name }}</td>
                 <td data-label="File Name"><a class="row-link" href="{{ open_url }}"><strong>{{ item.file_name }}</strong></a></td>
                 <td data-label="Records">{{ records_text(item) }}</td>
                 <td data-label="Done By"><div>{{ item.done_by_name }}{% if ns == 'superadmin' %}<span class="cell-time">{{ item.role }}</span>{% endif %}</div></td>
