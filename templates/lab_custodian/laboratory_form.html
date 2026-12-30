@@ -48,7 +48,7 @@
                 stations of a new laboratory are counted from its PC rows. -#}
             <div class="ad-side lab-file-field" data-lab-zone>
                 <h4 class="ad-group">PC Records</h4>
-                <input type="file" name="file" id="lab-file" class="proof-input" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                <input type="file" name="file" id="lab-file" class="proof-input" accept=".xlsx,.xls,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
                        aria-labelledby="lab-file-label" aria-describedby="lab-file-hint" data-lab-file data-max-mb="{{ max_mb }}"
                        data-count-url="{{ url_for('records.count_lab_stations') }}">
                 <dl class="ad-rows">
@@ -57,7 +57,7 @@
                     <div class="lab-file-row"><dt id="lab-file-label">PC File</dt><dd>
                         <span class="lab-imported" data-lab-imported>{% if imported %}<span class="file-name">{{ imported.name }}</span>{% endif %}
                             <button type="button" class="lab-file-act" data-lab-replace>{{ m.icon('upload', 13) }} {{ 'Replace' if imported else 'Choose File' }}</button>
-                            <span class="{{ 'visually-hidden' if imported else 'lab-file-hint' }}" id="lab-file-hint">Excel (.xlsx) or CSV, up to {{ max_mb }} MB</span></span>
+                            <span class="{{ 'visually-hidden' if imported else 'lab-file-hint' }}" id="lab-file-hint">Excel or CSV, up to {{ max_mb }} MB</span></span>
                         <ul class="upload-queue" aria-label="Chosen file" data-lab-file-list hidden></ul>
                     </dd></div>
                     {% if lab %}{{ row('Last Updated', lab.updated_at|display_datetime) }}{% endif %}

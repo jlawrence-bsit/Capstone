@@ -9,7 +9,6 @@ number of years from the Acquisition Date set by the Administrator (System Confi
 Shelf Life; five until it is changed), worked out from today's date every time it is shown. It never changes the
 condition or the record itself.
 """
-import csv
 import hashlib
 import io
 import json
@@ -20,16 +19,20 @@ import uuid
 import zipfile
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
+from difflib import SequenceMatcher
+from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from flask import current_app
 from openpyxl import load_workbook
+from openpyxl.utils import column_index_from_string
 from sqlalchemy import func
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, SystemColor
+from services.shared import tables
 from services.shared.filtering import count, equals, found, listed
 from services.shared.search import matches
 
@@ -43,8 +46,9 @@ MAX_UNPACKED_BYTES = 80 * 1024 * 1024
 MAX_ROWS = 5000
 MAX_COLUMNS = 60
 HEADER_SEARCH_ROWS = 15
+FAR_SEARCH_ROWS = 80  # searched when none of the first rows names two fields
 PENDING_SECONDS = 2 * 60 * 60
-EXTENSIONS = (".xlsx", ".csv")
+EXTENSIONS = (".xlsx", ".xls", ".csv")
 CONDITIONS = ("Serviceable", "For Repair", "Unserviceable")
 BLANK_WORDS = {"", "-", "--", "—", "–", "n/a", "na", "none", "null", "nil"}
 
@@ -136,7 +140,8 @@ FIELDS = (
     Field("accountable_person", "Accountable Person", official=False, synonyms=(
         "accountableperson", "accountableofficer", "accountable", "personaccountable", "accountableemployee",
         "accountablepersonnel", "custodian", "propertycustodian", "nameofaccountableofficer", "officerincharge",
-        "personresponsible", "responsibleperson", "responsibleofficer", "personincharge", "incharge")),
+        "personresponsible", "responsibleperson", "responsibleofficer", "personincharge", "incharge", "accountabilityofficer",
+        "accountabilityname", "accountableofficername")),
     Field("assigned_to", "Assigned To", official=False, synonyms=(
         "assignedto", "assignee", "enduser", "user", "usedby", "issuedto", "assignedperson", "assigneduser",
         "personassigned")),
@@ -395,11 +400,6 @@ def property_key(number):
     return clean_text(number).lower()
 
 
-_DATE_PATTERNS = ("%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y", "%m-%d-%Y", "%m/%d/%y", "%m-%d-%y", "%b %d, %Y", "%B %d, %Y",
-                  "%b %d %Y", "%B %d %Y", "%d %b %Y", "%d %B %Y", "%d-%b-%Y", "%d-%b-%y", "%b-%d-%Y", "%Y-%m-%d %H:%M:%S",
-                  "%m/%d/%Y %H:%M", "%m/%d/%Y %H:%M:%S", "%Y.%m.%d", "%m.%d.%Y")
-
-
 def parse_date(value):
     """(date or None, problem or None). Excel dates, written dates and Excel day numbers are read."""
     if isinstance(value, datetime):
@@ -413,14 +413,8 @@ def parse_date(value):
         number = int(float(text))
         if 20000 <= number <= 80000:
             return date(1899, 12, 30) + timedelta(days=number), None
-    for pattern in _DATE_PATTERNS:
-        try:
-            found = datetime.strptime(text, pattern).date()
-        except ValueError:
-            continue
-        if 1950 <= found.year <= 2100:
-            return found, None
-    return None, f"“{text[:60]}” is not a valid date"
+    found = tables.written_date(text)
+    return (found, None) if found else (None, f"“{text[:60]}” is not a valid date")
 
 
 def parse_year(value):
@@ -439,9 +433,9 @@ def parse_year(value):
             year = int(float(text))
         else:
             found, _ = parse_date(text)
-            if found is None:
+            year = found.year if found else tables.written_year(text)
+            if year is None:
                 return None, f"“{text[:60]}” is not a valid year"
-            year = found.year
     if not 1950 <= year <= today().year:
         return None, f"“{year}” is not a valid acquisition year"
     return year, None
@@ -463,17 +457,15 @@ def year_from_code(code):
 
 
 def parse_cost(value):
-    """(Decimal or None, problem or None). Peso signs, PHP and thousands separators are allowed."""
+    """(Decimal or None, problem or None), however the amount is written ("₱42,500.00", "Php 42,500/unit")."""
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         number = Decimal(str(value))
     else:
         text = clean_text(value)
         if not text:
             return None, None
-        plain = re.sub(r"(?i)php|p(?=\s*\d)|₱|,|\s", "", text)
-        try:
-            number = Decimal(plain)
-        except InvalidOperation:
+        number = tables.written_amount(text)
+        if number is None:
             return None, f"“{text[:60]}” is not an amount"
     if number < 0 or number >= Decimal("1e12"):
         return None, f"“{number}” is not a valid amount"
@@ -565,32 +557,58 @@ def shown_cell(value):
     return _restore(value)
 
 
+_KNOWN = frozenset(s for f in FIELDS for s in f.synonyms)
+_NUMBERS = frozenset(s for f in FIELDS if f.key in ("property_number", "old_property_code", "new_property_code") for s in f.synonyms if s != "old")
+
+# Other names that only a heading has: they tell it from the rows under it, in a laboratory's file above all.
+_HEADING_WORDS = _KNOWN | {"pcno", "pcnumber", "serial", "serialno", "serialnumber", "brand", "model", "modelno", "modelnumber", "qty", "quantity",
+                           "warranty", "unitofmeasure"}
+
+
+def is_field_name(name):
+    return _heading(name) in _KNOWN
+
+
+def _identifies(name):
+    """Whether a column's name is one of a Property or Serial Number."""
+    name = _heading(name)
+    return name in _NUMBERS or name in ("serialno", "serialnumber", "serialnum")
+
+
 def _header_score(cells):
     names = [_heading(c) for c in cells if isinstance(c, str)]
-    known = {s for f in FIELDS for s in f.synonyms}
-    exact = sum(1 for n in names if n in known)
+    exact = sum(1 for n in names if n in _HEADING_WORDS)
     return exact * 10 + sum(1 for n in names if n)
 
 
 def _table(grid, keep_unnamed=False):
-    """(header row index, headers) of a grid of cells: the row among the first ones that names the most fields.
-    Unnamed columns get their letter ("Column F"); empty unnamed columns at the end are left out."""
+    """(first row of the heading, headers, its last row) of a grid of cells: the row among the first ones that names the most fields,
+    with the one over or under it when the names are written over two rows. Unnamed columns get their letter ("Column F"); empty
+    unnamed columns at the end are left out."""
     best = None
-    for index, row in enumerate(grid[:HEADER_SEARCH_ROWS]):
+    start = next((n for n, row in enumerate(grid) if any(not tables.is_blank(c) for c in row)), 0)  # its empty rows do not count
+    for index, row in enumerate(grid[start:start + FAR_SEARCH_ROWS], start):
+        if index - start >= HEADER_SEARCH_ROWS and (best and best[0] >= 20 or _header_score(row) < 20):
+            continue
         score = _header_score(row)
         if score and (best is None or score > best[0]):
             best = (score, index)
     if best is None:
         return None
-    index = best[1]
-    width = max(len(r) for r in grid[index:]) if grid[index:] else 0
+    first = index = best[1]
     named = grid[index]
+    for upper in (index, index - 1):
+        both = tables.two_rows(grid, upper, is_field_name)
+        if both:
+            first, index, named = upper, upper + 1, both
+            break
+    width = max(len(r) for r in grid[first:]) if grid[first:] else 0
     headers = [clean_text(_restore(named[p])) if p < len(named) and not isinstance(_restore(named[p]), date) else ""
                for p in range(width)]
     while headers and not headers[-1] and not (keep_unnamed and any(
             len(r) >= len(headers) and r[len(headers) - 1] not in ("", None) for r in grid[index + 1:])):
         headers.pop()
-    return index, [h or f"Column {_letter(p)}" for p, h in enumerate(headers)]
+    return first, [h or f"Column {_letter(p)}" for p, h in enumerate(headers)], index
 
 
 def _letter(position):
@@ -602,7 +620,18 @@ def _letter(position):
     return letters
 
 
+def _merged(archive, path):
+    """The merged cells of a sheet, as tables.Grid keeps them."""
+    try:
+        text = archive.read(path.lstrip("/")).decode("utf-8", "ignore")
+    except KeyError:
+        return []
+    return [(int(r0) - 1, int(r1) - 1, column_index_from_string(c0) - 1, column_index_from_string(c1) - 1) for c0, r0, c1, r1 in
+            re.findall(r'<(?:\w+:)?mergeCell\b[^>]*?\bref="\$?([A-Z]{1,3})\$?(\d+):\$?([A-Z]{1,3})\$?(\d+)"', text)]
+
+
 def _xlsx_grids(body, name):
+    """The sheets of a workbook: (name, tables.Grid)."""
     try:
         with zipfile.ZipFile(io.BytesIO(body)) as archive:
             parts = archive.infolist()
@@ -634,24 +663,16 @@ def _xlsx_grids(body, name):
                 grid.append(cells)
                 if len(grid) > MAX_ROWS + HEADER_SEARCH_ROWS + 2000:
                     raise ImportError_(f"The file has more than {MAX_ROWS:,} rows. Split it into smaller files.")
-            yield sheet.title, grid
+            with zipfile.ZipFile(io.BytesIO(body)) as archive:
+                merged = _merged(archive, getattr(sheet, "_worksheet_path", ""))
+            yield sheet.title, tables.Grid(grid, merged)
     finally:
         book.close()
 
 
 def _csv_grid(body, name):
-    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
-        try:
-            text = body.decode(encoding)
-            break
-        except UnicodeDecodeError:
-            continue
-    try:
-        dialect = csv.Sniffer().sniff(text[:20000], delimiters=",;\t|")
-    except csv.Error:
-        dialect = csv.excel
     grid = []
-    for row in csv.reader(io.StringIO(text), dialect):
+    for row in tables.csv_rows(body, _header_score):
         cells = [c for c in row[:MAX_COLUMNS]]
         while cells and not cells[-1].strip():
             cells.pop()
@@ -662,19 +683,42 @@ def _csv_grid(body, name):
 
 
 def read_file(name, body):
-    """{"sheet", "headers", "rows": [[row number, cell, ...]]} of the table in an uploaded file."""
+    """{"sheet", "headers", "rows": [[row number, cell, ...]]} of the table in an uploaded file, without its totals and signatures."""
     extension = Path(name).suffix.lower()
-    if extension == ".xls":
-        raise ImportError_("Save the file as an Excel Workbook (.xlsx) or as CSV first, then import it.")
     if extension not in EXTENSIONS:
-        raise ImportError_(f"“{name}” is not an Excel Workbook (.xlsx) or a CSV file.")
+        raise ImportError_(f"“{name}” is not an Excel (.xlsx, .xls) or a CSV file.")
     if not body:
         raise ImportError_(f"“{name}” is empty.")
     if len(body) > MAX_FILE_BYTES:
         raise ImportError_(f"“{name}” is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB.")
 
-    grids = list(_xlsx_grids(body, name)) if extension == ".xlsx" else [_csv_grid(body, name)]
-    return table_from_grids(grids)
+    if extension == ".csv":
+        grids = [_csv_grid(body, name)]
+    elif body.startswith(b"PK") or extension == ".xlsx":
+        grids = list(_xlsx_grids(body, name))
+    else:
+        from services.lab_custodian import asset_imports
+        grids = asset_imports._xls_grids(name, body)
+    table = table_from_grids(grids)
+    left_out = tables.asides([[str(shown_cell(cell) or "") for cell in row[1:]] for row in table["rows"]])
+    table["rows"] = [row for n, row in enumerate(table["rows"]) if n not in left_out]
+    if not table["rows"]:
+        raise ImportError_("The file has no rows under its column names.")
+    return table
+
+
+def parts(grids):
+    """The sheets, one for each table: a sheet with several tables gives several, each with a name of its own."""
+    found, used = [], {sheet for sheet, _ in grids}
+    for sheet, grid in grids:
+        for n, (title, part) in enumerate(tables.split(grid, is_field_name, _identifies)):
+            name = sheet
+            if n:
+                name = clean_text(title, 100) or f"{sheet} ({n + 1})"
+                name = name if name not in used else f"{name} ({n + 1})"
+                used.add(name)
+            found.append((name, part))
+    return found
 
 
 def table_from_grids(grids, keep_unnamed=False):
@@ -685,16 +729,20 @@ def table_from_grids(grids, keep_unnamed=False):
         found = _table(grid, keep_unnamed)
         if found is None:
             continue
-        header_index, headers = found
-        score = _header_score(grid[header_index])
-        if best is None or score > best[0]:
-            best = (score, sheet, grid, header_index, headers)
+        start, headers, header_index = found
+        score = max(_header_score(row) for row in grid[start:header_index + 1] + ([headers] if start != header_index else []))
+        if best is None or score > best[0] or not best[5] and len(grid) > header_index + 1:
+            best = (score, sheet, grid, header_index, headers, any(any(not tables.is_blank(c) for c in r) for r in grid[header_index + 1:]), start)
     if best is None:
         raise ImportError_("No table was found in the file. Its first rows need the column names.")
-    _, sheet, grid, header_index, headers = best
+    _, sheet, grid, header_index, headers, _, start = best
+    plain = lambda cells: [p for p in (_plain(c) if isinstance(c, str) else "?" for c in cells) if p]
+    headings = [words for words in map(plain, grid[start:header_index + 1]) if len(words) > 1]
     rows = []
-    for offset, cells in enumerate(grid[header_index + 1:], start=header_index + 2):
+    for offset, cells in enumerate(tables.filled_down(grid, header_index, headers), start=header_index + 2):
         cells = cells[:len(headers)]
+        if plain(cells) in headings:
+            continue  # the heading again, as on every printed page
         if not any(c not in ("", None) and (isinstance(c, dict) or str(c).strip()) for c in cells):
             continue
         rows.append([offset] + cells + [""] * (len(headers) - len(cells)))
@@ -706,6 +754,15 @@ def table_from_grids(grids, keep_unnamed=False):
 
 
 # ------------------------------------------------------------------ matching the columns
+@lru_cache(maxsize=4096)
+def _mistyped(name, key):
+    def near(word):
+        if len(word) < 7 or abs(len(word) - len(name)) > 2 or word[0] != name[0]:
+            return False
+        return SequenceMatcher(None, word, name).ratio() >= (0.8 if sorted(word) == sorted(name) else 0.9)  # two letters exchanged: "Loaction"
+    return len(name) >= 7 and any(map(near, FIELD_BY_KEY[key].synonyms))
+
+
 def auto_map(headers):
     """{field key: column position} for the columns whose names are recognized."""
     plain = [_heading(h) for h in headers]
@@ -731,6 +788,12 @@ def auto_map(headers):
         if best:
             mapping[f.key] = best[1]
             used.add(best[1])
+    for f in order:  # a name with a typing mistake: "Desciption", "Acquistion Date"
+        if f.key not in mapping:
+            position = next((p for p, name in enumerate(plain) if p not in used and _mistyped(name, f.key)), None)
+            if position is not None:
+                mapping[f.key] = position
+                used.add(position)
     if "property_number" not in mapping:  # no Property Number column: the new (else old) property code identifies the item
         code = mapping.get("new_property_code", mapping.get("old_property_code"))
         if code is not None:

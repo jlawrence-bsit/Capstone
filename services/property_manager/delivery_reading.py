@@ -23,7 +23,7 @@ import re
 from datetime import date, datetime
 from difflib import SequenceMatcher
 
-from services.shared import pdf_password
+from services.shared import pdf_password, tables as written
 from services.shared import proposal_import as reader
 
 UPLOAD_EXTENSIONS = ("pdf", "xlsx", "jpg", "jpeg", "png")
@@ -1042,7 +1042,7 @@ def parse_date(text):
             return datetime.strptime(text, pattern).date()
         except ValueError:
             continue
-    return None
+    return written.written_date(text)
 
 
 # ------------------------------------------------------------------ item lists

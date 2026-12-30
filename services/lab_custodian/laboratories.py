@@ -1051,12 +1051,12 @@ def _start_columns(lab):
 
 
 def lab_file(lab_id):
-    """The copy kept of the file a laboratory's records were last imported from (uploads/laboratory_files/<id>.xlsx
-    or .csv), or None."""
+    """The copy kept of the file a laboratory's records were last imported from (uploads/laboratory_files/<id>.xlsx,
+    .xls or .csv), or None."""
     from flask import current_app
     from pathlib import Path
     folder = Path(current_app.root_path) / "uploads" / "laboratory_files"
-    return next((path for path in (folder / f"{lab_id}.xlsx", folder / f"{lab_id}.csv") if path.is_file()), None)
+    return next((path for path in (folder / f"{lab_id}{ext}" for ext in (".xlsx", ".xls", ".csv")) if path.is_file()), None)
 
 
 def keep_lab_file(lab_id, name, body):
@@ -1067,9 +1067,9 @@ def keep_lab_file(lab_id, name, body):
     try:
         folder = Path(current_app.root_path) / "uploads" / "laboratory_files"
         folder.mkdir(parents=True, exist_ok=True)
-        ext = ".csv" if name.lower().endswith(".csv") else ".xlsx"
-        for old in (folder / f"{lab_id}.xlsx", folder / f"{lab_id}.csv"):
-            old.unlink(missing_ok=True)
+        ext = ".csv" if name.lower().endswith(".csv") else ".xlsx" if body.startswith(b"PK") else ".xls"
+        for old in (".xlsx", ".xls", ".csv"):
+            (folder / f"{lab_id}{old}").unlink(missing_ok=True)
         (folder / f"{lab_id}{ext}").write_bytes(body)
     except OSError:
         current_app.logger.exception("The imported file of laboratory %s could not be kept.", lab_id)

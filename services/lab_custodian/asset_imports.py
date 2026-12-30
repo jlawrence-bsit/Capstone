@@ -37,7 +37,7 @@ from sqlalchemy import false, func, text
 from database.connection import db
 from database.models import ItAsset, ItAssetImport
 from services.lab_custodian import it_assets as base
-from services.shared import pdf_password, sheets
+from services.shared import pdf_password, sheets, tables as written
 from services.shared.filtering import count, equals, found, listed
 from services.lab_custodian.it_assets import FIELD_BY_KEY, FIELDS, ImportError_, clean_text
 from services.shared.search import matches
@@ -146,9 +146,10 @@ def read_import(name, body):
 
 
 def _all_sheets(grids):
-    """One table of every sheet that lists assets: the main one (it names the most fields), and those with an
+    """One table of every sheet (and every table of a sheet) that lists assets: the main one (it names the most fields), and those with an
     identifier column or mostly the same columns. Other sheets (notes, summaries) are left out. Columns with the same
     name are one column; with more than one sheet, a first column says which sheet a row is from."""
+    grids = base.parts(grids)
     main = base.table_from_grids(grids, keep_unnamed=True)
     names = {base._plain(h) for h in main["headers"]}
     tables, left_out = [], []
@@ -225,7 +226,7 @@ def _xls_grids(name, body):
                 while cells and cells[-1] == "":
                     cells.pop()
                 grid.append(cells)
-            grids.append((sheet.name, grid))
+            grids.append((sheet.name, written.Grid(grid, [(r0, r1 - 1, c0, c1 - 1) for r0, r1, c0, c1 in sheet.merged_cells])))
         return grids
     except ImportError_:
         raise
@@ -651,9 +652,21 @@ def build_plan(data, lock=False):
     index, mapping = Index(), data["mapping"]
     width = len(data["headers"])
     plan = Plan(headers=list(data["headers"]), kept={key: mapping[key] for key in KEPT if key in mapping})
-    used = {}
-    for raw in data["rows"]:
-        plan.rows.append(_match_row(raw, width, mapping, index, used))
+    used, texts = {}, [[cell_text(cell) for cell in raw[1:width + 1]] for raw in data["rows"]]
+    asides, place = written.asides(texts, mapping.get("property_number")), ""
+    for n, raw in enumerate(data["rows"]):
+        line = "" if n in asides else written.section(texts[n])
+        if line and re.search(r"\d", line) and written.place_of(line) == "" and index.find(number_key(line), "")[0] not in (None, "new"):
+            line = ""  # a saved number, written with words
+        if line or n in asides:
+            place = written.place_of(line)
+            note = {"Total": "A total, not an item", "Signature": "A signature, not an item"}.get(asides.get(n), "A heading, not an item")
+            plan.rows.append({**_match_row([raw[0]], width, {}, index, used), "cells": texts[n] + [""] * (width - len(texts[n])), "note": note})
+            continue
+        row = _match_row(raw, width, mapping, index, used)
+        if place and row["values"].get("location", (None, None))[0] is None:
+            row["values"]["location"] = (place[:255], None)  # the items under "COMPUTER LABORATORY 1" are there
+        plan.rows.append(row)
 
     ids = {r["asset"] for r in plan.rows if r["asset"]}
     query = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).order_by(ItAsset.asset_id)
@@ -661,7 +674,7 @@ def build_plan(data, lock=False):
         query = query.with_for_update().populate_existing()
     saved = {a.asset_id: a for a in (query.all() if ids else [])}
     # An asset in a laboratory has the laboratory as its Location (pc_distribution.locate), whatever the file says.
-    inside = _numbers_in_labs() if "location" in mapping else ()
+    inside = _numbers_in_labs() if any("location" in row["values"] for row in plan.rows) else ()
     after = {}  # {asset: what it has after its row}, for the rows that repeat it
     for row in plan.rows:
         asset = saved.get(row["asset"])

@@ -23,7 +23,7 @@ from sqlalchemy import func, text
 from database.connection import db
 from database.models import AdminActivityLog, PropertyRecord, utcnow
 from services.lab_custodian import asset_imports, it_assets
-from services.shared import audit, filtering, listing, sheets
+from services.shared import audit, filtering, listing, sheets, tables
 from services.shared.sheets import Column
 
 ImportError_ = it_assets.ImportError_
@@ -458,9 +458,9 @@ def read(name, body):
         headers.append(name_)
     if not headers:
         raise ImportError_("No table was found in the file. Its first rows need the column names.")
-    kept, notes = [], {}
-    for row in rows:
-        cells, note = [row[at + 1] for at in keep], _skipped(row[1:])
+    kept, notes, asides = [], {}, tables.asides([row[1:] for row in rows])
+    for n, row in enumerate(rows):
+        cells, note = [row[at + 1] for at in keep], asides.get(n) or _skipped(row[1:])
         if note:
             notes[str(row[0])] = note  # as text: it is held as JSON
             cells[0] = cells[0] or next(filter(None, row[1:]))  # a heading may be in the column that counts the rows
