@@ -20,6 +20,7 @@ from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports, shelf_life_reminders
+from services.lab_custodian import shelf_life_settings as life_rules
 from services.lab_custodian import it_assets as asset_rules
 from services.lab_custodian import laboratories as rules
 from services.shared.sheets import Column
@@ -82,6 +83,26 @@ def laboratories():
         has_filters=any(filters[k] for k in ("q", "building", "state")), options=rules.filter_options(filters)))
     response.headers["Vary"] = "X-Requested-With"
     return response
+
+
+@records_bp.route("/laboratories/shelf-life", methods=["GET", "POST"])
+@lab_custodian_required
+def shelf_life_settings():
+    """The shelf life of the laboratory PCs: its two rules, which can be changed, and the PCs by acquisition year."""
+    page = "lab_custodian/shelf_life.html"
+    if request.method == "POST":
+        life, remind, errors = life_rules.read_form(request.form)
+        if errors:
+            values = {name: request.form.get(name, "") for name in ("shelf_life_years", "shelf_life_reminder_years")}
+            flash("Please correct the highlighted fields.", "error")
+            return _no_store(render_template(page, nav="laboratories", **life_rules.page_context(values, errors))), 400
+        if life_rules.save(life, remind, current_user.id):
+            shelf_life_reminders.refresh(current_user)
+            flash("Shelf life settings saved.", "success")
+        else:
+            flash("No changes to save.", "info")
+        return redirect(url_for("records.shelf_life_settings"))
+    return _no_store(render_template(page, nav="laboratories", **life_rules.page_context()))
 
 
 @records_bp.route("/laboratories/shelf-life/<int:year>")

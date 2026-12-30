@@ -1,7 +1,8 @@
-"""PC Shelf Life settings (System Configuration, services/admin/shelf_life_settings.py): the shelf life and its reminder
-are set by the Administrator instead of being fixed at 5 and 2 years. Run against the configured database inside a
+"""PC Shelf Life settings (Laboratory Management > Shelf Life, services/lab_custodian/shelf_life_settings.py): the shelf life and its reminder
+are set by the Laboratory Custodian instead of being fixed at 5 and 2 years. Run against the configured database inside a
 transaction that is rolled back: nothing is kept."""
 
+import re
 from datetime import date
 
 import pytest
@@ -9,7 +10,7 @@ from werkzeug.datastructures import MultiDict
 
 from clients import app, no_access_denied_rows  # noqa: F401 - fixtures
 from services.lab_custodian import it_assets
-from services.admin import shelf_life_settings as settings
+from services.lab_custodian import shelf_life_settings as settings
 from services.lab_custodian import shelf_life_reminders as shelf
 
 
@@ -62,11 +63,23 @@ def test_a_saved_shelf_life_applies_to_the_assets_and_the_reminders(app, monkeyp
             db.session.rollback()
 
 
-def test_the_page_is_for_the_administrators_only(app):
+def test_the_page_opens_from_a_button_in_laboratory_management(app):
     from clients import client_for
     custodian = client_for(app, "Laboratory Custodian")
-    assert custodian.get("/admin/settings/shelf-life").status_code in (302, 403)
-    assert custodian.get("/super-admin/settings/shelf-life").status_code in (302, 403)
+    listed = custodian.get("/my/laboratories").get_data(as_text=True)
+    assert 'href="/my/laboratories/shelf-life"' in listed
+    page = custodian.get("/my/laboratories/shelf-life")
+    assert page.status_code == 200 and "Shelf Life Rules" in page.get_data(as_text=True)
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page.get_data(as_text=True))[1]
+    refused = custodian.post("/my/laboratories/shelf-life", data={"csrf_token": token, "shelf_life_years": "0", "shelf_life_reminder_years": "0"})
+    assert refused.status_code == 400 and "Enter a whole number of years from 1" in refused.get_data(as_text=True)
+
+
+def test_the_page_is_for_the_laboratory_custodian_only(app):
+    from clients import client_for
+    assert client_for(app, "Supply and Property Officer").get("/my/laboratories/shelf-life").status_code in (302, 403)
+    rules = {rule.rule for rule in app.url_map.iter_rules()}
+    assert not {"/admin/settings/shelf-life", "/super-admin/settings/shelf-life"} & rules
 
 
 def test_the_inventory_by_year_follows_the_settings(app):

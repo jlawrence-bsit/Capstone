@@ -2,8 +2,8 @@
 
 Only the PCs in a laboratory (services.lab_custodian.laboratories.pcs_in_labs) are counted. An asset's shelf life
 is a number of years from its acquisition year (services.lab_custodian.it_assets.shelf_life). Once the
-assets of one acquisition year have that many years left or less (both set by the Administrator in System
-Configuration > PC Shelf Life: services.lab_custodian.it_assets.shelf_life_years and reminder_years), every approved Laboratory Custodian
+assets of one acquisition year have that many years left or less (both set in Laboratory
+Management > Shelf Life: services.lab_custodian.it_assets.shelf_life_years and reminder_years), every approved Laboratory Custodian
 gets one notification for that year (not one per asset): how many assets, the year their shelf life ends and what is
 left. It is reworded as time passes (2 years left, 1 year left, ends this year, ended) and when the number of assets
 changes, so one acquisition year never fills the Inbox. Like the proposal and delivery follow-ups it pops up at every

@@ -1,4 +1,4 @@
-"""System Configuration: general settings, position colors and shelf life (appearance is in routes.py).
+"""System Configuration: general settings and position colors (appearance is in routes.py).
 
 The Administrator and the Super Administrator share these pages (users/super_admin/__init__.py _SHARED): links and redirects
 stay in the panel that serves the page (_ep, and `ns` in the templates)."""
@@ -135,28 +135,3 @@ def update_positions():
 
     flash("Position color saved." if len(changed) == 1 else "Position colors saved.", "success")
     return redirect(url_for(_ep("positions")))
-
-
-# ------------------------------------------------------------------ IT asset shelf life
-@admin_bp.route("/settings/shelf-life", methods=["GET", "POST"])
-@staff_required
-def shelf_life_settings():
-    from flask_login import current_user
-    from services.admin import shelf_life_settings
-
-    here = url_for(_ep("shelf_life_settings"))
-    if request.method == "POST":
-        life, remind, errors = shelf_life_settings.read_form(request.form)
-        if errors:
-            values = {"shelf_life_years": request.form.get("shelf_life_years", ""),
-                      "shelf_life_reminder_years": request.form.get("shelf_life_reminder_years", "")}
-            flash("Please correct the highlighted fields.", "error")
-            return render_template("admin/shelf_life.html", save_url=here,
-                                   **shelf_life_settings.page_context(values, errors)), 400
-        if shelf_life_settings.save(life, remind, current_user.id):
-            flash("Shelf life settings saved.", "success")
-        else:
-            flash("No changes to save.", "info")
-        return redirect(here)
-
-    return render_template("admin/shelf_life.html", save_url=here, **shelf_life_settings.page_context())

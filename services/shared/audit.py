@@ -260,7 +260,6 @@ ACTION_FILTER = {
             "POSITION_CREATED", "POSITION_UPDATED", "POSITION_DEACTIVATED", "POSITION_ACTIVATED", "POSITION_DELETED",
         ),
         "Terms & Conditions": ("TERMS_DRAFT_SAVED", "TERMS_VERSION_PUBLISHED", "TERMS_VERSION_RESTORED"),
-        "PC shelf life": ("SHELF_LIFE_SETTINGS_UPDATED",),
     },
     "Backup & Reports": {
         "Backups": ("BACKUP_CREATED", "BACKUP_DOWNLOADED", "BACKUP_VERIFIED", "BACKUP_DELETED", "BACKUP_FAILED",
@@ -356,6 +355,7 @@ ACTION_FILTER = {
         "PC condition updated": ("LAB_STATION_CONDITION_UPDATED",),
         "PC value updated": ("LAB_STATION_VALUE_UPDATED",),
         "Equipment put at or taken from a PC": ("LAB_STATION_ASSET_ASSIGNED", "LAB_STATION_ASSET_REMOVED"),
+        "PC shelf life": ("SHELF_LIFE_SETTINGS_UPDATED",),
     },
     "Notifications": {
         "Notification opened or read": (

@@ -1,4 +1,4 @@
-"""PC shelf life settings (System Configuration > PC Shelf Life, Administrator).
+"""PC shelf life settings (Laboratory Management > Shelf Life, Laboratory Custodian).
 
 The shelf life of an IT asset (years from its acquisition year) and how many years before its end the Laboratory
 Custodian is reminded are kept on the one system settings row (system_color, id = 1, with the system name). Every
@@ -65,7 +65,7 @@ def save(life, remind, user_id):
         changes.append(f"Shelf life changed from {_years(old_life)} to {_years(life)}")
     if remind != old_remind:
         changes.append(f"Reminder changed from {_years(old_remind)} to {_years(remind)} before the end")
-    audit.log_event(ACTION, category="ADMIN", remarks="; ".join(changes) or "Shelf life settings saved")
+    audit.log_event(ACTION, category="USER", remarks="; ".join(changes) or "Shelf life settings saved")
     db.session.commit()
     try:
         reminders.create_notifications()

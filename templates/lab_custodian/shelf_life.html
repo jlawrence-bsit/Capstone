@@ -1,26 +1,31 @@
-{#- PC Shelf Life (System Configuration): for the Administrator and the Super
-    Administrator (save_url). The values apply to IT Asset Management and Laboratories at once. -#}
-{% extends base_template %}
+{% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 
-{% set nav = 'settings' %}
-{% set sub_nav = 'shelf_life' %}
-
-{% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/shelf_life.css') }}">{% endblock %}
-{% block title %}PC Shelf Life{% endblock %}
+{# Shelf Life, opened with its button on Laboratory Management: the two rules, which apply to IT Asset Management and
+   Laboratories at once, and the PCs in the laboratories by acquisition year. #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/shelf_life.css') }}">
+{% endblock %}
+{% block title %}Shelf Life · Laboratory Management{% endblock %}
+{% block page_heading %}Laboratory Management{% endblock %}
 
 {% block content %}
-<div class="shelf-settings">
+<div class="schedule-page event-compact record-view shelf-settings">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
+        <div class="page-head-text"><h2>Shelf Life</h2></div>
+    </header>
 
-    <section class="panel shelf-rules">
-        <div class="page-header">
-            <div>
-                <h2>Shelf Life Rules</h2>
-                <p class="shelf-hint">Applies to the PCs in the laboratories only, counted from the acquisition year.</p>
-            </div>
-        </div>
+    <section class="schedule-panel" aria-labelledby="sec-rules">
+        <div class="panel-header"><div class="panel-heading">
+            <h3 id="sec-rules">Shelf Life Rules</h3>
+            <p class="shelf-hint">Applies to the PCs in the laboratories only, counted from the acquisition year.</p>
+        </div></div>
 
-        <form method="post" action="{{ save_url }}" id="shelf-form" data-dirty-form novalidate>
+        <form class="panel-body" method="post" action="{{ url_for('records.shelf_life_settings') }}" id="shelf-form" data-dirty-form novalidate>
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
             <div class="shelf-row">
@@ -78,23 +83,22 @@
             </div>
         </form>
 
-        <div class="form-foot">
-            <p>Default: {{ defaults[0] }}-year shelf life, {{ defaults[1] }}-year reminder</p>
-            <button type="button" class="btn-sm btn-view" form="shelf-form" data-dirty-reset hidden>Cancel</button>
-            <button type="submit" class="btn-sm btn-main btn-save" form="shelf-form" data-dirty-save data-loading-text="Saving...">Save Changes</button>
+        <div class="form-actions">
+            <p class="shelf-default">Default: {{ defaults[0] }}-year shelf life, {{ defaults[1] }}-year reminder</p>
+            <button type="button" class="schedule-btn" form="shelf-form" data-dirty-reset hidden>Cancel</button>
+            <button type="submit" class="schedule-btn schedule-btn-primary btn-save" form="shelf-form" data-dirty-save data-loading-text="Saving...">Save Changes</button>
         </div>
     </section>
 
-    </div>
-
-    <section class="panel">
-        <div class="page-header">
-            <div>
-                <h2>Laboratory PCs</h2>
+    <section class="schedule-panel" aria-labelledby="sec-pcs">
+        <div class="panel-header">
+            <div class="panel-heading">
+                <h3 id="sec-pcs">Laboratory PCs</h3>
                 <p class="shelf-hint">As of {{ today.strftime('%B %d, %Y') }}</p>
             </div>
             <span class="shelf-rule-chip">{{ m.icon('clock', 14) }} {{ life }}-year shelf life &middot; reminded {{ remind }} year{{ 's' if remind != 1 }} before</span>
         </div>
+        <div class="panel-body">
 
         {#- The totals: all the items, then each status with its share and what it means. -#}
         <div class="shelf-stats">
@@ -121,7 +125,7 @@
 
         {% if years %}
         <div class="table-wrap">
-            <table class="card-table shelf-table">
+            <table class="event-table schedule-table card-table shelf-table">
                 <thead><tr><th>Acquired</th><th>PCs</th><th>Shelf Life Used</th><th>Reminder</th><th>Ends</th><th>Status</th></tr></thead>
                 <tbody>
                     {% for y in years %}
@@ -145,6 +149,7 @@
         {% else %}
         <p class="shelf-empty">No PC in a laboratory has an acquisition year yet.</p>
         {% endif %}
+        </div>
     </section>
 
 </div>

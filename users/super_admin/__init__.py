@@ -50,7 +50,6 @@ _SETTINGS = (
     ("/settings/general", _configuration.update_general_settings, ["POST"]),
     ("/settings/positions", _configuration.positions, ["GET"]),
     ("/settings/positions", _configuration.update_positions, ["POST"]),
-    ("/settings/shelf-life", _configuration.shelf_life_settings, ["GET", "POST"]),
     ("/settings/appearance", _admin_routes.appearance_settings, ["GET", "POST"]),
     ("/settings/appearance/sign-in-preview", _configuration.sign_in_preview, ["GET"]),
     ("/settings/appearance/background", _admin_routes.upload_background, ["POST"]),

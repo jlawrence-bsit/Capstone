@@ -467,7 +467,7 @@ class SystemColor(db.Model):
     logo_image_path = db.Column(db.String(500))
     theme_mode = db.Column(db.String(10), nullable=False, default="system", server_default=text("'system'"))
     system_name = db.Column(db.String(100))
-    # IT Asset Management (System Configuration > IT Asset Shelf Life): years from the acquisition year, and how many
+    # IT Asset Management (Laboratory Management > Shelf Life): years from the acquisition year, and how many
     # years before its end the Laboratory Custodian is reminded (migrations/manual/32_shelf_life_settings.sql).
     shelf_life_years = db.Column(db.SmallInteger, nullable=False, default=5, server_default=text("5"))
     shelf_life_reminder_years = db.Column(db.SmallInteger, nullable=False, default=2, server_default=text("2"))

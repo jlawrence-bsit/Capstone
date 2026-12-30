@@ -1,6 +1,9 @@
-/* IT Asset Shelf Life (System Configuration) */
-.shelf-settings { display: grid; gap: var(--ws-gap); }
-.shelf-settings .panel { margin: 0; }
+/* Shelf Life (Laboratory Management) */
+.shelf-settings [hidden] { display: none; }
+.shelf-default { flex: 1 1 260px; margin: 0; color: var(--ws-soft); font-size: 12.5px; }
+.shelf-settings .form-actions { align-items: center; flex-wrap: wrap; }
+.shelf-settings .panel-header { padding-top: 16px; padding-bottom: 12px; }
+.shelf-settings .shelf-hint { font-weight: 400; }
 
 .shelf-hint { max-width: 72ch; margin: 4px 0 0; color: var(--ws-soft); font-size: 13px; line-height: 1.5; }
 
@@ -21,7 +24,6 @@
 .shelf-row-input .field-error { max-width: 260px; margin: 6px 0 0; text-align: right; }
 
 /* Laboratory Items: the totals, then the table by acquisition year */
-.shelf-items .page-header { align-items: flex-start; }
 .shelf-rule-chip { display: inline-flex; flex: none; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid var(--ws-line); border-radius: 999px; background: #f8fafd; color: var(--ws-soft); font-size: 12px; white-space: nowrap; }
 
 .shelf-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border: 1px solid var(--ws-line); border-radius: 12px; overflow: hidden; }
@@ -62,6 +64,8 @@
 
 /* The table */
 .shelf-table td { font-variant-numeric: tabular-nums; }
+.shelf-table th:nth-child(3) { width: 30%; }
+.shelf-table .shelf-used-text { flex: none; max-width: none; overflow: visible; }
 .shelf-used { justify-content: center; }
 .shelf-used { display: flex; align-items: center; gap: 10px; min-width: 200px; }
 .shelf-used-bar { flex: 1 1 120px; max-width: 160px; height: 6px; border-radius: 999px; background: #e9eef5; overflow: hidden; }
@@ -80,7 +84,8 @@
 
 @media (max-width: 1100px) { .shelf-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .shelf-stat:nth-child(3) { border-left: 0; } .shelf-stat:nth-child(n+3) { border-top: 1px solid var(--ws-line); } }
 @media (max-width: 640px) {
-  .shelf-items .page-header { flex-direction: column; }
+  .shelf-used { min-width: 0; justify-content: flex-start; }
+  .shelf-used-bar { flex: 1 1 40px; min-width: 40px; }
   .shelf-rule-chip { white-space: normal; }
   .shelf-next { flex-wrap: wrap; }
   .shelf-next-body { flex-basis: calc(100% - 54px); }
