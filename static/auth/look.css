@@ -1,7 +1,7 @@
 /* ==========================================================================
    The style of the sign-in, registration, verification and message pages (loaded last by auth/base.html)
-   The photo fills the page and nothing covers it but the form, in the middle, and the name of the system in the lower left
-   corner. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
+   The photo fills the page and nothing covers it but the form, in the middle, and one line at the foot: the name of the
+   system on the left, that of the college on the right. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
    fields and buttons.
    ========================================================================== */
 :root {
@@ -69,7 +69,7 @@ body.auth-body .brand.brand {
 body.auth-body .brand img { box-sizing: border-box; width: 46px; height: 46px; padding: 4px; border-radius: 50%; background: #fff; object-fit: contain; }
 body.auth-body .brand span { color: rgb(255 255 255 / 86%); font-size: .8125rem; }
 .auth-body :is(.subtitle, .subtitle strong, .switch, .auth-footer, .help-text, .muted) { color: #59657a; }
-body.auth-body .auth-footer.auth-footer { color: #fff; text-shadow: 0 1px 4px color-mix(in srgb, var(--cover) 90%, transparent), 0 0 12px color-mix(in srgb, var(--cover) 70%, transparent); }  /* on the photo */
+body.auth-body .auth-footer.auth-footer { color: #fff; }  /* on the photo */
 body.auth-body .brand strong { color: #fff; font-size: 1.0625rem; font-weight: 700; letter-spacing: .04em; }
 .switch { border-top-color: var(--hairline) !important; }
 
@@ -111,26 +111,22 @@ body.auth-body .btn-primary { --theme-primary: var(--fill); --auth-primary: var(
 body.auth-body .toggle-pw:hover { background: var(--tint); }
 body.auth-body .btn-primary.btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; filter: none; }
 
-/* ---- The name of the system on the photo: only the corner and the foot behind the words are shaded ---- */
+/* ---- The foot of the photo: the system on the left, the college on the right, each the mirror of the other ---- */
 .auth-hero { background-color: var(--cover); }
 .auth-hero::after { content: none; }
-.auth-hero-overlay {
-  background:
-    radial-gradient(ellipse 40% 52% at 0 100%, color-mix(in srgb, var(--cover) 86%, transparent) 30%, transparent),
-    linear-gradient(0deg, color-mix(in srgb, var(--cover) 74%, transparent), transparent 13%);
+.auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 88%, transparent), color-mix(in srgb, var(--cover) 58%, transparent) 11%, transparent 25%); }
+@media (min-width: 961px) {
+  .auth-hero-text, body.auth-body .auth-footer.auth-footer {
+    --edge: clamp(20px, 2.6vw, 48px);
+    position: fixed; bottom: clamp(20px, 3.6vh, 36px); z-index: 1; box-sizing: border-box; display: grid; gap: 4px; align-content: end;
+    width: auto; max-width: calc(50% - 242px - var(--edge) - 16px); margin: 0; padding: 0 14px; border: 0 solid color-mix(in srgb, var(--theme-accent, #8b0000) 72%, #fff);
+  }
+  .auth-hero-text { left: var(--edge); border-left-width: 3px; padding-right: 0; }
+  body.auth-body .auth-footer.auth-footer { right: var(--edge); border-right-width: 3px; padding-left: 0; text-align: right; }
+  .auth-hero-text h1, .auth-footer strong { max-width: none; margin: 0; color: #fff; font-size: clamp(1rem, 1.3vw, 1.5rem); font-weight: 600; letter-spacing: -.015em; line-height: 1.25; text-wrap: balance; }
+  .auth-hero-text p, .auth-footer span { margin: 0; color: rgb(255 255 255 / 84%); font-size: clamp(.75rem, .9vw, .9375rem); line-height: 1.4; text-wrap: balance; }
 }
-.auth-hero-text {
-  box-sizing: border-box; width: calc(50% - 242px); max-width: none; padding: 0 12px 26px clamp(20px, 2.6vw, 44px);
-  text-shadow: 0 1px 10px color-mix(in srgb, var(--cover) 70%, transparent);
-}
-.auth-hero-text h1 { max-width: none; font-size: clamp(1.5rem, 2.2vw, 2.6rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
-.auth-hero-text p { margin-top: 8px; font-size: .9375rem; }
-body.auth-body .auth-hero-college { margin: 0 0 14px; padding: 0 0 8px; border: 0; border-bottom: 3px solid color-mix(in srgb, var(--theme-accent, #8b0000) 80%, #fff); font-size: .8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
-
-@media (max-width: 1240px) {
-  .auth-hero-text h1 { font-size: 1.3rem; }
-  body.auth-body :is(.auth-hero-college, .auth-hero-text p) { font-size: .75rem; }
-}
+.auth-hero-text, .auth-footer { text-shadow: 0 1px 6px color-mix(in srgb, var(--cover) 75%, transparent); }
 
 /* ---- Pop-ups ---- */
 body.auth-body dialog { border: 0; border-radius: 16px; box-shadow: 0 24px 70px rgb(20 26 38 / 28%); }
@@ -152,7 +148,7 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
 @media (max-width: 960px) {
   /* The form takes the page: its band has the name of the system */
   body.auth-body { --pad-y: 22px; --pad-x: 20px; }
-  .auth-hero-text { display: none; }
+  .auth-hero-text, .auth-footer strong { display: none; }
   .auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 74%, transparent), transparent 13%); }
   .auth-panel.auth-panel { padding: 20px 16px 8px; }
   body.auth-body .brand.brand { margin-bottom: 22px; padding-block: 12px; }
