@@ -1,12 +1,12 @@
 """Laboratory Custodian: Asset Maintenance.
 
 The list (one row a maintenance), one maintenance (its schedule, every how many months, and all its items), recording it as
-done for one, several or all of its items, and the history of what was done. The rules are in
+done one item at a time, and the history of what was done. The rules are in
 services/lab_custodian/asset_maintenance.py.
 """
 from urllib.parse import urlencode
 
-from flask import abort, current_app, flash, redirect, render_template, request, url_for
+from flask import abort, current_app, flash, get_flashed_messages, get_template_attribute, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 
@@ -189,8 +189,9 @@ def _items(ids):
 @lab_custodian_required
 def record_maintenance():
     """For the chosen items (?asset=), or for a maintenance (?plan= with whole=1, or due= from a notification): all its
-    items are listed then, and those that are due are already ticked."""
+    items are listed then, those that are due first. One item is saved at a time, with its own condition and remarks."""
     ids, listed = _chosen(), _chosen()
+    background = request.headers.get("X-Requested-With") == "fetch"  # static/lab_custodian/maintenance_record.js
     plan_id = request.values.get("plan", type=int)
     if request.method == "GET" and not ids and plan_id:
         listed = rules.ids_on(plan_id)
@@ -200,21 +201,28 @@ def record_maintenance():
             return redirect(_solved(()))
     elif request.method == "POST":
         listed = list(dict.fromkeys([int(i) for i in request.form.get("listed", "").split(",") if i.isascii() and i.isdigit()] + ids))[:rules.MAX_ITEMS]
-        only = request.form.get("only", type=int)  # the button of one item: that item alone, whatever is ticked
-        saving = [only] if only in listed else ids
+        only = request.form.get("only", type=int)  # the button of one item
+        saving = [only] if only in listed else listed if len(listed) == 1 else []
     back_url = notification_view.notice_back() or _back(listed)
     items = _items(listed)
     if not items:
         return redirect(back_url)
     problems, status = [], 200
     if request.method == "POST":
-        values = rules.record_values(request.form)
-        problems = rules.record_problems(values) + ([] if saving else ["Select at least one item."])
+        values = rules.record_values(request.form, saving[0] if only and saving else None)
+        problems = rules.record_problems(values) + ([] if saving else ["Record one item at a time: use its Mark as Done button."])
+        if background and problems:
+            return jsonify(error=" ".join(problems)), 422
         if not problems:
             saved = rules.save_records(saving, values, current_user)
             if _saved("a maintenance record"):
+                if background:
+                    due = get_template_attribute("lab_custodian/_maintenance.html", "due")
+                    return jsonify(next_due=due(rules, rules.of(saved[0])["next_due"])) if saved else (jsonify(error="This item no longer exists."), 404)
                 flash(f"Maintenance recorded for {len(saved)} item{'s' if len(saved) != 1 else ''}.", "success")
                 return redirect(_solved(saving))
+            if background:
+                return jsonify(error=" ".join(get_flashed_messages())), 500
             items = _items(listed)
         status = 400 if problems else 500
     else:
@@ -222,7 +230,7 @@ def record_maintenance():
         values = {"done_on": it_assets.today().isoformat(), "performed_by": current_user.full_name, "condition": "",
                   "remarks": "", "work_done": (tasks.pop() or "") if len(tasks) == 1 else ""}
     items = sorted(items, key=lambda row: (row[1] is None, row[1] and row[1].next_due))  # due first
-    return _render("maintenance_record_form", status, items=items, chosen=set(ids), notice=notification_view.notice_back(),
+    return _render("maintenance_record_form", status, items=items, notice=notification_view.notice_back(),
                    values=values, problems=problems, back_url=back_url,
                    back_query=request.values.get("back", ""), origin=request.values.get("origin", ""), plan_id=request.values.get("plan", type=int),
                    today=it_assets.today().isoformat())

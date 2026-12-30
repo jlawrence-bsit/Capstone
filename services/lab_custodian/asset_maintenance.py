@@ -339,11 +339,13 @@ def _latest(asset_ids, *conditions):
                 .filter(MaintenanceRecord.asset_id.in_(asset_ids), *conditions).group_by(MaintenanceRecord.asset_id))
 
 
-def record_values(form):
+def record_values(form, only=None):
+    """only: the id of an item in a list of items; its row has its own condition and remarks."""
+    row = f"_{only}" if only else ""
     clean, lines = it_assets.clean_text, it_assets.clean_long
     return {"done_on": form.get("done_on", "").strip(), "performed_by": clean(form.get("performed_by")),
-            "work_done": lines(form.get("work_done")), "condition": clean(form.get("condition")),
-            "remarks": lines(form.get("remarks"))}
+            "work_done": lines(form.get("work_done")), "condition": clean(form.get(f"condition{row}")),
+            "remarks": lines(form.get(f"remarks{row}"))}
 
 
 def record_problems(values):

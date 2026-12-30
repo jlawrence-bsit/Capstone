@@ -140,6 +140,38 @@ def test_an_unreadable_import_report_never_breaks_the_asset_page(clean):
     assert page.status_code == 200 and "without a record" in page.get_data(as_text=True)
 
 
+def test_items_are_recorded_one_at_a_time_each_with_its_condition(clean):
+    from database.models import MaintenanceRecord
+    more = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-2", "CPU (HP)", "05/01/2023"], ["ZZ-PC-3", "CPU (HP)", "05/01/2023"]]
+    _confirm(clean, _upload(clean, _xlsx(more)))
+    one, two, three = (_asset(f"ZZ-PC-{n}").asset_id for n in (1, 2, 3))
+    plan, today = _item("ZZ-PC-1").schedule_id, it_assets.today()
+    url = f"/my/maintenance/record?plan={plan}&whole=1"
+    page = clean.get(url).get_data(as_text=True)
+    assert page.count(">Mark as Done<") == 3 and 'type="checkbox" name="asset"' not in page and "Save Record" not in page
+    sent = {"listed": f"{one},{two},{three}", "plan": plan, "done_on": today.isoformat(), "performed_by": "ANA", "work_done": "Cleaned",
+            f"condition_{one}": "Good", f"condition_{two}": "For Repair", f"remarks_{two}": "Broken fan"}
+
+    # Several at once: refused, nothing is saved.
+    assert _post(clean, "/my/maintenance/record", asset=[one, two], **sent).status_code == 400
+    assert MaintenanceRecord.query.filter(MaintenanceRecord.asset_id.in_([one, two, three])).count() == 0
+
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page)[1]
+    saved = clean.post("/my/maintenance/record", data={"csrf_token": token, "only": two, **sent}, headers={"X-Requested-With": "fetch"})
+    due = asset_maintenance.next_date(today, -1)
+    assert saved.status_code == 200 and asset_maintenance.day_text(due) in saved.get_json()["next_due"]
+    record = MaintenanceRecord.query.filter(MaintenanceRecord.asset_id.in_([one, two, three])).one()
+    assert (record.asset_id, record.condition, record.remarks) == (two, "For Repair", "Broken fan")
+    assert _asset("ZZ-PC-2").condition == "For Repair" and _asset("ZZ-PC-1").condition != "Good" and _item("ZZ-PC-2").next_due == due
+    page = clean.get(url).get_data(as_text=True)
+    assert page.count(">Mark as Done<") == 2 and page.count(">Done<") == 1
+
+    wrong = clean.post("/my/maintenance/record", data={"csrf_token": token, "only": one, **sent, "performed_by": ""}, headers={"X-Requested-With": "fetch"})
+    assert wrong.status_code == 422 and "who performed" in wrong.get_json()["error"]
+    assert _post(clean, "/my/maintenance/record", only=one, **sent).status_code == 302  # without JavaScript
+    assert _asset("ZZ-PC-1").condition == "Good"
+
+
 def test_a_date_chosen_by_a_person_stays_when_the_interval_changes(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id

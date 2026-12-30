@@ -1,18 +1,19 @@
 /* Unsaved changes (form[data-guard-changes]): leaving the page without saving asks first, but only when something in
    the form is different from what was opened. data-changed: the form came back with changes that were not saved.
+   data-guard-ignore: names of fields that are kept for the next item and are no change by themselves.
    - Links, and buttons that send another form (Logout), ask in the system's own dialog.
    - Closing or reloading the tab and the browser's Back button can only ask in the browser's own one. */
 (function () {
   "use strict";
   var form = document.querySelector("form[data-guard-changes]");
   if (!form || typeof window.confirmAction !== "function") { return; }
-  var leaving = false;
+  var leaving = false, ignored = ["csrf_token", "item_key"].concat((form.getAttribute("data-guard-ignore") || "").split(" "));
 
   /* What would be saved. Empty fields and the keys of rows are left out, so an added blank row is not a change. */
   function content() {
     var parts = [];
     new FormData(form).forEach(function (value, name) {
-      if (name === "csrf_token" || name === "item_key") { return; }
+      if (ignored.indexOf(name) !== -1) { return; }
       if (value instanceof File) { value = value.name ? [value.name, value.size, value.lastModified].join("|") : ""; }
       value = value.trim();
       if (value) { parts.push([name, value]); }

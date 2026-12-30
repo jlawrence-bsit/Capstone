@@ -26,30 +26,54 @@
     {% if problems %}<div class="notice notice-danger" role="alert">{{ m.icon('alert', 16) }}<span>{{ problems|join(' ') }}</span></div>{% endif %}
 {% endmacro %}
 
-{# The items a form is about: the hidden fields that carry them and a table; or, with `chosen` (ids), a box to tick each
-   and a button that saves that item alone (name="only").
+{# The items a form is about: the hidden fields that carry them and a table.
    title: instead of "Selected Items". show_schedule=false: every item is on the schedule the page already names. #}
-{% macro chosen_items(rules, items, chosen=None, title=None, show_schedule=true) %}
+{% macro chosen_items(rules, items, title=None, show_schedule=true) %}
     {% set found = namespace(place=false) %}{% for asset, _, _, _ in items if asset.location %}{% set found.place = true %}{% endfor %}{% set located = found.place %}
-    {% set pick = chosen is not none %}
-    {% if pick %}<input type="hidden" name="listed" value="{% for asset, _, _, _ in items %}{{ asset.asset_id }}{{ ',' if not loop.last }}{% endfor %}">
-    {% else %}{% for asset, _, _, _ in items %}<input type="hidden" name="asset" value="{{ asset.asset_id }}">{% endfor %}{% endif %}
+    {% for asset, _, _, _ in items %}<input type="hidden" name="asset" value="{{ asset.asset_id }}">{% endfor %}
     <section class="schedule-panel" aria-labelledby="sec-items">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ title or 'Selected Items (' ~ items|length ~ ')' }}</h3></div>{% if pick %}<p class="mt-about" data-pick-count role="status">{{ chosen|length }} selected</p>{% endif %}</div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ title or 'Selected Items (' ~ items|length ~ ')' }}</h3></div></div>
         <div class="panel-body">
             <div class="table-wrap mt-chosen">
-                <table class="event-table schedule-table mt-table card-table"{{ ' data-pick-table' if pick }}>
-                    <thead><tr>{% if pick %}<th class="pick-cell"><input type="checkbox" data-pick-all aria-label="Select every item"></th>{% endif %}<th class="mt-number">Property Number</th><th class="mt-item">Description</th>{% if located %}<th>Location</th>{% endif %}{% if show_schedule %}<th>Schedule</th>{% endif %}<th>Last Maintenance</th><th>Next Due</th>{% if pick %}<th class="col-actions">Action</th>{% endif %}</tr></thead>
+                <table class="event-table schedule-table mt-table card-table">
+                    <thead><tr><th class="mt-number">Property Number</th><th class="mt-item">Description</th>{% if located %}<th>Location</th>{% endif %}{% if show_schedule %}<th>Schedule</th>{% endif %}<th>Last Maintenance</th><th>Next Due</th></tr></thead>
                     <tbody>{% for asset, item, schedule, last in items %}
                         <tr>
-                            {% if pick %}<td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}"{{ ' checked' if asset.asset_id in chosen }} aria-label="Select property {{ asset.property_number }}"></td>{% endif %}
                             <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
                             <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description or '—' }}</span></td>
                             {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
                             {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ schedule.name }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
                             <td data-label="Last Maintenance">{{ rules.day_text(last) or 'None yet' }}</td>
                             <td data-label="Next Due"><div>{{ due(rules, item.next_due if item else none) }}</div></td>
-                            {% if pick %}<td class="col-actions"><div class="row-actions"><button type="submit" class="schedule-btn mt-one" name="only" value="{{ asset.asset_id }}" title="Record the maintenance of this item only" data-loading-text="Saving..." aria-label="Mark as done: property {{ asset.property_number }} only">Mark as Done</button></div></td>{% endif %}
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+{% endmacro %}
+
+{# Items recorded one at a time: each row has its own condition and remarks, and a button that saves that item alone
+   (name="only"; static/lab_custodian/maintenance_record.js saves it without leaving the page). form: what was sent back. #}
+{% macro items_one_by_one(rules, items, form, today, show_schedule=true) %}
+    {% set found = namespace(place=false) %}{% for asset, _, _, _ in items if asset.location %}{% set found.place = true %}{% endfor %}{% set located = found.place %}
+    <input type="hidden" name="listed" value="{% for asset, _, _, _ in items %}{{ asset.asset_id }}{{ ',' if not loop.last }}{% endfor %}">
+    <section class="schedule-panel" aria-labelledby="sec-items">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">Items to Record</h3></div><p class="mt-about" data-done-count role="status"></p></div>
+        <div class="panel-body">
+            <div class="table-wrap mt-pick mt-record">
+                <table class="event-table schedule-table mt-table card-table" data-record-table data-own-columns{{ ' style="min-width: 1040px"'|safe if show_schedule }}>
+                    <thead><tr><th class="mt-number">Property Number</th><th class="mt-item">Description</th>{% if located %}<th class="is-short">Location</th>{% endif %}{% if show_schedule %}<th class="is-short">Schedule</th>{% endif %}<th class="is-short">Next Due</th><th class="is-typed">Condition After</th><th class="is-typed">Remarks</th><th class="col-actions">Action</th></tr></thead>
+                    <tbody>{% for asset, item, schedule, last in items %}{% set id = asset.asset_id|string %}{% set done = last and last >= today %}
+                        <tr{{ ' data-done' if done }}>
+                            <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
+                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description or '—' }}</span></td>
+                            {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
+                            {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ schedule.name }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
+                            <td data-label="Next Due"><div data-next-due>{{ due(rules, item.next_due if item else none) }}</div></td>
+                            <td data-label="Condition After"><input type="text" name="condition_{{ id }}" value="{{ form.get('condition_' ~ id, '') }}" maxlength="100" autocomplete="off" placeholder="{{ asset.condition or 'Condition' }}" title="Leave blank if unchanged" aria-label="Condition after, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>
+                            <td data-label="Remarks"><input type="text" name="remarks_{{ id }}" value="{{ form.get('remarks_' ~ id, '') }}" maxlength="4000" autocomplete="off" placeholder="Findings" aria-label="Remarks, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>
+                            <td class="col-actions"><div class="row-actions">{% if done %}<span class="pill mt-pill is-ok">Done</span>{% else %}<button type="submit" class="schedule-btn schedule-btn-primary btn-save mt-one" name="only" value="{{ id }}" title="Record the maintenance of this item" aria-label="Mark as done: property {{ asset.property_number }}">Mark as Done</button>{% endif %}</div></td>
                         </tr>{% endfor %}
                     </tbody>
                 </table>
