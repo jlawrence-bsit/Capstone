@@ -39,7 +39,7 @@
                     <input type="hidden" name="csrf_token" value="{{ token }}">
                     <input type="file" class="visually-hidden" id="{{ field }}" name="{{ field }}" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" data-image-input>
                     <label class="btn-sm btn-view" for="{{ field }}">{{ m.icon('upload', 15) }} Choose Image</label>
-                    <button type="submit" class="btn-sm btn-main" data-image-save data-loading-text="Saving..." hidden>Save</button>
+                    <button type="submit" class="btn-sm btn-main btn-save" data-image-save data-loading-text="Saving..." hidden>Save</button>
                     <button type="button" class="btn-sm btn-view" data-image-cancel hidden>Cancel</button>
                 </form>
 
@@ -98,7 +98,7 @@
 
         <div class="form-foot">
             <button type="button" class="btn-sm btn-view" form="name-form" data-dirty-reset hidden>Cancel</button>
-            <button type="submit" class="btn-sm btn-main" form="name-form" data-dirty-save data-loading-text="Saving...">Save Changes</button>
+            <button type="submit" class="btn-sm btn-main btn-save" form="name-form" data-dirty-save data-loading-text="Saving...">Save Changes</button>
         </div>
     </section>
 
@@ -135,7 +135,7 @@
                 <button type="submit" class="btn-sm btn-view">Restore Default</button>
             </form>
             <button type="button" class="btn-sm btn-view" form="theme-form" data-dirty-reset hidden>Cancel</button>
-            <button type="submit" class="btn-sm btn-main" form="theme-form" data-dirty-save data-loading-text="Saving...">Save Changes</button>
+            <button type="submit" class="btn-sm btn-main btn-save" form="theme-form" data-dirty-save data-loading-text="Saving...">Save Changes</button>
         </div>
     </section>
 

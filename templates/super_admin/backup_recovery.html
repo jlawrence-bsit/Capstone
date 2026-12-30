@@ -72,7 +72,7 @@
             <select data-menu id="bk-hour" name="hour">{% for h in range(24) %}<option value="{{ h }}" {{ 'selected' if schedule.hour == h }}>{{ (h % 12) or 12 }}:00 {{ 'AM' if h < 12 else 'PM' }}</option>{% endfor %}</select></div>
         <div class="field"><label for="bk-keep">Keep</label>
             <select data-menu id="bk-keep" name="keep">{% for n in keep_choices %}<option value="{{ n }}" {{ 'selected' if schedule.keep == n }}>Latest {{ n }}</option>{% endfor %}</select></div>
-        <button type="submit" class="btn-sm btn-main">Save</button>
+        <button type="submit" class="btn-sm btn-main btn-save">Save</button>
     </form>
     <p class="head-sub ctl-more">Backups are stored on this server. A copy should also be kept in a separate location.</p>
 </section>

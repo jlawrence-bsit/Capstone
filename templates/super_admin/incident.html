@@ -38,7 +38,7 @@
         <div class="field"><label for="up-severity">Severity</label>
             <select data-menu id="up-severity" name="severity">{% for value, words in severities.items() %}<option value="{{ value }}" {{ 'selected' if value == item.severity }}>{{ words }}</option>{% endfor %}</select></div>
         <div class="field is-full"><label for="up-note">Note</label><textarea id="up-note" name="note" rows="3" maxlength="2000" placeholder="What you found or did"></textarea></div>
-        <button type="submit" class="btn-sm btn-main">Save Update</button>
+        <button type="submit" class="btn-sm btn-main btn-save">Save Update</button>
     </form>
 </section>
 

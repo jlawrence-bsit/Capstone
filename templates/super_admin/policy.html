@@ -22,7 +22,7 @@
                 {% for n in lock_attempts %}<option value="{{ n }}" {{ 'selected' if policy.lock_attempts == n }}>{{ n }} failed sign-ins</option>{% endfor %}</select></div>
         <div class="field"><label for="lock-minutes">For</label>
             <select data-menu id="lock-minutes" name="lock_minutes">{% for n in lock_minutes %}<option value="{{ n }}" {{ 'selected' if policy.lock_minutes == n }}>{{ {60: '1 hour', 1440: '24 hours'}.get(n, n ~ ' minutes') }}</option>{% endfor %}</select></div>
-        <button type="submit" class="btn-sm btn-main">Save</button>
+        <button type="submit" class="btn-sm btn-main btn-save">Save</button>
     </form>
     {% if locked %}
     <div class="table-wrap ctl-table">
@@ -61,7 +61,7 @@
                 {% for value, words in durations %}<option value="{{ value }}" {{ 'selected' if auto_block.minutes == value }}>{{ words }}</option>{% endfor %}
             </select>
         </div>
-        <button type="submit" class="btn-sm btn-main">Save</button>
+        <button type="submit" class="btn-sm btn-main btn-save">Save</button>
     </form>
 </section>
 
@@ -77,7 +77,7 @@
         <div class="field"><label for="idle-minutes">Sign out after</label>
             <select data-menu id="idle-minutes" name="idle_minutes"><option value="0">Off</option>
                 {% for n in idle_minutes %}<option value="{{ n }}" {{ 'selected' if policy.idle_minutes == n }}>{{ {60: '1 hour', 120: '2 hours'}.get(n, n ~ ' minutes') }}</option>{% endfor %}</select></div>
-        <button type="submit" class="btn-sm btn-main">Save</button>
+        <button type="submit" class="btn-sm btn-main btn-save">Save</button>
     </form>
 </section>
 
@@ -93,7 +93,7 @@
             <select data-menu id="password-length" name="password_length">{% for n in password_lengths %}<option value="{{ n }}" {{ 'selected' if policy.password_length == n }}>{{ n }} characters</option>{% endfor %}</select></div>
         <div class="field"><label for="password-symbol">Symbol, such as ! or #</label>
             <select data-menu id="password-symbol" name="password_symbol"><option value="0">Not needed</option><option value="1" {{ 'selected' if policy.password_symbol }}>Needed</option></select></div>
-        <button type="submit" class="btn-sm btn-main">Save</button>
+        <button type="submit" class="btn-sm btn-main btn-save">Save</button>
     </form>
 </section>
 </div>

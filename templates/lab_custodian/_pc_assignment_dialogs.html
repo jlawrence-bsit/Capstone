@@ -24,7 +24,7 @@
     <form class="rpop-actions" method="post" action="{{ url_for('records.assign_laboratories') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="button" class="rpop-dismiss" data-dialog-close>Not Yet, Assign Later</button>
-        <button type="submit" class="rpop-open">Yes, Assign Now</button>
+        <button type="submit" class="rpop-open btn-save">Yes, Assign Now</button>
     </form>
 </dialog>
 {% endif %}

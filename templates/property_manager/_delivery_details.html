@@ -150,7 +150,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="version" value="{{ version }}">
             <textarea name="remarks" rows="3" maxlength="2000" class="delivery-remarks-box" aria-label="Remarks" placeholder="Add observations about this delivery.">{{ record.remarks or '' }}</textarea>
-            <div class="acq-remarks-actions"><button type="submit" class="schedule-btn schedule-btn-primary" data-loading-text="Saving...">Save Remarks</button></div>
+            <div class="acq-remarks-actions"><button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Save Remarks</button></div>
         </form>
         {% else %}
         <p class="desc">{{ record.remarks or '—' }}</p>

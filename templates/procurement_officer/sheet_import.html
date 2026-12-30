@@ -80,7 +80,7 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <input type="hidden" name="token" value="{{ token }}">
             <a class="schedule-btn" href="{{ start }}">Cancel</a>
-            <button type="submit" class="schedule-btn btn-plain" data-loading-text="Importing...">Confirm Import</button>
+            <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Importing...">Confirm Import</button>
         </form>
     </section>
     {% else %}

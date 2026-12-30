@@ -421,7 +421,7 @@
     /* =====================================================
        CONFIRMATION DIALOG  (<form data-confirm="Message" data-confirm-title data-confirm-label>)
        "{choice}" in the message becomes the option chosen in the form's list. Deleting and the like is red with a
-       warning sign; every other action has the theme colour and no sign, or an amber sign with data-confirm-tone="warning".
+       warning sign; every other action is green (markGo) and has no sign, or an amber sign with data-confirm-tone="warning".
        LOADING STATE        (<button data-loading-text="Working...">)
        ===================================================== */
 
@@ -430,6 +430,11 @@
     var messageEl = document.getElementById("confirm-dialog-message");
     var acceptButton = document.getElementById("confirm-dialog-accept");
     var cancelButton = document.getElementById("confirm-dialog-cancel");
+
+    // Its button is green, as every Confirm and Save (look.css), unless it refuses, ends or leaves something.
+    function markGo() {
+        dialog.classList.toggle("is-go", !/^(Delete|Suspend|Deactivate|Reverse|Reject|Sign Out|End|Leave|Discard)/.test(acceptButton.textContent));
+    }
     var pending = null;
 
     function startLoading(form, submitter) {
@@ -474,6 +479,7 @@
             });
             acceptButton.textContent = form.getAttribute("data-confirm-label") || "Confirm";
             dialog.classList.toggle("is-danger", /^(Delete|Suspend|Deactivate|Reverse)/.test(acceptButton.textContent));
+            markGo();
             dialog.classList.toggle("is-warning", form.getAttribute("data-confirm-tone") === "warning");
             dialog.showModal();
             cancelButton.focus();
@@ -516,6 +522,7 @@
         acceptButton.textContent = options.accept;
         cancelButton.textContent = options.cancel || "Cancel";
         dialog.classList.remove("is-danger");
+        markGo();
         dialog.classList.add("is-warning");
         if (!dialog.open) dialog.showModal();
         cancelButton.focus();

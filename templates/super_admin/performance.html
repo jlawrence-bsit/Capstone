@@ -60,7 +60,7 @@
             <select data-menu id="error-percent" name="error_percent"><option value="0">Off</option>{% for n in error_limits %}<option value="{{ n }}" {{ 'selected' if limits.error_percent == n }}>{{ n }}% or more</option>{% endfor %}</select></div>
         <div class="field"><label for="slow-seconds">Average response</label>
             <select data-menu id="slow-seconds" name="slow_seconds"><option value="0">Off</option>{% for n in slow_limits %}<option value="{{ n }}" {{ 'selected' if limits.slow_seconds == n }}>{{ n }} seconds or more</option>{% endfor %}</select></div>
-        <button type="submit" class="btn-sm btn-main">Save</button>
+        <button type="submit" class="btn-sm btn-main btn-save">Save</button>
     </form>
 </section>
 {% endblock %}

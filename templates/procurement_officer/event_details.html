@@ -115,7 +115,7 @@
             </div>
             <div class="form-actions">
                 <a class="schedule-btn" href="{{ cancel_url }}" id="cancel-edit">Cancel</a>
-                <button type="submit" class="schedule-btn schedule-btn-primary">Save Changes</button>
+                <button type="submit" class="schedule-btn schedule-btn-primary btn-save">Save Changes</button>
             </div>
         </form>
     </section>
@@ -169,7 +169,7 @@
                                pattern="[A-Za-z0-9]+([\.\/\-][A-Za-z0-9]+)*" placeholder="Proposal No. required" autocomplete="off" spellcheck="false"
                                aria-label="Proposal No. of {{ d.document.file_name }}" class="is-missing"
                                title="Letters, digits, hyphens, slashes and periods (e.g. 2027-CCSFP-03)">
-                        <button type="submit" class="schedule-btn" data-number-save hidden>Save</button>
+                        <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-number-save hidden>Save</button>
                     </form>
                     {% elif place == 'after' and can_edit %}
                     <form method="post" action="{{ url_for('procurement.delete_event_document', event_id=event.event_id, event_document_id=d.link.event_document_id) }}"

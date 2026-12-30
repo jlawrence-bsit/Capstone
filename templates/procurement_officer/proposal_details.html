@@ -32,7 +32,7 @@
                   data-confirm-title="Confirm completion?" data-confirm-label="Confirm Completion">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <input type="hidden" name="current_office_id" value="{{ proposal.office_id }}">
-                <button type="submit" class="schedule-btn schedule-btn-primary">{{ m.icon('check', 15) }} Confirm Completion</button>
+                <button type="submit" class="schedule-btn schedule-btn-primary btn-save">{{ m.icon('check', 15) }} Confirm Completion</button>
             </form>
             {% elif completed %}
             {#- For a completion confirmed by mistake: back to In Progress, and it can be moved again. #}
