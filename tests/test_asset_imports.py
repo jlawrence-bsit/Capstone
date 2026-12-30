@@ -387,6 +387,32 @@ def _sheet(world, url):
     return [["" if value is None else value for value in row] for row in load_workbook(io.BytesIO(world.get(url).data)).active.iter_rows(values_only=True)]
 
 
+@pytest.mark.parametrize("written, shown", [
+    ("OLD", "Old"), ("PROPERTY NO.", "Property No."), ("unit cost", "Unit Cost"), ("DATE OF PURCHASE", "Date of Purchase"),
+    ("CPU SERIAL NO.", "CPU Serial No."), ("ICS NO.", "ICS No."), ("PC #", "PC #"), ("S/N", "S/N"), ("MOOE", "MOOE"), ("Date Acquired", "Date Acquired"),
+    ("\U0001d40e\U0001d40b\U0001d403  CODE", "Old Code")])  # bold letters of another font
+def test_headings_have_one_style_however_a_file_writes_them(written, shown):
+    assert rules.tidy_heading(written) == shown
+
+
+def test_a_column_named_only_old_is_the_old_property_number(world):
+    _confirm(world, _upload(world, _xlsx([["DESCRIPTION", "PROPERTY CODE", "FUND SOURCE", "OLD"], ["Aircon", "ZZ-T-1", "GAA", ""]])))
+    page = world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
+    assert page.index("<dt>Old Property Code</dt>") < page.index("<dt>Property Number</dt>") < page.index("<dt>Fund Source</dt>")
+    assert _sheet(world, "/my/it-assets/export-latest")[0] == ["DESCRIPTION", "PROPERTY CODE", "FUND SOURCE", "OLD"]  # the file's own
+
+
+def test_an_old_column_of_an_earlier_import_is_named_and_placed_the_same(world):
+    from database.connection import db
+    from database.models import ItAssetImport
+    _confirm(world, _upload(world, _xlsx([["PROPERTY CODE", "OLD"], ["ZZ-T-1", ""]])))
+    record = ItAssetImport.query.order_by(ItAssetImport.import_id.desc()).first()
+    record.column_map = json.dumps({"property_number": "PROPERTY CODE"})  # imported before "OLD" was known
+    db.session.commit()
+    page = world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
+    assert page.count("<dt>Old Property Code</dt>") == 1 and page.index("<dt>Old Property Code</dt>") < page.index("<dt>Property Number</dt>")
+
+
 def test_the_exports_have_every_column_and_row_of_the_files(world):
     first = [["No.", "Supplier", "Old Property No.", "PROPERTY CODE", "Date Acquired", "Description", "Serial No.", "Unit Cost", "2025 Remarks", "Empty"],
              ["1", "Acme", "OLD-1", "ZZ-T-1", "05/06/2024", "Projector", "ZZSNT0001", "12,500.00", "Checked", ""],

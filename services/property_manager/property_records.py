@@ -263,9 +263,7 @@ def _condition(keys, values):
     return None
 
 
-def readable(header):
-    """"UNIT COST" reads "Unit Cost"; short ones (ICS, QTY) and MOOE stay."""
-    return header if header != header.upper() else re.sub(r"(?!MOOE)[A-Z]{4,}", lambda m: m[0].capitalize(), header)
+readable = it_assets.tidy_heading
 
 
 # ------------------------------------------------------------------ search and filters
@@ -714,7 +712,7 @@ def details(section, record):
             field_ = EDITABLE.get(own, REMARKS)
             editable.append((own, readable(name), value, None if field_.key == it_assets.FIXED else field_.max_length))
         elif value or own in found.headers:
-            official.append((readable(name), value))
+            official.append((it_assets.detail_label(name), value))
     if remarks and remarks not in cells:
         editable.append((remarks, readable(found.headers.get(remarks, REMARKS.label)), "", REMARKS.max_length))
     title = next((" ".join(cells[k][1].split()) for k in (found.number, found.description) if k in cells and cells[k][1].strip()), "")

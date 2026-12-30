@@ -13,10 +13,10 @@
                 <table class="event-table schedule-table asset-table station-table card-table" data-filter-table data-filter-skip="all">
                     <thead>
                         <tr>
-                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Property Number') }}</th>{% endfor %}
-                            <th class="col-station">{{ station_label }}</th>
-                            {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number') }}</th>{% else %}<th>{{ label }}</th>{% endif %}{% endfor %}
-                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Shelf Life') }}</th>{% endfor %}
+                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Property Number')|heading }}</th>{% endfor %}
+                            <th class="col-station">{{ station_label|heading }}</th>
+                            {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number')|heading }}</th>{% else %}<th>{{ label|heading }}</th>{% endif %}{% endfor %}
+                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Shelf Life')|heading }}</th>{% endfor %}
                             <th class="col-actions station-actions">Actions</th>
                         </tr>
                     </thead>
@@ -36,9 +36,9 @@
                             {#- First: the Property Number matched by serial number from the IT Asset records. -#}
                             {% for key, label in slots if key in serial_keys %}
                             {% set number = matched.get(plain_serial(detail_of(station, key))) %}
-                            <td data-label="{{ shown_heading(label, 'Property Number') }}"{% if not number %} class="muted"{% endif %}>{{ number or ('Unmatched' if detail_of(station, key) else '') }}</td>
+                            <td data-label="{{ shown_heading(label, 'Property Number')|heading }}"{% if not number %} class="muted"{% endif %}>{{ number or ('Unmatched' if detail_of(station, key) else '') }}</td>
                             {% endfor %}
-                            <td data-label="{{ station_label }}" class="col-code col-station"><a class="asset-number row-link" href="{{ view_url }}" aria-label="{{ station.name|pc_name }}">{{ station.name }}</a></td>
+                            <td data-label="{{ station_label|heading }}" class="col-code col-station"><a class="asset-number row-link" href="{{ view_url }}" aria-label="{{ station.name|pc_name }}">{{ station.name }}</a></td>
                             {% for key, label in slots %}
                             {% set asset = here.get(key) %}
                             {% if asset %}
@@ -46,7 +46,7 @@
                             {#- The item's own condition (IT Asset Management) as a dot: green Serviceable (GC, ...), amber For
                                 Repair, red Unserviceable. Pointing at the cell shows the description and condition. -#}
                             {% set state = item_state(asset.condition) %}
-                            <td data-label="{{ label }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}"
+                            <td data-label="{{ label|heading }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}"
                                 data-tip="{{ ('Not a ' ~ label ~ ' · ') if bad }}{{ asset.description or 'No description' }}{{ (' · Condition: ' ~ asset.condition) if asset.condition }}">
                                 <a class="station-asset" href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id) }}">
                                     {%- if bad %}{{ m.icon('alert', 13) }}<span class="visually-hidden">Not a {{ label }}: </span>{% endif -%}
@@ -54,14 +54,14 @@
                                     {{ asset.property_number }}</a>
                             </td>
                             {% elif key == 'mouse' and here.get('keyboard') and is_set(here.get('keyboard')) %}
-                            <td data-label="{{ label }}" class="muted" title="Part of the keyboard and mouse set {{ here.get('keyboard').property_number }}">(in set)</td>
+                            <td data-label="{{ label|heading }}" class="muted" title="Part of the keyboard and mouse set {{ here.get('keyboard').property_number }}">(in set)</td>
                             {% elif key in serial_keys %}
-                            <td data-label="{{ shown_heading(label, 'Serial Number') }}" class="station-text">{{ detail_of(station, key) }}</td>
+                            <td data-label="{{ shown_heading(label, 'Serial Number')|heading }}" class="station-text">{{ detail_of(station, key) }}</td>
                             {% else %}
-                            <td data-label="{{ label }}" class="station-text">{{ detail_of(station, key) }}</td>
+                            <td data-label="{{ label|heading }}" class="station-text">{{ detail_of(station, key) }}</td>
                             {% endif %}
                             {% endfor %}
-                            {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Shelf Life') }}" class="asset-life-cell"><div class="asset-life">{{ shelf(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}
+                            {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Shelf Life')|heading }}" class="asset-life-cell"><div class="asset-life">{{ shelf(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}
                             <td class="col-actions">
                                 <div class="row-actions">
                                     <a class="schedule-btn btn-icon btn-plain" href="{{ edit_url }}" title="Edit" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>

@@ -246,7 +246,7 @@ def _render_asset(asset, editing=False, values=None, problems=(), status=200, la
         "lab_custodian/it_asset_details.html", nav="laboratories" if origin else "it_assets", asset=asset, editing=editing,
         origin=origin[0] if origin else {}, from_lab=bool(origin),
         back_label=origin[2] if origin else "IT Asset Management",
-        blank=blank, others=others, is_old=rules.is_old_number,
+        blank=blank, others=others, is_old=rules.is_old_number, detail_label=rules.detail_label,
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
         fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.shelf_life(asset),
         warranty=imports.warranty(asset, imports.appearances(asset)), acquired_on=imports.acquired_on(asset),

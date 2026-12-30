@@ -279,7 +279,7 @@ def test_two_costs_or_a_market_value_stay_apart(plan):
 def test_an_old_property_number_comes_before_the_present_one(monkeypatch):
     record = SimpleNamespace(record_id=1, cells=[["No.", "1", "row number"], ["Property Code", "2"], ["Fund", "GAA"], ["OLD PROPERTY NO.", "1"]])
     monkeypatch.setattr(rules, "load", lambda section: rules.Listing([], {}))
-    assert rules.details(SECTION, record)[1] == [("OLD Property NO.", "1"), ("Property Code", "2"), ("Fund", "GAA")]
+    assert rules.details(SECTION, record)[1] == [("Old Property No.", "1"), ("Property Code", "2"), ("Fund", "GAA")]
 
 
 def test_the_export_has_every_column_of_the_files(app, monkeypatch):

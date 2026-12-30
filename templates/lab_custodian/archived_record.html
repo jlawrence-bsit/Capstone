@@ -40,9 +40,9 @@
             {% if data.rows %}
             <div class="table-wrap">
                 <table class="event-table schedule-table asset-table card-table">
-                    <thead><tr>{% for heading in data.headings %}<th>{{ heading }}</th>{% endfor %}</tr></thead>
+                    <thead><tr>{% for heading in data.headings %}<th>{{ heading|heading }}</th>{% endfor %}</tr></thead>
                     <tbody>{% for cells in data.rows %}
-                        <tr>{% for value in cells %}<td data-label="{{ data.headings[loop.index0] }}">{{ value or '—' }}</td>{% endfor %}</tr>{% endfor %}
+                        <tr>{% for value in cells %}<td data-label="{{ data.headings[loop.index0]|heading }}">{{ value or '—' }}</td>{% endfor %}</tr>{% endfor %}
                     </tbody>
                 </table>
             </div>

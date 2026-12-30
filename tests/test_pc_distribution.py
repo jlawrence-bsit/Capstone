@@ -212,7 +212,7 @@ def test_a_laboratorys_own_file_is_followed(empty, kept_files):
     _everyone_once(numbers)
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 20}
     html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
-    assert "Unmatched" not in html and html.count("GOOD") == 35 and html.count(">SYSTEM UNIT<") == 1
+    assert "Unmatched" not in html and html.count("GOOD") == 35 and html.count(">System Unit<") == 1
     # the next delivery goes on in the way of that file: named by the serial number
     _import(empty, _pcs(200, 25, "2024"))
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40, "Laboratory 3": 5}

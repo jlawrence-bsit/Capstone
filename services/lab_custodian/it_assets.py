@@ -15,6 +15,7 @@ import io
 import json
 import re
 import time
+import unicodedata
 import uuid
 import zipfile
 from dataclasses import dataclass, field
@@ -69,7 +70,34 @@ def _plain(name):
 
 def _heading(name):
     """_plain() of a column's name, with # read as No.: "Property #" is "propertyno"."""
-    return _plain(str(name or "").replace("#", " no "))
+    return _plain(unicodedata.normalize("NFKC", str(name or "")).replace("#", " no "))
+
+
+_SMALL = {"OF", "THE", "AND", "OR", "TO", "IN", "ON", "BY", "FOR", "PER", "WITH", "FROM"}
+_SHORT = {"OLD", "NEW", "NO", "NOS", "QTY", "LAB", "AGE", "END", "USE", "DAY", "SET", "TAG", "BOX", "ACQ", "EST", "AMT", "KEY", "YR", "YRS",
+          "NAME", "ITEM"} | _SMALL
+_ABBREVIATIONS = {"MOOE", "CCSFP", "CCTV", "HDMI", "RFID", "IMEI", "PPMP", "SSID", "BIOS"}
+
+
+def tidy_heading(name):
+    """A column's name as every page shows it, however its file writes it: "OLD", "PROPERTY NO." and "unit cost" read "Old", "Property No."
+    and "Unit Cost"; ICS, CPU and MOOE stay. Exports keep the file's own."""
+    name = " ".join(unicodedata.normalize("NFKC", str(name or "")).split())
+    small = name.islower()
+
+    def word(found):
+        text, upper = found[0], found[0].upper()
+        if upper in _ABBREVIATIONS or not (small or text == upper):
+            return upper if upper in _ABBREVIATIONS else text
+        if upper in _SMALL and found.start():
+            return text.lower()
+        return text.capitalize() if small or len(text) > 3 or upper in _SHORT else text
+    return re.sub(r"[^\W\d_]+(?:['’][^\W\d_]+)?", word, name)
+
+
+def detail_label(heading):
+    """tidy_heading() on a record's page, where a column named only "OLD" says what it holds."""
+    return FIELD_BY_KEY["old_property_code"].label if _plain(heading) == "old" else tidy_heading(heading)
 
 
 def is_old_number(heading):
@@ -87,7 +115,7 @@ FIELDS = (
         "assetnumber", "assetno", "assetcode", "assetid", "assettag", "tagno", "tagnumber", "stickerno")),
     Field("old_property_code", "Old Property Code", max_length=100, synonyms=(
         "oldpropertycode", "oldpropertyno", "oldpropertynumber", "oldcode", "oldpropno", "previouspropertycode",
-        "previouspropertyno", "formerpropertyno", "oldpropertynum", "oldpropcode")),
+        "previouspropertyno", "formerpropertyno", "oldpropertynum", "oldpropcode", "oldno", "oldnumber", "old")),
     Field("new_property_code", "New Property Code", max_length=100, synonyms=(
         "newpropertycode", "newpropertyno", "newpropertynumber", "newcode", "newpropno", "currentpropertycode",
         "newpropertynum", "newpropcode")),

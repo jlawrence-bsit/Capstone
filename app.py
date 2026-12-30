@@ -932,6 +932,7 @@ def create_app(config_class=Config) -> Flask:
         return resp
 
     app.jinja_env.globals["position_color"] = position_color
+    app.jinja_env.filters["heading"] = it_assets.tidy_heading  # the column names of imported files, one style on every page
     app.jinja_env.globals["can_preview"] = document_preview.can_preview  # m.file_attrs in macros.html
     app.jinja_env.globals["role_name"] = positions_service.role_name
 

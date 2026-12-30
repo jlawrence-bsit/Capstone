@@ -36,13 +36,13 @@
 
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table asset-changes-table asset-file-table record-table card-table" data-import-rows>
-                    <thead><tr>{% for header in plan.headers %}<th>{{ header }}{% if loop.index0 in places %}{{ typed.heading() }}{% endif %}</th>{% endfor %}</tr></thead>
+                    <thead><tr>{% for header in plan.headers %}<th>{{ header|heading }}{% if loop.index0 in places %}{{ typed.heading() }}{% endif %}</th>{% endfor %}</tr></thead>
                     <tbody>
                         {% for row in plan.rows %}
                         {% set position = loop.index0 %}
                         <tr>
                             {% for cell in row.cells %}{% set at = loop.index0 %}{% set key = places.get(at) %}
-                            <td data-label="{{ plan.headers[at] }}"{% if cell|length > 60 %} class="col-wide"{% endif %}>{% if key and row.kind != 'skip' %}{{ typed.cell(fields[key], cell, position, 'row ' ~ row.row, row.saved[key]) }}{% else %}<div>{{ cell or '—' }}</div>{% endif %}</td>
+                            <td data-label="{{ plan.headers[at]|heading }}"{% if cell|length > 60 %} class="col-wide"{% endif %}>{% if key and row.kind != 'skip' %}{{ typed.cell(fields[key], cell, position, 'row ' ~ row.row, row.saved[key]) }}{% else %}<div>{{ cell or '—' }}</div>{% endif %}</td>
                             {% endfor %}
                         </tr>
                         {% endfor %}

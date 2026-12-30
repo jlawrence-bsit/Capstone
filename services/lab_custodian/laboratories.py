@@ -371,14 +371,7 @@ def station_record(asset, station_id=None, lab_id=None):
             "rows": [(heading, value) for _, heading, value, _ in fields]}
 
 
-_ABBREVIATIONS = {"CPU", "UPS", "AVR", "RAM", "SSD", "HDD", "LCD", "LED", "USB", "LAN"}
-
-
-def tidy_heading(text):
-    """A heading written in capitals, as a page shows it: "SERIAL NUMBER" -> "Serial Number" ("PC #" and "CPU" stay)."""
-    if not text.isupper():
-        return text
-    return " ".join(word if len(word) <= 2 or not word.isalpha() or word in _ABBREVIATIONS else word.capitalize() for word in text.split())
+tidy_heading = assets.tidy_heading
 
 
 def record_assets(lab, matched, asset_ids):

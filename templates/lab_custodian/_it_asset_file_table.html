@@ -5,7 +5,7 @@
 {% set status = {'add': ('import-add', 'New'), 'update': ('import-update', 'Updated'), 'same': ('import-same', 'Unchanged'), 'skip': ('import-skip', 'Skipped')} %}
 <div class="table-wrap" data-hscroll-source>
     <table class="event-table asset-changes-table asset-file-table card-table">
-        <thead><tr><th>Status</th>{% for header in headers %}{% if loop.index0 not in hidden %}<th>{{ header }}</th>{% endif %}{% if loop.index0 == after %}<th class="col-derived" title="From the property code">Acquisition Date</th>{% endif %}{% endfor %}</tr></thead>
+        <thead><tr><th>Status</th>{% for header in headers %}{% if loop.index0 not in hidden %}<th>{{ header|heading }}</th>{% endif %}{% if loop.index0 == after %}<th class="col-derived" title="From the property code">Acquisition Date</th>{% endif %}{% endfor %}</tr></thead>
         <tbody>
             {% for row in file_rows %}
             {% set pill = status[row.kind] %}
@@ -13,7 +13,7 @@
                 <td data-label="Status"><div class="import-number"><span class="pill {{ pill[0] }}"{% if row.note %} title="{{ row.note }}"{% endif %}>{{ pill[1] }}</span>{% if row.note %}<span class="import-note">{{ row.note }}</span>{% endif %}</div></td>
                 {% for cell in row.cells %}
                 {% set old = row.changed.get(loop.index0) %}
-                {% if loop.index0 not in hidden %}<td data-label="{{ headers[loop.index0] }}"{% if old is not none %} class="is-changed" title="Was: {{ old }}"{% endif %}><div>{{ cell }}</div></td>{% endif %}
+                {% if loop.index0 not in hidden %}<td data-label="{{ headers[loop.index0]|heading }}"{% if old is not none %} class="is-changed" title="Was: {{ old }}"{% endif %}><div>{{ cell }}</div></td>{% endif %}
                 {% if loop.index0 == after %}<td data-label="Acquisition Date" class="col-derived{{ ' is-changed' if row.date_changed }}"{% if row.date_changed %} title="Was: empty"{% endif %}><div>{{ row.derived_date }}</div></td>{% endif %}
                 {% endfor %}
             </tr>
