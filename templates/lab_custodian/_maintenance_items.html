@@ -54,6 +54,6 @@
 {% elif has_filters %}
 {{ m.no_match('items') }}
 {% else %}
-{% call m.empty_state('monitor', 'No items yet') %}{% endcall %}
+{% call m.empty_state('monitor', 'No Items Found') %}{% endcall %}
 {% endif %}
 {{ m.filter_counts(options) }}

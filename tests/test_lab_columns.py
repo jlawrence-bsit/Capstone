@@ -253,7 +253,7 @@ def test_the_edit_page_shows_the_records_under_the_file_field(app, custodian, au
     assert 'name="columns"' not in form and "Station Columns" not in form
     assert 'name="file"' in form and "data-lab-current" in form
     assert form.index('name="file"') < form.index("data-lab-current")
-    assert form.count("<tr>") >= count + 1 if count else "No PCs yet" in form
+    assert form.count("<tr>") >= count + 1 if count else "No PC Records Found" in form
     token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
     version = re.search(r'name="version" value="([^"]*)"', form).group(1)
     base = {"csrf_token": token, "version": version, "name": name, "room": "", "building": ""}

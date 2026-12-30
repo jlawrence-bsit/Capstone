@@ -38,6 +38,6 @@
 {% elif has_filters %}
 {{ m.no_match('maintenance') }}
 {% else %}
-{% call m.empty_state('wrench', 'No maintenance yet') %}{% endcall %}
+{% call m.empty_state('wrench', 'No Maintenance Records Found') %}{% endcall %}
 {% endif %}
 {{ m.filter_counts(options) }}

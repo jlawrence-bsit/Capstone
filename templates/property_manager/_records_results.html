@@ -42,6 +42,6 @@
 {% elif view.has_filters %}
 {{ m.no_match('records') }}
 {% else %}
-{% call m.empty_state(section.icon, 'No property or MOOE records yet' if section.slug == 'property-mooe' else 'No common-use supplies yet') %}{% endcall %}
+{% call m.empty_state(section.icon, 'No Property or MOOE Records Found' if section.slug == 'property-mooe' else 'No Common-Use Supply Records Found') %}{% endcall %}
 {% endif %}
 {{ m.filter_counts(view.options) }}

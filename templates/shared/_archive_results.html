@@ -85,6 +85,6 @@
 {% elif has_filters %}
 {{ m.no_match('records') }}
 {% else %}
-{% call m.empty_state('archive', 'The Archive is empty') %}{{ empty_text|default('Deleted notifications appear here.') }}{% endcall %}
+{% call m.empty_state('archive', 'The Archive is empty') %}{% endcall %}
 {% endif %}
 {{ m.filter_counts(options) }}

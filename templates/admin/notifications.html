@@ -98,9 +98,7 @@
         {{ m.no_match('notifications') }}
 
     {% else %}
-        {% call m.empty_state('bell', {'unread': 'All caught up', 'read': 'No read notifications'}.get(state, 'No notifications yet')) %}
-            {%- if state == 'unread' %}There are no unread notifications.{% elif state == 'read' %}Notifications you have opened will appear here.{% else %}New notifications will appear here.{% endif -%}
-        {% endcall %}
+        {% call m.empty_state('bell', {'unread': 'All caught up', 'read': 'No read notifications'}.get(state, 'No notifications yet')) %}{% endcall %}
     {% endif %}
 
 </section>

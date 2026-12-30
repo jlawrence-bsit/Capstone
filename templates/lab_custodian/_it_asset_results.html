@@ -42,6 +42,6 @@
 {% elif has_filters %}
 {{ m.no_match('assets') }}
 {% else %}
-{% call m.empty_state('monitor', 'No assets yet') %}{% endcall %}
+{% call m.empty_state('monitor', 'No Asset Records Found') %}{% endcall %}
 {% endif %}
 {{ m.filter_counts(options) }}

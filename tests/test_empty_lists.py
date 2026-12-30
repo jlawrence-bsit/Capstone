@@ -51,6 +51,16 @@ def test_an_empty_list_has_only_its_search_box(app, monkeypatch, position):
             assert _has_filters(client.get(path + "?q=zzz-nothing").get_data(as_text=True)), path
 
 
+def test_an_empty_imported_list_says_only_its_title(app, monkeypatch):
+    from services.shared import listing
+    client, real = client_for(app, "Laboratory Custodian"), listing.page_of
+    monkeypatch.setattr(listing, "page_of", lambda records: real([]))
+    for path, title in (("/my/it-assets/all", "No Asset Records Found"), ("/my/laboratories", "No Laboratory Records Found"),
+                        ("/my/maintenance", "No Maintenance Records Found")):
+        html = client.get(path).get_data(as_text=True)
+        assert title in html and "empty-panel-text" not in html, path
+
+
 def test_a_list_with_records_has_its_filters(app, monkeypatch):
     from services.shared import listing
     client = client_for(app, "Laboratory Custodian")

@@ -31,6 +31,6 @@
 {% elif has_filters %}
 {{ m.no_match('files') }}
 {% else %}
-{% call m.empty_state('download', 'No imports or exports yet') %}{% endcall %}
+{% call m.empty_state('download', 'No Import or Export Records Found') %}{% endcall %}
 {% endif %}
 {{ m.filter_counts(options) }}

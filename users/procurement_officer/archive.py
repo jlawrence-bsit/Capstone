@@ -82,7 +82,6 @@ def archive():
         homes=HOMES,
         options={"type": archive_service.type_options(current_user, filters, KINDS, {
             "events": "Events", "proposals": "Proposals", "notifications": "Notifications"})},
-        empty_text="Deleted events, proposals and notifications appear here.",
     )
     # The filters reload only the results (fetch); a normal visit or a reload gets the whole page.
     partial = request.headers.get("X-Requested-With") == "fetch"

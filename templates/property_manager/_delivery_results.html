@@ -60,6 +60,6 @@
 {% elif has_filters %}
 {{ m.no_match('deliveries') }}
 {% else %}
-{% call m.empty_state('package-check', 'No delivery records yet') %}{% if can_edit %}Use <a href="{{ url_for('property.new_delivery') }}">New Delivery</a> to upload the first Notice of Delivery.{% else %}Delivery records will appear here.{% endif %}{% endcall %}
+{% call m.empty_state('package-check', 'No Delivery Records Found') %}{% endcall %}
 {% endif %}
 {{ m.filter_counts(options) }}

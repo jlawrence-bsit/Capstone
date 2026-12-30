@@ -75,5 +75,5 @@
             <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
             <div data-find-none hidden>{{ m.no_match('PCs', searched=True) }}</div>
             {% else %}
-            {% call m.empty_state('monitor', 'No PCs yet') %}{% endcall %}
+            {% call m.empty_state('monitor', 'No PC Records Found') %}{% endcall %}
             {% endif %}

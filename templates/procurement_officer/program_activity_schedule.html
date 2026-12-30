@@ -79,7 +79,7 @@
             {% elif has_filters %}
             {{ m.no_match('events') }}
             {% else %}
-            {% call m.empty_state('calendar-days', 'No events yet') %}Use <a href="{{ url_for('procurement.create_event') }}">Add Event</a> to schedule the first one.{% endcall %}
+            {% call m.empty_state('calendar-days', 'No events yet') %}{% endcall %}
             {% endif %}
         </div>
     </section>

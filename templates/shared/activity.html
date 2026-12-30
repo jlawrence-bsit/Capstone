@@ -69,7 +69,7 @@
     {% elif has_filters %}
     {{ m.no_match('activity') }}
     {% else %}
-    {% call m.empty_state('clipboard-list', 'No activity yet') %}Activities in the system will appear here.{% endcall %}
+    {% call m.empty_state('clipboard-list', 'No activity yet') %}{% endcall %}
     {% endif %}
     </div>
 

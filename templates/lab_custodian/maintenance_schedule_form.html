@@ -54,7 +54,7 @@
                 {% elif any_assets %}
                 {% call m.empty_state('monitor', 'Every item already has a schedule') %}{% endcall %}
                 {% else %}
-                {% call m.empty_state('monitor', 'No assets yet') %}Import the property records in IT Asset Management first.{% endcall %}
+                {% call m.empty_state('monitor', 'No Asset Records Found') %}{% endcall %}
                 {% endif %}
             </div>
         </section>

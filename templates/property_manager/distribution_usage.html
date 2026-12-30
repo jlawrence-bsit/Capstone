@@ -34,7 +34,7 @@
             </div>
             <div data-find-none hidden>{{ m.no_match('items', searched=True) }}</div>
             {% else %}
-            {% call m.empty_state('activity', 'No usage yet') %}It is worked out from the distributions you record.{% endcall %}
+            {% call m.empty_state('activity', 'No usage yet') %}{% endcall %}
             {% endif %}
         </div>
     </section>

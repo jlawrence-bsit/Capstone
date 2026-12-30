@@ -306,8 +306,6 @@ def archive():
         route_kinds={record_type: kind for kind, record_type in kinds.items()},
         homes={kind: HOMES[kind] for kind in kinds},
         options={"type": archive_service.type_options(current_user, filters, kinds, {kind: PLURALS[kind] for kind in kinds})} if several else {},
-        empty_text="Deleted notifications appear here." if not several else "Deleted delivery records, supply distributions and notifications appear here."
-        if _position() == PROPERTY_OFFICER else "Deleted laboratories, maintenance, maintenance records and notifications appear here.",
     )
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = make_response(render_template(
