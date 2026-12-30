@@ -342,17 +342,17 @@ def test_the_export_has_the_serial_number_and_its_property_number(monkeypatch):
     asset = SimpleNamespace(description="CPU", acquisition_year=2025, acquisition_date_text="2025")
     monkeypatch.setattr(rules, "assets_by_number", lambda numbers: {"2025-05-030-0311-20": asset})
     monkeypatch.setattr(rules.assets, "today", lambda: __import__("datetime").date(2026, 12, 23))
-    monkeypatch.setattr(rules.assets, "shelf_life_years", lambda: 5)  # the default setting, without the database
+    monkeypatch.setattr(rules.assets, "serviceable_life_years", lambda: 5)  # the default setting, without the database
     monkeypatch.setattr(rules, "labs_query", lambda filters: SimpleNamespace(
         limit=lambda n: SimpleNamespace(all=lambda: [(lab,)])))
     [(found, headings, rows)] = rules.export_labs({})
     assert found is lab
-    # Its stations table's columns, in order: Property Number, the PC column, its own (as Serial Number), Shelf Life.
-    assert [label for _key, label in headings] == ["PROPERTY NUMBER", "PC #", "SERIAL NUMBER", "CLEAN", "SHELF LIFE"]
+    # Its stations table's columns, in order: Property Number, the PC column, its own (as Serial Number), Serviceable Life.
+    assert [label for _key, label in headings] == ["PROPERTY NUMBER", "PC #", "SERIAL NUMBER", "CLEAN", "SERVICEABLE LIFE"]
     keys = [key for key, _label in headings]
     first, second = ({keys[i]: row.get(keys[i]) for i in range(len(keys))} for row in rows)
     assert list(first.values()) == ["2025-05-030-0311-20", "1", "SN1", "YES", "4 years left"]
-    assert list(second.values()) == ["Unmatched", "2", "SN-404", "", None]  # no IT asset: no shelf life
+    assert list(second.values()) == ["Unmatched", "2", "SN-404", "", None]  # no IT asset: no serviceable life
 
 
 def test_a_chosen_file_is_shown_without_property_numbers_until_imported(custodian):

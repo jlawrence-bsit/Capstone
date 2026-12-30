@@ -47,12 +47,12 @@ a.asset-number:hover { text-decoration: underline; }
   /* The condition sits in the middle of its column; the edit pencil shows in the space to its right. */
 }
 
-/* Condition and shelf life */
-.pill.shelf-pill { white-space: normal; text-align: center; line-height: 1.3; }
-.pill.shelf-pill.is-within { background: #e6f6ec; color: #157a3d; }
-.pill.shelf-pill.is-ending { background: #fdf3e1; color: #8a5300; }
-.pill.shelf-pill.is-beyond { background: #fdecec; color: #b42318; }
-.pill.shelf-pill.is-unknown { background: #eef1f5; color: #526077; }
+/* Condition and serviceable life */
+.pill.serviceable-pill { white-space: normal; text-align: center; line-height: 1.3; }
+.pill.serviceable-pill.is-within { background: #e6f6ec; color: #157a3d; }
+.pill.serviceable-pill.is-ending { background: #fdf3e1; color: #8a5300; }
+.pill.serviceable-pill.is-beyond { background: #fdecec; color: #b42318; }
+.pill.serviceable-pill.is-unknown { background: #eef1f5; color: #526077; }
 
 /* ---------------------------------------------------------------- asset details */
 /* Edit page: the editable fields first, four to a row, Remarks under them, the buttons at the bottom right */
@@ -195,9 +195,9 @@ a.asset-number:hover { text-decoration: underline; }
   box-shadow: 0 -6px 16px -12px rgba(15, 35, 65, .35);
 }
 .import-panel[aria-labelledby="import-review"] .asset-hscroll { bottom: 63px; }  /* its scrollbar: just above them */
-.shelf-left { font-size: 11.5px; }
+.serviceable-left { font-size: 11.5px; }
 .station-life { display: flex; align-items: center; gap: 10px; min-height: 42px; font-size: 13px; }
-.asset-life-cell .pill.shelf-pill { white-space: nowrap; }
+.asset-life-cell .pill.serviceable-pill { white-space: nowrap; }
 
 /* ---------------------------------------------------------------- an asset's view and Edit pages, a station's page, and Add and Edit Laboratory
    Panels one under another at every window size, each value on its own line; a panel's two groups
@@ -214,7 +214,7 @@ a.asset-number:hover { text-decoration: underline; }
 .ad-rows > div { display: grid; grid-template-columns: 150px minmax(0, 1fr); align-items: baseline; gap: 20px; padding: 7px 0; border-top: 1px solid #f1f4f8; }
 .ad-rows > div:first-child { padding-top: 0; border-top: 0; }
 .ad-rows:last-child > div:last-child { padding-bottom: 0; }
-/* How much of the shelf life has passed, under its rows */
+/* How much of the serviceable life has passed, under its rows */
 .ad-life { margin-top: 12px; color: #157a3d; }
 .ad-life.is-ending { color: #b45309; }
 .ad-life.is-beyond { color: #b42318; }

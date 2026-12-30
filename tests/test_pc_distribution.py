@@ -257,7 +257,7 @@ def test_macs_get_a_laboratory_of_their_own(empty):
     from database.connection import db
     from database.models import ItAsset
     ours = db.session.query(ItAsset.property_number).filter(ItAsset.property_number.like("ZZ-PC-_"), labs.pcs())
-    assert {n for (n,) in ours} == {f"ZZ-PC-{n}" for n in (1, 2, 3, 8, 9)}  # PCs in the query of the shelf life too
+    assert {n for (n,) in ours} == {f"ZZ-PC-{n}" for n in (1, 2, 3, 8, 9)}  # PCs in the query of the serviceable life too
 
 
 def test_a_place_left_empty_is_used_again(empty):

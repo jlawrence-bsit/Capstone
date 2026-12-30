@@ -1,6 +1,6 @@
 """Laboratory Custodian: IT Asset Management.
 
-The inventory list (live search, filters, sorting and pages), the details of one asset with its shelf life and
+The inventory list (live search, filters, sorting and pages), the details of one asset with its serviceable life and
 change history, editing of the operational fields, the import of Excel, PDF or CSV property records (a preview
 in the file's own columns, then Confirm) and every import made, each with its own display and file.
 The rules live in services/lab_custodian/it_assets.py (the assets) and services/lab_custodian/asset_imports.py (the imports). There is no Add or Delete: assets come only from imports and are kept.
@@ -18,7 +18,7 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services.lab_custodian import asset_maintenance, cleaning_schedules, maintenance_reminders, pc_distribution, shelf_life_reminders
+from services.lab_custodian import asset_maintenance, cleaning_schedules, maintenance_reminders, pc_distribution, serviceable_life_reminders
 from services.shared import audit, import_reply, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports as imports
 from services.lab_custodian import it_assets as rules
@@ -147,7 +147,7 @@ def assign_laboratories():
         return redirect(url_for("records.it_assets"))
     if places:
         flash(f"{total:,} PC{'s' if total != 1 else ''} assigned to laboratories.", "success")
-        shelf_life_reminders.refresh(current_user)  # those of the assets in a laboratory
+        serviceable_life_reminders.refresh(current_user)  # those of the assets in a laboratory
     elif left:
         flash(f"Nothing was assigned: no laboratory has room, and a new one needs at least {pc_distribution.ENOUGH} PCs.", "info")
     else:
@@ -174,7 +174,7 @@ def all_it_assets():
         "lab_custodian/_it_asset_results.html" if partial else "lab_custodian/it_assets.html",
         nav="it_assets", pagination=pagination, filters=filters, has_filters=rules.has_filters(filters),
         sorts=rules.SORTS, options=rules.filter_options(filters, on),
-        shelf_life=lambda asset: rules.shelf_life(asset, on),
+        serviceable_life=lambda asset: rules.serviceable_life(asset, on),
         **({"waiting": pc_distribution.waiting()} if partial else _assignment()),
     ))
     response.headers["Vary"] = "X-Requested-With"
@@ -258,7 +258,7 @@ def _render_asset(asset, editing=False, values=None, problems=(), status=200, la
         back_label=origin[2] if origin else "IT Asset Management",
         blank=blank, others=others, is_old=rules.is_old_number, detail_label=rules.detail_label,
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
-        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.shelf_life(asset),
+        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.serviceable_life(asset),
         warranty=imports.warranty(asset, imports.appearances(asset)), acquired_on=imports.acquired_on(asset),
         lab_record=lab_record, lab_values=lab_values or {},
         station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,
@@ -471,9 +471,9 @@ def _get_import(import_id):
 
 
 def _import_display(record, shown):
-    """An import's own display, as it was saved, with today's shelf life of the assets its rows are connected to."""
+    """An import's own display, as it was saved, with today's serviceable life of the assets its rows are connected to."""
     ids, on = {r["asset"] for r in shown["rows"] if r["asset"]}, rules.today()
-    lives = {a.asset_id: rules.shelf_life(a, on) for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
+    lives = {a.asset_id: rules.serviceable_life(a, on) for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
     return _no_store(render_template(
         "lab_custodian/it_asset_import_display.html", nav="it_assets", record=record, shown=imports.add_facts(shown), kinds=imports.KINDS,
         reference=imports.reference(record), lives=lives,

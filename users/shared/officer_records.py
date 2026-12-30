@@ -17,7 +17,7 @@ from werkzeug.exceptions import HTTPException
 from users.shared import team_activity, import_export_history as transfer_pages
 from database.connection import db
 from database.models import DeletedRecord, DeliveryRecord, Notification, SupplyDistribution, utcnow
-from services.lab_custodian import asset_maintenance, maintenance_reminders, shelf_life_reminders
+from services.lab_custodian import asset_maintenance, maintenance_reminders, serviceable_life_reminders
 from services.shared import audit, deleted_records, listing, notification_urgency, notification_view
 from services.property_manager import supply_distribution
 from services.shared import archive as archive_service
@@ -421,9 +421,9 @@ def _purge(kind, row):
 
 
 def _refresh_reminders(kinds):
-    """The maintenance and shelf life notifications follow what came back."""
+    """The maintenance and serviceable life notifications follow what came back."""
     if "laboratories" in kinds:
-        shelf_life_reminders.refresh(current_user)
+        serviceable_life_reminders.refresh(current_user)
     if kinds & {"maintenance", "maintenance-records"}:
         maintenance_reminders.refresh(current_user)
 

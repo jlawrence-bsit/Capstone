@@ -16,7 +16,7 @@ from sqlalchemy import func
 from database.connection import db
 from database.models import AssetMaintenance, MaintenanceRecord, MaintenanceSchedule, Notification
 from services.lab_custodian import asset_maintenance as rules
-from services.lab_custodian import it_assets, shelf_life_reminders
+from services.lab_custodian import it_assets, serviceable_life_reminders
 from services.shared import notification_service
 
 SOON, OVERDUE = "MAINTENANCE_DUE_SOON", "MAINTENANCE_OVERDUE"
@@ -93,7 +93,7 @@ def popup_of(name, months, count, due, on):
 def create_notifications(on=None):
     """Raise or reword the notification of every schedule and date due soon or overdue. Returns how many were created."""
     on = on or it_assets.today()
-    people = shelf_life_reminders.custodian_ids()
+    people = serviceable_life_reminders.custodian_ids()
     if not people:
         return 0
     A, S, N = AssetMaintenance, MaintenanceSchedule, Notification
@@ -128,7 +128,7 @@ def check_at_sign_in(user):
 
 def refresh(user):
     """The notifications follow what was just saved: how many items are left, and what is due now."""
-    if not shelf_life_reminders.is_custodian(user):
+    if not serviceable_life_reminders.is_custodian(user):
         return
     try:
         create_notifications()

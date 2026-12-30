@@ -182,7 +182,7 @@ ACTION_LABELS = {
     "MAINTENANCE_SCHEDULE_PURGED": "Maintenance schedule permanently deleted",
     "ASSET_MAINTENANCE_RESTORED": "Maintenance record restored",
     "ASSET_MAINTENANCE_PURGED": "Maintenance record permanently deleted",
-    "SHELF_LIFE_SETTINGS_UPDATED": "Shelf life settings updated",
+    "SERVICEABLE_LIFE_SETTINGS_UPDATED": "Serviceable life settings updated",
     # Laboratories (Laboratory Custodian)
     "LAB_IMPORTED": "Laboratories file imported",
     "LAB_CREATED": "Laboratory added",
@@ -355,7 +355,7 @@ ACTION_FILTER = {
         "PC condition updated": ("LAB_STATION_CONDITION_UPDATED",),
         "PC value updated": ("LAB_STATION_VALUE_UPDATED",),
         "Equipment put at or taken from a PC": ("LAB_STATION_ASSET_ASSIGNED", "LAB_STATION_ASSET_REMOVED"),
-        "Shelf life": ("SHELF_LIFE_SETTINGS_UPDATED",),
+        "Serviceable life": ("SERVICEABLE_LIFE_SETTINGS_UPDATED",),
     },
     "Notifications": {
         "Notification opened or read": (

@@ -13,7 +13,7 @@ whatever its columns are called. The file is followed as it is: its Property Num
 when they differ from the saved ones the row says so. A row with neither is kept in the import only.
 
 What an import may change on a saved asset: its official record (codes, description, acquisition date and cost, office)
-is only filled in where it is empty, never replaced (except a year taken from the property number, by a real date), so its age, shelf life and warranty go on from where they were.
+is only filled in where it is empty, never replaced (except a year taken from the property number, by a real date), so its age, serviceable life and warranty go on from where they were.
 Condition, location, accountable person, assigned user and remarks follow the newest import; the old values stay in
 the import's record. A blank cell never empties a saved value.
 
@@ -497,7 +497,7 @@ def map_columns(headers, rows, index=None):
     return mapping
 
 
-_CONDITION_WORDS = re.compile(r"\b(good|gc|new|fair|poor|bad|ok|okay|excellent|usable|(un|non|not )?-?(serviceable|working|functional|"
+_CONDITION_WORDS = re.compile(r"\b(good|gc|new|fair|poor|bad|ok|okay|excellent|usable|(un|non|not )?-?(serviceable(?! life)|working|functional|"
                               r"functioning|operational)|repair|damaged?|broken|defective|condemn(ed)?|obsolete|dispos(al|ed))\b", re.I)
 
 
@@ -1006,7 +1006,7 @@ def every_column(assets):
 
 
 def add_facts(shown):
-    """What the filters of a list ask that its file has no column for: each row's kind of item and its asset's shelf life today
+    """What the filters of a list ask that its file has no column for: each row's kind of item and its asset's serviceable life today
     (row["type"], row["life"]), read by static/js/table_filter.js."""
     from services.lab_custodian.laboratories import item_type
     ids, on = {r["asset"] for r in shown["rows"] if r["asset"]}, base.today()
@@ -1014,7 +1014,7 @@ def add_facts(shown):
     for row in shown["rows"]:
         asset = assets.get(row["asset"])
         row["type"] = item_type(asset.description, names_in(shown["headers"], row["cells"])) if asset else ""
-        row["life"] = base.life_text(base.shelf_life(asset, on)) if asset else ""
+        row["life"] = base.life_text(base.serviceable_life(asset, on)) if asset else ""
     return shown
 
 
@@ -1104,7 +1104,7 @@ def appearances(asset):
 
 def other_columns(mapping, headers, kept, rows):
     """[(heading, value)] of a file's columns that are no field of the inventory (Brand, Supplier, a Serial Number of its
-    own, ...), in its order, for the rows of one asset. Not its numbering of the rows, nor the warranty (with the shelf
+    own, ...), in its order, for the rows of one asset. Not its numbering of the rows, nor the warranty (with the serviceable
     life). `kept`: the positions of the Remarks and Condition columns, or None for one it does not have."""
     known = {name for key, name in mapping.items() if key != "serial_number"}
     found = []

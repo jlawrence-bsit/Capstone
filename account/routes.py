@@ -17,7 +17,7 @@ from database.connection import db
 from database.models import AdminActivityLog, Notification, TermsAndConditionsVersion, User, utcnow
 from extensions import limiter
 from services.shared import audit, email_service, notification_popups, notification_view, terms_notice
-from services.lab_custodian import maintenance_reminders, shelf_life_reminders
+from services.lab_custodian import maintenance_reminders, serviceable_life_reminders
 
 from . import account_bp
 
@@ -401,12 +401,12 @@ def new_notifications():
     """New notifications for the pop-ups on every page (static/js/notification_popup.js)."""
     _notified_member()
     after = request.args.get("after", type=int)
-    if after is None:  # the first check after signing in: IT assets near the end of their shelf life or due for maintenance first
-        shelf_life_reminders.check_at_sign_in(current_user)
+    if after is None:  # the first check after signing in: IT assets near the end of their serviceable life or due for maintenance first
+        serviceable_life_reminders.check_at_sign_in(current_user)
         maintenance_reminders.check_at_sign_in(current_user)
     data = notification_popups.popups(current_user, after)
-    if shelf_life_reminders.is_custodian(current_user):  # the number beside Laboratory Management
-        data["shelf_life"] = shelf_life_reminders.attention(fresh=True)
+    if serviceable_life_reminders.is_custodian(current_user):  # the number beside Laboratory Management
+        data["serviceable_life"] = serviceable_life_reminders.attention(fresh=True)
     return _no_store(data)
 
 

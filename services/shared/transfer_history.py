@@ -34,7 +34,7 @@ _SUFFIXES = (".xlsx", ".xls", ".csv", ".pdf")
 # What each filter of the exported lists is called.
 _LABELS = {"status": "Status", "office": "Office", "building": "Building", "state": "PC Condition", "condition": "Condition",
            "location": "Location", "lab": "Laboratory", "every": "Interval", "unit": "Weeks/Months", "schedule": "Maintenance", "by": "Performed By",
-           "accountable": "Accountable Person", "shelf": "Shelf Life", "served": "Served", "year": "School Year", "semester": "Semester", "acquired": "Acquisition Year"}
+           "accountable": "Accountable Person", "serviceable": "Serviceable Life", "served": "Served", "year": "School Year", "semester": "Semester", "acquired": "Acquisition Year"}
 
 
 def ready():

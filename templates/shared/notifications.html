@@ -102,7 +102,7 @@
     {% elif state == 'read' %}
         {% call m.empty_state('bell', 'No read notifications') %}Notifications you have opened appear here.{% endcall %}
     {% else %}
-        {% call m.empty_state('bell', 'No notifications yet') %}{% if current_user.position == 'Laboratory Custodian' %}Maintenance and shelf life reminders will appear here.{% else %}Event reminders, new events and submitted proposals will appear here.{% endif %}{% endcall %}
+        {% call m.empty_state('bell', 'No notifications yet') %}{% if current_user.position == 'Laboratory Custodian' %}Maintenance and serviceable life reminders will appear here.{% else %}Event reminders, new events and submitted proposals will appear here.{% endif %}{% endcall %}
     {% endif %}
     </div>
 

@@ -19,9 +19,9 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
-from services.lab_custodian import asset_imports, shelf_life_reminders
-from services.lab_custodian import shelf_life_items as life_items
-from services.lab_custodian import shelf_life_settings as life_rules
+from services.lab_custodian import asset_imports, serviceable_life_reminders
+from services.lab_custodian import serviceable_life_items as life_items
+from services.lab_custodian import serviceable_life_settings as life_rules
 from services.lab_custodian import it_assets as asset_rules
 from services.lab_custodian import laboratories as rules
 from services.shared.sheets import Column
@@ -53,7 +53,7 @@ def _saved(what):
     """Commit, or roll back and say so. Returns True when saved."""
     try:
         db.session.commit()
-        shelf_life_reminders.refresh(current_user)
+        serviceable_life_reminders.refresh(current_user)
         return True
     except Exception:  # noqa: BLE001
         db.session.rollback()
@@ -67,7 +67,7 @@ def _saved(what):
 @records_bp.app_context_processor
 def _sidebar_counts():
     # A function, not a number: only the Laboratory Custodian's sidebar asks for it.
-    return {"shelf_life_attention": shelf_life_reminders.attention}
+    return {"serviceable_life_attention": serviceable_life_reminders.attention}
 
 
 # ------------------------------------------------------------------ the list
@@ -86,11 +86,11 @@ def laboratories():
     return response
 
 
-@records_bp.route("/laboratories/shelf-life", methods=["GET", "POST"])
+@records_bp.route("/laboratories/serviceable-life", methods=["GET", "POST"])
 @lab_custodian_required
-def shelf_life_settings():
-    """The items that have a shelf life, each with its years: typed over in the table, the last row adds one."""
-    page = "lab_custodian/shelf_life.html"
+def serviceable_life_settings():
+    """The items that have a serviceable life, each with its years: typed over in the table, the last row adds one."""
+    page = "lab_custodian/serviceable_life.html"
     if request.method == "POST":
         rows, new, errors = life_rules.read_form(request.form)
         if errors:
@@ -101,38 +101,38 @@ def shelf_life_settings():
         except IntegrityError:  # the same item was added at the same moment
             db.session.rollback()
             flash("That item is already in the list.", "error")
-            return redirect(url_for("records.shelf_life_settings"))
+            return redirect(url_for("records.serviceable_life_settings"))
         if changed:
-            shelf_life_reminders.refresh(current_user)
-        flash(f"{new[0]} added." if new else "Shelf life saved." if changed else "No changes to save.", "success" if changed else "info")
-        return redirect(url_for("records.shelf_life_settings"))
+            serviceable_life_reminders.refresh(current_user)
+        flash(f"{new[0]} added." if new else "Serviceable life saved." if changed else "No changes to save.", "success" if changed else "info")
+        return redirect(url_for("records.serviceable_life_settings"))
     return _no_store(render_template(page, nav="laboratories", **life_rules.page_context()))
 
 
-@records_bp.route("/laboratories/shelf-life/items/<int:item_id>/delete", methods=["POST"])
+@records_bp.route("/laboratories/serviceable-life/items/<int:item_id>/delete", methods=["POST"])
 @lab_custodian_required
-def delete_shelf_life_item(item_id):
+def delete_serviceable_life_item(item_id):
     name = life_rules.remove(item_id)
     if name:
-        shelf_life_reminders.refresh(current_user)
+        serviceable_life_reminders.refresh(current_user)
     flash(f"{name} deleted." if name else "That item is no longer in the list.", "success" if name else "info")
-    return redirect(url_for("records.shelf_life_settings"))
+    return redirect(url_for("records.serviceable_life_settings"))
 
 
-@records_bp.route("/laboratories/shelf-life/<int:year>")
+@records_bp.route("/laboratories/serviceable-life/<int:year>")
 @lab_custodian_required
-def shelf_life_items(year):
-    """What a shelf life reminder is about (life_items.split): the PCs of one acquisition year that are in a laboratory, and
+def serviceable_life_items(year):
+    """What a serviceable life reminder is about (life_items.split): the PCs of one acquisition year that are in a laboratory, and
     where, or the assets of an added item and acquisition year."""
     ref, (rule, year) = year, life_items.split(year)
     if rule is None or not 1900 <= year <= 2100:
         abort(404)
     items = ItAsset.query.filter(life_items.condition(ref)).order_by(func.lower(ItAsset.property_number)).all()
     on = asset_rules.today()
-    left = shelf_life_reminders.years_left(ref, on)
+    left = serviceable_life_reminders.years_left(ref, on)
     return _no_store(render_template(
-        "lab_custodian/shelf_life_items.html", nav="laboratories", year=year, items=items, left=left, item=rule.name if rule.item_id else None,
-        left_text=shelf_life_reminders.left_text(left), life=rule.life, due=shelf_life_reminders.is_due(ref, on),
+        "lab_custodian/serviceable_life_items.html", nav="laboratories", year=year, items=items, left=left, item=rule.name if rule.item_id else None,
+        left_text=serviceable_life_reminders.left_text(left), life=rule.life, due=serviceable_life_reminders.is_due(ref, on),
         places=rules.places([a.property_number for a in items]) if items and not rule.item_id else {}))
 
 
@@ -169,10 +169,10 @@ def _stations_context(lab):
     # Serial numbers (its file's "Property Number") matched with the IT Asset records: their Property Numbers.
     serials = rules.serial_columns(lab)
     matched = rules.match_serials(rules.detail_of(s, key) for s in lab.stations for key in serials) if serials else {}
-    # The IT asset of each matched Property Number: its View button and its shelf life.
+    # The IT asset of each matched Property Number: its View button and its serviceable life.
     found = rules.assets_by_number(set(matched.values()))
     asset_ids = {number: asset.asset_id for number, asset in found.items()}
-    lives = {number: asset_rules.shelf_life(asset) for number, asset in found.items()}
+    lives = {number: asset_rules.serviceable_life(asset) for number, asset in found.items()}
     # Stations with an item of the wrong kind in a slot (put there before only computer equipment was allowed).
     wrong = [s.name for s in lab.stations if any(not rules.fits(a, k) for k, a in rules.slots_of(s).items())]
     # Which marks the stations table uses, for its key: 2 For Repair, 3 Unserviceable.
@@ -423,7 +423,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         text_keys=text, locked=rules.locked_columns(station.lab), detail_of=rules.detail_of,
         serial_keys=rules.serial_columns(station.lab), shown_heading=rules.shown_heading, tidy_heading=rules.tidy_heading, matched=matched,
         asset_ids={number: asset.asset_id for number, asset in found.items()},
-        lives={number: asset_rules.shelf_life(asset) for number, asset in found.items()},
+        lives={number: asset_rules.serviceable_life(asset) for number, asset in found.items()},
         plain_serial=rules.plain_serial, unmatched=rules.UNMATCHED, value_longest=rules.VALUE_LONGEST,
         origin={"station": station.station_id},
         values=values,
@@ -467,7 +467,7 @@ def lab_station(station_id):
     try:
         changes = rules.apply_station(station, values, chosen, current_user)
         db.session.commit()
-        shelf_life_reminders.refresh(current_user)
+        serviceable_life_reminders.refresh(current_user)
     except Exception:  # noqa: BLE001
         db.session.rollback()
         current_app.logger.exception("Unable to update station %s.", station_id)

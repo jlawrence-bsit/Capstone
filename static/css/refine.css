@@ -531,10 +531,10 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
 .preset:not(.reminder-presets .preset),
 .config-input,
 .color-pair input,
-.shelf-input,
-.shelf-stats,
-.shelf-next,
-.shelf-next-icon,
+.serviceable-input,
+.serviceable-stats,
+.serviceable-next,
+.serviceable-next-icon,
 .mod-tile,
 .mod-icon,
 .card-icon,
@@ -652,7 +652,7 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
 .sidebar-link .nav-badge { flex: 0 0 auto; }
 
 /* Room for "Laboratory Management" and its number on one line (Laboratory Custodian). */
-:root:has([data-shelf-life-link]) { --sidebar-width: 282px; }
+:root:has([data-serviceable-life-link]) { --sidebar-width: 282px; }
 
 .sidebar-link:active,
 .sidebar-sublink:active { background-color: rgba(255, 255, 255, .18) !important; }
@@ -702,7 +702,7 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
 }
 
 .content :is(input[type="text"], input[type="search"], input[type="email"], input[type="tel"], input[type="password"],
-  input[type="number"], input[type="date"], input:not([type]), select, textarea):not(.sheet-cell, .shelf-input input, .ad-box, [data-tx-delivered], :focus, .is-invalid, [aria-invalid="true"], .search input) {
+  input[type="number"], input[type="date"], input:not([type]), select, textarea):not(.sheet-cell, .serviceable-input input, .ad-box, [data-tx-delivered], :focus, .is-invalid, [aria-invalid="true"], .search input) {
   border-color: var(--line-control);
 }
 

@@ -169,7 +169,7 @@
 /* ---- Small screens beside a sidebar: the page gets the room, and the sidebar stays ---- */
 @media screen and (min-width: 801px) and (max-width: 1150px) {
   :root { --sidebar-width: 232px; --page-pad-x: 18px; --hdr-bar-pad-x: 16px; }
-  :root:has([data-shelf-life-link]) { --sidebar-width: 244px; }
+  :root:has([data-serviceable-life-link]) { --sidebar-width: 244px; }
   .sidebar-link, .sidebar-group-heading { gap: 9px !important; }
   .panel-body { padding: 14px var(--hdr-bar-pad-x); }
   .record-view { --rec-x: 16px; --hdr-bar-pad-x: 16px; --rec-label: 160px; }

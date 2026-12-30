@@ -574,8 +574,8 @@ def test_the_year_is_the_files_date_or_the_first_digits_of_the_property_number(w
     _confirm(world, _upload(world, _xlsx([[*head, "Description"], ["2021-ZZ-1", None, "CPU"], ["2021-ZZ-2", "05/30/2023", "CPU"], ["ZZ-T-3", None, "CPU"]])))
     years = lambda: [_asset(n).acquisition_year for n in ("2021-ZZ-1", "2021-ZZ-2", "ZZ-T-3")]
     assert years() == [2021, 2023, None]  # blank: from the number; a value: the value
-    life = rules.shelf_life(_asset("2021-ZZ-2"))
-    assert life["ends"] == 2023 + rules.shelf_life_years()
+    life = rules.serviceable_life(_asset("2021-ZZ-2"))
+    assert life["ends"] == 2023 + rules.serviceable_life_years()
     # A real date replaces a year that came from the number; a real one is kept, also when the next file has none.
     _confirm(world, _upload(world, _xlsx([head, ["2021-ZZ-1", "2022"], ["2021-ZZ-2", None]])))
     assert years() == [2022, 2023, None]
@@ -634,30 +634,36 @@ def test_the_kind_of_an_item_is_read_from_its_description(description, kind):
     assert item_type(description) == kind
 
 
-def test_the_list_can_be_filtered_by_type_and_shelf_life(world):
+def test_the_list_can_be_filtered_by_type_and_serviceable_life(world):
     year = date.today().year
     _confirm(world, _upload(world, _xlsx([["Property No.", "Description", "Date Acquired"],
                                           ["ZZ-T-1", "CPU (ACER)", str(year)], ["ZZ-T-2", "Projector (EPSON)", "2001"]])))
     page = world.get("/my/it-assets").get_data(as_text=True)
-    assert f'data-fact-type="PC" data-fact-life="{rules.shelf_life_years()} years left"' in page
-    assert 'data-fact-type="Projector" data-fact-life=""' in page  # shelf life is for PCs only
+    assert f'data-fact-type="PC" data-fact-life="{rules.serviceable_life_years()} years left"' in page
+    assert 'data-fact-type="Projector" data-fact-life=""' in page  # serviceable life is for PCs only
     import re as _re
     projector = world.get(f"/my/it-assets/{_asset('ZZ-T-2').asset_id}").get_data(as_text=True)
-    assert "Shelf Life" not in _re.sub(r"<(nav|aside).*?</\1>", "", projector, flags=_re.S)
-    assert "Shelf Life" in world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
+    assert "Serviceable Life" not in _re.sub(r"<(nav|aside).*?</\1>", "", projector, flags=_re.S)
+    assert "Serviceable Life" in world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
 
 
-def test_the_shelf_life_filter_tells_the_years_left(world):
-    on, life = date.today(), rules.shelf_life_years()
+def test_the_serviceable_life_filter_tells_the_years_left(world):
+    on, life = date.today(), rules.serviceable_life_years()
     years = [on.year - life - 1, on.year - life, on.year - life + 1, on.year]
     _confirm(world, _upload(world, _xlsx([["Property No.", "Description", "Date Acquired"],
                                           *([f"ZZ-L-{i}", "CPU (ACER)", str(y)] for i, y in enumerate(years))])))
-    choices = rules.shelf_choices()
+    choices = rules.serviceable_choices()
     assert list(choices)[:3] == ["beyond", "0", "1"] and choices["1"] == "1 year left"
     for i, choice in enumerate(["beyond", "0", "1", str(life)]):
-        found = {a.property_number: a for a in rules.assets_query(rules.list_filters({"shelf": choice, "q": "ZZ-L-"}), on)}
+        found = {a.property_number: a for a in rules.assets_query(rules.list_filters({"serviceable": choice, "q": "ZZ-L-"}), on)}
         assert list(found) == [f"ZZ-L-{i}"]
-        assert rules.life_text(rules.shelf_life(found[f"ZZ-L-{i}"], on)) == choices[choice]  # the same words on both lists
-    offered = [choice[0] for choice in rules.filter_options(rules.list_filters({"q": "ZZ-L-"}), on)["shelf"]]
+        assert rules.life_text(rules.serviceable_life(found[f"ZZ-L-{i}"], on)) == choices[choice]  # the same words on both lists
+    offered = [choice[0] for choice in rules.filter_options(rules.list_filters({"q": "ZZ-L-"}), on)["serviceable"]]
     assert offered == ["", "beyond", "0", "1", str(life)]  # none without an asset
-    assert rules.list_filters({"shelf": "within"})["shelf"] == ""  # a choice of an older link
+    assert rules.list_filters({"serviceable": "within"})["serviceable"] == ""  # a choice of an older link
+
+
+def test_a_serviceable_life_is_not_taken_for_a_condition():
+    rows = lambda *values: [(None, value) for value in values]
+    assert not imports._holds_conditions(rows("Beyond Serviceable Life", "2 years left"), 0)
+    assert imports._holds_conditions(rows("Serviceable", "Unserviceable"), 0)

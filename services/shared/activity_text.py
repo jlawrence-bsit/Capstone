@@ -664,25 +664,25 @@ def _rejected(r, target):
 
 
 # ------------------------------------------------------------------ system configuration
-def _shelf_life_settings(r, _t):
-    """Shelf life changed from 5 years to 6 years; Reminder changed from 2 years to 3 years before the end. An item other than
+def _serviceable_life_settings(r, _t):
+    """Serviceable life changed from 5 years to 6 years; Reminder changed from 2 years to 3 years before the end. An item other than
     the PCs: "Printer: " first, or "Printer: added with ..." and "Printer: removed"."""
     item, parts = "PC", []
     m = re.match(r"([^:]+): (.+)$", r or "")
     if m:
         item, r = m[1], m[2]
         if r == "removed":
-            return f"{_quote(item)} was removed from Shelf Life."
+            return f"{_quote(item)} was removed from Serviceable Life."
         if r.startswith("added with "):
-            return f"{_quote(item)} was added to Shelf Life, {r.removeprefix('added ')}."
+            return f"{_quote(item)} was added to Serviceable Life, {r.removeprefix('added ')}."
     for part in (r or "").split("; "):
-        m = re.match(r"Shelf life changed from (.+) to (.+)$", part)
+        m = re.match(r"Serviceable life changed from (.+) to (.+)$", part)
         if m:
-            parts.append(f"the {item} shelf life was changed from {m[1]} to {m[2]}")
+            parts.append(f"the {item} serviceable life was changed from {m[1]} to {m[2]}")
             continue
         m = re.match(r"Reminder changed from (.+) to (.+) before the end$", part)
         if m:
-            parts.append(f"the {'' if item == 'PC' else item + ' '}shelf life reminder was changed from {m[1]} to {m[2]} before the end")
+            parts.append(f"the {'' if item == 'PC' else item + ' '}serviceable life reminder was changed from {m[1]} to {m[2]} before the end")
             continue
         return None
     if not parts:
@@ -977,7 +977,7 @@ RENDERERS = {
     "ACCOUNT_REJECTED": _rejected,
     "ACCOUNT_CREATED": _account_created,
     "SYSTEM_NAME_UPDATED": _system_name,
-    "SHELF_LIFE_SETTINGS_UPDATED": _shelf_life_settings,
+    "SERVICEABLE_LIFE_SETTINGS_UPDATED": _serviceable_life_settings,
     "SYSTEM_THEME_UPDATED": _theme,
     "POSITION_UPDATED": _position_updated,
     "OFFICE_CREATED": _office("added"),

@@ -1,7 +1,7 @@
 """Read-only figures of the operational modules for the Administrator's dashboard (users/admin/dashboard.py).
 
 Procurement (events and proposals of the Procurement Officer, deliveries of the Supply and Property Officer) and the
-Laboratory Custodian's IT Asset Management and Laboratories (shelf life: only the PCs in a laboratory). Every figure uses the same rule as the module's own pages
+Laboratory Custodian's IT Asset Management and Laboratories (serviceable life: only the PCs in a laboratory). Every figure uses the same rule as the module's own pages
 (services.property_manager.delivery, services.procurement_officer.proposals, services.lab_custodian.it_assets), so the numbers agree with what the officers see.
 """
 from datetime import timedelta
@@ -20,7 +20,7 @@ from database.models import (
 from services.property_manager import delivery
 from services.lab_custodian import it_assets, laboratories
 from services.procurement_officer import proposals
-from services.lab_custodian import shelf_life_reminders as shelf
+from services.lab_custodian import serviceable_life_reminders as serviceable
 
 UPCOMING_DAYS = 30
 
@@ -63,16 +63,16 @@ def procurement():
 def laboratory():
     on = it_assets.today()
     total = _count(ItAsset.query)
-    pcs = ItAsset.query.filter(laboratories.pcs_in_labs())  # shelf life counts only the PCs in a laboratory
-    A, first = ItAsset.acquisition_year, on.year - it_assets.shelf_life_years()  # acquired in `first`: ends this year
+    pcs = ItAsset.query.filter(laboratories.pcs_in_labs())  # serviceable life counts only the PCs in a laboratory
+    A, first = ItAsset.acquisition_year, on.year - it_assets.serviceable_life_years()  # acquired in `first`: ends this year
     life = {
         "within": _count(pcs.filter(A > first + 1, A <= on.year)),  # 2 years or more left
         "ending": _count(pcs.filter(A >= first, A <= first + 1)),  # ends this year or next
-        "beyond": _count(pcs.filter(A < first)),  # shelf life passed: Beyond Shelf Life
+        "beyond": _count(pcs.filter(A < first)),  # serviceable life passed: Beyond Serviceable Life
         "unknown": _count(pcs.filter(A.is_(None) | (A > on.year))),
     }
-    due = {year: count for year, count in shelf.years_due(on).items() if year < 10000}  # the PCs (shelf_life_items.split)
-    reminded = sum(count for year, count in due.items() if shelf.years_left(year, on) >= 0)
+    due = {year: count for year, count in serviceable.years_due(on).items() if year < 10000}  # the PCs (serviceable_life_items.split)
+    reminded = sum(count for year, count in due.items() if serviceable.years_left(year, on) >= 0)
     return {
         "assets": total,
         "placed": len(laboratories.asset_numbers_in_labs()),
@@ -80,6 +80,6 @@ def laboratory():
         "stations": db.session.query(func.count(LabStation.station_id)).scalar() or 0,
         "life": life,
         "reminded": reminded,
-        "shelf_life_years": it_assets.shelf_life_years(),
+        "serviceable_life_years": it_assets.serviceable_life_years(),
         "reminder_years": it_assets.reminder_years(),
     }

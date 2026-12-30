@@ -467,10 +467,11 @@ class SystemColor(db.Model):
     logo_image_path = db.Column(db.String(500))
     theme_mode = db.Column(db.String(10), nullable=False, default="system", server_default=text("'system'"))
     system_name = db.Column(db.String(100))
-    # IT Asset Management (Laboratory Management > Shelf Life): years from the acquisition year, and how many
+    # IT Asset Management (Laboratory Management > Serviceable Life): years from the acquisition year, and how many
     # years before its end the Laboratory Custodian is reminded (migrations/manual/32_shelf_life_settings.sql).
-    shelf_life_years = db.Column(db.SmallInteger, nullable=False, default=5, server_default=text("5"))
-    shelf_life_reminder_years = db.Column(db.SmallInteger, nullable=False, default=2, server_default=text("2"))
+    # The two columns keep the names they were made with: every computer that uses the database reads them.
+    serviceable_life_years = db.Column("shelf_life_years", db.SmallInteger, nullable=False, default=5, server_default=text("5"))
+    serviceable_life_reminder_years = db.Column("shelf_life_reminder_years", db.SmallInteger, nullable=False, default=2, server_default=text("2"))
 
     updated_at = db.Column(
         db.DateTime(timezone=True),
@@ -519,24 +520,24 @@ class AppearanceImage(db.Model):
     __table_args__ = (CheckConstraint("kind IN ('logo', 'background')", name="ck_appearance_image_kind"),)
 
 
-class ShelfLifeItem(db.Model):
-    """An item other than a PC that has a shelf life of its own (services/lab_custodian/shelf_life_items.py). The PCs' years are
-    in SystemColor. Added by migrations/manual/43_shelf_life_items.sql."""
+class ServiceableLifeItem(db.Model):
+    """An item other than a PC that has a serviceable life of its own (services/lab_custodian/serviceable_life_items.py). The PCs' years are
+    in SystemColor. Added by migrations/manual/43_serviceable_life_items.sql."""
 
-    __tablename__ = "shelf_life_items"
+    __tablename__ = "serviceable_life_items"
 
     item_id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(50), nullable=False)
-    shelf_life_years = db.Column(db.SmallInteger, nullable=False)
+    serviceable_life_years = db.Column(db.SmallInteger, nullable=False)
     reminder_years = db.Column(db.SmallInteger, nullable=False)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow, server_default=func.now())
     updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
 
     __table_args__ = (
-        CheckConstraint("btrim(name) <> ''", name="ck_shelf_life_item_name"),
-        CheckConstraint("shelf_life_years BETWEEN 1 AND 30", name="ck_shelf_life_item_years"),
-        CheckConstraint("reminder_years >= 0 AND reminder_years < shelf_life_years", name="ck_shelf_life_item_reminder"),
-        db.Index("ux_shelf_life_items_name", func.lower(name), unique=True),
+        CheckConstraint("btrim(name) <> ''", name="ck_serviceable_life_item_name"),
+        CheckConstraint("serviceable_life_years BETWEEN 1 AND 30", name="ck_serviceable_life_item_years"),
+        CheckConstraint("reminder_years >= 0 AND reminder_years < serviceable_life_years", name="ck_serviceable_life_item_reminder"),
+        db.Index("ux_serviceable_life_items_name", func.lower(name), unique=True),
     )
 
 

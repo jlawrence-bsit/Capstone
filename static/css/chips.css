@@ -12,7 +12,7 @@
 }
 
 body.admin-body :is(.pill, .health-pill, .due-today-tag, .urgency-tag, .type-badge, .position-badge, .action-tag, .acq-tag, .acct-badge,
-    .acct-role, .reg-chip, .sec-event, .trend-change, .range-chip, .shelf-rule-chip, .shelf-next-in, .shelf-next-to, .shelf-status,
+    .acct-role, .reg-chip, .sec-event, .trend-change, .range-chip, .serviceable-rule-chip, .serviceable-next-in, .serviceable-next-to, .serviceable-status,
     .notif-deleted, .notif-type, .notif-state, .terms-status, .backup-kind, .backup-contents span, .when-tag, .sheet-tag,
     .count-badge, .reference-count, .reg-count, .reminders-count) {
   --chip-tint: color-mix(in srgb, var(--chip, var(--chip-grey)) 11%, transparent);
@@ -35,16 +35,16 @@ body.admin-body :is(.pill, .health-pill, .due-today-tag, .urgency-tag, .type-bad
 
 body.admin-body {
   & :is(.pill-approved, .pill-green, .health-pill, .action-done, .acq-tag.is-match, .acct-badge-ok, .reg-chip-ok, .sec-event.is-ok, .trend-change.is-up,
-      .shelf-status.is-within, .shelf-pill.is-within, .mt-pill.is-ok, .import-add, .dstatus-delivered, .sd-trend.is-steady,
+      .serviceable-status.is-within, .serviceable-pill.is-within, .mt-pill.is-ok, .import-add, .dstatus-delivered, .sd-trend.is-steady,
       .proposal-status.is-completed, .terms-status.is-published, .type-proposals, .type-maintenance, .type-distributions) { --chip: var(--chip-green); }
 
   & :is(.pill-pending, .pill-event-pending, .pill-due-soon, .pill-suspended, .health-pill.is-warn, .urgency-orange, .urgency-amber, .acq-tag.is-short, .acq-tag.is-missing,
-      .reg-chip-wait, .sec-event.is-warn, .trend-change.is-down, .shelf-next-in, .shelf-status:is(.is-reminded, .is-ending), .shelf-pill.is-ending, .mt-pill.is-soon,
+      .reg-chip-wait, .sec-event.is-warn, .trend-change.is-down, .serviceable-next-in, .serviceable-status:is(.is-reminded, .is-ending), .serviceable-pill.is-ending, .mt-pill.is-soon,
       .import-skip, .dstatus-pending, .dstatus-partial, .sd-trend.is-up, .proposal-status.is-in-progress, .terms-status.is-unpublished,
       .when-tag.warn, .type-notifications) { --chip: var(--chip-orange); }
 
-  & :is(.pill-rejected, .pill-due, .due-today-tag, .health-pill.is-bad, .urgency-red, .acq-tag.is-different, .reg-chip-bad, .sec-event.is-bad, .shelf-status.is-beyond,
-      .shelf-pill.is-beyond, .mt-pill.is-overdue, .import-remove, .dstatus-discrepancy, .proposal-status.is-follow-up, .notif-deleted) { --chip: var(--chip-red); }
+  & :is(.pill-rejected, .pill-due, .due-today-tag, .health-pill.is-bad, .urgency-red, .acq-tag.is-different, .reg-chip-bad, .sec-event.is-bad, .serviceable-status.is-beyond,
+      .serviceable-pill.is-beyond, .mt-pill.is-overdue, .import-remove, .dstatus-discrepancy, .proposal-status.is-follow-up, .notif-deleted) { --chip: var(--chip-red); }
 
   & :is(.pill-info, .action-open, .sec-event:not(.is-ok, .is-warn, .is-bad, .is-muted), .import-update, .sd-trend.is-down, .type-events, .type-laboratories,
       .notif-state.is-unread) { --chip: var(--chip-blue); }

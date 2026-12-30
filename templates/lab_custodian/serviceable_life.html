@@ -1,20 +1,20 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# Shelf Life, opened with its button on Laboratory Management: the items that have a shelf life, each with its years, typed over
-   right in the table (the last row adds one), and those items by acquisition year. services/lab_custodian/shelf_life_settings.py #}
+{# Serviceable Life, opened with its button on Laboratory Management: the items that have a serviceable life, each with its years, typed over
+   right in the table (the last row adds one), and those items by acquisition year. services/lab_custodian/serviceable_life_settings.py #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/shelf_life.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/serviceable_life.css') }}">
 {% endblock %}
-{% block title %}Shelf Life · Laboratory Management{% endblock %}
+{% block title %}Serviceable Life · Laboratory Management{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
 
 {% macro years(name, value, saved, label, least, most, unit) %}
-<div class="shelf-years">
-    <span class="shelf-input{{ ' is-invalid' if errors[name] }}">
+<div class="serviceable-years">
+    <span class="serviceable-input{{ ' is-invalid' if errors[name] }}">
         <input name="{{ name }}" type="number" inputmode="numeric" min="{{ least }}" max="{{ most }}" step="1" value="{{ value }}" data-saved="{{ saved }}" aria-label="{{ label }}"
                {%- if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
         <span>{{ unit }}</span>
@@ -24,38 +24,38 @@
 {% endmacro %}
 
 {% block content %}
-<div class="schedule-page shelf-page">
+<div class="schedule-page serviceable-page">
     <header class="page-head">
         {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
-        <div class="page-head-text"><h2>Shelf Life</h2></div>
+        <div class="page-head-text"><h2>Serviceable Life</h2></div>
     </header>
 
-    <form class="schedule-panel" method="post" action="{{ url_for('records.shelf_life_settings') }}" aria-label="Items with a shelf life" data-dirty-form novalidate>
+    <form class="schedule-panel" method="post" action="{{ url_for('records.serviceable_life_settings') }}" aria-label="Items with a serviceable life" data-dirty-form novalidate>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="panel-body">
             <div class="table-wrap">
-                <table class="event-table schedule-table card-table shelf-table" data-own-columns>
-                    <thead><tr><th>Item</th><th>Shelf Life</th><th>Reminder</th><th>Action</th></tr></thead>
+                <table class="event-table schedule-table card-table serviceable-table" data-own-columns>
+                    <thead><tr><th>Item</th><th>Serviceable Life</th><th>Reminder</th><th>Action</th></tr></thead>
                     <tbody>
                         {% for r in rows %}
                         <tr>
                             <td data-label="Item"><strong>{{ r.name }}</strong></td>
-                            <td data-label="Shelf Life">{{ years('life_' ~ r.id, r.life, r.saved_life, 'Shelf life of ' ~ r.name ~ ' in years', 1, max_years, 'years') }}</td>
+                            <td data-label="Serviceable Life">{{ years('life_' ~ r.id, r.life, r.saved_life, 'Serviceable life of ' ~ r.name ~ ' in years', 1, max_years, 'years') }}</td>
                             <td data-label="Reminder">{{ years('remind_' ~ r.id, r.remind, r.saved_remind, 'Reminder for ' ~ r.name ~ ', years before the end', 0, max_years - 1, 'years before') }}</td>
                             <td class="col-actions"><div class="row-actions">
-                                <button type="{{ 'submit' if r.id else 'button' }}" class="schedule-btn schedule-btn-danger btn-icon-delete" title="{{ 'Delete' if r.id else 'PCs are always included' }}" aria-label="Delete {{ r.name }}"{% if r.id %} form="shelf-delete-{{ r.id }}"{% else %} disabled{% endif %}>{{ m.icon('trash', 15) }}</button>
+                                <button type="{{ 'submit' if r.id else 'button' }}" class="schedule-btn schedule-btn-danger btn-icon-delete" title="{{ 'Delete' if r.id else 'PCs are always included' }}" aria-label="Delete {{ r.name }}"{% if r.id %} form="serviceable-delete-{{ r.id }}"{% else %} disabled{% endif %}>{{ m.icon('trash', 15) }}</button>
                             </div></td>
                         </tr>
                         {% endfor %}
                         {% if can_add %}
                         {# The last row adds an item; the plus button saves the changes of the other rows with it. #}
-                        <tr class="shelf-new">
+                        <tr class="serviceable-new">
                             <td data-label="Item">
-                                <input class="shelf-name{{ ' is-invalid' if errors.new_item }}" type="text" name="new_item" value="{{ new.item }}" data-saved="" maxlength="{{ name_longest }}" list="shelf-kinds" placeholder="Add an item" autocomplete="off" aria-label="Item to add"{% if errors.new_item %} aria-invalid="true" aria-describedby="new_item-error"{% endif %}>
-                                <datalist id="shelf-kinds">{% for kind in suggestions %}<option value="{{ kind }}"></option>{% endfor %}</datalist>
+                                <input class="serviceable-name{{ ' is-invalid' if errors.new_item }}" type="text" name="new_item" value="{{ new.item }}" data-saved="" maxlength="{{ name_longest }}" list="serviceable-kinds" placeholder="Add an item" autocomplete="off" aria-label="Item to add"{% if errors.new_item %} aria-invalid="true" aria-describedby="new_item-error"{% endif %}>
+                                <datalist id="serviceable-kinds">{% for kind in suggestions %}<option value="{{ kind }}"></option>{% endfor %}</datalist>
                                 {% if errors.new_item %}<p class="field-error" id="new_item-error">{{ errors.new_item }}</p>{% endif %}
                             </td>
-                            <td data-label="Shelf Life">{{ years('life_new', new.life, 5, 'Shelf life of the new item in years', 1, max_years, 'years') }}</td>
+                            <td data-label="Serviceable Life">{{ years('life_new', new.life, 5, 'Serviceable life of the new item in years', 1, max_years, 'years') }}</td>
                             <td data-label="Reminder">{{ years('remind_new', new.remind, 2, 'Reminder for the new item, years before the end', 0, max_years - 1, 'years before') }}</td>
                             <td class="col-actions"><div class="row-actions"><button type="submit" name="add" value="1" class="schedule-btn btn-icon" title="Add" aria-label="Add the item">{{ m.icon('plus', 15) }}</button></div></td>
                         </tr>
@@ -70,8 +70,8 @@
         </div>
     </form>
     {% for r in rows if r.id %}
-    <form method="post" id="shelf-delete-{{ r.id }}" action="{{ url_for('records.delete_shelf_life_item', item_id=r.id) }}" hidden
-          data-confirm="&ldquo;{{ r.name }}&rdquo; will no longer have a shelf life. Its records stay." data-confirm-title="Delete item?" data-confirm-label="Delete">
+    <form method="post" id="serviceable-delete-{{ r.id }}" action="{{ url_for('records.delete_serviceable_life_item', item_id=r.id) }}" hidden
+          data-confirm="&ldquo;{{ r.name }}&rdquo; will no longer have a serviceable life. Its records stay." data-confirm-title="Delete item?" data-confirm-label="Delete">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     </form>
     {% endfor %}
@@ -85,13 +85,13 @@
                     <thead><tr><th>Item</th><th>Acquired</th><th>Quantity</th><th>Ends</th><th>Remaining</th></tr></thead>
                     <tbody>
                         {% for y in inventory %}
-                        {% set open_url = url_for('records.shelf_life_items', year=y.ref) %}
+                        {% set open_url = url_for('records.serviceable_life_items', year=y.ref) %}
                         <tr data-open="{{ open_url }}">
                             <td data-label="Item"><a class="row-link" href="{{ open_url }}"><strong>{{ y.item }}</strong></a></td>
                             <td data-label="Acquired">{{ y.year }}</td>
                             <td data-label="Quantity">{{ '{:,}'.format(y.count) }}</td>
                             <td data-label="Ends">{{ y.ends }}</td>
-                            <td data-label="Remaining"><span class="shelf-status is-{{ y.status }}">{{ y.left_text }}</span></td>
+                            <td data-label="Remaining"><span class="serviceable-status is-{{ y.status }}">{{ y.left_text }}</span></td>
                         </tr>
                         {% endfor %}
                     </tbody>

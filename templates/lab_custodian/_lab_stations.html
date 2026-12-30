@@ -1,8 +1,8 @@
 {# The stations of a laboratory: the same table on its page (laboratory.html) and its Edit page (laboratory_form.html).
    Needs users/lab_custodian/laboratories.py _stations_context. #}
 {% import "shared/macros.html" as m %}
-{#- The shelf life of a matched IT asset (IT Asset Management's rule): its classification, then what is left. -#}
-{% macro shelf(life) -%}
+{#- The serviceable life of a matched IT asset (IT Asset Management's rule): its classification, then what is left. -#}
+{% macro serviceable(life) -%}
 {%- if life -%}<span>{{ life|lab_life }}</span>{%- endif -%}
 {%- endmacro %}
 
@@ -16,7 +16,7 @@
                             {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Property Number')|heading }}</th>{% endfor %}
                             <th class="col-station">{{ station_label|heading }}</th>
                             {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number')|heading }}</th>{% else %}<th>{{ label|heading }}</th>{% endif %}{% endfor %}
-                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Shelf Life')|heading }}</th>{% endfor %}
+                            {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Serviceable Life')|heading }}</th>{% endfor %}
                             <th class="col-actions station-actions">Actions</th>
                         </tr>
                     </thead>
@@ -61,7 +61,7 @@
                             <td data-label="{{ label|heading }}" class="station-text">{{ detail_of(station, key)|neat(label) }}</td>
                             {% endif %}
                             {% endfor %}
-                            {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Shelf Life')|heading }}" class="asset-life-cell"><div class="asset-life">{{ shelf(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}
+                            {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Serviceable Life')|heading }}" class="asset-life-cell"><div class="asset-life">{{ serviceable(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}
                             <td class="col-actions">
                                 <div class="row-actions">
                                     <a class="schedule-btn btn-icon btn-plain" href="{{ edit_url }}" title="Edit" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>

@@ -395,11 +395,11 @@
 {%- endif -%}
 {%- endmacro %}
 
-{# PCs near the end of their shelf life or beyond it (services.lab_custodian.shelf_life_reminders.attention).
+{# PCs near the end of their serviceable life or beyond it (services.lab_custodian.serviceable_life_reminders.attention).
    static/js/notification_popup.js keeps it up to date. #}
-{% macro shelf_life_badge(shelf) -%}
-{%- if shelf.count -%}
-<span class="nav-badge" title="{{ shelf.text }}"><span aria-hidden="true">{{ shelf.count if shelf.count < 100 else '99+' }}</span><span class="visually-hidden">, {{ shelf.text }}</span></span>
+{% macro serviceable_life_badge(serviceable) -%}
+{%- if serviceable.count -%}
+<span class="nav-badge" title="{{ serviceable.text }}"><span aria-hidden="true">{{ serviceable.count if serviceable.count < 100 else '99+' }}</span><span class="visually-hidden">, {{ serviceable.text }}</span></span>
 {%- endif -%}
 {%- endmacro %}
 

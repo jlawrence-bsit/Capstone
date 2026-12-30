@@ -1,5 +1,5 @@
 {#- The Procurement and IT Assets & Laboratories panels (services/admin/module_stats.py), on the Administrator's and the
-    Super Administrator's dashboards. Needs: procurement, laboratory, activity_endpoint, shelf_life_endpoint (none: no Settings link). -#}
+    Super Administrator's dashboards. Needs: procurement, laboratory, activity_endpoint, serviceable_life_endpoint (none: no Settings link). -#}
 {% import "shared/macros.html" as m %}
 {% macro tile(icon, tone, label, value, note) %}
 <div class="mod-tile mod-{{ tone }}">
@@ -65,11 +65,11 @@
             <div class="mod-tiles">
                 {{ tile('monitor', 'navy', 'IT Assets', lb.assets, lb.placed ~ ' found in laboratories') }}
                 {{ tile('building', 'teal', 'Laboratories', lb.labs, lb.stations ~ (' PC' if lb.stations == 1 else ' PCs')) }}
-                {{ tile('bell', 'amber' if lb.reminded else 'teal', 'Shelf Life Reminders', lb.reminded, 'PCs with ' ~ lb.reminder_years ~ ' years left or less') }}
+                {{ tile('bell', 'amber' if lb.reminded else 'teal', 'Serviceable Life Reminders', lb.reminded, 'PCs with ' ~ lb.reminder_years ~ ' years left or less') }}
             </div>
             <div class="mod-section">
-                <p class="mod-title">PC Shelf Life Monitoring <span>{{ lb.shelf_life_years }} years</span></p>
-                {{ stack([('done', 'Within Shelf Life', lb.life.within), ('partial', 'Ending Soon', lb.life.ending), ('over', 'Beyond Shelf Life', lb.life.beyond), ('pending', 'No Valid Date', lb.life.unknown)], 'Laboratory PCs by shelf life') }}
+                <p class="mod-title">PC Serviceable Life Monitoring <span>{{ lb.serviceable_life_years }} years</span></p>
+                {{ stack([('done', 'Within Serviceable Life', lb.life.within), ('partial', 'Ending Soon', lb.life.ending), ('over', 'Beyond Serviceable Life', lb.life.beyond), ('pending', 'No Valid Date', lb.life.unknown)], 'Laboratory PCs by serviceable life') }}
             </div>
         {% else %}
             <p class="empty">The IT asset figures could not be read.</p>

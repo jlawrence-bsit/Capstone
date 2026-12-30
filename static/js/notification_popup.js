@@ -5,7 +5,7 @@
    - Dismiss and View mark the notification read, as in the event reminder.
    - It never opens over another dialog or while someone is typing.
    - The unread numbers on the bell and in the menu follow without a reload, and so does the number of PCs and
-     equipment near the end of their shelf life beside Laboratory Management (Laboratory Custodian). */
+     equipment near the end of their serviceable life beside Laboratory Management (Laboratory Custodian). */
 (function () {
   "use strict";
   var dialog = document.getElementById("notice-dialog");
@@ -48,24 +48,24 @@
     });
   }
 
-  /* The same badge as macros.html shelf_life_badge: {count, text}. */
-  function shelfLife(shelf) {
-    var link = shelf && document.querySelector(".sidebar a[data-shelf-life-link]");
+  /* The same badge as macros.html serviceable_life_badge: {count, text}. */
+  function serviceableLife(serviceable) {
+    var link = serviceable && document.querySelector(".sidebar a[data-serviceable-life-link]");
     if (!link) { return; }
     var mark = link.querySelector(".nav-badge");
-    if (!shelf.count) { if (mark) { mark.remove(); } return; }
+    if (!serviceable.count) { if (mark) { mark.remove(); } return; }
     if (!mark) {
       mark = document.createElement("span");
       mark.className = "nav-badge";
       link.appendChild(mark);
     }
-    if (mark.title === shelf.text) { return; }
+    if (mark.title === serviceable.text) { return; }
     var number = document.createElement("span"), words = document.createElement("span");
     number.setAttribute("aria-hidden", "true");
-    number.textContent = shelf.count < 100 ? shelf.count : "99+";
+    number.textContent = serviceable.count < 100 ? serviceable.count : "99+";
     words.className = "visually-hidden";
-    words.textContent = ", " + shelf.text;
-    mark.title = shelf.text;
+    words.textContent = ", " + serviceable.text;
+    mark.title = serviceable.text;
     mark.replaceChildren(number, words);
   }
 
@@ -157,7 +157,7 @@
       .then(function (data) {
         if (!data) { window.clearTimeout(timer); return; }
         badges(data.unread);
-        shelfLife(data.shelf_life);
+        serviceableLife(data.serviceable_life);
         if (queue.length || last() !== after) { return; }  // still being answered, here or in another tab
         var popped = window.eventRemindersShown || [];
         queue = data.items.filter(function (item) { return popped.indexOf(item.id) === -1; });

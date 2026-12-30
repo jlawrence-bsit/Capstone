@@ -70,11 +70,11 @@
                 {% endfor %}
                 {#- Its file's own "Property Number" is read as its Serial Number. -#}
                 {% for key, label in slots if key in locked %}{{ row(tidy_heading(shown_heading(label, 'Serial Number') if key in serial_keys else label), (values[key] if key in serial_keys else values[key]|neat(label)) or '—') }}{% endfor %}
-                {#- The shelf life of its matched IT asset (IT Asset Management's rule). -#}
+                {#- The serviceable life of its matched IT asset (IT Asset Management's rule). -#}
                 {% for key, label in slots if key in serial_keys %}
                 {% set number = matched.get(plain_serial(values[key])) %}
                 {% set life = lives.get(number) if number else none %}
-                {% if life %}<div><dt>Shelf Life</dt><dd title="{{ life.problem or life.note or '' }}">{{ life|lab_life }}</dd></div>{% endif %}
+                {% if life %}<div><dt>Serviceable Life</dt><dd title="{{ life.problem or life.note or '' }}">{{ life|lab_life }}</dd></div>{% endif %}
                 {% endfor %}
                 {% if condition %}<div><dt>Condition</dt><dd title="From its items' conditions">{{ condition }}</dd></div>{% endif %}
             </dl>

@@ -1,0 +1,28 @@
+/* Serviceable Life (Laboratory Management): the items with their years, then the items by acquisition year */
+.serviceable-page [hidden] { display: none; }
+.serviceable-page td { font-variant-numeric: tabular-nums; }
+.table-wrap .serviceable-table { table-layout: fixed; width: 100%; min-width: 0; }
+.serviceable-table th:nth-child(1) { width: 32%; }
+.serviceable-table th:nth-child(2), .serviceable-table th:nth-child(3) { width: 26%; }
+.serviceable-table th:nth-child(4) { width: 16%; }
+
+.serviceable-years { display: grid; justify-items: center; gap: 4px; }
+.serviceable-input { display: inline-flex; align-items: center; gap: 6px; }
+.serviceable-page .serviceable-table input { box-sizing: border-box; min-height: 34px; border: 1px solid #d5deea; border-radius: 8px; background: #fff; color: var(--ws-ink); font: inherit; font-size: 13px; }
+.serviceable-page .serviceable-input input { width: 62px; padding: 0 6px; text-align: center; }
+.serviceable-page .serviceable-table input.serviceable-name { width: 100%; max-width: 240px; padding: 0 10px; text-align: center; }
+.serviceable-page .serviceable-table input:focus { border-color: var(--theme-primary, #000034); outline: none; }
+.serviceable-page .serviceable-table :is(.is-invalid input, input.is-invalid) { border-color: #c0394f; }
+.serviceable-input > span { font-size: 12.5px; white-space: nowrap; }
+.serviceable-table .field-error { margin: 4px 0 0; }
+
+.serviceable-status { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.serviceable-status.is-within { color: #12665d; background: #e7f5f1; }
+.serviceable-status.is-reminded { color: #925d0b; background: #fff4dc; }
+.serviceable-status.is-ending { color: #9a3412; background: #fff1e6; }
+.serviceable-status.is-beyond { color: #a21e34; background: #fff0f1; }
+
+@media (max-width: 760px) {
+  .serviceable-years { justify-items: start; }
+  .serviceable-page .serviceable-table input.serviceable-name { max-width: none; text-align: left; }
+}

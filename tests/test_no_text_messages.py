@@ -34,7 +34,7 @@ def test_reminders_keep_the_key_of_those_already_saved():
 
 
 def test_every_reminder_is_still_created_and_one_that_fails_stops_no_other(app, monkeypatch):  # noqa: F811
-    from services.lab_custodian import maintenance_reminders, shelf_life_reminders
+    from services.lab_custodian import maintenance_reminders, serviceable_life_reminders
     from services.property_manager import delivery_reminders
     done = []
 
@@ -43,12 +43,12 @@ def test_every_reminder_is_still_created_and_one_that_fails_stops_no_other(app, 
 
     monkeypatch.setattr(event_reminders, "create_in_app_reminders", lambda now: done.append("events") or 4)
     monkeypatch.setattr(event_reminders.proposal_reminders, "create_stalled_notifications", fail)
-    monkeypatch.setattr(shelf_life_reminders, "create_notifications", lambda: done.append("shelf life"))
+    monkeypatch.setattr(serviceable_life_reminders, "create_notifications", lambda: done.append("serviceable life"))
     monkeypatch.setattr(maintenance_reminders, "create_notifications", lambda today: done.append("maintenance"))
     monkeypatch.setattr(delivery_reminders, "create_notifications", lambda now: done.append("deliveries"))
     with app.app_context():
         assert event_reminders.process_reminders() == 4
-    assert done == ["events", "shelf life", "maintenance", "deliveries"]
+    assert done == ["events", "serviceable life", "maintenance", "deliveries"]
 
 
 @pytest.mark.parametrize("table, row, left_out", [

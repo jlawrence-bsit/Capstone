@@ -959,7 +959,7 @@ def create_app(config_class=Config) -> Flask:
     app.jinja_env.filters["filter_numbers"] = filtering.numbers  # the counts of a filter bar (macros.html, filter_counts)
     from services.lab_custodian.laboratories import life_text as lab_life_text, pc_name
     app.jinja_env.filters["pc_name"] = pc_name
-    app.jinja_env.filters["lab_life"] = lab_life_text  # a laboratory item's shelf life, Beyond Shelf Life once passed
+    app.jinja_env.filters["lab_life"] = lab_life_text  # a laboratory item's serviceable life, Beyond Serviceable Life once passed
     # Activity Logs: readable details and one date format (Philippine time) everywhere. Presentation only.
     app.jinja_env.globals["activity_details"] = activity_text.describe_entry
     app.jinja_env.filters["proposal_label"] = activity_text.proposal_label  # older notifications say PROP NO.

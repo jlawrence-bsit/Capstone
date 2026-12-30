@@ -64,6 +64,21 @@ def _is_text_message(table, row):
     return table == "user_otp_records" and row.get("otp_purpose") in ("registration_sms", "phone_change")
 
 
+def _current_life(table, row):
+    """Older backups: Serviceable Life was called Shelf Life, also in what its reminders and log entries are saved under."""
+    if table == "notifications" and row.get("event_trigger") == "SHELF_LIFE_ENDING":
+        row["event_trigger"] = "SERVICEABLE_LIFE_ENDING"
+        row["deduplication_key"] = re.sub("^SHELF:", "SERVICEABLE:", row.get("deduplication_key") or "") or None
+    elif table == "admin_activity_logs" and row.get("action") == "SHELF_LIFE_SETTINGS_UPDATED":
+        row["action"] = "SERVICEABLE_LIFE_SETTINGS_UPDATED"
+    else:
+        return row
+    for column in ("title", "message", "remarks"):
+        if row.get(column):
+            row[column] = row[column].replace("Shelf life", "Serviceable life").replace("shelf life", "serviceable life")
+    return row
+
+
 def _current_name(table, column):
     return RENAMED_COLUMNS.get(table, {}).get(column, column)
 
@@ -106,7 +121,7 @@ def _file_roots():
     return roots
 
 
-_ADDED_LATER = ("transfer_history", "transfer_files", "deleted_records", "supply_distributions", "supply_distribution_items", "appearance_images", "shelf_life_items")  # tables the system also works without, until their script is run
+_ADDED_LATER = ("transfer_history", "transfer_files", "deleted_records", "supply_distributions", "supply_distribution_items", "appearance_images", "serviceable_life_items")  # tables the system also works without, until their script is run
 
 
 def database_tables():
@@ -456,7 +471,7 @@ def _load_tables(conn, archive, manifest):
         meta, stored = stored_tables.get(table.name, (None, None))
         removed = REMOVED_COLUMNS.get(table.name, set())
         rows = converted[table.name] if table.name in converted else _read_rows(archive, stored) if meta else []
-        rows = [{_current_name(table.name, k): v for k, v in row.items() if k not in removed}
+        rows = [_current_life(table.name, {_current_name(table.name, k): v for k, v in row.items() if k not in removed})
                 for row in rows if not _is_text_message(table.name, row)]
         if table.name == "delivery_records" and "delivery_po_files" not in stored_tables:
             legacy_po_files = _legacy_po_files(rows)

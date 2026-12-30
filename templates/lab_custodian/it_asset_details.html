@@ -3,7 +3,7 @@
 {% from "shared/_record.html" import row, edit_row %}
 
 {# One asset, in panels one under another: its property information, with its condition and
-   shelf life, and its laboratory record, each value on its own line. In the first two, what the records say is on the left and what the custodian
+   serviceable life, and its laboratory record, each value on its own line. In the first two, what the records say is on the left and what the custodian
    keeps (condition, assignment, station status) on the right, at the same place on the view and Edit pages. `editing`: one form, with the first two panels
    and one Save for both. #}
 {% macro fact(key) -%}
@@ -109,10 +109,10 @@
             {% endif %}
             <h4 class="ad-group{{ ' ad-group-next' if kept }}">Current Status</h4>
             <dl class="ad-rows">
-                {# The shelf life and warranty are counted from the asset's own dates, whatever imports list it since. #}
+                {# The serviceable life and warranty are counted from the asset's own dates, whatever imports list it since. #}
                 {% if editing %}{{ edit_row('condition', fields['condition'].label, values.condition|neat, 100) }}{% else %}{{ row('Condition', values.condition|neat or '—') }}{% endif %}
-                {% if life %}{# PCs and the items added in Shelf Life #}
-                {{ row('Shelf Life', life.label) }}
+                {% if life %}{# PCs and the items added in Serviceable Life #}
+                {{ row('Serviceable Life', life.label) }}
                 {{ row('Remaining', life.remaining or life.problem or '—') }}
                 {{ row('Age', life.age or '—') }}
                 {% endif %}

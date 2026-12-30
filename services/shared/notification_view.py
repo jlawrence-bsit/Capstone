@@ -25,7 +25,7 @@ TYPE_LABELS = {
     "EVENT_REMINDER": "Proposal submission reminder",
     "PROPOSAL_NOT_MOVING": "Proposal follow-up",
     "DELIVERY_DUE": "Delivery follow-up",
-    "SHELF_LIFE_ENDING": "Shelf life reminder",
+    "SERVICEABLE_LIFE_ENDING": "Serviceable life reminder",
     "MAINTENANCE_DUE_SOON": "Maintenance reminder",
     "MAINTENANCE_OVERDUE": "Maintenance reminder",
     "SECURITY_FAILED_LOGINS": "Security alert",
@@ -121,17 +121,17 @@ def _registration(endpoint, in_scope):
 
 
 def _acquisition_year(ref):
-    """The items of one kind acquired in one year (a shelf life reminder): opened as a list of just those items, a PC with
+    """The items of one kind acquired in one year (a serviceable life reminder): opened as a list of just those items, a PC with
     its laboratory and station. Laboratory Custodian only."""
-    from services.lab_custodian import shelf_life_items
+    from services.lab_custodian import serviceable_life_items
     if (getattr(current_user, "position", None) or "").strip() != "Laboratory Custodian":
         return None
-    rule, year = shelf_life_items.split(ref)
-    if rule is None:  # the item was removed from Shelf Life
+    rule, year = serviceable_life_items.split(ref)
+    if rule is None:  # the item was removed from Serviceable Life
         return None
     what, name = ("Items", rule.name) if rule.item_id else ("PCs", "Laboratory PCs")
     return {**_concern("Acquired", str(year), what, f"{name} acquired in {year}"),
-            "url": url_for("records.shelf_life_items", year=ref), "action": f"View {what if what == 'PCs' else 'items'}", "icon": "monitor"}
+            "url": url_for("records.serviceable_life_items", year=ref), "action": f"View {what if what == 'PCs' else 'items'}", "icon": "monitor"}
 
 
 def _maintenance(schedule_id):

@@ -2,7 +2,7 @@
    one import, the stations of a laboratory. Markup: table_filter() in templates/shared/macros.html, then a table marked
    data-filter-table.
    - The filters come from the table itself: a column gets a dropdown when its values repeat (Clean, Working, Office,
-     Shelf Life, ...). A date column gets the calendar of the other lists (date_range.js), a cost its ranges. Descriptions and
+     Serviceable Life, ...). A date column gets the calendar of the other lists (date_range.js), a cost its ranges. Descriptions and
      numbers of one item are left to the search box. Another file, with other columns, gets other filters.
    - data-filter-facts on the table names filters whose value is not in a column: {"type": "Type"} reads data-fact-type of
      each row. A column of the same name takes its place.
@@ -22,7 +22,7 @@
 
     var MOST = 8, MOST_VALUES = 40, LONGEST = 40, BLANK = "(blank)";
     // Columns people look records up by come first when a file has more than MOST that can be filtered.
-    var WANTED = /status|condition|issue|working|clean|shelf|cost|person|office|location|room|building|department|type|brand|categor|date|year|acqui|property number/i;
+    var WANTED = /status|condition|issue|working|clean|shelf|serviceable|cost|person|office|location|room|building|department|type|brand|categor|date|year|acqui|property number/i;
     var rows = Array.prototype.slice.call(table.tBodies[0].rows);
     var search = bar.querySelector("input[type=search]");
     var clear = bar.querySelector("[data-table-clear]");
@@ -122,11 +122,11 @@
         if (n === filled && texts.every(function (text) { return CODE.test(text); })) return null;  // codes of single items
         if (values.some(function (text) { return text.length > LONGEST; })) return null;  // sentences
         if (values.every(function (text) { return /^[\d.,\s]+$/.test(text); })) return null;
-        // The shelf life goes from the most urgent: passed, ends this year, then the years left.
+        // The serviceable life goes from the most urgent: passed, ends this year, then the years left.
         var urgency = [/^beyond/, /^ends this/, /\bleft$/];
         function turn(value) {
             var i = urgency.findIndex(function (test) { return test.test(value); });
-            return column.name !== "Shelf Life" ? 0 : i < 0 ? urgency.length : i;
+            return column.name !== "Serviceable Life" ? 0 : i < 0 ? urgency.length : i;
         }
         var lab = /^(computer |com )?lab(oratory)?\b/;  // the laboratories first, then the other places
         column.options = values.sort(function (a, b) {
@@ -207,7 +207,7 @@
             var option = addOption(select, choice.value, choice.text);
             option.dataset.count = "0";
         });
-        // A fact that a row does not have does not apply to it (the shelf life of a printer): no Blank choice.
+        // A fact that a row does not have does not apply to it (the serviceable life of a printer): no Blank choice.
         if (typeof column.at !== "string" && rows.some(function (row) { return !column.read(row).length; })) addOption(select, BLANK, "Blank").dataset.count = "0";
         bar.insertBefore(select, end);
         column.select = select;

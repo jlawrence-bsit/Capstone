@@ -48,13 +48,13 @@
 
 /* Headings of a part of a panel are bold words, not bands of capitals. */
 :is(.hl-group-title, .terms-editor-label) { color: var(--ink) !important; font-size: 13.5px !important; font-weight: 700 !important; letter-spacing: 0 !important; text-transform: none !important; }
-.shelf-next small, .shelf-next-label { letter-spacing: 0 !important; text-transform: none !important; }
+.serviceable-next small, .serviceable-next-label { letter-spacing: 0 !important; text-transform: none !important; }
 
 .preset { border-radius: 6px !important; }
 
 /* ---- No boxes inside a panel: a tint, or a thin line ---- */
 @media screen {
-  :is(.file-entry, .deadline-box, .shelf-next, .office-current) { border-color: transparent !important; background: var(--tint) !important; }
+  :is(.file-entry, .deadline-box, .serviceable-next, .office-current) { border-color: transparent !important; background: var(--tint) !important; }
   .reminders { padding: 0 !important; border: 0 !important; border-top: 1px solid var(--hairline) !important; border-radius: 0 !important; box-shadow: none !important; background: none !important; }
   .reminders > * { margin-inline: 0 !important; }
   .reminders-head { margin-top: 0 !important; padding: 14px 0 6px !important; border: 0 !important; background: none !important; }

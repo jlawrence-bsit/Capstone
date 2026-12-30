@@ -1,22 +1,22 @@
-"""The Shelf Life page (Laboratory Management > Shelf Life, Laboratory Custodian).
+"""The Serviceable Life page (Laboratory Management > Serviceable Life, Laboratory Custodian).
 
-One row an item: the PCs always, then the items the Laboratory Custodian added (services.lab_custodian.shelf_life_items), each with its
-shelf life (years from the acquisition year) and how many years before its end the Laboratory Custodian is reminded. The PCs' years are
+One row an item: the PCs always, then the items the Laboratory Custodian added (services.lab_custodian.serviceable_life_items), each with its
+serviceable life (years from the acquisition year) and how many years before its end the Laboratory Custodian is reminded. The PCs' years are
 on the one system settings row (system_color, id = 1). IT Asset Management, Laboratories and the reminders read them from
-there, so a change applies everywhere at once; the route brings the reminders up to date (shelf_life_reminders.refresh).
+there, so a change applies everywhere at once; the route brings the reminders up to date (serviceable_life_reminders.refresh).
 """
 import re
 
 from sqlalchemy import func
 
 from database.connection import db
-from database.models import ItAsset, ShelfLifeItem, SystemColor
+from database.models import ItAsset, ServiceableLifeItem, SystemColor
 from services.shared import audit
 from services.lab_custodian import it_assets, laboratories
-from services.lab_custodian import shelf_life_items as items
-from services.lab_custodian import shelf_life_reminders as reminders
+from services.lab_custodian import serviceable_life_items as items
+from services.lab_custodian import serviceable_life_reminders as reminders
 
-ACTION = "SHELF_LIFE_SETTINGS_UPDATED"
+ACTION = "SERVICEABLE_LIFE_SETTINGS_UPDATED"
 NAME_LONGEST = 50
 _NAME = re.compile(r"[^\W_][\w .,&'()/+-]*")
 
@@ -35,13 +35,13 @@ def _years(n):
 # ------------------------------------------------------------------ reading and saving
 def _read_years(form, key, errors):
     life, remind = _whole(form.get(f"life_{key}")), _whole(form.get(f"remind_{key}"))
-    top = it_assets.MAX_SHELF_LIFE_YEARS
+    top = it_assets.MAX_SERVICEABLE_LIFE_YEARS
     if life is None or not 1 <= life <= top:
         errors[f"life_{key}"] = f"Enter 1 to {top} years."
     if remind is None or remind < 0:
         errors[f"remind_{key}"] = "Enter 0 or more years."
     elif f"life_{key}" not in errors and remind >= life:
-        errors[f"remind_{key}"] = "Must be less than the shelf life."
+        errors[f"remind_{key}"] = "Must be less than the serviceable life."
     return life, remind
 
 
@@ -77,26 +77,26 @@ def save(rows, new, user_id):
         if (life, remind) == (rule.life, rule.remind):
             continue
         if rule.item_id:
-            row = db.session.get(ShelfLifeItem, rule.item_id)
+            row = db.session.get(ServiceableLifeItem, rule.item_id)
             if row is None:  # removed meanwhile
                 continue
-            row.shelf_life_years, row.reminder_years = life, remind
+            row.serviceable_life_years, row.reminder_years = life, remind
         else:
             row = db.session.get(SystemColor, 1)
             if row is None:
                 row = SystemColor(id=1)
                 db.session.add(row)
-            row.shelf_life_years, row.shelf_life_reminder_years = life, remind
+            row.serviceable_life_years, row.serviceable_life_reminder_years = life, remind
         row.updated_by = user_id
-        changes = [f"Shelf life changed from {_years(rule.life)} to {_years(life)}"] if life != rule.life else []
+        changes = [f"Serviceable life changed from {_years(rule.life)} to {_years(life)}"] if life != rule.life else []
         if remind != rule.remind:
             changes.append(f"Reminder changed from {_years(rule.remind)} to {_years(remind)} before the end")
         _log((f"{rule.name}: " if rule.item_id else "") + "; ".join(changes))
         done = True
     if new:
         name, life, remind = new
-        db.session.add(ShelfLifeItem(name=name, shelf_life_years=life, reminder_years=remind, updated_by=user_id))
-        _log(f"{name}: added with a shelf life of {_years(life)} and a reminder {_years(remind)} before the end")
+        db.session.add(ServiceableLifeItem(name=name, serviceable_life_years=life, reminder_years=remind, updated_by=user_id))
+        _log(f"{name}: added with a serviceable life of {_years(life)} and a reminder {_years(remind)} before the end")
         done = True
     if done:
         db.session.commit()
@@ -105,8 +105,8 @@ def save(rows, new, user_id):
 
 
 def remove(item_id):
-    """Take an added item out of Shelf Life; its assets are not touched. Returns its name, or None when it is gone already."""
-    row = db.session.get(ShelfLifeItem, item_id) if items.ready() else None
+    """Take an added item out of Serviceable Life; its assets are not touched. Returns its name, or None when it is gone already."""
+    row = db.session.get(ServiceableLifeItem, item_id) if items.ready() else None
     if row is None:
         return None
     name = row.name
@@ -119,7 +119,7 @@ def remove(item_id):
 
 # ------------------------------------------------------------------ the page
 def inventory(on=None):
-    """The assets that have a shelf life, by item and acquisition year, the PCs first and the newest year first:
+    """The assets that have a serviceable life, by item and acquisition year, the PCs first and the newest year first:
     [{ref, item, year, count, ends, left_text, status (within/reminded/ending/beyond)}]. The PCs: those in a laboratory."""
     on = on or it_assets.today()
     counts = {(0, year): count for year, count in db.session.query(ItAsset.acquisition_year, func.count(ItAsset.asset_id))
@@ -153,7 +153,7 @@ def page_context(form=None, errors=None):
     can_add = items.ready()
     return {
         "rows": rows, "errors": errors or {}, "can_add": can_add, "suggestions": suggestions() if can_add else [],
-        "new": {"item": form.get("new_item", ""), "life": form.get("life_new", it_assets.DEFAULT_SHELF_LIFE_YEARS),
+        "new": {"item": form.get("new_item", ""), "life": form.get("life_new", it_assets.DEFAULT_SERVICEABLE_LIFE_YEARS),
                 "remind": form.get("remind_new", it_assets.DEFAULT_REMINDER_YEARS)},
-        "max_years": it_assets.MAX_SHELF_LIFE_YEARS, "name_longest": NAME_LONGEST, "inventory": inventory(),
+        "max_years": it_assets.MAX_SERVICEABLE_LIFE_YEARS, "name_longest": NAME_LONGEST, "inventory": inventory(),
     }

@@ -2,7 +2,7 @@
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row %}
 
-{# What one shelf life reminder is about: the assets of an added item (item: its name), or the PCs (item: none): where each is, to assess it and to replace it or take it out of its laboratory.
+{# What one serviceable life reminder is about: the assets of an added item (item: its name), or the PCs (item: none): where each is, to assess it and to replace it or take it out of its laboratory.
    The reminder is completed once none is left here. The red mark is on the first panel only. #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
@@ -17,15 +17,15 @@
 {% set marked = items and due %}
 <div class="schedule-page event-compact record-view asset-page asset-detail">
     <header class="page-head">
-        {{ m.back_button(url_for('records.shelf_life_settings'), 'Shelf Life') }}
+        {{ m.back_button(url_for('records.serviceable_life_settings'), 'Serviceable Life') }}
         <div class="page-head-text"><h2>{{ item ~ ' · ' if item else 'PCs ' }}Acquired in {{ year }}</h2></div>
     </header>
     <section class="schedule-panel{{ (' is-due-today' if left <= 0 else ' is-due-soon') if marked }}" aria-labelledby="sec-life">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-life">Shelf Life</h3></div></div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-life">Serviceable Life</h3></div></div>
         <div class="panel-body"><div class="ad-split"><div class="ad-side">
             <dl class="ad-rows">
                 {{ row('Acquired', year) }}
-                {{ row('Shelf Life', life ~ ' year' ~ ('s' if life != 1)) }}
+                {{ row('Serviceable Life', life ~ ' year' ~ ('s' if life != 1)) }}
             </dl>
         </div><div class="ad-side">
             <dl class="ad-rows">

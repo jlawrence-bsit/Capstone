@@ -397,7 +397,7 @@ def assets_by_number(numbers):
 
 
 def life_text(life):
-    """A laboratory item's shelf life in words, as on the Laboratories pages and exports."""
+    """A laboratory item's serviceable life in words, as on the Laboratories pages and exports."""
     return assets.life_text(life)
 
 
@@ -507,8 +507,8 @@ def match_serials(serials):
 
 def asset_numbers_in_labs():
     """Property Numbers of the IT assets in a laboratory: put at a station, or named by a station's serial number (the
-    two links of Laboratories). The shelf life of the PCs is counted for those among them only (dashboards, Shelf Life,
-    shelf life reminders). Kept for the rest of the request."""
+    two links of Laboratories). The serviceable life of the PCs is counted for those among them only (dashboards, Serviceable Life,
+    serviceable life reminders). Kept for the rest of the request."""
     cached = getattr(g, "_lab_asset_numbers", None) if has_app_context() else None
     if cached is not None:
         return cached
@@ -530,13 +530,13 @@ def forget_numbers():
     """After a change in this request: asset_numbers_in_labs is worked out again."""
     if has_app_context():
         g.pop("_lab_asset_numbers", None)
-        g.pop("_shelf_life_members", None)
+        g.pop("_serviceable_life_members", None)
 
 
 def forget_records():
     """After IT assets were added in this request: what names them, and which are in a laboratory, is read again."""
     if has_app_context():
-        for kept in ("_asset_codes", "_imported_serials", "_lab_asset_numbers", "_lab_states", "_shelf_life_members"):
+        for kept in ("_asset_codes", "_imported_serials", "_lab_asset_numbers", "_lab_states", "_serviceable_life_members"):
             g.pop(kept, None)
 
 
@@ -572,7 +572,7 @@ def pcs():
 
 
 def pcs_in_labs():
-    """Query condition: a PC in a laboratory, what the PCs' shelf life figures and reminders are about."""
+    """Query condition: a PC in a laboratory, what the PCs' serviceable life figures and reminders are about."""
     return and_(in_labs(), pcs())
 
 
@@ -1003,7 +1003,7 @@ def export_labs(filters):
     """The export, one sheet per laboratory: [(laboratory, [(key, heading)], rows)]. Each sheet has the columns of its
     laboratory's stations table (shown_columns), in that order: the Property Number matched from the IT Asset records (by the serial
     number in its file's "Property Number" column; none: Unmatched), its PC column, its own columns (that one as
-    Serial Number), then the shelf life of the matched IT asset. One row per station."""
+    Serial Number), then the serviceable life of the matched IT asset. One row per station."""
     return [(lab, *export_lab(lab)) for lab, *_ in labs_query(filters).limit(EXPORT_ROWS_MOST).all()]
 
 
@@ -1013,7 +1013,7 @@ def export_lab(lab):
     headings = [(f"pn:{key}", shown_heading(label, "Property Number")) for key, label in columns if key in serials]
     headings.append(("station", station_label(lab)))
     headings += [(f"c:{key}", shown_heading(label, "Serial Number") if key in serials else label) for key, label in columns]
-    headings += [(f"life:{key}", shown_heading(label, "Shelf Life")) for key, label in columns if key in serials]
+    headings += [(f"life:{key}", shown_heading(label, "Serviceable Life")) for key, label in columns if key in serials]
     matched = match_serials(detail_of(s, key) for s in lab.stations for key in serials) if serials else {}
     found = assets_by_number(matched.values())
     rows = []
@@ -1026,7 +1026,7 @@ def export_lab(lab):
                 number = matched.get(plain_serial(value))
                 row[f"pn:{key}"] = number or UNMATCHED
                 if number in found:
-                    row[f"life:{key}"] = life_text(assets.shelf_life(found[number]))
+                    row[f"life:{key}"] = life_text(assets.serviceable_life(found[number]))
         rows.append(row)
     return headings, rows
 

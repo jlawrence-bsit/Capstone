@@ -4,9 +4,9 @@ Every asset comes from an imported property record; there is no manual Add or De
 physical asset; the imports (their files, their own displays and how their rows are connected to these assets) are in
 services/lab_custodian/asset_imports.py. Official fields stay read-only in the system; only the operational fields can be edited.
 
-Shelf life (shown on every asset here; counted in the figures and reminders only for the items in a laboratory) is a
+Serviceable life (shown on every asset here; counted in the figures and reminders only for the items in a laboratory) is a
 number of years from the Acquisition Date set by the Administrator (System Configuration > IT Asset
-Shelf Life; five until it is changed), worked out from today's date every time it is shown. It never changes the
+Serviceable Life; five until it is changed), worked out from today's date every time it is shown. It never changes the
 condition or the record itself.
 """
 import hashlib
@@ -38,10 +38,10 @@ from services.shared.neat_text import neat, of_column
 from services.shared.search import matches
 
 MANILA = ZoneInfo("Asia/Manila")
-# Shelf life settings (system_color row): the values used until the Laboratory Custodian changes them, and the limits.
-DEFAULT_SHELF_LIFE_YEARS = 5
+# Serviceable life settings (system_color row): the values used until the Laboratory Custodian changes them, and the limits.
+DEFAULT_SERVICEABLE_LIFE_YEARS = 5
 DEFAULT_REMINDER_YEARS = 2
-MAX_SHELF_LIFE_YEARS = 30
+MAX_SERVICEABLE_LIFE_YEARS = 30
 MAX_FILE_BYTES = 10 * 1024 * 1024
 MAX_UNPACKED_BYTES = 80 * 1024 * 1024
 MAX_ROWS = 5000
@@ -166,10 +166,10 @@ STANDARD = {"property_number": "Property Code", "acquisition_year": "Acquisition
             "accountable_person": "Accountable Person", "acquisition_cost": "Acquisition Cost / Unit Value", "location": "Location"}
 FIXED = "accountable_person"  # shown on the Edit pages, never changed there: only an import gives it
 
-SHELF_LIFE = {
-    "within": "Within Shelf Life",
+SERVICEABLE_LIFE = {
+    "within": "Within Serviceable Life",
     "ending": "Ending Within 12 Months",
-    "beyond": "Beyond Shelf Life",
+    "beyond": "Beyond Serviceable Life",
     "unknown": "No Valid Acquisition Date",
 }
 SORTS = {
@@ -189,36 +189,36 @@ def today():
     return datetime.now(MANILA).date()
 
 
-# ------------------------------------------------------------------ shelf life
+# ------------------------------------------------------------------ serviceable life
 def _settings():
     return db.session.get(SystemColor, 1)  # the identity map keeps it for the rest of the request
 
 
-def shelf_life_years():
-    """Years of shelf life of the PCs from the acquisition year. (The other items: shelf_life_items.)"""
+def serviceable_life_years():
+    """Years of serviceable life of the PCs from the acquisition year. (The other items: serviceable_life_items.)"""
     row = _settings()
-    years = getattr(row, "shelf_life_years", None)
-    return years if years and 1 <= years <= MAX_SHELF_LIFE_YEARS else DEFAULT_SHELF_LIFE_YEARS
+    years = getattr(row, "serviceable_life_years", None)
+    return years if years and 1 <= years <= MAX_SERVICEABLE_LIFE_YEARS else DEFAULT_SERVICEABLE_LIFE_YEARS
 
 
 def reminder_years():
-    """The Laboratory Custodian is reminded once this many years (or fewer) of the shelf life are left."""
+    """The Laboratory Custodian is reminded once this many years (or fewer) of the serviceable life are left."""
     row = _settings()
-    years = getattr(row, "shelf_life_reminder_years", None)
+    years = getattr(row, "serviceable_life_reminder_years", None)
     years = DEFAULT_REMINDER_YEARS if years is None or years < 0 else years
-    return min(years, shelf_life_years() - 1)
+    return min(years, serviceable_life_years() - 1)
 
 
 def _years(n):
     return f"{n} year{'s' if n != 1 else ''}"
 
 
-def shelf_life(asset, on=None):
-    """Age, remaining shelf life and classification of an asset, in whole years from its acquisition year.
+def serviceable_life(asset, on=None):
+    """Age, remaining serviceable life and classification of an asset, in whole years from its acquisition year.
     {status: within/ending/beyond/unknown, label, age, remaining, ends (year or None), problem (text or None)}, or None
-    for an asset that has none: only the PCs and the items added in Laboratory Management > Shelf Life have one."""
-    from services.lab_custodian import shelf_life_items
-    item_id = shelf_life_items.item_of(asset)
+    for an asset that has none: only the PCs and the items added in Laboratory Management > Serviceable Life have one."""
+    from services.lab_custodian import serviceable_life_items
+    item_id = serviceable_life_items.item_of(asset)
     if item_id is None:
         return None
     on = on or today()
@@ -226,50 +226,50 @@ def shelf_life(asset, on=None):
     if year is None:
         problem = (f"“{asset.acquisition_date_text}” is not a valid year" if asset.acquisition_date_text
                    else "No acquisition year")
-        return {"status": "unknown", "label": SHELF_LIFE["unknown"], "age": None, "remaining": None, "ends": None,
+        return {"status": "unknown", "label": SERVICEABLE_LIFE["unknown"], "age": None, "remaining": None, "ends": None,
                 "problem": problem}
     if year > on.year:
-        return {"status": "unknown", "label": SHELF_LIFE["unknown"], "age": None, "remaining": None, "ends": None,
+        return {"status": "unknown", "label": SERVICEABLE_LIFE["unknown"], "age": None, "remaining": None, "ends": None,
                 "problem": "The acquisition year is in the future"}
-    life = shelf_life_items.rule(item_id).life if item_id else shelf_life_years()
+    life = serviceable_life_items.rule(item_id).life if item_id else serviceable_life_years()
     age, ends = on.year - year, year + life
     if age >= life:
         status, remaining = "beyond", (f"Ended {_years(on.year - ends)} ago" if on.year > ends else "Ends this year")
-        if on.year > ends:  # past its shelf life: Beyond Shelf Life on the Laboratories pages
-            return {"status": status, "label": SHELF_LIFE[status], "age": _years(age), "remaining": remaining,
+        if on.year > ends:  # past its serviceable life: Beyond Serviceable Life on the Laboratories pages
+            return {"status": status, "label": SERVICEABLE_LIFE[status], "age": _years(age), "remaining": remaining,
                     "ends": ends, "problem": None, "passed": True,
-                    "note": f"Shelf life ended in {ends} ({remaining.lower()})"}
+                    "note": f"Serviceable life ended in {ends} ({remaining.lower()})"}
     else:
         status, remaining = ("ending" if age == life - 1 else "within"), _years(ends - on.year)
-    return {"status": status, "label": SHELF_LIFE[status], "age": _years(age) if age else "Less than a year",
+    return {"status": status, "label": SERVICEABLE_LIFE[status], "age": _years(age) if age else "Less than a year",
             "remaining": remaining, "ends": ends, "problem": None}
 
 
 def life_text(life):
-    """A shelf life (shelf_life()) in words: "4 years left", "Ends this year", or Beyond Shelf Life once it has passed."""
+    """A serviceable life (serviceable_life()) in words: "4 years left", "Ends this year", or Beyond Serviceable Life once it has passed."""
     if not life:
         return ""
     if life.get("passed"):
-        return SHELF_LIFE["beyond"]
+        return SERVICEABLE_LIFE["beyond"]
     if not life["remaining"]:
         return life["label"]
     return life["remaining"] + (" left" if life["status"] in ("within", "ending") else "")
 
 
-def shelf_choices():
-    """The choices of the Shelf Life filter, the most urgent first: {value: text}, the texts of life_text(). A number is
-    the years left: nearly every item is "within" its shelf life, so that alone would not narrow the list."""
-    from services.lab_custodian import shelf_life_items
-    longest = max(rule.life for rule in shelf_life_items.rules())
-    return {"beyond": SHELF_LIFE["beyond"], "0": "Ends this year",
-            **{str(n): f"{_years(n)} left" for n in range(1, longest + 1)}, "unknown": SHELF_LIFE["unknown"]}
+def serviceable_choices():
+    """The choices of the Serviceable Life filter, the most urgent first: {value: text}, the texts of life_text(). A number is
+    the years left: nearly every item is "within" its serviceable life, so that alone would not narrow the list."""
+    from services.lab_custodian import serviceable_life_items
+    longest = max(rule.life for rule in serviceable_life_items.rules())
+    return {"beyond": SERVICEABLE_LIFE["beyond"], "0": "Ends this year",
+            **{str(n): f"{_years(n)} left" for n in range(1, longest + 1)}, "unknown": SERVICEABLE_LIFE["unknown"]}
 
 
-def _shelf_filter(choice, on):
-    """The assets of one of shelf_choices(), as a query condition with the boundaries of shelf_life()."""
-    from services.lab_custodian import shelf_life_items
+def _serviceable_filter(choice, on):
+    """The assets of one of serviceable_choices(), as a query condition with the boundaries of serviceable_life()."""
+    from services.lab_custodian import serviceable_life_items
     from services.lab_custodian.laboratories import pcs
-    lives = {rule.item_id: rule.life for rule in shelf_life_items.added()}
+    lives = {rule.item_id: rule.life for rule in serviceable_life_items.added()}
 
     def chosen(item_id, year):
         if year is None or year > on.year or choice == "unknown":
@@ -277,7 +277,7 @@ def _shelf_filter(choice, on):
         left = year + lives[item_id] - on.year
         return left < 0 if choice == "beyond" else left == int(choice)
 
-    others = [asset for asset, (item_id, year) in shelf_life_items.members().items() if chosen(item_id, year)] if lives else []
+    others = [asset for asset, (item_id, year) in serviceable_life_items.members().items() if chosen(item_id, year)] if lives else []
     return _pc_filter(choice, on, pcs()) | ItAsset.asset_id.in_(others) if others else _pc_filter(choice, on, pcs())
 
 
@@ -285,29 +285,29 @@ def _pc_filter(choice, on, pcs):
     A = ItAsset.acquisition_year
     if choice == "unknown":
         return pcs & (A.is_(None) | (A > on.year))
-    first = on.year - shelf_life_years()  # acquired in this year: ends this year
+    first = on.year - serviceable_life_years()  # acquired in this year: ends this year
     return pcs & (A < first if choice == "beyond" else A == first + int(choice))
 
 
 # ------------------------------------------------------------------ the list
 def list_filters(args):
     sort = args.get("sort", "property")
-    shelf = args.get("shelf", "")
+    serviceable = args.get("serviceable", "")
     return {
         "q": args.get("q", "").strip()[:100],
         "office": args.get("office", "").strip()[:255],
         "location": args.get("location", "").strip()[:255],
         "condition": args.get("condition", "").strip()[:100],
         "accountable": args.get("accountable", "").strip()[:255],
-        "shelf": shelf if shelf in shelf_choices() else "",
-        # One acquisition year (from a shelf life reminder's "View items").
+        "serviceable": serviceable if serviceable in serviceable_choices() else "",
+        # One acquisition year (from a serviceable life reminder's "View items").
         "acquired": args.get("acquired", type=int) if hasattr(args, "getlist") else None,
         "sort": sort if sort in SORTS else "property",
     }
 
 
 def has_filters(filters):
-    return any(filters.get(k) for k in ("q", *_COLUMNS, "shelf", "acquired"))
+    return any(filters.get(k) for k in ("q", *_COLUMNS, "serviceable", "acquired"))
 
 
 _COLUMNS = {"office": ItAsset.office, "location": ItAsset.location, "condition": ItAsset.condition,
@@ -321,8 +321,8 @@ def _conditions(filters, on):
     if filters["q"]:
         used["q"] = matches(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
                             A.accountable_person, A.assigned_to, A.office, A.location, A.remarks)
-    if filters["shelf"]:
-        used["shelf"] = _shelf_filter(filters["shelf"], on)
+    if filters["serviceable"]:
+        used["serviceable"] = _serviceable_filter(filters["serviceable"], on)
     if filters.get("acquired"):
         used["acquired"] = A.acquisition_year == filters["acquired"]
     return used
@@ -331,16 +331,16 @@ def _conditions(filters, on):
 def filter_options(filters, on=None):
     """The choices of the list's dropdowns, with the assets each one has."""
     on = on or today()
-    shelf = shelf_choices()
+    serviceable = serviceable_choices()
     n = count(ItAsset.query.select_from(ItAsset), _conditions(filters, on), {
-        **_COLUMNS, "shelf": {key: _shelf_filter(key, on) for key in shelf}, "acquired": ItAsset.acquisition_year})
+        **_COLUMNS, "serviceable": {key: _serviceable_filter(key, on) for key in serviceable}, "acquired": ItAsset.acquisition_year})
     return {
         "office": found("All Offices", n["office"], filters["office"], "No Office", text=neat),
         "location": found("All Locations", n["location"], filters["location"], "No Location", text=neat),
         "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
         "accountable": found("Accountable Person", n["accountable"], filters["accountable"], "No Accountable Person", text=of_column("accountable_person")),
-        "shelf": [choice for choice in listed("All Shelf Life", shelf, n["shelf"])  # only those some asset has
-                  if len(choice) == 2 or choice[2] or choice[0] == filters["shelf"]],
+        "serviceable": [choice for choice in listed("All Serviceable Life", serviceable, n["serviceable"])  # only those some asset has
+                  if len(choice) == 2 or choice[2] or choice[0] == filters["serviceable"]],
         "acquired": found("All Years", n["acquired"], filters["acquired"] or "", reverse=True),
     }
 

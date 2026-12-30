@@ -38,3 +38,15 @@ def test_every_kind_of_value_comes_back_as_it_was(connection):
     # An empty value stays empty, and a JSON null stays a JSON null where the column cannot be empty.
     assert connection.execute(text("SELECT cells IS NULL FROM backup_restore_check WHERE id = 2")).scalar()
     assert connection.execute(text("SELECT details = 'null'::jsonb FROM backup_restore_check WHERE id = 3")).scalar()
+
+
+def test_an_older_backup_gets_the_name_serviceable_life():
+    from services.super_admin.backup_service import _current_life
+    row = _current_life("notifications", {"event_trigger": "SHELF_LIFE_ENDING", "deduplication_key": "SHELF:2023:9", "title": "Shelf life ending in 2 years: 3 laboratory PCs",
+                                          "message": "3 will reach the end of their 5-year shelf life"})
+    assert row == {"event_trigger": "SERVICEABLE_LIFE_ENDING", "deduplication_key": "SERVICEABLE:2023:9", "title": "Serviceable life ending in 2 years: 3 laboratory PCs",
+                   "message": "3 will reach the end of their 5-year serviceable life"}
+    row = _current_life("admin_activity_logs", {"action": "SHELF_LIFE_SETTINGS_UPDATED", "remarks": "Shelf life changed from 5 years to 6 years"})
+    assert row == {"action": "SERVICEABLE_LIFE_SETTINGS_UPDATED", "remarks": "Serviceable life changed from 5 years to 6 years"}
+    other = {"event_trigger": "DELIVERY_DUE", "title": "Shelf life of milk"}
+    assert _current_life("notifications", dict(other)) == other

@@ -2,7 +2,7 @@
 (static/js/notification_popup.js, #notice-dialog in layouts/app_shell.html).
 
 popups() gives the unread notifications the viewer has not been shown in this sign-in; a concern that is already done
-does not pop up. At sign-in, proposals and deliveries that still need a follow-up, and IT assets near the end of their shelf life or due for maintenance, pop up again even when their notification was read. Each has the parts of the event reminder: type, heading, what to do, details (with a status) and the
+does not pop up. At sign-in, proposals and deliveries that still need a follow-up, and IT assets near the end of their serviceable life or due for maintenance, pop up again even when their notification was read. Each has the parts of the event reminder: type, heading, what to do, details (with a status) and the
 page to open. The details come from the record as it is now, not from the text of the notification.
 """
 from datetime import datetime, timezone
@@ -87,14 +87,14 @@ def _delivery_due(item):
     }
 
 
-def _shelf_life(item):
+def _serviceable_life(item):
     from services.lab_custodian import it_assets
-    from services.lab_custodian import shelf_life_reminders as shelf
+    from services.lab_custodian import serviceable_life_reminders as serviceable
 
-    year, count = item.reference_id, shelf.count_of(item.reference_id)
-    if not count or not shelf.is_due(year, it_assets.today()):  # gone, or no longer due after a settings change
+    year, count = item.reference_id, serviceable.count_of(item.reference_id)
+    if not count or not serviceable.is_due(year, it_assets.today()):  # gone, or no longer due after a settings change
         return None
-    return {"urgency": "upcoming", "view": "View PCs" if year < 10000 else "View items", **shelf.popup(year, count, it_assets.today())}
+    return {"urgency": "upcoming", "view": "View PCs" if year < 10000 else "View items", **serviceable.popup(year, count, it_assets.today())}
 
 
 def _maintenance(item):
@@ -107,7 +107,7 @@ def _maintenance(item):
     return {"urgency": "upcoming", "view": "View maintenance", **maintenance_reminders.popup(schedule, due, it_assets.today())}
 
 
-CONTENT = {"MAINTENANCE_DUE_SOON": _maintenance, "MAINTENANCE_OVERDUE": _maintenance, "SHELF_LIFE_ENDING": _shelf_life, "DELIVERY_DUE": _delivery_due, "PROPOSAL_NOT_MOVING": _not_moving, "REGISTRATION_READY": _registration, "EVENT_REMINDER": _event_reminder}
+CONTENT = {"MAINTENANCE_DUE_SOON": _maintenance, "MAINTENANCE_OVERDUE": _maintenance, "SERVICEABLE_LIFE_ENDING": _serviceable_life, "DELIVERY_DUE": _delivery_due, "PROPOSAL_NOT_MOVING": _not_moving, "REGISTRATION_READY": _registration, "EVENT_REMINDER": _event_reminder}
 
 
 def _entry(item, panel):
@@ -141,7 +141,7 @@ def settings(user):
             "list": "" if panel == "superadmin" else url_for(f"{panel}.notifications")}
 
 
-STANDING = ("PROPOSAL_NOT_MOVING", "DELIVERY_DUE", "SHELF_LIFE_ENDING", "MAINTENANCE_DUE_SOON", "MAINTENANCE_OVERDUE")  # shown at every sign-in while open
+STANDING = ("PROPOSAL_NOT_MOVING", "DELIVERY_DUE", "SERVICEABLE_LIFE_ENDING", "MAINTENANCE_DUE_SOON", "MAINTENANCE_OVERDUE")  # shown at every sign-in while open
 
 
 def _follow_ups(mine):

@@ -264,9 +264,9 @@ def _start_thread(app):
 
 
 def process_reminders(now=None):
-    """Create every notification that is due: event reminders, proposals that are not moving, shelf life, maintenance
+    """Create every notification that is due: event reminders, proposals that are not moving, serviceable life, maintenance
     and deliveries. One that fails never stops the others. Returns how many event reminders were created."""
-    from services.lab_custodian import maintenance_reminders, shelf_life_reminders
+    from services.lab_custodian import maintenance_reminders, serviceable_life_reminders
     from services.property_manager import delivery_reminders
 
     now = now or datetime.now(timezone.utc)
@@ -274,7 +274,7 @@ def process_reminders(now=None):
     for what, create in (
         ("on-screen event reminders", lambda: create_in_app_reminders(now)),
         ("notifications for proposals that are not moving", lambda: proposal_reminders.create_stalled_notifications(now)),
-        ("shelf life reminders of the IT assets", shelf_life_reminders.create_notifications),
+        ("serviceable life reminders of the IT assets", serviceable_life_reminders.create_notifications),
         ("maintenance notifications of the IT assets", lambda: maintenance_reminders.create_notifications(now.astimezone(MANILA).date())),
         ("notifications for deliveries that need attention", lambda: delivery_reminders.create_notifications(now)),
     ):

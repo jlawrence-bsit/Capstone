@@ -1,8 +1,8 @@
-"""Which items have a shelf life (Laboratory Management > Shelf Life): the PCs always, and the items the Laboratory Custodian added
-(shelf_life_items), each with its own years. The PCs count once they are in a laboratory; the added items wherever they are.
+"""Which items have a serviceable life (Laboratory Management > Serviceable Life): the PCs always, and the items the Laboratory Custodian added
+(serviceable_life_items), each with its own years. The PCs count once they are in a laboratory; the added items wherever they are.
 
 An added item is a kind the system knows (laboratories.item_type: Printer, Air Conditioner, Monitor, ...), or any other word, which is
-looked for in the name part of a description ("Chair" -> CHAIR, MONOBLOC). One asset has one shelf life: a PC is a PC, then the longest
+looked for in the name part of a description ("Chair" -> CHAIR, MONOBLOC). One asset has one serviceable life: a PC is a PC, then the longest
 added word it has, then its kind.
 
 A reminder is about one item and one acquisition year, in one number (ref): 2023 for the PCs, 32023 for the item with id 3.
@@ -14,18 +14,18 @@ from flask import g, has_app_context
 from sqlalchemy import func, text
 
 from database.connection import db
-from database.models import ItAsset, ShelfLifeItem
+from database.models import ItAsset, ServiceableLifeItem
 
 PC = "PC"
 Rule = namedtuple("Rule", "item_id name life remind")  # item_id 0: the PCs, whose years are system settings
 _STEP = 10000
-_KEPT = ("_shelf_life_rules", "_shelf_life_members")
+_KEPT = ("_serviceable_life_rules", "_serviceable_life_members")
 _READY = []
 
 
 def ready():
-    """Whether migrations/manual/43_shelf_life_items.sql was run: until then only the PCs have a shelf life."""
-    if not _READY and db.session.execute(text("SELECT to_regclass('shelf_life_items')")).scalar() is not None:
+    """Whether migrations/manual/43_serviceable_life_items.sql was run: until then only the PCs have a serviceable life."""
+    if not _READY and db.session.execute(text("SELECT to_regclass('serviceable_life_items')")).scalar() is not None:
         _READY.append(True)
     return bool(_READY)
 
@@ -49,14 +49,14 @@ def forget():
 # ------------------------------------------------------------------ the rules
 def pc_rule():
     from services.lab_custodian import it_assets
-    return Rule(0, PC, it_assets.shelf_life_years(), it_assets.reminder_years())
+    return Rule(0, PC, it_assets.serviceable_life_years(), it_assets.reminder_years())
 
 
 def added():
     """The rules of the added items, by name."""
-    return _once("_shelf_life_rules", lambda: [
-        Rule(row.item_id, row.name, row.shelf_life_years, row.reminder_years)
-        for row in ShelfLifeItem.query.order_by(func.lower(ShelfLifeItem.name))] if ready() else [], [])
+    return _once("_serviceable_life_rules", lambda: [
+        Rule(row.item_id, row.name, row.serviceable_life_years, row.reminder_years)
+        for row in ServiceableLifeItem.query.order_by(func.lower(ServiceableLifeItem.name))] if ready() else [], [])
 
 
 def rules():
@@ -128,11 +128,11 @@ def _find_members():
 
 def members():
     """{asset id: (item id, acquisition year)} of the assets that are an added item."""
-    return _once("_shelf_life_members", _find_members, {})
+    return _once("_serviceable_life_members", _find_members, {})
 
 
 def item_of(asset):
-    """The item id an asset counts as (0: a PC), or None: it has no shelf life."""
+    """The item id an asset counts as (0: a PC), or None: it has no serviceable life."""
     from services.lab_custodian.laboratories import is_pc
     if is_pc(asset):
         return 0
