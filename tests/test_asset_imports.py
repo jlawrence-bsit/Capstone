@@ -611,7 +611,8 @@ def test_imports_made_before_still_open(world):
 @pytest.mark.parametrize("description, kind", [
     ("CPU (COOLER MASTER MESH) MODEL TD500V2 SERIAL NO. X1", "PC"), ("Desktop Computer Processor: Intel i7", "PC"),
     ("FLOOR MOUNTED (4.0HP) W/ LABOR AND MATERIALS", "Air Conditioner"), ("3.0TR DAIKIN FLOOR MOUNTED AIRCONDITIONING", "Air Conditioner"),
-    ("Unmanage Switch BRAND: TP-LINK", "Network Switch"), ("42U DATA RACK COLOR: BLACK", "Data Rack"), ("HP LaserJet Printer", "Printer"),
+    ("Unmanage Switch BRAND: TP-LINK", "Network Switch"), ("42U DATA RACK COLOR: BLACK", "Data Rack"), ("HP LaserJet Printer", "Printer"), ("PRINTER (EPSON) L3210", "Printer"),
+    ("Printer ink, black", "Other"), ("Table for printer", "Other"),
     ("LAPTOP (ASUS) MODEL VIVOBOOK 15", "Laptop"), ("MONITOR (ACER)", "Monitor"), ("UPS (APC)", "UPS"), ("Plastic chair", "Other"), (None, "")])
 def test_the_kind_of_an_item_is_read_from_its_description(description, kind):
     from services.lab_custodian.laboratories import item_type

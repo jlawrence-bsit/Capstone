@@ -93,7 +93,7 @@ def maintenance():
 @records_bp.route("/maintenance/set-up", methods=["POST"])
 @lab_custodian_required
 def set_up_cleaning():
-    """The PCs and air conditioners that were imported before their cleaning schedules were set by themselves."""
+    """The PCs, printers and air conditioners that were imported before their cleaning schedules were set by themselves."""
     try:
         added = cleaning_schedules.set_up(current_user)
     except Exception:  # noqa: BLE001
@@ -103,7 +103,7 @@ def set_up_cleaning():
         return redirect(url_for("records.maintenance"))
     if _saved("the cleaning schedules"):
         count = sum(added.values())
-        flash(f"Cleaning schedules set for {count:,} item{'s' if count != 1 else ''}." if count else "Every PC and air conditioner has a schedule.",
+        flash(f"Cleaning schedules set for {count:,} item{'s' if count != 1 else ''}." if count else "Every PC, printer and air conditioner has a schedule.",
               "success" if count else "info")
     return redirect(url_for("records.maintenance"))
 

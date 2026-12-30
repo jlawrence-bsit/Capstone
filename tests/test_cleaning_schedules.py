@@ -1,4 +1,4 @@
-"""PCs are cleaned every week and air conditioners every six months, from their acquisition date on, as soon as they are imported
+"""PCs are cleaned every week, printers every three months and air conditioners every six months, from their acquisition date on, as soon as they are imported
 (services/lab_custodian/cleaning_schedules.py). The page tests leave nothing in the database (see test_asset_imports.world)."""
 import re
 from datetime import date, timedelta
@@ -11,7 +11,8 @@ from services.lab_custodian import cleaning_schedules as rules
 from test_asset_imports import _asset, _confirm, _upload, _xlsx, world  # noqa: F401 - fixture
 
 HEAD = ["Property No.", "Description", "Date Acquired"]
-FILE = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-AC-1", "FLOOR MOUNTED (4.0HP) DAIKIN", "02/10/2023"], ["ZZ-PR-1", "Printer (EPSON)", "02/10/2023"]]
+FILE = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-AC-1", "FLOOR MOUNTED (4.0HP) DAIKIN", "02/10/2023"], ["ZZ-PR-1", "Printer (EPSON)", "02/10/2023"],
+        ["ZZ-PJ-1", "Projector (EPSON)", "02/10/2023"], ["ZZ-PT-1", "Printer Table", "02/10/2023"]]
 
 
 # ------------------------------------------------------------------ the dates
@@ -57,15 +58,18 @@ def _post(client, url, page="/my/maintenance/new", **data):
     return client.post(url, data={"csrf_token": token, **data})
 
 
-def test_an_import_schedules_its_pcs_and_air_conditioners(clean):
+def test_an_import_schedules_its_pcs_printers_and_air_conditioners(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     pc, aircon, today = _item("ZZ-PC-1"), _item("ZZ-AC-1"), it_assets.today()
     assert (pc.schedule.name, asset_maintenance.every(pc.schedule.interval_months)) == ("PC Cleaning", "Every week")
     assert (aircon.schedule.name, asset_maintenance.every(aircon.schedule.interval_months)) == ("Air Conditioner Cleaning", "Every 6 months")
     assert pc.next_due == rules.next_due(date(2023, 5, 1), -1, today) and aircon.next_due == rules.next_due(date(2023, 2, 10), 6, today)
-    assert _item("ZZ-PR-1") is None
+    printer = _item("ZZ-PR-1")
+    assert (printer.schedule.name, asset_maintenance.every(printer.schedule.interval_months)) == ("Printer Cleaning", "Every 3 months")
+    assert printer.next_due == rules.next_due(date(2023, 2, 10), 3, today)
+    assert _item("ZZ-PJ-1") is None and _item("ZZ-PT-1") is None  # a projector, and a table for a printer
     page = clean.get("/my/maintenance").get_data(as_text=True)
-    assert "PC Cleaning" in page and "Air Conditioner Cleaning" in page and "without a cleaning schedule" not in page
+    assert "PC Cleaning" in page and "Printer Cleaning" in page and "Air Conditioner Cleaning" in page and "without a cleaning schedule" not in page
 
 
 def test_past_dates_are_shown_but_never_saved_as_done(clean):
@@ -108,10 +112,10 @@ def test_items_of_another_schedule_are_not_listed_to_choose_from(clean):
 
     def listed(url):
         return set(re.findall(r'class="asset-number">([^<]+)<', clean.get(url).get_data(as_text=True)))
-    assert listed(f"/my/maintenance/{pcs}/edit") == {"ZZ-PC-1", "ZZ-PR-1"}
-    assert listed(f"/my/maintenance/{aircons}/edit") == {"ZZ-AC-1", "ZZ-PR-1"}
-    assert listed("/my/maintenance/new") == {"ZZ-PR-1"}
-    _post(clean, "/my/maintenance/assign", asset=_asset("ZZ-PR-1").asset_id, schedule=pcs, next_due="")
+    assert listed(f"/my/maintenance/{pcs}/edit") == {"ZZ-PC-1", "ZZ-PJ-1", "ZZ-PT-1"}
+    assert listed(f"/my/maintenance/{aircons}/edit") == {"ZZ-AC-1", "ZZ-PJ-1", "ZZ-PT-1"}
+    assert listed("/my/maintenance/new") == {"ZZ-PJ-1", "ZZ-PT-1"}
+    _post(clean, "/my/maintenance/assign", asset=[_asset("ZZ-PJ-1").asset_id, _asset("ZZ-PT-1").asset_id], schedule=pcs, next_due="")
     page = clean.get("/my/maintenance/new").get_data(as_text=True)
     assert "Every item already has a schedule" in page and "No assets yet" not in page
     assert _item("ZZ-AC-1").schedule_id == aircons
@@ -226,7 +230,7 @@ def test_assets_imported_before_get_theirs_with_one_button(clean):
         db.session.query(model).delete()
     db.session.commit()
     page = clean.get("/my/maintenance").get_data(as_text=True)
-    assert "<strong>1 PC</strong>" in page and "<strong>1 air conditioner</strong>" in page
+    assert "<strong>1 PC</strong>, <strong>1 printer</strong> and <strong>1 air conditioner</strong> without" in page
     assert _post(clean, "/my/maintenance/set-up").status_code == 302
-    assert _item("ZZ-PC-1").next_due == rules.next_due(date(2023, 5, 1), -1, it_assets.today()) and _item("ZZ-AC-1") is not None
+    assert _item("ZZ-PC-1").next_due == rules.next_due(date(2023, 5, 1), -1, it_assets.today()) and _item("ZZ-AC-1") is not None and _item("ZZ-PR-1") is not None
     assert "without a cleaning schedule" not in clean.get("/my/maintenance").get_data(as_text=True)

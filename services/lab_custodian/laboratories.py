@@ -706,7 +706,8 @@ _TYPE_WORDS = (
     ("Laptop", r"laptop|notebook|macbook"),
     ("Tablet", r"\btablet\b|\bipad\b"),
     ("Projector", r"projector"),
-    ("Printer", r"printer|photocopier|copier"),
+    # not what is for a printer: its ink, table, cable, ...
+    ("Printer", r"(?<!for )(?<!for a )(?:printer|photocopier|copier)s?\b(?!\s+(?:ink|toner|cartridge|ribbon|drum|paper|table|stand|cabinet|rack|cable|cord)s?\b)"),
     ("Scanner", r"scanner"),
     ("TV", r"\btv\b|television"),
     ("Access Point", r"access point|\bwi-?fi\b|\brouter\b"),

@@ -1,12 +1,12 @@
-"""The cleaning schedules that an import sets by itself (Asset Maintenance, Laboratory Custodian): PCs every week, air
-conditioners every six months.
+"""The cleaning schedules that an import sets by itself (Asset Maintenance, Laboratory Custodian): PCs every week,
+printers every three months, air conditioners every six months.
 
 The files say when an item was acquired but not when it was cleaned, so its dates are counted from its acquisition date: every
 interval since then, up to the first one that is today or later, which is its next due date. The earlier ones are worked out when
 a page shows them (dates_of) and are never saved as maintenance done: nobody recorded any. From the first real record on, the
 next date follows the records (asset_maintenance.save_records).
 
-Both schedules are ordinary ones: their name, interval, work and items can be changed, or they can be deleted. Once a kind has its
+They are ordinary schedules: their name, interval, work and items can be changed, or they can be deleted. Once a kind has its
 schedule, an import adds only the items that are new with it, so an item taken off by a person stays off.
 """
 import re
@@ -22,9 +22,10 @@ from services.lab_custodian import asset_maintenance as rules
 from services.lab_custodian import it_assets, laboratories, pc_distribution
 from services.shared import audit
 
-PC, AIRCON = "PC", "Air Conditioner"  # as laboratories.item_type names them
+PC, PRINTER, AIRCON = "PC", "Printer", "Air Conditioner"  # as laboratories.item_type names them
 KINDS = {  # kind: (name of its schedule, interval, work to do)
     PC: ("PC Cleaning", -1, "Clean the system unit, monitor, keyboard and mouse\nCheck the cables and connections"),
+    PRINTER: ("Printer Cleaning", 3, "Clean the outside, the paper tray and the rollers\nClean the print head and check the ink or toner\nPrint a test page"),
     AIRCON: ("Air Conditioner Cleaning", 6, "Clean the filters\nClean the indoor and outdoor units\nCheck the drain and the cooling"),
 }
 
@@ -73,7 +74,7 @@ def starts(assets):
 
 
 def _inventory():
-    """{kind: [(asset id, its schedule or None)]} of the PCs and air conditioners."""
+    """{kind: [(asset id, its schedule or None)]} of the items that get a cleaning schedule."""
     A, M, found = ItAsset, AssetMaintenance, {kind: [] for kind in KINDS}
     for asset_id, description, schedule_id in db.session.query(A.asset_id, A.description, M.schedule_id).outerjoin(M, M.asset_id == A.asset_id):
         kind = laboratories.item_type(description)
@@ -118,7 +119,7 @@ def waiting():
 
 
 def set_up(user, new=None):
-    """Give the PCs and air conditioners their cleaning schedules. new: the ids an import added; a kind that already has its schedule
+    """Give the PCs, printers and air conditioners their cleaning schedules. new: the ids an import added; a kind that already has its schedule
     gets only those (None: a person asked, for every item without one). Returns {name of the schedule: items added}. The caller commits."""
     db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext('cleaning_schedules'))"))
     names, today, done = _names(), it_assets.today(), {}
