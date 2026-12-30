@@ -44,8 +44,8 @@
                     <thead><tr><th class="col-desc">Item</th><th>Unit</th><th>Quantity Given</th><th>Left Over</th><th>Lacking</th><th title="What was needed, for each person served">Usage per Person</th></tr></thead>
                     <tbody>{% for item in record.items %}
                         <tr>
-                            <td data-label="Item" class="col-desc"><strong>{{ item.name }}</strong></td>
-                            <td data-label="Unit">{{ item.unit }}</td>
+                            <td data-label="Item" class="col-desc"><strong>{{ item.name|neat }}</strong></td>
+                            <td data-label="Unit">{{ item.unit|neat('unit') }}</td>
                             <td data-label="Quantity Given">{{ rules.number(item.quantity) }}</td>
                             <td data-label="Left Over">{{ rules.number(item.left_over) if item.left_over else '—' }}</td>
                             <td data-label="Lacking">{{ rules.number(item.lacking) if item.lacking else '—' }}</td>

@@ -62,7 +62,7 @@
     <div class="sheet-wrap">
         <table class="sheet sheet-view acq-notice-view" aria-labelledby="sheet-{{ place }}">
             <thead><tr>{% for f in table %}<th scope="col">{{ f.label }}</th>{% endfor %}</tr></thead>
-            <tbody><tr>{% for f in table %}<td class="{{ 'is-flagged' if f.review }}"{% if f.review and f.note %} title="{{ f.note }}"{% endif %}>{{ f.value or '—' }}</td>{% endfor %}</tr></tbody>
+            <tbody><tr>{% for f in table %}<td class="{{ 'is-flagged' if f.review }}"{% if f.review and f.note %} title="{{ f.note }}"{% endif %}>{{ f.value|neat(f.label) or '—' }}</td>{% endfor %}</tr></tbody>
         </table>
     </div>
 </div>

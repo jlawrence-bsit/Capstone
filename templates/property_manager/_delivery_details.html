@@ -81,7 +81,7 @@
             <div class="sheet-wrap">
                 <table class="sheet acq-notice-view">
                     <thead><tr>{% for f in shown %}<th scope="col">{{ f.label }}</th>{% endfor %}</tr></thead>
-                    <tbody><tr>{% for f in shown %}<td>{{ f.value or '—' }}{% if f.read is not none and f.read != f.value %} <span class="acq-corrected" title="Read as “{{ f.read or 'not found' }}”, corrected by the officer">Corrected</span>{% endif %}</td>{% endfor %}</tr></tbody>
+                    <tbody><tr>{% for f in shown %}<td>{{ f.value|neat(f.label) or '—' }}{% if f.read is not none and f.read != f.value %} <span class="acq-corrected" title="Read as “{{ f.read or 'not found' }}”, corrected by the officer">Corrected</span>{% endif %}</td>{% endfor %}</tr></tbody>
                 </table>
             </div>
         </div>
@@ -292,14 +292,14 @@
                         <td class="nowrap" data-label="Delivery Date" {{ shared }}>{{ tx.delivery_date.strftime('%b %d, %Y') if tx.delivery_date else '—' }}</td>
                         <td data-label="Item">{{ tx.item.item_name|neat }}</td>
                         <td data-label="Delivered"><div>
-                            <span class="delivery-qty">{{ '+' if tx.quantity > 0 }}{{ qty(tx.quantity) }} {{ tx.item.unit or '' }}</span>
+                            <span class="delivery-qty">{{ '+' if tx.quantity > 0 }}{{ qty(tx.quantity) }} {{ tx.item.unit|neat('unit') or '' }}</span>
                             {% if undone %}<small class="delivery-note">Reversed</small>
                             {% elif tx.action not in reversible %}<small class="delivery-note">{{ history_labels[tx.action] }}</small>{% endif %}</div>
                         </td>
                         <td data-label="Received At" {{ shared }}>{{ tx.receiving_office or record.receiving_office or '—' }}</td>
                         <td class="delivery-tx-details" data-label="Remarks" {{ shared }}><div>
                             {% if tx.remarks %}<span class="delivery-tx-remarks">{{ tx.remarks }}</span>{% endif %}
-                            {% if tx.received_by %}<span>Received by {{ tx.received_by }}</span>{% endif %}
+                            {% if tx.received_by %}<span>Received by {{ tx.received_by|neat('received_by') }}</span>{% endif %}
                             {% if tx.reference_number %}<span>Ref. {{ tx.reference_number }}</span>{% endif %}
                             {% if tx.proof_stored_name %}
                             {% set proof_name = tx.proof_file_name or ('Proof of delivery.' ~ tx.proof_stored_name.rsplit('.', 1)[-1]) %}

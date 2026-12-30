@@ -553,7 +553,7 @@ def test_an_acquisition_is_compared_confirmed_and_received(app, documents):
             assert not flow.editable(record)
             page = _details_page(app, record, user).split("Delivered Items List (3)", 1)[1].split("</table>", 1)[0]
             assert all(f">{label}</th>" in page for label in ("Description", "Quantity", "UOM", "Remarks", "Result"))
-            assert "damaged box" in page and "Not expected" in page
+            assert "Damaged Box" in page and "Not expected" in page
         finally:
             db.session.rollback()
             for name in stored:

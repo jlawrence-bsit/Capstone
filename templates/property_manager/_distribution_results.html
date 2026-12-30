@@ -12,7 +12,7 @@
                 <td data-label="Served">{{ rules.SERVED[r.served] }}</td>
                 <td data-label="Office or Group">{{ r.group_name or 'All' }}</td>
                 <td data-label="People Served">{{ '{:,}'.format(r.people) }}</td>
-                <td data-label="Items" class="col-desc"><span class="asset-desc">{% for item in r.items %}{{ item.name }} ({{ rules.number(item.quantity) }} {{ item.unit }}){{ '; ' if not loop.last }}{% endfor %}</span></td>
+                <td data-label="Items" class="col-desc"><span class="asset-desc">{% for item in r.items %}{{ item.name|neat }} ({{ rules.number(item.quantity) }} {{ item.unit|neat('unit') }}){{ '; ' if not loop.last }}{% endfor %}</span></td>
                 <td class="col-actions"><div class="row-actions">
                     <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('property.edit_distribution', record_id=r.distribution_id) }}" title="Edit" aria-label="Edit distribution of {{ rules.day_text(r.distributed_on) }}">{{ m.icon('edit', 15) }}</a>
                 </div></td>

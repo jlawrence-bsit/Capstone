@@ -25,7 +25,7 @@
                 <td class="sheet-no"></td>
                 <td>{{ item.item_name|neat }}{% if item.expense_class %}<span class="sheet-tag" title="Category from the proposal">{{ item.expense_class }}</span>{% endif %}</td>
                 <td class="sheet-num">{{ '{:,}'.format(item.quantity) }}</td>
-                <td>{{ item.unit or '—' }}</td>
+                <td>{{ item.unit|neat('unit') or '—' }}</td>
                 <td class="sheet-num">{{ peso(item.unit_cost) or '—' }}</td>
                 <td class="sheet-num">{{ peso(item.total_cost) or '—' }}</td>
                 <td>{{ item.aip_reference_number or '—' }}</td>
@@ -33,8 +33,8 @@
                 {% set key = 'i' ~ item.item_id %}
                 <td class="sheet-delivered-edit"><input type="number" name="tx_delivered_{{ key }}" value="{{ entered.get(key, item.delivered_quantity) }}"
                     min="{{ item.delivered_quantity }}" max="{{ item.quantity }}" step="1" inputmode="numeric"
-                    data-tx-delivered data-before="{{ item.delivered_quantity }}" data-ordered="{{ item.quantity }}" data-name="{{ item.item_name }}" data-unit="{{ item.unit or '' }}"
-                    aria-label="Delivered {{ item.item_name }}, {{ '{:,}'.format(item.delivered_quantity) }} of {{ '{:,}'.format(item.quantity) }} so far"
+                    data-tx-delivered data-before="{{ item.delivered_quantity }}" data-ordered="{{ item.quantity }}" data-name="{{ item.item_name|neat }}" data-unit="{{ item.unit|neat('unit') or '' }}"
+                    aria-label="Delivered {{ item.item_name|neat }}, {{ '{:,}'.format(item.delivered_quantity) }} of {{ '{:,}'.format(item.quantity) }} so far"
                     title="The total delivered so far, with this delivery"></td>
                 {% else %}
                 <td class="sheet-num sheet-fixed" data-item-delivered>{{ '{:,}'.format(item.delivered_quantity) }}</td>
@@ -81,7 +81,7 @@
             {% for item in items %}
             <tr>
                 <td class="sheet-no"></td>
-                {% for c in columns %}{% set value = column_value(item, c) %}<td class="{{ 'sheet-num' if c.key == 'quantity' }}">{{ value if value != '' else '—' }}</td>{% endfor %}
+                {% for c in columns %}{% set value = column_value(item, c)|neat(c.key or c.label) %}<td class="{{ 'sheet-num' if c.key == 'quantity' }}">{{ value if value != '' else '—' }}</td>{% endfor %}
                 <td class="sheet-num sheet-fixed">{{ '{:,}'.format(item.delivered_quantity) }}</td>
                 <td class="sheet-num sheet-fixed">{{ '{:,}'.format(item.remaining_quantity) }}</td>
                 <td><div class="sheet-progress">

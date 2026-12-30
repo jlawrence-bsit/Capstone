@@ -8,7 +8,7 @@
 
 {% macro change_line(line) %}
 <div class="import-line"><span class="import-label">{{ line.label }}</span>
-    {% if line.old is not none %}<del>{{ line.old }}</del> <span class="import-arrow" aria-label="changes to">&rarr;</span>{% endif %} <span class="import-new">{{ line.new }}</span></div>
+    {% if line.old is not none %}<del>{{ line.old }}</del> <span class="import-arrow" aria-label="changes to">&rarr;</span>{% endif %} <span class="import-new">{{ line.new|neat(line.label) if line.old is none else line.new }}</span></div>
 {% endmacro %}
 
 {% block page_css %}
@@ -60,7 +60,7 @@
                         {% for entry in plan.entries %}
                         <tr>
                             <td data-label="{{ info.id_label }}"><div>{% if entry.kind == 'add' %}<span class="pill import-add">New</span>{% else %}{{ entry.title }}{% endif %}</div></td>
-                            <td data-label="{{ info.name_label }}">{{ entry.name }}</td>
+                            <td data-label="{{ info.name_label }}">{{ entry.name|neat }}</td>
                             <td data-label="Changes"><div>
                                 {% for line in entry.lines[:8] %}{{ change_line(line) }}{% endfor %}
                                 {% if entry.lines|length > 8 %}

@@ -55,9 +55,9 @@
             <div class="ad-split"><div class="ad-side">
             <h4 class="ad-group">PC Details</h4>
             <dl class="ad-rows">
-                <div><dt>Name</dt><dd><a href="{{ lab_url }}">{{ lab.name }}</a></dd></div>
-                {% if lab.room %}{{ row('Room', lab.room) }}{% endif %}
-                {% if lab.building %}{{ row('Building', lab.building) }}{% endif %}
+                <div><dt>Name</dt><dd><a href="{{ lab_url }}">{{ lab.name|neat }}</a></dd></div>
+                {% if lab.room %}{{ row('Room', lab.room|neat) }}{% endif %}
+                {% if lab.building %}{{ row('Building', lab.building|neat) }}{% endif %}
                 {{ row('PC Number', values.name) }}
                 {#- The Property Number of its IT Asset record (matched by serial number: worked out, not saved; none:
                     Unmatched), with its page in IT Asset Management (Back returns to this station). -#}

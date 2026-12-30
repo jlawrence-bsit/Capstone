@@ -40,3 +40,14 @@ def test_the_pages_show_it_and_the_record_keeps_the_files_own(world):
     world.post(f"/my/it-assets/{asset.asset_id}/edit", data=form | {"location": "Room 9"})
     db.session.expire_all()
     assert _asset("ZZ-T-1").location == "Room 9"
+
+
+def test_a_proposals_tables_and_a_kept_file_are_in_the_same_style(app):
+    from flask import render_template
+    cell = lambda text: {"text": text, "number": False, "rows": 1, "columns": 1}
+    with app.test_request_context("/"):
+        budget = {"sections": [{"name": "Procurement", "items": 1, "total": None, "columns": [{"key": "particulars", "label": "PARTICULARS"}, {"key": "unit", "label": "UNIT"}],
+                                "rows": [{"kind": "item", "cells": [cell("BOND PAPER A4"), cell("REAM")]}]}], "grand_total": None, "notes": [], "message": ""}
+        page = render_template("procurement_officer/_proposal_budget.html", budget=budget, name="a.pdf")
+    assert ">Bond Paper A4<" in page and ">Ream<" in page and ">Particulars<" in page
+    assert neat("DR-ABC", "Delivery Receipt No.") == "DR-ABC" and neat("JUAN CRUZ", "Received By") == "Juan Cruz"

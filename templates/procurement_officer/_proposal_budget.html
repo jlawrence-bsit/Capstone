@@ -8,14 +8,14 @@
     <div class="budget-title"><h4 id="budget-{{ loop.index }}">{{ section.name }}</h4><span class="reference-count">{{ section['items'] }} item{{ '' if section['items'] == 1 else 's' }}</span></div>
     <div class="budget-wrap" tabindex="0" role="region" aria-labelledby="budget-{{ loop.index }}">
         <table class="sheet budget-sheet" data-own-columns aria-labelledby="budget-{{ loop.index }}">
-            <thead><tr><th class="budget-no" scope="col">#</th>{% for c in section.columns %}<th scope="col" class="budget-{{ c.key or 'other' }}">{{ c.label }}</th>{% endfor %}</tr></thead>
+            <thead><tr><th class="budget-no" scope="col">#</th>{% for c in section.columns %}<th scope="col" class="budget-{{ c.key or 'other' }}">{{ c.label|heading }}</th>{% endfor %}</tr></thead>
             <tbody>
                 {% set count = namespace(n=0) %}
                 {% for row in section.rows %}
                 {% if row.kind == 'item' %}{% set count.n = count.n + 1 %}{% endif %}
                 <tr class="is-{{ row.kind }}">
                     <td class="budget-no">{{ count.n if row.kind == 'item' }}</td>
-                    {% for cell in row.cells %}<td{% if cell.number %} class="budget-number"{% endif %}{% if cell.rows > 1 %} rowspan="{{ cell.rows }}"{% endif %}{% if cell.columns > 1 %} colspan="{{ cell.columns }}"{% endif %}>{{ cell.text }}</td>{% endfor %}
+                    {% for cell in row.cells %}<td{% if cell.number %} class="budget-number"{% endif %}{% if cell.rows > 1 %} rowspan="{{ cell.rows }}"{% endif %}{% if cell.columns > 1 %} colspan="{{ cell.columns }}"{% endif %}>{{ cell.text|neat }}</td>{% endfor %}
                 </tr>
                 {% endfor %}
             </tbody>

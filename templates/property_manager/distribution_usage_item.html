@@ -3,19 +3,19 @@
 {% from "shared/_record.html" import row %}
 
 {# One item by semester, the newest first. #}
-{% block title %}{{ item.name }} · Usage Trends{% endblock %}
+{% block title %}{{ item.name|neat }} · Usage Trends{% endblock %}
 {% block content %}
 {% set pill, trend = rules.TRENDS[item.trend] %}
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
         {{ m.back_button(url_for('property.supply_usage'), 'Usage Trends') }}
-        <div class="page-head-text"><h2>{{ item.name }}</h2></div>
+        <div class="page-head-text"><h2>{{ item.name|neat }}</h2></div>
     </header>
     <section class="schedule-panel" aria-labelledby="sec-summary">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-summary">Summary</h3></div></div>
         <div class="panel-body"><div class="ad-split"><div class="ad-side"><dl class="ad-rows">
             {{ row('Served', rules.SERVED[item.served]) }}
-            {{ row('Unit', item.unit) }}
+            {{ row('Unit', item.unit|neat('unit')) }}
             {{ row('Total Given', rules.number(item.given)) }}
         </dl></div><div class="ad-side"><dl class="ad-rows">
             {{ row('Semesters', item.periods|length) }}

@@ -16,9 +16,9 @@
         <tbody>
             {% for lab, stations in pagination.items %}
             <tr data-open="{{ url_for('records.laboratory', lab_id=lab.lab_id) }}">
-                <td data-label="Laboratory" class="col-lab"><a class="lab-name-link row-link" href="{{ url_for('records.laboratory', lab_id=lab.lab_id) }}">{{ lab.name }}</a></td>
-                <td data-label="Room">{{ lab.room or '—' }}</td>
-                <td data-label="Building">{{ lab.building or '—' }}</td>
+                <td data-label="Laboratory" class="col-lab"><a class="lab-name-link row-link" href="{{ url_for('records.laboratory', lab_id=lab.lab_id) }}">{{ lab.name|neat }}</a></td>
+                <td data-label="Room">{{ lab.room|neat or '—' }}</td>
+                <td data-label="Building">{{ lab.building|neat or '—' }}</td>
                 <td data-label="PCs">{{ stations }}</td>
                 <td data-label="Last Updated">{{ m.two_line(lab.updated_at|log_datetime) if lab.updated_at else '—' }}</td>
                 <td class="col-actions">

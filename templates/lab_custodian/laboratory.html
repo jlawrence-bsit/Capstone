@@ -22,7 +22,7 @@
     <header class="page-head">
         {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
         <div class="page-head-text">
-            <h2>{{ lab.name }}</h2>
+            <h2>{{ lab.name|neat }}</h2>
         </div>
         <div class="page-head-actions">
             <a class="schedule-btn" href="{{ url_for('records.export_laboratory', lab_id=lab.lab_id) }}" title="Download {{ lab.name }} and its PCs as an Excel file">{{ m.icon('download', 15) }} Export</a>
@@ -46,8 +46,8 @@
             <h4 class="ad-group">Laboratory Details</h4>
             <dl class="ad-rows">
                 {{ row('Name', lab.name) }}
-                {% if lab.room %}{{ row('Room', lab.room) }}{% endif %}
-                {% if lab.building %}{{ row('Building', lab.building) }}{% endif %}
+                {% if lab.room %}{{ row('Room', lab.room|neat) }}{% endif %}
+                {% if lab.building %}{{ row('Building', lab.building|neat) }}{% endif %}
             </dl>
             </div><div class="ad-side">
             <h4 class="ad-group">PC Records</h4>

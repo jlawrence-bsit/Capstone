@@ -31,9 +31,9 @@
             <div class="ad-split"><div class="ad-side">
             <h4 class="ad-group">PC Details</h4>
             <dl class="ad-rows">
-                <div><dt>Name</dt><dd><a href="{{ url_for('records.laboratory', lab_id=rec_lab.lab_id) }}">{{ rec_lab.name }}</a></dd></div>
-                {% if rec_lab.room %}{{ row('Room', rec_lab.room) }}{% endif %}
-                {% if rec_lab.building %}{{ row('Building', rec_lab.building) }}{% endif %}
+                <div><dt>Name</dt><dd><a href="{{ url_for('records.laboratory', lab_id=rec_lab.lab_id) }}">{{ rec_lab.name|neat }}</a></dd></div>
+                {% if rec_lab.room %}{{ row('Room', rec_lab.room|neat) }}{% endif %}
+                {% if rec_lab.building %}{{ row('Building', rec_lab.building|neat) }}{% endif %}
                 {{ row('PC Number', rec_station.name) }}
                 {% for key, heading, value, editable in lab_record.fields if not editable %}{{ row(heading, value|neat(heading) or '—') }}{% endfor %}
                 {% if lab_record.others %}<div><dt>Also Listed In</dt><dd>{% for lab, station in lab_record.others %}{% set place = lab.name ~ ', ' ~ ('' if station.name|lower|truncate(2, true, '') == 'pc' else 'PC ') ~ station.name %}<a href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id, station=station.station_id) }}">{{ place }}</a>{{ '; ' if not loop.last }}{% endfor %}</dd></div>{% endif %}

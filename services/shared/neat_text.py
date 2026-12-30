@@ -16,8 +16,9 @@ _TECH = {"cpu", "avr", "ups", "lcd", "led", "ssd", "hdd", "ram", "usb", "hp", "l
 _OWN = {"deped": "DepEd", "imac": "iMac", "macbook": "MacBook", "ipad": "iPad", "iphone": "iPhone", "wifi": "WiFi", "benq": "BenQ", "viewsonic": "ViewSonic",
         "displayport": "DisplayPort", "playstation": "PlayStation", "powerpoint": "PowerPoint"}
 _PEOPLE = {"accountableperson", "accountableofficer", "assignedto", "enduser", "custodian", "nameofaccountableofficer", "accountable", "assignee", "issuedto",
-           "personaccountable", "personresponsible", "propertycustodian", "user", "accountablepersonnel"}
-_CODE_COLUMN = re.compile(r"serial|barcode|(property|prop|inventory|item|asset|tag|sticker|par|ics|stock)_?(no|num|number|code|id|tag)$|^(old|new|code)$|model(no|num|number)?$")
+           "personaccountable", "personresponsible", "propertycustodian", "user", "accountablepersonnel", "receivedby", "deliveredby", "issuedby", "requestedby", "approvedby", "preparedby",
+           "checkedby", "notedby", "inspectedby", "certifiedby", "representative"}
+_CODE_COLUMN = re.compile(r"serial|barcode|(property|prop|inventory|item|asset|tag|sticker|par|ics|stock)_?(no|num|number|code|id|tag)$|^(old|new|code)$|model(no|num|number)?$|(no|num|number)$")
 _LABELS = {"brand", "color", "colour", "model", "serial", "processor", "monitor", "keyboard", "mouse", "memory", "storage", "type", "size"}
 
 

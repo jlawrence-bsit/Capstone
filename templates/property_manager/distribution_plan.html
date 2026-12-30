@@ -38,8 +38,8 @@
                     <tbody>{% for a in advice %}
                         {% set pill, trend = rules.TRENDS[a.usage.trend] %}
                         <tr data-stock="{{ a.stock if a.stock is not none else 0 }}">
-                            <td data-label="Item" class="col-desc"><strong>{{ a.usage.name }}</strong></td>
-                            <td data-label="Unit">{{ a.usage.unit }}</td>
+                            <td data-label="Item" class="col-desc"><strong>{{ a.usage.name|neat }}</strong></td>
+                            <td data-label="Unit">{{ a.usage.unit|neat('unit') }}</td>
                             <td data-label="Average per Person">{{ rules.per_person(a.usage.average) }}</td>
                             <td data-label="Trend"><span class="pill sd-trend {{ pill }}">{{ trend }}</span></td>
                             <td data-label="Semesters Used">{{ a.basis }}</td>

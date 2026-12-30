@@ -20,7 +20,7 @@
   <dl class="facts">
     <div><dt>Delivery ID</dt><dd>{{ record.delivery_code }}</dd></div>
     <div><dt>Status</dt><dd>{{ status_label(status) }} ({{ record.progress_percent }}%){% if record.acquisition_status %}<span class="small">Acquisition: {{ acquisition_label(record.acquisition_status) }}</span>{% endif %}</dd></div>
-    {% for f in record.notice_fields %}<div><dt>{{ f.label }}</dt><dd>{{ f.value }}</dd></div>{% endfor %}
+    {% for f in record.notice_fields %}<div><dt>{{ f.label }}</dt><dd>{{ f.value|neat(f.label) }}</dd></div>{% endfor %}
     {% if record.category %}<div><dt>Supply Category</dt><dd>{{ record.category }}</dd></div>{% endif %}
     {% if record.po_reference_no %}<div><dt>PO Reference No.</dt><dd>{{ record.po_reference_no }}</dd></div>{% endif %}
     <div><dt>Expected Delivery</dt><dd>{{ record.expected_date.strftime('%B %d, %Y') if record.expected_date else '—' }}</dd></div>
@@ -43,7 +43,7 @@
       {% for item in record['items'] %}
       <tr>
         <td class="c">{{ loop.index }}</td>
-        {% for c in columns %}{% set value = column_value(item, c) %}<td{% if c.key == 'quantity' %} class="num"{% endif %}>{{ value if value != '' else '—' }}</td>{% endfor %}
+        {% for c in columns %}{% set value = column_value(item, c)|neat(c.key or c.label) %}<td{% if c.key == 'quantity' %} class="num"{% endif %}>{{ value if value != '' else '—' }}</td>{% endfor %}
         <td class="num">{{ qty(item.delivered_quantity) }}</td>
         <td class="num">{{ qty(item.remaining_quantity) }}</td>
         <td>{{ status_label('DELIVERED' if item.is_delivered else 'PARTIAL' if item.delivered_quantity else 'PENDING') }}</td>
@@ -60,9 +60,9 @@
       {% for item in record['items'] %}
       <tr>
         <td class="c">{{ loop.index }}</td>
-        <td>{% if item.item_no %}{{ item.item_no }}. {% endif %}{{ item.item_name }}{% if item.expense_class %} <span class="small">({{ item.expense_class }})</span>{% endif %}</td>
+        <td>{% if item.item_no %}{{ item.item_no }}. {% endif %}{{ item.item_name|neat }}{% if item.expense_class %} <span class="small">({{ item.expense_class }})</span>{% endif %}</td>
         <td class="num">{{ qty(item.quantity) }}</td>
-        <td>{{ item.unit or '—' }}</td>
+        <td>{{ item.unit|neat('unit') or '—' }}</td>
         <td class="num">{{ peso(item.unit_cost) or '—' }}</td>
         <td class="num">{{ peso(item.total_cost) or '—' }}</td>
         <td>{{ item.aip_reference_number or '—' }}</td>
@@ -111,7 +111,7 @@
     <thead><tr><th class="c">#</th>{% for c in delivered_columns %}<th{% if c.key == 'quantity' %} class="num"{% endif %}>{{ c.label }}</th>{% endfor %}<th>Result</th></tr></thead>
     <tbody>
       {% for r in a.rows|sort(attribute='position') %}
-      <tr><td class="c">{{ loop.index }}</td>{% for c in delivered_columns %}{% set value = column_value(r, c) %}<td{% if c.key == 'quantity' %} class="num"{% endif %}>{{ value if value != '' else '—' }}</td>{% endfor %}<td>{{ match_labels.get(r.match, '—') }}</td></tr>
+      <tr><td class="c">{{ loop.index }}</td>{% for c in delivered_columns %}{% set value = column_value(r, c)|neat(c.key or c.label) %}<td{% if c.key == 'quantity' %} class="num"{% endif %}>{{ value if value != '' else '—' }}</td>{% endfor %}<td>{{ match_labels.get(r.match, '—') }}</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -124,10 +124,10 @@
     <tbody>
       {% for r in a.comparison.rows %}
       <tr>
-        <td>{{ r.expected.description if r.expected else '—' }}</td>
-        <td class="num">{{ (qty(r.expected.outstanding) ~ ' ' ~ (r.expected.unit or '')) if r.expected else '—' }}</td>
-        <td>{{ r.delivered.description if r.delivered else '—' }}</td>
-        <td class="num">{{ (qty(r.delivered.quantity) ~ ' ' ~ (r.delivered.unit or '')) if r.delivered else '—' }}</td>
+        <td>{{ r.expected.description|neat if r.expected else '—' }}</td>
+        <td class="num">{{ (qty(r.expected.outstanding) ~ ' ' ~ (r.expected.unit|neat('unit') or '')) if r.expected else '—' }}</td>
+        <td>{{ r.delivered.description|neat if r.delivered else '—' }}</td>
+        <td class="num">{{ (qty(r.delivered.quantity) ~ ' ' ~ (r.delivered.unit|neat('unit') or '')) if r.delivered else '—' }}</td>
         <td>{{ r.label }}{% if r.note %}<span class="small">{{ r.note }}</span>{% endif %}</td>
       </tr>
       {% endfor %}
@@ -150,10 +150,10 @@
       {% set undone = tx.transaction_id in reversed_ids %}
       <tr class="{{ 'reversed' if undone }}">
         <td>{{ tx.delivery_date.strftime('%b %d, %Y') if tx.delivery_date else '—' }}</td>
-        <td>{{ tx.item.item_name }}
+        <td>{{ tx.item.item_name|neat }}
           {% if undone %}<span class="small tag">Reversed</span>{% elif tx.action not in reversible %}<span class="small tag">{{ history_labels[tx.action] }}</span>{% endif %}</td>
-        <td class="num">{{ '+' if tx.quantity > 0 }}{{ qty(tx.quantity) }} {{ tx.item.unit or '' }}</td>
-        <td>{{ tx.received_by or '—' }}{% if tx.receiving_office %}<span class="small">{{ tx.receiving_office }}</span>{% endif %}</td>
+        <td class="num">{{ '+' if tx.quantity > 0 }}{{ qty(tx.quantity) }} {{ tx.item.unit|neat('unit') or '' }}</td>
+        <td>{{ tx.received_by|neat('received_by') or '—' }}{% if tx.receiving_office %}<span class="small">{{ tx.receiving_office }}</span>{% endif %}</td>
         <td>{% if tx.reference_number %}Ref. {{ tx.reference_number }}{% endif %}
           {% if tx.proof_file_name %}<span class="small">{{ tx.proof_file_name }}</span>{% endif %}
           {% if tx.remarks %}<span class="small">{{ tx.remarks }}</span>{% endif %}

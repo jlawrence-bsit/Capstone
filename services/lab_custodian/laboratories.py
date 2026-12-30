@@ -166,7 +166,7 @@ def filter_options(filters):
     not offered."""
     states = {name: Laboratory.lab_id.in_(ids) for name, ids in lab_states().items() if ids or name == filters["state"]}
     n = count(_all_labs()[0], _conditions(filters), {"building": Laboratory.building, "state": states})
-    return {"building": found("All Buildings", n["building"], filters["building"], "No Building"),
+    return {"building": found("All Buildings", n["building"], filters["building"], "No Building", text=neat),
             "state": listed("All PC Conditions", {name: STATES[name] for name in STATES if name in states}, n["state"])}
 
 

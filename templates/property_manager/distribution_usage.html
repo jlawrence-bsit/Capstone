@@ -20,8 +20,8 @@
                     <tbody>{% for item in items %}
                         {% set open_url = url_for('property.supply_usage_item', served=item.served, item=item.name, unit=item.unit) %}
                         <tr data-open="{{ open_url }}">
-                            <td data-label="Item" class="col-desc"><a class="row-link" href="{{ open_url }}"><strong>{{ item.name }}</strong></a></td>
-                            <td data-label="Unit">{{ item.unit }}</td>
+                            <td data-label="Item" class="col-desc"><a class="row-link" href="{{ open_url }}"><strong>{{ item.name|neat }}</strong></a></td>
+                            <td data-label="Unit">{{ item.unit|neat('unit') }}</td>
                             <td data-label="Served">{{ rules.SERVED[item.served] }}</td>
                             <td data-label="Semesters">{{ item.periods|length }}</td>
                             <td data-label="Total Given">{{ rules.number(item.given) }}</td>

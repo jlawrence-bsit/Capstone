@@ -121,14 +121,14 @@
             {% for r in comparison.rows %}
             <tr class="acq-row is-{{ r.status|lower }}">
                 {% if r.expected %}
-                <td>{% if r.expected.no %}<span class="acq-no">{{ r.expected.no }}</span>{% endif %}{{ r.expected.description }}</td>
+                <td>{% if r.expected.no %}<span class="acq-no">{{ r.expected.no }}</span>{% endif %}{{ r.expected.description|neat }}</td>
                 <td class="sheet-num">{{ '{:,}'.format(r.expected.outstanding) }}</td>
-                <td>{{ r.expected.unit or '—' }}</td>
+                <td>{{ r.expected.unit|neat('unit') or '—' }}</td>
                 {% else %}<td colspan="3" class="acq-none">Not on the expected list</td>{% endif %}
                 {% if r.delivered %}
-                <td class="acq-split">{% if r.delivered.no %}<span class="acq-no">{{ r.delivered.no }}</span>{% endif %}{{ r.delivered.description }}</td>
+                <td class="acq-split">{% if r.delivered.no %}<span class="acq-no">{{ r.delivered.no }}</span>{% endif %}{{ r.delivered.description|neat }}</td>
                 <td class="sheet-num">{{ '{:,}'.format(r.delivered.quantity or 0) }}</td>
-                <td>{{ r.delivered.unit or '—' }}</td>
+                <td>{{ r.delivered.unit|neat('unit') or '—' }}</td>
                 {% else %}<td colspan="3" class="acq-none acq-split">Not delivered</td>{% endif %}
                 <td><span class="acq-tag is-{{ r.status|lower }}">{{ r.label }}</span>{% if r.note %}<small class="acq-note">{{ r.note }}</small>{% endif %}</td>
             </tr>
@@ -179,5 +179,5 @@
 {% for c in columns %}<th class="{{ 'acq-qty' if c.key == 'quantity' }}{{ 'acq-unit' if c.key == 'unit' }}{{ 'acq-no-col' if c.key == 'no' }}{{ 'acq-desc-col' if c.key == 'description' }}">{{ c.label }}</th>{% endfor %}
 {%- endmacro %}
 {% macro sheet_view_cells(row, columns, column_value) -%}
-{% for c in columns %}{% set value = column_value(row, c) %}<td class="{{ 'sheet-num' if c.key == 'quantity' }}">{{ value if value != '' else '—' }}</td>{% endfor %}
+{% for c in columns %}{% set value = column_value(row, c)|neat(c.key or c.label) %}<td class="{{ 'sheet-num' if c.key == 'quantity' }}">{{ value if value != '' else '—' }}</td>{% endfor %}
 {%- endmacro %}

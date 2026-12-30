@@ -25,8 +25,8 @@
             <h4 class="ad-group">Laboratory Details</h4>
             <dl class="ad-rows">
                 {{ row('Name', lab.name) }}
-                {% if lab.room %}{{ row('Room', lab.room) }}{% endif %}
-                {% if lab.building %}{{ row('Building', lab.building) }}{% endif %}
+                {% if lab.room %}{{ row('Room', lab.room|neat) }}{% endif %}
+                {% if lab.building %}{{ row('Building', lab.building|neat) }}{% endif %}
                 {{ row('PCs', data.stations|length) }}
             </dl>
         </div><div class="ad-side">
@@ -42,7 +42,7 @@
                 <table class="event-table schedule-table asset-table card-table">
                     <thead><tr>{% for heading in data.headings %}<th>{{ heading|heading }}</th>{% endfor %}</tr></thead>
                     <tbody>{% for cells in data.rows %}
-                        <tr>{% for value in cells %}<td data-label="{{ data.headings[loop.index0]|heading }}">{{ value or '—' }}</td>{% endfor %}</tr>{% endfor %}
+                        <tr>{% for value in cells %}<td data-label="{{ data.headings[loop.index0]|heading }}">{{ value|neat(data.headings[loop.index0]) or '—' }}</td>{% endfor %}</tr>{% endfor %}
                     </tbody>
                 </table>
             </div>

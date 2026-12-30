@@ -32,7 +32,7 @@
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
         {% if editing %}{{ m.back_button(leave_url, section.title if from_list else 'Record Details') }}{% else %}{{ m.back_button(back_url, section.title) }}{% endif %}
-        <div class="page-head-text"><h2>{{ 'Edit ' if editing }}{{ title }}</h2></div>
+        <div class="page-head-text"><h2>{{ 'Edit ' if editing }}{{ title|neat }}</h2></div>
         {% if not editing %}
         <div class="page-head-actions">
             <a class="schedule-btn btn-plain" href="{{ url_for('property.edit_record', page=section.slug, record_id=record.record_id, back=back or None) }}" aria-label="Edit {{ title }}">{{ m.icon('edit', 15) }} Edit</a>
