@@ -241,10 +241,25 @@ def locate(record, user):
     return {asset.asset_id for group in changed.values() for asset in group}
 
 
+def _listed(places):
+    """[[laboratory id or None, name, how many PCs, whether it is new]] as the pop-ups show them: the new ones are never left out
+    for being the last."""
+    places = sorted(places, key=lambda place: not place[3]) if len(places) > SHOWN else places
+    return {"total": sum(place[2] for place in places), "new": sum(place[3] for place in places), "labs": places[:SHOWN],
+            "more": max(len(places) - SHOWN, 0)}
+
+
 def for_popup(places):
-    """What the pop-up after an assignment shows: {total, labs: [[id, name, how many PCs it got]], more: laboratories left out}."""
-    labs_ = [[lab.lab_id, lab.name[:60], count] for lab, count, _ in places]
-    return {"total": sum(count for *_, count in labs_), "labs": labs_[:SHOWN], "more": max(len(labs_) - SHOWN, 0)}
+    """What the pop-up after an assignment shows: {total, new: laboratories created, labs: [[id, name, PCs, is new]], more: left out}."""
+    return _listed([[lab.lab_id, lab.name[:60], count, is_new] for lab, count, is_new in places])
+
+
+def expected(count):
+    """The same for the pop-up that asks: where `count` waiting PCs would go now, by the rules of distribute(). Nothing is saved."""
+    every = _every_lab()
+    given, new = share_out(count, [sum(not _blank(s) for s in lab.stations) for lab in every])
+    return _listed([[lab.lab_id, lab.name[:60], n, False] for lab, n in zip(every, given) if n]
+                   + [[None, name, n, True] for name, n in zip(new_lab_names([lab.name for lab in every], len(new)), new)])
 
 
 # ------------------------------------------------------------------ when a laboratory's own file says where its PCs are

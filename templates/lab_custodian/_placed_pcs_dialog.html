@@ -1,5 +1,5 @@
 {# After Yes, Assign Now: the laboratories the PCs were put in, each with a link to it. Opened once by static/js/pc_assignment.js.
-   Context: placed = {total, labs: [[id, name, PCs]], more} (services/lab_custodian/pc_distribution.py for_popup). #}
+   Context: placed = {total, new, labs: [[id, name, PCs, is new]], more} (services/lab_custodian/pc_distribution.py for_popup). #}
 {% import "shared/macros.html" as m %}
 <dialog class="reminder-dialog placed-pcs" id="placed-pcs" data-urgency="none" tabindex="-1" aria-labelledby="placed-pcs-title">
     <header class="rpop-head">
@@ -7,11 +7,12 @@
         <div class="rpop-heading">
             <span class="rpop-eyebrow">Laboratory Management</span>
             <h3 id="placed-pcs-title">{{ '{:,}'.format(placed.total) }} PC{{ 's' if placed.total != 1 }} assigned</h3>
+            {% if placed.new %}<p class="placed-pcs-made">{{ placed.new }} new {{ 'laboratory' if placed.new == 1 else 'laboratories' }} created</p>{% endif %}
         </div>
     </header>
     <ul class="placed-pcs-list">
-        {% for id, name, count in placed.labs %}
-        <li><span class="placed-pcs-lab">{{ name }}</span><span>{{ count }} PC{{ 's' if count != 1 }}</span><a href="{{ url_for('records.laboratory', lab_id=id) }}" aria-label="View {{ name }}">View</a></li>
+        {% for lab in placed.labs %}{% set name, count = lab[1], lab[2] %}
+        <li><span class="placed-pcs-lab">{{ name }}{% if lab[3] %} <span class="placed-pcs-new">New</span>{% endif %}</span><span>{{ count }} PC{{ 's' if count != 1 }}</span><a href="{{ url_for('records.laboratory', lab_id=lab[0]) }}" aria-label="View {{ name }}">View</a></li>
         {% endfor %}
         {% if placed.more %}<li><span class="placed-pcs-lab">and {{ placed.more }} more</span></li>{% endif %}
     </ul>

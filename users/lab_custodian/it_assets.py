@@ -127,8 +127,9 @@ def it_assets():
 
 def _assignment():
     """For the inventory pages: the PCs that wait for a laboratory (highlighted), whether to ask about them now (once, after
-    an import), and where the PCs just assigned were put (once)."""
-    return {"waiting": pc_distribution.waiting(), "ask_assign": session.pop(ASK_ASSIGN, False), "placed": session.pop(PLACED, None)}
+    an import), where they would go, and where the PCs just assigned were put (once)."""
+    waiting = pc_distribution.waiting()
+    return {"waiting": waiting, "expected": pc_distribution.expected(len(waiting)) if waiting else None, "ask_assign": session.pop(ASK_ASSIGN, False), "placed": session.pop(PLACED, None)}
 
 
 @records_bp.route("/it-assets/assign-laboratories", methods=["POST"])

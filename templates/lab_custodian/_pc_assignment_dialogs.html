@@ -1,4 +1,4 @@
-{# The pop-ups about the PCs of an import (static/js/pc_assignment.js). Context: waiting, ask_assign, placed
+{# The pop-ups about the PCs of an import (static/js/pc_assignment.js). Context: waiting, expected, ask_assign, placed
    (users/lab_custodian/it_assets.py _assignment). Nothing is assigned until Yes, Assign Now is pressed. #}
 {% import "shared/macros.html" as m %}
 {% if waiting %}
@@ -15,8 +15,15 @@
         <p>The system has detected <strong>{{ '{:,}'.format(waiting|length) }}</strong> newly imported PC record{{ ' that has' if one else 's that have' }} not yet been assigned to a laboratory.</p>
         <p>Would you like to proceed with the automatic assignment of {{ 'this PC unit' if one else 'these PC units' }} to the appropriate laboratories?</p>
         <p>The system will prioritize existing laboratories with available capacity (fewer than 40 PC units) before creating new laboratory records, following the established automatic allocation rules.</p>
+        {% if expected.new %}<p><strong>{{ expected.new }} new {{ 'laboratory' if expected.new == 1 else 'laboratories' }}</strong> will be created.</p>{% endif %}
+        <ul class="placed-pcs-list" aria-label="Where the PCs will be assigned">
+            {% for lab in expected.labs %}
+            <li><span class="placed-pcs-lab">{{ lab[1] }}{% if lab[3] %} <span class="placed-pcs-new">New</span>{% endif %}</span><span>{{ lab[2] }} PC{{ 's' if lab[2] != 1 }}</span></li>
+            {% endfor %}
+            {% if expected.more %}<li><span class="placed-pcs-lab">and {{ expected.more }} more</span></li>{% endif %}
+        </ul>
         <dl>
-            <div><dt>Yes, Assign Now</dt><dd>Automatically distribute the newly imported PC units to the appropriate laboratories.</dd></div>
+            <div><dt>Yes, Assign Now</dt><dd>Automatically distribute the newly imported PC units to the appropriate laboratories{{ ', and create the new ' ~ ('laboratory' if expected.new == 1 else 'laboratories') if expected.new }}.</dd></div>
             <div><dt>Not Yet, Assign Later</dt><dd>Save the imported records as pending assignment without modifying existing laboratory allocations.</dd></div>
         </dl>
         <p class="assign-pcs-note"><strong>Note:</strong> Newly imported PC records will be highlighted for easy identification. No laboratory assignment will be performed until you confirm the action.</p>

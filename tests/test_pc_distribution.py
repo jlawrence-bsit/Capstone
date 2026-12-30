@@ -120,10 +120,32 @@ def test_nothing_is_assigned_until_the_custodian_says_so(empty):
     assert ' data-ask' not in empty.get("/my/it-assets").get_data(as_text=True)
 
 
+def test_the_pop_ups_say_which_laboratories_will_be_and_were_created(empty):
+    def listed(page, id_):
+        """[(laboratory, whether it is marked New, PCs)] of a pop-up."""
+        dialog = re.search(rf'<dialog[^>]*id="{id_}".*?</dialog>', page, re.S)[0]
+        return dialog, [(name, bool(new), int(n)) for name, new, n in re.findall(
+            r'placed-pcs-lab">([^<]+?)( <span class="placed-pcs-new">New</span>)?</span><span>(\d+) PCs?<', dialog)]
+    _import(empty, _pcs(1, 30, "2023"))
+    head = ["Property No.", "Description", "Serial No.", "Acquisition Date"]
+    _confirm(empty, _upload(empty, _xlsx([head, *_pcs(101, 55, "2024")]), "two.xlsx"))
+    page = empty.get("/my/it-assets").get_data(as_text=True)
+    ask, places = listed(page, "assign-pcs")
+    assert places == [("Laboratory 1", False, 10), ("Laboratory 2", True, 40), ("Laboratory 3", True, 5)]
+    assert "2 new laboratories</strong> will be created" in ask and list(_labs()) == ["Laboratory 1"]  # only said, not done
+    empty.post("/my/it-assets/assign-laboratories", data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]})
+    done, now = listed(empty.get("/my/it-assets").get_data(as_text=True), "placed-pcs")
+    assert now == places and "2 new laboratories created" in done and len(_labs()) == 3
+    # Room for all: nothing is created, and nothing is said about it.
+    _confirm(empty, _upload(empty, _xlsx([head, *_pcs(201, 3, "2025")]), "three.xlsx"))
+    ask, places = listed(empty.get("/my/it-assets").get_data(as_text=True), "assign-pcs")
+    assert places == [("Laboratory 3", False, 3)] and "will be created" not in ask and "create the new" not in ask
+
+
 def _popup(page):
     """(its title, [(laboratory, PCs)]) of the pop-up after an import, or None."""
     title = re.search(r'id="placed-pcs-title">([^<]+)<', page)
-    return title and (title[1], re.findall(r'placed-pcs-lab">([^<]+)</span><span>(\d+) PCs?</span><a href="/my/laboratories/\d+"', page))
+    return title and (title[1], re.findall(r'placed-pcs-lab">([^<]+?)(?: <span class="placed-pcs-new">New</span>)?</span><span>(\d+) PCs?</span><a href="/my/laboratories/\d+"', page))
 
 
 def _labs():
