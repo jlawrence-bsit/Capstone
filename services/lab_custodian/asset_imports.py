@@ -19,7 +19,7 @@ the import's record. A blank cell never empties a saved value.
 
 Remarks and Condition (KEPT; "remarks" and "condition" are the positions of their columns): on the asset's View and Edit pages only,
 every table of an imported file leaves them out (hidden_columns); none is ever added. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
-the asset's saved one stays. A different one is noted in the preview ("Condition updated"), and replaces it only when the import is confirmed.
+the asset's saved one stays. A different one replaces it only when the import is confirmed.
 """
 import io
 import json

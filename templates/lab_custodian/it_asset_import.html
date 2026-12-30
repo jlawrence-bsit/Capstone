@@ -1,7 +1,7 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# The preview of an imported file in its own columns: each row says which asset it belongs to. It is read only; the Remarks and the Condition (hidden) are not shown here, only that they change: they are on the asset's View and Edit pages. Nothing is saved before Confirm Import.
+{# The preview of an imported file in its own columns: read only, without what the import does to each row. The Remarks and the Condition (hidden) are on the asset's View and Edit pages. Nothing is saved before Confirm Import.
    Context: users/lab_custodian/it_assets.py (review_it_asset_import) and services/lab_custodian/asset_imports.py (build_plan). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
@@ -29,23 +29,14 @@
         <input type="hidden" name="digest" value="{{ digest }}">
         <div class="panel-header"><div class="panel-heading"><h3 id="import-review">Import Preview</h3></div></div>
         <div class="panel-body">
-            {% with total = plan.rows|length, counts = [('check', plan.count('check')), ('add', plan.count('add')), ('update', plan.count('update')), ('same', plan.count('same')), ('repeat', plan.count('repeat'))] %}{% include "shared/_import_counts.html" %}{% endwith %}
+            <p class="asset-total"><span data-find-count data-noun="row" aria-live="polite">{{ '{:,}'.format(plan.rows|length) }} row{{ '' if plan.rows|length == 1 else 's' }}</span></p>
 
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows>
-                    <thead><tr><th>Status</th>{% for header in plan.headers %}{% if loop.index0 not in hidden %}<th>{{ header }}</th>{% endif %}{% endfor %}</tr></thead>
+                    <thead><tr>{% for header in plan.headers %}{% if loop.index0 not in hidden %}<th>{{ header }}</th>{% endif %}{% endfor %}</tr></thead>
                     <tbody>
                         {% for row in plan.rows %}
-                        {% set pill = kinds[row.kind] %}
                         <tr data-row="{{ row.row }}">
-                            <td data-label="Status"><div class="import-number">
-                                <span class="pill {{ pill[0] }}">{{ pill[1] }}</span>
-                                {% if row.note %}<span class="import-note">{{ row.note }}</span>{% endif %}
-                                {% if row.asset and row.number %}<span class="muted import-asset">{{ row.number }}</span>{% endif %}
-                                {% for line in row.lines if line.old is not none and not (line.label|lower in plan.kept) %}<span class="import-change">{{ line.label }}: <del>{{ line.old }}</del> &rarr; {{ line.new }}</span>{% endfor %}
-                                {% for key in row.was %}<span class="import-change">{{ fields[key].label }} updated</span>{% endfor %}
-                                {% for note in row.notes %}<span class="import-change">{{ note }}</span>{% endfor %}
-                            </div></td>
                             {% for cell in row.cells %}{% if loop.index0 not in hidden %}
                             <td data-label="{{ plan.headers[loop.index0] }}"{% if cell|length > 60 %} class="col-wide"{% endif %}><div>{{ cell }}</div></td>
                             {% endif %}{% endfor %}

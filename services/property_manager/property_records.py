@@ -345,10 +345,6 @@ def workbook(view):
 
 
 # ------------------------------------------------------------------ importing
-KINDS = {"add": ("import-add", "New"), "update": ("import-update", "Updated"), "same": ("import-same", "Existing"),
-         "skip": ("import-same", "Not imported")}
-
-
 @dataclass
 class Row:
     row: int

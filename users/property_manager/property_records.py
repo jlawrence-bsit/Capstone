@@ -171,7 +171,7 @@ def review_records(page, token):
         return redirect(_home(section))
     plan = rules.build_plan(section, data)
     return _no_store(render_template("property_manager/records_import.html", nav=section.nav, section=section, data=data,
-                                     token=token, plan=plan, digest=plan.digest(), kinds=rules.KINDS,
+                                     token=token, plan=plan, digest=plan.digest(),
                                      hidden=asset_imports.hidden_columns(plan.headers, plan.kept.values())))
 
 
