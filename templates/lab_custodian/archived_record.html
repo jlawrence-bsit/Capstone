@@ -96,8 +96,8 @@
             <dl class="ad-rows">
                 {{ row('Date Done', rules.day_text(iso_date(record.done_on))) }}
                 {{ row('Performed By', record.performed_by) }}
+                {{ row('Condition', record.condition|neat or '—') }}
                 {{ row('Work Done', record.work_done) }}
-                {{ row('Condition After', record.condition|neat or '—') }}
                 {{ row('Remarks', record.remarks|neat or '—') }}
             </dl>
         </div><div class="ad-side">

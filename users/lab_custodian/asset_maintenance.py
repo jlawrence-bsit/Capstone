@@ -225,9 +225,7 @@ def record_maintenance():
             items = _items(listed)
         status = 400 if problems else 500
     else:
-        tasks = {schedule.tasks if schedule else None for _, _, schedule, _ in items}
-        values = {"done_on": it_assets.today().isoformat(), "condition": "",
-                  "remarks": "", "work_done": (tasks.pop() or "") if len(tasks) == 1 else ""}
+        values = {"done_on": it_assets.today().isoformat(), "condition": "", "remarks": "", "work_done": ""}
     return _render("maintenance_record_form", status, items=items, notice=notification_view.notice_back(),
                    values=values, problems=problems, back_url=back_url,
                    back_query=request.values.get("back", ""), origin=request.values.get("origin", ""), plan_id=request.values.get("plan", type=int),

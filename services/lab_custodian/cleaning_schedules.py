@@ -26,10 +26,10 @@ from services.lab_custodian import it_assets, laboratories, pc_distribution
 from services.shared import audit
 
 PC, PRINTER, AIRCON = "PC", "Printer", "Air Conditioner"  # as laboratories.item_type names them
-KINDS = {  # kind: (name of its schedule, interval, work to do)
-    PC: ("PC Cleaning", -1, "Clean the system unit, monitor, keyboard and mouse\nCheck the cables and connections"),
-    PRINTER: ("Printer Cleaning", 3, "Clean the outside, the paper tray and the rollers\nClean the print head and check the ink or toner\nPrint a test page"),
-    AIRCON: ("Air Conditioner Cleaning", 6, "Clean the filters\nClean the indoor and outdoor units\nCheck the drain and the cooling"),
+KINDS = {  # kind: (name of its schedule, interval)
+    PC: ("PC Cleaning", -1),
+    PRINTER: ("Printer Cleaning", 3),
+    AIRCON: ("Air Conditioner Cleaning", 6),
 }
 
 
@@ -144,18 +144,18 @@ def set_up(user, new=None):
     db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext('cleaning_schedules'))"))
     names, today, done = _names(), it_assets.today(), {}
     for kind, items in _inventory().items():
-        name, interval, tasks = KINDS[kind]
+        name, interval = KINDS[kind]
         if interval < 0 and not rules.weeks_ready():
             continue
         schedule_id = _schedule_id(kind, [one for one in items if one[0] not in (new or ())], names)
         ids = [asset for asset, schedule in items if schedule is None and (schedule_id is None or new is None or asset in new)]
         if not ids:
             continue
-        if schedule_id is not None and new is not None:  # the followed schedule is not touched: only its interval and work are taken over
+        if schedule_id is not None and new is not None:  # the followed schedule is not touched: only its interval is taken over
             followed = db.session.get(MaintenanceSchedule, schedule_id)
-            name, interval, tasks, schedule_id = _next_name(followed.name, names), followed.interval_months, followed.tasks, None
+            name, interval, schedule_id = _next_name(followed.name, names), followed.interval_months, None
         if schedule_id is None:
-            schedule = MaintenanceSchedule(name=name, interval_months=interval, tasks=tasks, updated_by=user.id)
+            schedule = MaintenanceSchedule(name=name, interval_months=interval, updated_by=user.id)
             db.session.add(schedule)
             db.session.flush()
             audit.log_event("MAINTENANCE_SCHEDULE_CREATED", category="USER", remarks=

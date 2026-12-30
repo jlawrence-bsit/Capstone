@@ -537,7 +537,7 @@ def schedule_problems(values, schedule=None):
 def save_schedule(schedule, values, user):
     """Add or change a schedule. With a new interval, the items already maintained are due again from their latest
     maintenance, and those counted from their acquisition date are counted again (cleaning_schedules.recount); the others
-    keep their due date. Its tasks are not shown or edited; they only fill in Work Done when a maintenance is recorded.
+    keep their due date.
     Returns (schedule, whether anything changed)."""
     interval, new = int(values["length"]) * (-1 if values["unit"] == "weeks" else 1), schedule is None
     if new:

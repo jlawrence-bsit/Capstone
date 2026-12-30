@@ -215,6 +215,9 @@ def test_the_condition_after_is_required_and_the_field_shows_the_present_one(cle
     assert (MaintenanceRecord.query.filter_by(asset_id=pc).one().condition, _asset("ZZ-PC-1").condition) == ("GC", "GC")
     latest = clean.get(f"/my/it-assets/{pc}").get_data(as_text=True).split(">Latest Maintenance<")[1]
     assert re.search(r"<dt>Remarks</dt><dd>\s*Fan replaced", latest)
+    record = MaintenanceRecord.query.filter_by(asset_id=pc).one()
+    for page in (latest, clean.get(f"/my/maintenance/records/{record.record_id}").get_data(as_text=True).split(">Work</h4>")[1]):
+        assert re.findall(r"<dt>([^<]+)</dt>", page)[:5] == ["Date Done", "Performed By", "Condition", "Work Done", "Remarks"]
 
 
 def test_items_are_always_listed_laboratory_by_laboratory(clean):
@@ -244,13 +247,16 @@ def test_items_are_always_listed_laboratory_by_laboratory(clean):
         assert found == ["4", "2", "3", "1", "6", "5"], url
 
 
-def test_work_to_do_is_shown_nowhere_and_work_done_stays_filled_in(clean):
+def test_work_to_do_is_shown_nowhere_and_work_done_is_left_to_the_user(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
     _post(clean, f"/my/maintenance/{schedule}/edit", name="Computers", length="1", unit="weeks", next_due="", had=pc, asset=pc)
     for url in ("/my/maintenance", "/my/maintenance/new", f"/my/maintenance/{schedule}", f"/my/maintenance/{schedule}/edit"):
         assert "work to do" not in clean.get(url).get_data(as_text=True).lower(), url
-    assert ">Clean the system unit" in clean.get(f"/my/maintenance/record?asset={pc}").get_data(as_text=True)
+    _item("ZZ-PC-1").schedule.tasks = "Clean the system unit"  # saved with the schedules made before
+    for url in (f"/my/maintenance/record?asset={pc}", f"/my/maintenance/record?plan={schedule}&whole=1"):
+        field = re.search(r'<textarea id="mt-work"([^>]*)>(.*?)</textarea>', clean.get(url).get_data(as_text=True), re.S)
+        assert " required" in field[1] and field[2] == "", url
 
 
 def test_a_new_file_adds_records_for_new_items_and_keeps_those_of_existing_ones(clean):
