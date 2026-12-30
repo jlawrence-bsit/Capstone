@@ -15,7 +15,6 @@
     <div class="panel-header">
         <div class="panel-heading"><h3>All Assets</h3></div>
         <div class="panel-actions">
-            <a class="schedule-btn btn-plain" href="{{ url_for('records.it_assets') }}">{{ m.icon('back', 15) }} Latest Import</a>
             <a class="schedule-btn" href="{{ url_for('records.export_it_assets') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the assets as an Excel file">{{ m.icon('download', 15) }} Export</a>
             {% set back = "list" %}{% include "shared/_it_asset_import_button.html" %}
         </div>
