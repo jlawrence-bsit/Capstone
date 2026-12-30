@@ -1,0 +1,31 @@
+{# The pop-ups about the PCs of an import (static/js/pc_assignment.js). Context: waiting, ask_assign, placed
+   (users/lab_custodian/it_assets.py _assignment). Nothing is assigned until Yes, Assign Now is pressed. #}
+{% import "shared/macros.html" as m %}
+{% if waiting %}
+<dialog class="reminder-dialog assign-pcs" id="assign-pcs" data-urgency="none" tabindex="-1" aria-labelledby="assign-pcs-title"{% if ask_assign %} data-ask{% endif %}>
+    <header class="rpop-head">
+        <span class="rpop-badge" aria-hidden="true">{{ m.icon('monitor', 18) }}</span>
+        <div class="rpop-heading">
+            <span class="rpop-eyebrow">New IT Assets Detected</span>
+            <h3 id="assign-pcs-title">Laboratory Assignment Confirmation</h3>
+        </div>
+    </header>
+    <div class="assign-pcs-body">
+        {% set one = waiting|length == 1 %}
+        <p>The system has detected <strong>{{ '{:,}'.format(waiting|length) }}</strong> newly imported PC record{{ ' that has' if one else 's that have' }} not yet been assigned to a laboratory.</p>
+        <p>Would you like to proceed with the automatic assignment of {{ 'this PC unit' if one else 'these PC units' }} to the appropriate laboratories?</p>
+        <p>The system will prioritize existing laboratories with available capacity (fewer than 40 PC units) before creating new laboratory records, following the established automatic allocation rules.</p>
+        <dl>
+            <div><dt>Yes, Assign Now</dt><dd>Automatically distribute the newly imported PC units to the appropriate laboratories.</dd></div>
+            <div><dt>Not Yet, Assign Later</dt><dd>Save the imported records as pending assignment without modifying existing laboratory allocations.</dd></div>
+        </dl>
+        <p class="assign-pcs-note"><strong>Note:</strong> Newly imported PC records will be highlighted for easy identification. No laboratory assignment will be performed until you confirm the action.</p>
+    </div>
+    <form class="rpop-actions" method="post" action="{{ url_for('records.assign_laboratories') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="button" class="rpop-dismiss" data-dialog-close>Not Yet, Assign Later</button>
+        <button type="submit" class="rpop-open">Yes, Assign Now</button>
+    </form>
+</dialog>
+{% endif %}
+{% if placed %}{% include "lab_custodian/_placed_pcs_dialog.html" %}{% endif %}

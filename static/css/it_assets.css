@@ -302,9 +302,31 @@ a.asset-number:hover { text-decoration: underline; }
 /* "3 days overdue" beside the date in the rows of a panel (Asset Maintenance, and the asset's own page). */
 .ad-rows dd .due-today-tag { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; white-space: nowrap; }
 
-/* The pop-up after an import: the laboratories its PCs were put in */
+/* The pop-up after PCs were assigned: the laboratories they were put in */
 .placed-pcs-list { max-height: min(320px, 45dvh); margin: 16px 24px 0; padding: 0; overflow-y: auto; list-style: none; font-size: .88rem; color: var(--ink); }
 .placed-pcs-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 20px; align-items: center; padding: 10px 0; }
 .placed-pcs-list li + li { border-top: 1px solid #eceef2; }
 .placed-pcs-lab { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .placed-pcs-list a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* PCs in no laboratory yet: the line over the inventory, their rows, and the pop-up that asks to assign them */
+.pcs-waiting { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 10px 12px 10px 14px; border-radius: 9px; background: #fff8e6; color: var(--ink); font-size: .85rem; }
+.pcs-waiting p { flex: 1; min-width: 0; margin: 0; }
+.pcs-waiting-mark { flex: none; width: 4px; align-self: stretch; border-radius: 4px; background: #f59e0b; }
+tr.is-waiting > td, .table-wrap table tbody tr.is-waiting > td.col-actions { background: #fff8e6 !important; }
+tr.is-waiting:hover > td, .table-wrap table tbody tr.is-waiting:hover > td.col-actions { background: #fff1cc !important; }
+tr.is-waiting > td:first-child { box-shadow: inset 4px 0 0 #f59e0b; }
+dialog.reminder-dialog.assign-pcs { width: min(540px, calc(100% - 32px)); max-width: 540px; }
+.assign-pcs-body { max-height: 56dvh; margin: 16px 24px 0; overflow-y: auto; color: var(--ink); font-size: .87rem; line-height: 1.55; }
+.assign-pcs-body p { margin: 0 0 10px; }
+.assign-pcs-body dl { margin: 14px 0; border-block: 1px solid #eceef2; }
+.assign-pcs-body dl > div { padding: 10px 0; }
+.assign-pcs-body dl > div + div { border-top: 1px solid #eceef2; }
+.assign-pcs-body dt { font-weight: 600; }
+.assign-pcs-body dd { margin: 2px 0 0; }
+.assign-pcs-body .assign-pcs-note { margin-bottom: 0; font-size: .82rem; }
+@media (max-width: 600px) {
+  .pcs-waiting { flex-wrap: wrap; }
+  .pcs-waiting .schedule-btn { flex: 1 1 100%; justify-content: center; }
+  .assign-pcs .rpop-actions { flex-direction: column-reverse; }
+}

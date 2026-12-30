@@ -22,6 +22,7 @@
     </div>
 
     <div class="panel-body">
+        {% include "lab_custodian/_pcs_waiting.html" %}
         {% call m.filter_bar(url_for('records.all_it_assets'), 'Filter assets', has_filters, q=filters.q, search='Property Number, property codes, description, accountable person, assigned user, office, location or remarks', sorts=sorts, sort=filters.sort, results='asset-results') %}
             {{ m.select_filter('office', options.office, filters.office, 'Filter by Office') }}
             {{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}
@@ -40,5 +41,8 @@
 </div>
 {% endblock %}
 
+{% block role_dialogs %}{{ super() }}{% include "lab_custodian/_pc_assignment_dialogs.html" %}{% endblock %}
+
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
-<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
+{% if placed or waiting %}<script src="{{ url_for('static', filename='js/pc_assignment.js') }}"></script>{% endif %}{% endblock %}

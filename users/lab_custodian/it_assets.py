@@ -27,7 +27,8 @@ from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
 
-PLACED = "placed_pcs"  # in the session: where the PCs of the import just confirmed were put
+PLACED = "placed_pcs"  # in the session: where the PCs just assigned were put
+ASK_ASSIGN = "ask_assign_pcs"  # in the session: the import just confirmed has PCs in no laboratory
 
 POSITION = "Laboratory Custodian"
 PREVIEW_SHOWN = 300
@@ -121,8 +122,34 @@ def it_assets():
     record, shown = latest
     return _no_store(render_template(
         "lab_custodian/it_assets_latest.html", nav="it_assets", record=record,
-        shown=imports.add_facts(imports.with_edits(record, shown)),
-        placed=session.pop(PLACED, None)))
+        shown=imports.add_facts(imports.with_edits(record, shown)), **_assignment()))
+
+
+def _assignment():
+    """For the inventory pages: the PCs that wait for a laboratory (highlighted), whether to ask about them now (once, after
+    an import), and where the PCs just assigned were put (once)."""
+    return {"waiting": pc_distribution.waiting(), "ask_assign": session.pop(ASK_ASSIGN, False), "placed": session.pop(PLACED, None)}
+
+
+@records_bp.route("/it-assets/assign-laboratories", methods=["POST"])
+@lab_custodian_required
+def assign_laboratories():
+    """Yes, Assign Now: every PC that waits gets a place in a laboratory."""
+    try:
+        places = pc_distribution.assign(current_user)
+        in_labs = pc_distribution.for_popup(places)
+        db.session.commit()
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to assign the PCs to the laboratories.")
+        flash("Unable to assign the PCs. Nothing was changed. Please try again.", "error")
+        return redirect(url_for("records.it_assets"))
+    if places:
+        session[PLACED] = in_labs  # shown once, in a pop-up of the page that opens next
+        shelf_life_reminders.refresh(current_user)  # those of the assets in a laboratory
+    else:
+        flash("All PCs are already in a laboratory.", "info")
+    return redirect(url_for("records.it_assets"))
 
 
 @records_bp.route("/it-assets/all")
@@ -138,6 +165,7 @@ def all_it_assets():
         nav="it_assets", pagination=pagination, filters=filters, has_filters=rules.has_filters(filters),
         sorts=rules.SORTS, options=rules.filter_options(filters, on),
         shelf_life=lambda asset: rules.shelf_life(asset, on),
+        **({"waiting": pc_distribution.waiting()} if partial else _assignment()),
     ))
     response.headers["Vary"] = "X-Requested-With"
     return response
@@ -401,9 +429,10 @@ def confirm_it_asset_import(token):
         reference = imports.reference(record)
         audit.log_event(rules.IMPORT_ACTION, category="USER",
                         remarks=f"Imported “{data['file_name']}”: {rules.import_summary(record)} ({reference})")
-        placed = pc_distribution.after_import(record, current_user)  # its PCs, into the laboratories
         located = pc_distribution.locate(record, current_user)  # Location: the laboratory each asset is in
-        in_labs = pc_distribution.for_popup(placed)
+        # Its PCs in no laboratory are not placed yet: the page that opens next asks first.
+        lab_rules.forget_records()
+        ask = bool(pc_distribution.assets_of(record) & pc_distribution.waiting())
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -423,9 +452,8 @@ def confirm_it_asset_import(token):
         changed = plan.count("add") + len(located | {row["asset"] for row in plan.rows if row["kind"] == "update"})
         message = "File re-imported successfully. " + (
             f"{changed:,} asset{'' if changed == 1 else 's'} updated." if changed else "No changes detected.")
-    if placed:
-        session[PLACED] = in_labs  # shown once, in a pop-up of the page that opens next
-        shelf_life_reminders.refresh(current_user)  # those of the assets in a laboratory
+    if ask:
+        session[ASK_ASSIGN] = True
     flash(message, "success")
     return import_reply.opened(url_for("records.it_assets"))
 

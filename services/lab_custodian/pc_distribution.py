@@ -1,6 +1,7 @@
-"""The PCs of an imported IT asset file, put into the laboratories on their own (Laboratory Custodian).
+"""The PCs of the imported IT asset files, put into the laboratories (Laboratory Custodian).
 
-After Confirm Import, every PC of the file that is in no laboratory yet gets a place, oldest acquisition date first:
+An import places nothing: its PCs that are in no laboratory wait (waiting), are highlighted in the inventory, and a pop-up
+asks whether to assign them now or later. Only on Yes (assign) does every waiting PC get a place, oldest acquisition date first:
 the laboratories with fewer than CAPACITY PCs are filled first (Laboratory 1, 2, ...), then new ones are added
 (Laboratory 5, 6, ...). A PC that already is in a laboratory never moves, and a laboratory that already has more than
 CAPACITY keeps all of them. A PC is an asset whose description starts as a system unit's (laboratories.slot_for).
@@ -17,16 +18,18 @@ from sqlalchemy import text
 from sqlalchemy.orm import selectinload
 
 from database.connection import db
-from database.models import ItAsset, Laboratory, LabStation
+from database.models import AdminActivityLog as Log
+from database.models import ItAsset, ItAssetImport, Laboratory, LabStation
 from services.lab_custodian import it_assets as assets
 from services.lab_custodian import laboratories as labs
 from services.shared import audit
 
 CAPACITY = 40
-SHOWN = 25  # laboratories listed in the pop-up after an import
+SHOWN = 25  # laboratories listed in the pop-up after PCs were assigned
 MARK = "_placed"  # not a column's key: those start with a letter
 SYSTEM_UNIT = "system_unit"
 HEADING = "PC #"
+_TAKEN = re.compile(r"\bproperty (\S.*?)(?: \(.*?\))? removed from ")  # laboratories.take_asset
 _NUMBERED = re.compile(r"(?:computer\s+)?lab(?:oratory)?\.?\s*(?:no\.?\s*)?#?\s*(\d{1,3})", re.I)
 
 
@@ -146,33 +149,76 @@ def distribute(found, user, dates=None, source=None):
 def import_dates(record):
     """{asset id: the full acquisition date its row has} of a saved import."""
     report, name = json.loads(record.report or "{}"), json.loads(record.column_map or "{}").get("acquisition_year")
-    if name not in report.get("headers", ()):
+    if not name or name not in report.get("headers", ()):
         return {}
     at = report["headers"].index(name)
     read = ((row["asset"], assets.parse_date(row["cells"][at])[0]) for row in report["rows"] if row["asset"])
     return {asset: day for asset, day in read if day}
 
 
-def after_import(record, user):
-    """Place the PCs of an IT asset import that was just saved (asset_imports.save); see distribute."""
-    ids = {row["asset"] for row in json.loads(record.report or "{}").get("rows", ()) if row["asset"]}
-    if not ids:
+def waiting():
+    """The imported PCs in no laboratory: {asset id}. They wait until the custodian assigns them (assign), whatever import
+    they came with; nothing is saved about it. A PC that a person took out of its laboratory does not wait, until a file
+    lists it again."""
+    A, R = ItAsset, ItAssetImport
+    found = [a for a in db.session.query(A.asset_id, A.property_number, A.description, R.imported_at)
+             .outerjoin(R, R.import_id == A.last_import_id).filter(A.station_id.is_(None)) if labs.slot_for(a) == SYSTEM_UNIT]
+    inside = labs.asset_numbers_in_labs() if found else ()
+    found = [a for a in found if a.property_number not in inside]
+    taken = _taken_out() if found else {}
+    return {a.asset_id for a in found if not (a.property_number in taken and
+                                              (a.imported_at is None or taken[a.property_number] > a.imported_at))}
+
+
+def _taken_out():
+    """{Property Number: when it was last taken out of a laboratory by a person}, from the Activity Logs."""
+    out = {}
+    for remarks, when in db.session.query(Log.remarks, Log.created_at).filter(Log.action == labs.ASSET_TAKEN).order_by(Log.created_at):
+        if m := _TAKEN.search(remarks or ""):
+            out[m[1]] = when
+    return out
+
+
+def assets_of(record):
+    """The ids of the assets an import lists."""
+    return {row["asset"] for row in json.loads(record.report or "{}").get("rows", ()) if row["asset"]}
+
+
+def assign(user):
+    """Give every waiting PC a place (distribute), then its Location where its file has one (locate). Returns the
+    places. The caller commits."""
+    _lock()
+    labs.forget_records()
+    ids = waiting()
+    found = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).populate_existing().all() if ids else []
+    if not found:
         return []
-    dates = import_dates(record)
-    found = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).all()
+    came = {n for a in found for n in (a.first_import_id, a.last_import_id) if n}
+    records = ItAssetImport.query.filter(ItAssetImport.import_id.in_(came)).order_by(
+        ItAssetImport.imported_at, ItAssetImport.import_id).all()
+    dates = {}
+    for record in records:
+        dates.update(import_dates(record))
     # the saved year decides (a later file never replaces it): a full date of another year is not used
     dates = {a.asset_id: dates[a.asset_id] for a in found
              if a.asset_id in dates and a.acquisition_year in (None, dates[a.asset_id].year)}
-    return distribute(found, user, dates, record.file_name)
+    latest = {a.last_import_id for a in found}
+    names = list(dict.fromkeys(r.file_name for r in records if r.import_id in latest))
+    source = "”, “".join(names[:3]) + (f"”, “{len(names) - 3} more" if len(names) > 3 else "")
+    places = distribute(found, user, dates, source)
+    for record in records:
+        if record.import_id in latest:
+            locate(record, user)
+    return places
 
 
 def locate(record, user):
     """An import with a Location column: the Location of each of its assets that is in a laboratory becomes that laboratory's
-    name (one Activity Log entry a laboratory, with what it was). Returns the ids of the assets changed. Call it after
-    after_import; an asset in two laboratories (two files name it) keeps its own."""
+    name (one Activity Log entry a laboratory, with what it was). Returns the ids of the assets changed. Called after an
+    import and after assign; an asset in two laboratories (two files name it) keeps its own."""
     if "location" not in json.loads(record.column_map or "{}"):
         return set()
-    ids = {row["asset"] for row in json.loads(record.report or "{}").get("rows", ()) if row["asset"]}
+    ids = assets_of(record)
     found = {a.property_number: a for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
     changed = {}
     for number, where in (labs.places(found) if found else {}).items():
@@ -193,7 +239,7 @@ def locate(record, user):
 
 
 def for_popup(places):
-    """What the pop-up after an import shows: {total, labs: [[id, name, how many PCs it got]], more: laboratories left out}."""
+    """What the pop-up after an assignment shows: {total, labs: [[id, name, how many PCs it got]], more: laboratories left out}."""
     labs_ = [[lab.lab_id, lab.name[:60], count] for lab, count, _ in places]
     return {"total": sum(count for *_, count in labs_), "labs": labs_[:SHOWN], "more": max(len(labs_) - SHOWN, 0)}
 

@@ -25,7 +25,7 @@
         <tbody>
             {% for asset in pagination.items %}
             {% set open_url = url_for('records.it_asset_details', asset_id=asset.asset_id, back=back or None) %}
-            <tr data-open="{{ open_url }}">
+            <tr{% if asset.asset_id in waiting %} class="is-waiting" title="Not assigned to a laboratory yet"{% endif %} data-open="{{ open_url }}">
                 <td data-label="Property Number" class="col-code col-number"><a class="asset-number row-link" href="{{ open_url }}">{{ asset.property_number }}</a></td>
                 <td data-label="Acquisition Date" class="col-year">{{ asset.acquisition_year or asset.acquisition_date_text or '' }}</td>
                 <td data-label="Description" class="col-desc"><span class="asset-desc">{{ asset.description or '' }}</span></td>

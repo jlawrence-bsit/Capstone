@@ -1,4 +1,4 @@
-"""The PCs of an imported IT asset file go into the laboratories on their own (services/lab_custodian/pc_distribution.py):
+"""The PCs of an imported IT asset file go into the laboratories once the custodian says so (services/lab_custodian/pc_distribution.py):
 oldest first, at most 40 a laboratory, the ones with room first, then new ones.
 
 The page tests leave nothing in the database (see test_asset_imports.world)."""
@@ -56,6 +56,8 @@ def test_the_activity_logs_say_it_was_automatic():
         "Laboratory “Laboratory 2” was added automatically with 40 PCs from the inventory file “a (1).xlsx”."
     assert text("LAB_STATIONS_ADDED", "Laboratory Laboratory 1: 5 stations added (36 to 40); from the import of “a (1).xlsx”") == \
         "5 PCs were added automatically to “Laboratory 1” from the inventory file “a (1).xlsx”: 36 to 40."
+    assert text("LAB_STATIONS_ADDED", "Laboratory Laboratory 1: 5 stations added (36 to 40); from the import of “a.xlsx”, “b.xlsx”") == \
+        "5 PCs were added automatically to “Laboratory 1” from the inventory files “a.xlsx”, “b.xlsx”: 36 to 40."
     assert text("LAB_CREATED", "Laboratory Lab 9 (Room 2) added with 0 stations") == "Laboratory “Lab 9” (Room 2) was added with 0 PCs."
 
 
@@ -77,9 +79,45 @@ def _pcs(first, count, when, kind="CPU (ACER)"):
 
 def _import(client, rows, name="zz.xlsx"):
     _confirm(client, _upload(client, _xlsx([["Property No.", "Description", "Serial No.", "Acquisition Date"], *rows]), name))
+    return _assign(client)
+
+
+def _assign(client):
+    """Yes, Assign Now on the pop-up after an import, when it asks. Returns the page that follows."""
     page = client.get("/my/it-assets").get_data(as_text=True)
+    if ' data-ask' not in page:
+        return page
+    assert ' data-ask' not in client.get("/my/it-assets").get_data(as_text=True)  # it asks once
+    sent = client.post("/my/it-assets/assign-laboratories", data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]})
+    assert sent.status_code == 302 and sent.location == "/my/it-assets"
+    after = client.get("/my/it-assets").get_data(as_text=True)
     assert "placed-pcs" not in client.get("/my/it-assets").get_data(as_text=True)  # the pop-up shows once
-    return page
+    assert "is-waiting" not in after and "assign-pcs" not in after
+    return after
+
+
+def test_nothing_is_assigned_until_the_custodian_says_so(empty):
+    head = ["Property No.", "Description", "Serial No.", "Acquisition Date", "Location"]
+    first = [row + ["COM LAB 4"] for row in _pcs(1, 3, "2024")] + [["ZZ-PRN-1", "Printer (EPSON)", "ZZSNPRN1", "2023", "Registrar"]]
+    _confirm(empty, _upload(empty, _xlsx([head, *first]), "one.xlsx"))
+    page = empty.get("/my/it-assets").get_data(as_text=True)
+    assert ' data-ask' in page and "Laboratory Assignment Confirmation" in page and "File imported successfully." in page
+    assert _labs() == {} and _asset("ZZ-PC-1").location == "COM LAB 4"  # nothing was done
+    ours = lambda html: html.count('class="is-waiting"')
+    others = ours(page) - 3
+    assert others == 0 and page.count('data-fact-assigned="Pending"') == 3  # the PCs, not the printer
+    # Not yet: they stay pending, and are not asked about at every visit
+    page = empty.get("/my/it-assets").get_data(as_text=True)
+    assert ' data-ask' not in page and "data-assign-open" in page and ours(page) == 3
+    assert 'class="is-waiting"' in empty.get("/my/it-assets/all?q=ZZ-PC-").get_data(as_text=True)
+    # another import: both are assigned together, the oldest first, and get their laboratory as Location
+    _confirm(empty, _upload(empty, _xlsx([head, *[row + ["COM LAB 5"] for row in _pcs(50, 2, "2023")]]), "two.xlsx"))
+    _assign(empty)
+    assert _where("ZZ-PC-50") == [("Laboratory 1", "1")] and _where("ZZ-PC-1") == [("Laboratory 1", "3")]
+    assert _asset("ZZ-PC-1").location == _asset("ZZ-PC-51").location == "Laboratory 1" and _asset("ZZ-PRN-1").location == "Registrar"
+    # an import with no new PC does not ask
+    _confirm(empty, _upload(empty, _xlsx([head, *first]), "one.xlsx"))
+    assert ' data-ask' not in empty.get("/my/it-assets").get_data(as_text=True)
 
 
 def _popup(page):
@@ -103,7 +141,7 @@ def _where(number):
 
 def test_deliveries_fill_the_laboratories_one_after_the_other(empty):
     page = _import(empty, _pcs(1, 35, "2023") + [["ZZ-MON-1", "Monitor (AOC)", "ZZSNMON1", "2023"], ["ZZ-LAP-1", "Laptop (ACER)", "ZZSNLAP1", "2023"]])
-    assert _popup(page) == ("35 PCs assigned", [("Laboratory 1", "35")]) and "File imported successfully." in page
+    assert _popup(page) == ("35 PCs assigned", [("Laboratory 1", "35")])
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 35}  # the PCs only
     assert _where("ZZ-PC-1") == [("Laboratory 1", "1")]
 
@@ -127,10 +165,16 @@ def test_a_place_left_empty_is_used_again(empty):
     from database.connection import db
     _import(empty, _pcs(1, 40, "2023"))
     asset = _asset("ZZ-PC-7")
+    from database.models import AdminActivityLog
+    db.session.add(AdminActivityLog(action=labs.ASSET_TAKEN, category="USER", remarks=labs.station_remark(
+        asset.station, f"{labs.asset_label(asset)} removed from System Unit")))
     labs.take_asset(asset, SimpleNamespace(id=None), log=False)
     db.session.flush()
+    labs.forget_records()
+    assert rules.waiting() == set()  # taken out by a person: it does not wait for a new place
     assert _popup(_import(empty, _pcs(50, 1, "2024"))) == ("1 PC assigned", [("Laboratory 1", "1")])
     assert _where("ZZ-PC-50") == [("Laboratory 1", "7")] and len(_labs()["Laboratory 1"]) == 40
+    assert _popup(_import(empty, _pcs(7, 1, "2023"))) == ("1 PC assigned", [("Laboratory 2", "1")])  # listed by a file again
 
 
 def _lab_file(client, rows, lab=None, name="Laboratory 9"):
@@ -239,7 +283,7 @@ def test_the_location_of_a_file_becomes_the_laboratory(empty, monkeypatch):
 
     def send():
         _confirm(empty, _upload(empty, body))
-        return empty.get("/my/it-assets").get_data(as_text=True)
+        return _assign(empty)
 
     page = send()
     assert _asset("ZZ-PC-1").location == _asset("ZZ-PC-40").location == "Laboratory 1" and _asset("ZZ-PC-42").location == "Laboratory 2"
