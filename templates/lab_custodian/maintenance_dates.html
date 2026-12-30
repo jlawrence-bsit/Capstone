@@ -1,0 +1,57 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+{% from "shared/_record.html" import row %}
+{% from "lab_custodian/_maintenance.html" import due_line %}
+
+{# Every maintenance date of one item: its records, then the dates counted from its acquisition date that have no record
+   (services/lab_custodian/cleaning_schedules.py). #}
+{% block title %}{{ asset.property_number }} · Maintenance Dates{% endblock %}
+{% block content %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.it_asset_details', asset_id=asset.asset_id), 'Asset Details') }}
+        <div class="page-head-text"><h2>Maintenance Dates of {{ asset.property_number }}</h2></div>
+    </header>
+    <section class="schedule-panel" aria-labelledby="sec-schedule">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-schedule">Schedule</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <dl class="ad-rows">
+                {{ row('Description', asset.description or '—') }}
+                {{ row('Maintenance', upkeep.schedule.name if upkeep.schedule else '—') }}
+                {{ row('Interval', rules.every(upkeep.schedule.interval_months) if upkeep.schedule else '—') }}
+            </dl>
+        </div><div class="ad-side">
+            <dl class="ad-rows">
+                {{ row('Acquired', (counted[0].year if counted[1] else rules.day_text(counted[0])) if counted else '—') }}
+                {{ row('Recorded', '{:,}'.format(upkeep.total)) }}
+                <div><dt>Next Due</dt><dd>{{ due_line(rules, upkeep.next_due) }}</dd></div>
+            </dl>
+        </div></div></div>
+    </section>
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-dates">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-dates">Dates</h3></div></div>
+        <div class="panel-body">
+            {% if pagination.items %}
+            <p class="asset-total">{{ '{:,}'.format(pagination.total) }} date{{ 's' if pagination.total != 1 }}</p>
+            <div class="table-wrap">
+                <table class="event-table schedule-table mt-table card-table">
+                    <thead><tr><th>Scheduled Date</th><th>Date Done</th><th>Performed By</th><th>Status</th></tr></thead>
+                    <tbody>{% for date in pagination.items %}{% set r = date.record %}
+                        {% set open_url = url_for('records.maintenance_record', record_id=r.record_id) if r else none %}
+                        <tr{% if open_url %} data-open="{{ open_url }}"{% endif %}>
+                            <td data-label="Scheduled Date" class="nowrap">{{ rules.day_text(date.due) or '—' }}</td>
+                            <td data-label="Date Done">{% if r %}<a class="nowrap row-link" href="{{ open_url }}">{{ rules.day_text(r.done_on) }}</a>{% else %}—{% endif %}</td>
+                            <td data-label="Performed By">{{ r.performed_by if r else '—' }}</td>
+                            <td data-label="Status"><span class="pill mt-pill is-{{ 'ok' if r else 'none' }}">{{ 'Done' if r else 'No Record' }}</span></td>
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {{ m.pager(pagination, 'records.maintenance_dates', 'Pages of dates', within={'asset_id': asset.asset_id}) }}
+            {% else %}
+            {% call m.empty_state('calendar-days', 'No past dates yet') %}{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}

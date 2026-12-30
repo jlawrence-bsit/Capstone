@@ -14,7 +14,7 @@ from database.connection import db
 from database.models import ItAsset, MaintenanceRecord, MaintenanceSchedule
 from services.lab_custodian import asset_maintenance as rules
 from services.shared import audit, deleted_records, listing, notification_view, sheets, transfer_history
-from services.lab_custodian import it_assets, maintenance_reminders
+from services.lab_custodian import cleaning_schedules, it_assets, maintenance_reminders
 from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
@@ -86,7 +86,34 @@ def maintenance():
     filters = rules.plan_filters(request.args)
     pagination = listing.page_of(rules.plans_query(filters))
     return _live("maintenance", "_maintenance_results", pagination=pagination, filters=filters,
+                 without=cleaning_schedules.waiting(),
                  has_filters=any(filters[k] for k in ("q", "status", "unit", "every")), options=rules.plan_options(filters))
+
+
+@records_bp.route("/maintenance/set-up", methods=["POST"])
+@lab_custodian_required
+def set_up_cleaning():
+    """The PCs and air conditioners that were imported before their cleaning schedules were set by themselves."""
+    try:
+        added = cleaning_schedules.set_up(current_user)
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to set up the cleaning schedules.")
+        flash("Unable to save. Nothing was changed. Please try again.", "error")
+        return redirect(url_for("records.maintenance"))
+    if _saved("the cleaning schedules"):
+        count = sum(added.values())
+        flash(f"Cleaning schedules set for {count:,} item{'s' if count != 1 else ''}." if count else "Every PC and air conditioner has a schedule.",
+              "success" if count else "info")
+    return redirect(url_for("records.maintenance"))
+
+
+@records_bp.route("/maintenance/items/<int:asset_id>/dates")
+@lab_custodian_required
+def maintenance_dates(asset_id):
+    asset = db.session.get(ItAsset, asset_id) or abort(404)
+    return _render("maintenance_dates", asset=asset, upkeep=rules.of(asset), counted=cleaning_schedules.dates_of(asset),
+                   pagination=listing.page_of(cleaning_schedules.timeline(asset)))
 
 
 def _export(name, title, columns, query, row, back, used, page="Asset Maintenance"):

@@ -156,6 +156,7 @@
                 {{ row('Interval', maint.every(upkeep.schedule.interval_months) if upkeep.schedule else '—') }}
                 {% from "lab_custodian/_maintenance.html" import due_line %}
                 <div><dt>Next Due</dt><dd>{{ due_line(maint, upkeep.next_due) }}</dd></div>
+                {% if counted and counted[2] %}<div><dt>Past Dates</dt><dd><a href="{{ url_for('records.maintenance_dates', asset_id=asset.asset_id) }}">{{ '{:,}'.format(counted[2]|length) }} without a record</a>, last on {{ maint.day_text(counted[2][0]) }}</dd></div>{% endif %}
             </dl>
             </div><div class="ad-side">
             <h4 class="ad-group">Latest Maintenance</h4>

@@ -511,7 +511,8 @@ def schedule_problems(values, schedule=None):
 
 def save_schedule(schedule, values, user):
     """Add or change a schedule. With a new interval, the items already maintained are due again from their latest
-    maintenance; the others keep their due date. Returns (schedule, whether anything changed)."""
+    maintenance, and those counted from their acquisition date are counted again (cleaning_schedules.recount); the others
+    keep their due date. Returns (schedule, whether anything changed)."""
     interval, new = int(values["length"]) * (-1 if values["unit"] == "weeks" else 1), schedule is None
     if new:
         schedule = MaintenanceSchedule()
@@ -519,7 +520,7 @@ def save_schedule(schedule, values, user):
     elif (schedule.name, schedule.interval_months, schedule.tasks or "") == (values["name"], interval, values["tasks"]):
         return schedule, False
     moved = not new and schedule.interval_months != interval
-    old = "" if new else schedule.name
+    old, before = ("", None) if new else (schedule.name, schedule.interval_months)
     schedule.name, schedule.interval_months, schedule.tasks = values["name"], interval, values["tasks"] or None
     schedule.updated_at, schedule.updated_by = utcnow(), user.id
     db.session.flush()
@@ -529,6 +530,8 @@ def save_schedule(schedule, values, user):
         for item in items:
             if latest.get(item.asset_id):
                 item.next_due = next_date(latest[item.asset_id], interval)
+        from services.lab_custodian import cleaning_schedules
+        cleaning_schedules.recount([item for item in items if not latest.get(item.asset_id)], before, interval)
     renamed = f" (was “{old}”)" if old and old != schedule.name else ""
     audit.log_event("MAINTENANCE_SCHEDULE_CREATED" if new else "MAINTENANCE_SCHEDULE_UPDATED", category="USER", remarks=
                     f"Maintenance schedule “{schedule.name}”{renamed}, {every(interval).lower()}, was {'added' if new else 'updated'}")

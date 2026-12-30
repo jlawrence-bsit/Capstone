@@ -1,0 +1,125 @@
+"""PCs are cleaned every week and air conditioners every six months, from their acquisition date on, as soon as they are imported
+(services/lab_custodian/cleaning_schedules.py). The page tests leave nothing in the database (see test_asset_imports.world)."""
+import re
+from datetime import date, timedelta
+
+import pytest
+
+from clients import app  # noqa: F401 - fixture
+from services.lab_custodian import asset_maintenance, it_assets
+from services.lab_custodian import cleaning_schedules as rules
+from test_asset_imports import _asset, _confirm, _upload, _xlsx, world  # noqa: F401 - fixture
+
+HEAD = ["Property No.", "Description", "Date Acquired"]
+FILE = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-AC-1", "FLOOR MOUNTED (4.0HP) DAIKIN", "02/10/2023"], ["ZZ-PR-1", "Printer (EPSON)", "02/10/2023"]]
+
+
+# ------------------------------------------------------------------ the dates
+@pytest.mark.parametrize("start, interval, today, due", [
+    (date(2023, 5, 1), -1, date(2026, 12, 30), date(2027, 1, 4)),    # a Monday: the next Monday
+    (date(2023, 5, 1), -1, date(2026, 12, 28), date(2026, 12, 28)),  # today
+    (date(2023, 2, 10), 6, date(2026, 12, 30), date(2027, 2, 10)),
+    (date(2023, 8, 31), 6, date(2026, 2, 28), date(2026, 2, 28)),    # the last day of a shorter month
+    (date(2026, 12, 30), -1, date(2026, 12, 30), date(2027, 1, 6)),  # acquired today: not due today
+    (date(2027, 3, 1), 6, date(2026, 12, 30), date(2027, 9, 1))])
+def test_the_next_date_is_counted_from_the_acquisition_date(start, interval, today, due):
+    assert rules.next_due(start, interval, today) == due
+
+
+def test_the_dates_that_passed():
+    assert rules.dates_before(date(2023, 8, 31), 6, date(2025, 3, 1)) == [date(2024, 2, 29), date(2024, 8, 31), date(2025, 2, 28)]
+    assert rules.dates_before(date(2026, 12, 1), -1, date(2026, 12, 22)) == [date(2026, 12, 8), date(2026, 12, 15)]
+
+
+# ------------------------------------------------------------------ from the file to the pages
+@pytest.fixture
+def clean(world, monkeypatch):  # noqa: F811
+    """Without schedules and assets of others: they would decide which schedule is that of the PCs."""
+    from database.connection import db
+    from database.models import AdminActivityLog, AssetMaintenance, ItAsset, MaintenanceSchedule
+    from services.shared import audit
+    monkeypatch.setattr(audit, "log_event", lambda action, category="USER", remarks="", **kw: db.session.add(
+        AdminActivityLog(action=action, category=category, remarks=remarks)))
+    for model in (AssetMaintenance, MaintenanceSchedule, ItAsset):
+        db.session.query(model).delete()
+    db.session.commit()
+    return world
+
+
+def _item(number):
+    from database.connection import db
+    from database.models import AssetMaintenance
+    return db.session.get(AssetMaintenance, _asset(number).asset_id)
+
+
+def _post(client, url, page="/my/maintenance/new", **data):
+    token = re.search(r'name="csrf_token" value="([^"]+)"', client.get(page).get_data(as_text=True))[1]
+    return client.post(url, data={"csrf_token": token, **data})
+
+
+def test_an_import_schedules_its_pcs_and_air_conditioners(clean):
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    pc, aircon, today = _item("ZZ-PC-1"), _item("ZZ-AC-1"), it_assets.today()
+    assert (pc.schedule.name, asset_maintenance.every(pc.schedule.interval_months)) == ("PC Cleaning", "Every week")
+    assert (aircon.schedule.name, asset_maintenance.every(aircon.schedule.interval_months)) == ("Air Conditioner Cleaning", "Every 6 months")
+    assert pc.next_due == rules.next_due(date(2023, 5, 1), -1, today) and aircon.next_due == rules.next_due(date(2023, 2, 10), 6, today)
+    assert _item("ZZ-PR-1") is None
+    page = clean.get("/my/maintenance").get_data(as_text=True)
+    assert "PC Cleaning" in page and "Air Conditioner Cleaning" in page and "without a cleaning schedule" not in page
+
+
+def test_past_dates_are_shown_but_never_saved_as_done(clean):
+    from database.models import MaintenanceRecord
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    aircon = _asset("ZZ-AC-1")
+    past = rules.dates_before(date(2023, 2, 10), 6, it_assets.today())
+    assert MaintenanceRecord.query.filter_by(asset_id=aircon.asset_id).count() == 0
+    url = f"/my/maintenance/items/{aircon.asset_id}/dates"
+    assert clean.get(url).get_data(as_text=True).count("No Record") == len(past)
+    assert f"{len(past)} without a record" in clean.get(f"/my/it-assets/{aircon.asset_id}").get_data(as_text=True)
+    done = it_assets.today()
+    sent = _post(clean, "/my/maintenance/record", asset=aircon.asset_id, listed=aircon.asset_id, done_on=done.isoformat(), performed_by="ANA", work_done="Cleaned")
+    assert sent.status_code == 302 and _item("ZZ-AC-1").next_due == asset_maintenance.add_months(done, 6)
+    page = clean.get(url).get_data(as_text=True)
+    assert page.count("No Record") == len(past) and page.count(">Done<") == 1
+
+
+def test_a_person_can_change_everything_and_an_import_keeps_it(clean):
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
+    _post(clean, f"/my/maintenance/{schedule}/edit", name="Computers", length="2", unit="weeks", tasks="Dust", next_due="", had=pc, asset=pc)
+    item = _item("ZZ-PC-1")
+    assert (item.schedule.name, item.schedule.interval_months) == ("Computers", -2)
+    assert item.next_due == rules.next_due(date(2023, 5, 1), -2, it_assets.today())  # counted again
+
+    more = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-2", "CPU (HP)", "2024"]]
+    _confirm(clean, _upload(clean, _xlsx(more)))
+    assert _item("ZZ-PC-2").schedule_id == schedule  # the renamed one, not a second one
+    assert _item("ZZ-PC-2").next_due == rules.next_due(date(2024, 1, 1), -2, it_assets.today())  # only the year is known
+
+    _post(clean, "/my/maintenance/assign", asset=pc, schedule="none", next_due="")
+    _confirm(clean, _upload(clean, _xlsx(more), "again.xlsx"))
+    assert _item("ZZ-PC-1") is None and _item("ZZ-PC-2") is not None  # taken off: stays off
+
+
+def test_a_date_chosen_by_a_person_stays_when_the_interval_changes(clean):
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
+    chosen = rules.next_due(date(2023, 5, 1), -1, it_assets.today()) + timedelta(days=3)
+    _post(clean, "/my/maintenance/assign", asset=pc, schedule=schedule, next_due=chosen.isoformat())
+    _post(clean, f"/my/maintenance/{schedule}/edit", name="PC Cleaning", length="1", unit="months", tasks="", next_due="", had=pc, asset=pc)
+    assert _item("ZZ-PC-1").next_due == chosen
+
+
+def test_assets_imported_before_get_theirs_with_one_button(clean):
+    from database.connection import db
+    from database.models import AssetMaintenance, MaintenanceSchedule
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    for model in (AssetMaintenance, MaintenanceSchedule):
+        db.session.query(model).delete()
+    db.session.commit()
+    page = clean.get("/my/maintenance").get_data(as_text=True)
+    assert "<strong>1 PC</strong>" in page and "<strong>1 air conditioner</strong>" in page
+    assert _post(clean, "/my/maintenance/set-up").status_code == 302
+    assert _item("ZZ-PC-1").next_due == rules.next_due(date(2023, 5, 1), -1, it_assets.today()) and _item("ZZ-AC-1") is not None
+    assert "without a cleaning schedule" not in clean.get("/my/maintenance").get_data(as_text=True)

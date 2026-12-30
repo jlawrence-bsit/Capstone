@@ -161,7 +161,7 @@ def world(app, monkeypatch, tmp_path):
     with app.app_context():
         connection = db.engine.connect()
         outer = connection.begin()
-        make = sessionmaker(bind=connection, join_transaction_mode="create_savepoint")
+        make = sessionmaker(bind=connection, join_transaction_mode="create_savepoint", query_cls=db.Query)
         usual, here = db.session.session_factory, threading.get_ident()
         shared = scoped_session(lambda: make() if threading.get_ident() == here else usual())
         shared()

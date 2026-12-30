@@ -18,7 +18,7 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services.lab_custodian import asset_maintenance, pc_distribution, shelf_life_reminders
+from services.lab_custodian import asset_maintenance, cleaning_schedules, maintenance_reminders, pc_distribution, shelf_life_reminders
 from services.shared import audit, import_reply, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports as imports
 from services.lab_custodian import it_assets as rules
@@ -253,7 +253,7 @@ def _render_asset(asset, editing=False, values=None, problems=(), status=200, la
         lab_record=lab_record, lab_values=lab_values or {},
         station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,
         this_year=rules.today().year,
-        version=rules.version(asset), upkeep=asset_maintenance.of(asset), maint=asset_maintenance,
+        version=rules.version(asset), upkeep=asset_maintenance.of(asset), counted=cleaning_schedules.dates_of(asset), maint=asset_maintenance,
         back_url=origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
         from_list=request.values.get("opened") == "list", unsaved=values is not None or lab_values is not None,
     ), status))
@@ -415,6 +415,7 @@ def confirm_it_asset_import(token):
         audit.log_event(rules.IMPORT_ACTION, category="USER",
                         remarks=f"Imported “{data['file_name']}”: {rules.import_summary(record)} ({reference})")
         located = pc_distribution.locate(record, current_user)  # Location: the laboratory each asset is in
+        scheduled = cleaning_schedules.after_import(record, current_user)  # its new PCs and air conditioners
         # Its PCs in no laboratory are not placed yet: the page that opens next asks first.
         lab_rules.forget_records()
         ask = bool(pc_distribution.assets_of(record) & pc_distribution.waiting())
@@ -429,6 +430,8 @@ def confirm_it_asset_import(token):
         keep_preview()
         current_app.logger.exception("Unable to import an inventory file.")
         return import_reply.refused("Unable to import the file. Nothing was saved. Please try again.", review)
+    if scheduled:
+        maintenance_reminders.refresh(current_user)
     transfer_history.imported("IT Asset Management", data["file_name"], target.read_bytes() if target.is_file() else None,
                               len(plan.rows), plan.count("add"), plan.count("update"), plan.count("same"),
                               plan.count("check", "repeat"))
