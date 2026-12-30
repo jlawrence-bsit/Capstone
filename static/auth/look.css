@@ -1,7 +1,7 @@
 /* ==========================================================================
    The style of the sign-in, registration, verification and message pages (loaded last by auth/base.html)
-   The photo fills the page. In the middle of it: the form, with the logo and the name of the college in its top band;
-   the copyright line is at the foot. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
+   The photo fills the page. In the middle of it, one sheet: the logo and the names on the left in the system
+   colour, the form on the right (on a phone the names are a band above the form); the copyright line is at the foot. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
    fields and buttons.
    ========================================================================== */
 :root {
@@ -81,7 +81,7 @@ body.auth-body .input-wrap > .input-icon { transition: color .15s ease; }
 body.auth-body .input-wrap:focus-within > .input-icon { color: var(--brand); }
 body.auth-body .input-wrap input:focus { box-shadow: none !important; }
 body.auth-body .btn { box-shadow: none !important; font-weight: 600; letter-spacing: 0; }
-.auth-card > form > .btn-primary { min-height: 48px; }
+.auth-form > form > .btn-primary { min-height: 48px; }
 body.auth-body .btn-primary:not(:disabled) { box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--fill) 70%, transparent) !important; }
 body.auth-body .btn-primary svg { transition: transform .18s ease; }
 body.auth-body .btn-primary:not(:disabled):hover svg { transform: translateX(3px); }
@@ -146,6 +146,20 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
   body.auth-body .step-indicator { gap: 6px; }
   body.auth-body .step-indicator span { gap: 6px; font-size: .75rem; }
   body.auth-body .step-indicator span::before { width: 24px; height: 24px; }
+}
+
+/* ---- The sheet in two halves: the names on the left, the form on the right ---- */
+@media (min-width: 761px) {
+  .auth-card.auth-card { display: grid; grid-template-columns: minmax(0, 19fr) minmax(0, 25fr); max-width: 880px; padding: 0 !important; }
+  .auth-form { box-sizing: border-box; min-width: 0; align-self: center; padding: calc(var(--pad-y) + 8px) var(--pad-x); }
+  body.auth-body .auth-card .brand.brand {
+    flex-direction: column; align-items: flex-start; justify-content: center; gap: 22px;
+    margin: 0; padding: 32px clamp(24px, 3vw, 40px);
+    border-right: 3px solid var(--theme-accent, #8b0000); border-bottom: 0; border-radius: 16px 0 0 16px;
+  }
+  body.auth-body .auth-card .brand img { width: 76px; height: 76px; }
+  body.auth-body .auth-card .brand span { font-size: .9375rem; line-height: 1.5; text-wrap: balance; }
+  body.auth-body .auth-card .brand strong { margin-bottom: 10px; font-size: 1.625rem; letter-spacing: -.02em; line-height: 1.22; text-wrap: wrap; }
 }
 
 /* ---- On opening ---- */
