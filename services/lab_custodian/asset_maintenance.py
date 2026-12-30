@@ -419,13 +419,14 @@ def redo_record(record, change, user):
 
 
 def assign(ids, schedule, next_due, user):
-    """Put items on a schedule (None: take them off theirs). next_due None: today plus the interval; an item
-    already on the schedule keeps its due date. A PC in no laboratory is not put on one."""
+    """Put items on a schedule (None: take them off theirs). next_due None: counted from the acquisition date
+    of each (cleaning_schedules.first_due); an item already on the schedule keeps its due date. A PC in no laboratory is not put on one."""
     assets, items = lock(ids)
     if schedule:
         out = unplaced([asset for asset in assets if asset.asset_id not in items])
         assets = [asset for asset in assets if asset.asset_id not in out]
-    first = next_due or (next_date(it_assets.today(), schedule.interval_months) if schedule else None)
+    from services.lab_custodian import cleaning_schedules
+    first = cleaning_schedules.first_due(assets, schedule.interval_months) if schedule and not next_due else {}
     for asset in assets:
         item = items.get(asset.asset_id)
         if schedule is None:
@@ -436,7 +437,7 @@ def assign(ids, schedule, next_due, user):
             item = AssetMaintenance(asset_id=asset.asset_id)
             db.session.add(item)
         if next_due or item.schedule_id != schedule.schedule_id:
-            item.next_due = first
+            item.next_due = next_due or first[asset.asset_id]
         item.schedule_id = schedule.schedule_id
         item.updated_at, item.updated_by = utcnow(), user.id
     if assets:

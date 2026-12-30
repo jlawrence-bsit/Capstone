@@ -552,7 +552,8 @@ def test_a_word_of_its_own_and_what_a_person_chose(clean):
     printer = _item("ZZ-PR-1").schedule_id
     _post(clean, "/my/maintenance/assign", asset=_asset("ZZ-WD-2").asset_id, schedule=printer, next_due="")
     _set(clean, *FIRST, new=("Water Dispenser", "4", "weeks"))
-    assert _on("ZZ-WD-1") == "Water Dispenser" and _on("ZZ-WD-2") == "Printer"  # put there by a person
+    assert _on("ZZ-WD-1") == "Water Dispenser" and _on("ZZ-WD-2") == "Printer"  # put there by a person,
+    assert _item("ZZ-WD-2").next_due == rules.next_due(date(2024, 1, 1), 3, it_assets.today())  # and still due from its acquisition date
     _set(clean, *FIRST, new=("Projector", "1", "months"))
     assert _on("ZZ-PJ-1") == "Projector" and "Projector" in clean.get("/my/maintenance").get_data(as_text=True)
 

@@ -151,6 +151,20 @@ def _lock():
     db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext('cleaning_schedules'))"))
 
 
+def first_due(assets, interval):
+    """{asset id: when it is due on a schedule it is put on}: counted from its acquisition date (today without one), or from its last
+    maintenance when that comes to today or later."""
+    today, dates, last = it_assets.today(), _acquired(assets), rules._latest([asset.asset_id for asset in assets])
+    found = {}
+    for asset in assets:
+        found[asset.asset_id] = next_due(next(iter(dates[asset.asset_id]), today), interval, today)
+        if last.get(asset.asset_id):
+            after = rules.next_date(last[asset.asset_id], interval)
+            if after >= today:
+                found[asset.asset_id] = after
+    return found
+
+
 def _put(ids, schedule, user, keep_due=False):
     """Put items on a schedule, due from their acquisition date or their last maintenance. keep_due: they stay due when they were.
     Returns how many."""
@@ -158,17 +172,10 @@ def _put(ids, schedule, user, keep_due=False):
     assets = [asset for asset in assets if getattr(have.get(asset.asset_id), "schedule_id", None) != schedule.schedule_id]
     if not assets:
         return 0
-    ids, today, by = [asset.asset_id for asset in assets], it_assets.today(), user.id
-    dates, last = _acquired(assets), rules._latest(ids)
+    by, first = user.id, first_due(assets, schedule.interval_months)
     for asset in assets:
         item = have.get(asset.asset_id)
-        if item is None or not keep_due:
-            due = next_due(next(iter(dates[asset.asset_id]), today), schedule.interval_months, today)
-            if last.get(asset.asset_id):  # maintained before
-                after = rules.next_date(last[asset.asset_id], schedule.interval_months)
-                due = after if after >= today else due
-        else:
-            due = item.next_due
+        due = item.next_due if item is not None and keep_due else first[asset.asset_id]
         if item is None:
             item = AssetMaintenance(asset_id=asset.asset_id, schedule_id=schedule.schedule_id, next_due=due)
             db.session.add(item)

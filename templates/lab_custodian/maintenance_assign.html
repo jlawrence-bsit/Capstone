@@ -26,7 +26,7 @@
                         {% if scheduled %}<option value="none" {{ 'selected' if values.schedule == 'none' }}>No schedule</option>{% endif %}
                     </select></div>
                 <div class="field"><label id="due-label">Next Due</label>{{ m.date_field('next_due', values.next_due, 'due-label', placeholder='Set automatically') }}
-                    <small class="field-help">By default, today plus the interval.</small></div>
+                    <small class="field-help">By default, counted from the acquisition date.</small></div>
                 {% else %}
                 <p class="mt-none is-wide">No schedules yet. <a href="{{ url_for('records.maintenance_scheduling') }}">Open Scheduling</a></p>
                 {% endif %}
