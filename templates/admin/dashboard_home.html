@@ -36,7 +36,7 @@
                 <div>
                     <h2>Registrations to Review {% if counts.review %}<span class="count-badge">{{ counts.review }}</span>{% endif %}</h2>
                 </div>
-                <a class="btn-sm btn-view" href="{{ url_for('admin.users', status='Pending') }}">View All</a>
+                <a class="btn-sm btn-view btn-plain" href="{{ url_for('admin.users', status='Pending') }}">View All</a>
             </div>
 
             {#- Where the pending applications stand. -#}
@@ -122,7 +122,7 @@
                 <div>
                     <h2>Active Accounts by Position</h2>
                 </div>
-                <a class="btn-sm btn-view" href="{{ url_for('admin.users', status='Approved') }}">View All</a>
+                <a class="btn-sm btn-view btn-plain" href="{{ url_for('admin.users', status='Approved') }}">View All</a>
             </div>
 
             {% if distribution %}
@@ -166,7 +166,7 @@
                 <div>
                     <h2>Recent Activity</h2>
                 </div>
-                <a class="btn-sm btn-view" href="{{ url_for('admin.activity') }}">View All</a>
+                <a class="btn-sm btn-view btn-plain" href="{{ url_for('admin.activity') }}">View All</a>
             </div>
             {% include "shared/_activity_feed.html" %}
         </section>

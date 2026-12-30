@@ -123,7 +123,7 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
   :is(.topbar-account-avatar, .acct-avatar, .skip-link, .btn-main, .btn-solid, .btn-teal, .btn-primary, .schedule-btn-primary, .acct-btn-primary, .fv-btn-primary,
       .view-btn-text, .notif-action, .routing-gap-btn.is-primary, .rf-apply, .confirm-dialog:not(.is-danger) .logout-confirm, .reminder-dialog:not(.pdf-password-dialog) .rpop-open,
       .range-grid .is-edge, .rf-grid .is-edge, .cal-day:is(.is-start, .is-end), .acq-steps .is-current .acq-step-no, .routing-step:is(.is-done, .is-current) .routing-marker,
-      .step-indicator .active):not(.btn-danger, .schedule-btn-danger, .is-danger) {
+      .step-indicator .active):not(.btn-plain, .btn-danger, .schedule-btn-danger, .is-danger) {
     --theme-primary: var(--fill);
     --acct-accent: var(--fill);
     color: var(--on-fill) !important;
@@ -243,10 +243,10 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
   /* ---- Under the mouse: one soft step everywhere. On white it is a breath of the position's colour. ---- */
   :is(a, button, label, summary, .btn, .btn-solid):not(:disabled):hover { filter: none !important; }
   :is(.btn-ghost, .btn-outline, .btn-view, .btn-secondary, .schedule-btn, .acct-btn, .acct-menu-item, .fv-btn, .fv-tool, .fv-level, .fv-close, .menu > summary, .menu-btn, .topbar-notification,
-      .logout-cancel, .rpop-dismiss, .notif-action.is-secondary, .menu-list a, .filter-clear, .pager a, .pager button, .range-head button, .range-grid button,
+      .logout-cancel, .rpop-dismiss, .menu-list a, .filter-clear, .pager a, .pager button, .range-head button, .range-grid button,
       .rf-nav, .rf-title, .rf-presets button, .rf-grid button, .rf-months button, .rf-foot button, .cal-nav, .stepper-btn, .smenu-trigger, .range-trigger, .preset, .sheet-option, .tabs a, .ws-tabs a):not(.btn-plain, .btn-primary, .btn-main, .btn-solid, .btn-danger, .btn-icon-delete, .schedule-btn-primary, .schedule-btn-danger, .schedule-btn-accent, .acct-btn-primary, .acct-btn-danger, .fv-btn-primary, .rf-apply,
       .logout-confirm, .is-edge, .in-range, .active, .is-danger, [aria-pressed="true"], [aria-selected="true"], :disabled, table *):hover { background-color: var(--hover) !important; }
-  /* Edit (with a word or only the pencil) and Import: the plain white button for every position, never its colour. */
+  /* Edit (with a word or only the pencil), Import and View: the plain white button for every position, never its colour. */
   .btn-plain.btn-plain { border: 1px solid var(--line-control) !important; background: #fff !important; color: var(--ink) !important; }
   .btn-plain.btn-plain:not(:disabled):hover { border-color: var(--line-control-hover) !important; background: #f1f3f6 !important; }
   /* The back buttons fill with the colour of the position. */

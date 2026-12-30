@@ -520,7 +520,7 @@ href="{{ url }}" target="_blank" rel="noopener" aria-haspopup="dialog" data-file
 
 {# The View button of a file: the eye icon, opening the file viewer. #}
 {% macro view_file_button(url, name, size=None, meta=None, download=None, preview=None) -%}
-<a class="view-btn btn-icon" {{ file_attrs(url, name, size, meta, download, preview) }} title="View" aria-label="View {{ name }}">{{ icon('eye', 15) }}</a>
+<a class="view-btn btn-icon btn-plain" {{ file_attrs(url, name, size, meta, download, preview) }} title="View" aria-label="View {{ name }}">{{ icon('eye', 15) }}</a>
 {%- endmacro %}
 
 {# The Download button of a file: a download icon. #}
@@ -528,12 +528,12 @@ href="{{ url }}" target="_blank" rel="noopener" aria-haspopup="dialog" data-file
 <a class="schedule-btn btn-icon" href="{{ url }}" title="Download" aria-label="Download {{ name }}" download>{{ icon('download', 15) }}</a>
 {%- endmacro %}
 
-{#- text: a labelled button in the View colours (e.g. View Event); without it, the eye alone. #}
+{#- text: a labelled button (e.g. View Event); without it, the eye alone. #}
 {% macro view_button(url, label=None, title='View', new_tab=False, text=None) -%}
 {%- if text -%}
-<a class="view-btn view-btn-text" href="{{ url }}" title="{{ title }}{{ ' ' ~ label if label }}"{% if new_tab %} target="_blank" rel="noopener"{% endif %}>{{ text }}</a>
+<a class="view-btn view-btn-text btn-plain" href="{{ url }}" title="{{ title }}{{ ' ' ~ label if label }}"{% if new_tab %} target="_blank" rel="noopener"{% endif %}>{{ text }}</a>
 {%- else -%}
-<a class="view-btn btn-icon" href="{{ url }}" title="{{ title }}" aria-label="{{ title }}{{ ' ' ~ label if label }}"{% if new_tab %} target="_blank" rel="noopener"{% endif %}>{{ icon('eye', 15) }}</a>
+<a class="view-btn btn-icon btn-plain" href="{{ url }}" title="{{ title }}" aria-label="{{ title }}{{ ' ' ~ label if label }}"{% if new_tab %} target="_blank" rel="noopener"{% endif %}>{{ icon('eye', 15) }}</a>
 {%- endif -%}
 {%- endmacro %}
 

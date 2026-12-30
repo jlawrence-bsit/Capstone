@@ -87,7 +87,7 @@
                 <div>
                     <h2>Accounts by Position</h2>
                 </div>
-                <a class="btn-sm btn-view" href="{{ url_for('superadmin.users') }}">View All</a>
+                <a class="btn-sm btn-view btn-plain" href="{{ url_for('superadmin.users') }}">View All</a>
             </div>
             <div class="table-wrap">
                 <table class="role-table">
@@ -116,7 +116,7 @@
             <h2>Services</h2>
             <p class="head-sub">{% if health.issues %}{{ health.issues }} of {{ checks|length }} services require attention{% else %}All {{ checks|length }} services operational{% endif %}</p>
         </div>
-        <a class="btn-sm btn-view" href="{{ url_for('superadmin.health') }}">View All</a>
+        <a class="btn-sm btn-view btn-plain" href="{{ url_for('superadmin.health') }}">View All</a>
     </div>
     <ul class="service-grid">
         {% for c in checks %}
@@ -134,7 +134,7 @@
                 <div>
                     <h2>Recent Activity</h2>
                 </div>
-                <a class="btn-sm btn-view" href="{{ url_for('superadmin.activity') }}">View All</a>
+                <a class="btn-sm btn-view btn-plain" href="{{ url_for('superadmin.activity') }}">View All</a>
             </div>
 
             {% with feed = recent %}{% include "shared/_activity_feed.html" %}{% endwith %}

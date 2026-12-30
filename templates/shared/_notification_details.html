@@ -67,7 +67,7 @@
             {% if rel and rel.url %}
             {% set solve = rel.solve if status.action == 'open' and not archived %}
             {% if solve %}<a class="notif-action" href="{{ solve.url }}" data-solve>{{ m.icon(solve.icon, 15) }}<span>{{ solve.action }}</span></a>{% endif %}
-            <a class="notif-action{{ ' is-secondary' if solve }}" href="{{ rel.url }}">{{ m.icon(rel.icon or 'arrow', 15) }}<span>{{ rel.action }}</span></a>
+            <a class="notif-action btn-plain" href="{{ rel.url }}">{{ m.icon(rel.icon or 'arrow', 15) }}<span>{{ rel.action }}</span></a>
             {% endif %}
             {% if read_url %}
             <div class="notif-foot-actions">

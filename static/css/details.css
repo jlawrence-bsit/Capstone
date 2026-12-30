@@ -61,8 +61,8 @@
   .form-foot, .decision-foot { border-top-color: var(--hairline) !important; background: #fff !important; }
 
   /* ---- Buttons in a row with words are tinted like the ones with an icon ---- */
-  table :is(.btn-sm.btn-view, .btn-small, .schedule-btn):not(.btn-icon, .btn-danger, .btn-main, .schedule-btn-primary, .schedule-btn-danger, .btn-icon-delete),
-  :is(.task, .notification) :is(.btn-sm.btn-view, .view-btn):not(.btn-danger) {
+  table :is(.btn-sm.btn-view, .btn-small, .schedule-btn):not(.btn-plain, .btn-icon, .btn-danger, .btn-main, .schedule-btn-primary, .schedule-btn-danger, .btn-icon-delete),
+  :is(.task, .notification) :is(.btn-sm.btn-view, .view-btn):not(.btn-plain, .btn-danger) {
     border-color: transparent !important;
     background: var(--tint) !important;
     box-shadow: none !important;

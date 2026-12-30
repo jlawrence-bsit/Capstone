@@ -210,8 +210,6 @@
 
 .notif-action:hover { filter: brightness(1.08); }
 .notif-action[hidden] { display: none; }
-.notif-action.is-secondary { border: 1px solid #d5dde8; background: #fff; color: var(--ink); }
-.notif-action.is-secondary:hover { background: #f5f8fb; filter: none; }
 
 .notif-action:focus-visible {
   outline: none;
