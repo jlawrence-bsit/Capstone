@@ -1,8 +1,7 @@
 /* ==========================================================================
    The style of the sign-in, registration, verification and message pages (loaded last by auth/base.html)
-   The photo fills the page. In the middle of it, one sheet: the logo and the names on the left in the system
-   colour, the form on the right (on a phone the names are a band above the form); the copyright line is at the foot. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
-   fields and buttons.
+   The layout is that of common.css: the photo on the left, the form on the right. Here they take the style of the pages
+   inside (static/css/look.css): the same type, colours, tinted desk, white sheet, fields and buttons.
    ========================================================================== */
 :root {
   --fill: var(--theme-primary, #000034);  /* the registered colour itself, for buttons; look.css explains the others */
@@ -41,17 +40,20 @@ body.auth-body {
 body.auth-body :is(button, input, select, textarea, dialog) { font-family: inherit; }
 body.auth-body .flash { font-family: var(--font) !important; }
 
-/* ---- The photo, and the form in the middle of it ---- */
-.auth-layout.auth-layout { grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--cover); }
-.auth-hero, .auth-panel.auth-panel { grid-area: 1 / 1; height: 100%; }
-.auth-panel.auth-panel { position: relative; z-index: 1; box-sizing: border-box; background: none; }
+/* ---- The desk and the sheet ---- */
+.auth-panel {
+  background:
+    linear-gradient(118deg, transparent 62%, color-mix(in srgb, var(--brand) 5%, transparent) 62.1%),
+    linear-gradient(152deg, transparent 74%, color-mix(in srgb, var(--brand) 6%, transparent) 74.1%),
+    var(--desk);
+}
 .auth-card {
   box-sizing: border-box;
   max-width: 484px;
   padding: var(--pad-y) var(--pad-x) !important;
   border-radius: 16px;
   background: #fff;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 10%, transparent), 0 2px 4px rgb(20 26 38 / 4%), 0 24px 60px -12px color-mix(in srgb, var(--cover) 62%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 10%, transparent), 0 2px 4px rgb(20 26 38 / 4%), 0 22px 48px -18px color-mix(in srgb, var(--cover) 34%, transparent);
 }
 .auth-card h2 { color: #151a23; font-weight: 700; letter-spacing: -.02em; }
 
@@ -67,10 +69,9 @@ body.auth-body .brand.brand {
     linear-gradient(100deg, var(--cover), var(--brand));
 }
 body.auth-body .brand img { width: 46px; height: 46px; object-fit: contain; }  /* the logo on its own, nothing behind it */
-body.auth-body .brand span { color: rgb(255 255 255 / 86%); font-size: .75rem; }
+body.auth-body .brand span { color: rgb(255 255 255 / 86%); font-size: .8125rem; }
 .auth-body :is(.subtitle, .subtitle strong, .switch, .auth-footer, .help-text, .muted) { color: #59657a; }
-body.auth-body .auth-footer.auth-footer { color: #fff; }  /* on the photo */
-body.auth-body .brand strong { color: #fff; font-size: .9375rem; font-weight: 700; letter-spacing: -.005em; line-height: 1.3; text-wrap: balance; }
+body.auth-body .brand strong { color: #fff; font-size: 1.0625rem; font-weight: 700; letter-spacing: .04em; }
 .switch { border-top-color: var(--hairline) !important; }
 
 /* ---- Fields and buttons ---- */
@@ -81,7 +82,7 @@ body.auth-body .input-wrap > .input-icon { transition: color .15s ease; }
 body.auth-body .input-wrap:focus-within > .input-icon { color: var(--brand); }
 body.auth-body .input-wrap input:focus { box-shadow: none !important; }
 body.auth-body .btn { box-shadow: none !important; font-weight: 600; letter-spacing: 0; }
-.auth-form > form > .btn-primary { min-height: 48px; }
+.auth-card > form > .btn-primary { min-height: 48px; }
 body.auth-body .btn-primary:not(:disabled) { box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--fill) 70%, transparent) !important; }
 body.auth-body .btn-primary svg { transition: transform .18s ease; }
 body.auth-body .btn-primary:not(:disabled):hover svg { transform: translateX(3px); }
@@ -111,11 +112,16 @@ body.auth-body .btn-primary { --theme-primary: var(--fill); --auth-primary: var(
 body.auth-body .toggle-pw:hover { background: var(--tint); }
 body.auth-body .btn-primary.btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; filter: none; }
 
-/* ---- The photo: clear, only its foot is darker, for the copyright line ---- */
+/* ---- The photo: the system colour rises straight up behind the words ---- */
 .auth-hero { background-color: var(--cover); }
-.auth-hero::after { content: none; }
-.auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 80%, transparent), transparent 16%); }
-.auth-footer { text-shadow: 0 1px 8px color-mix(in srgb, var(--cover) 80%, transparent); }
+.auth-hero-overlay {
+  background:
+    linear-gradient(0deg, color-mix(in srgb, var(--brand) 36%, transparent) 0%, color-mix(in srgb, var(--brand) 10%, transparent) 40%, transparent 66%),
+    linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--cover) 44%, transparent) 70%, color-mix(in srgb, var(--cover) 72%, transparent) 100%);
+}
+.auth-hero-text h1 { font-weight: 700; letter-spacing: -.035em; line-height: 1.06; }
+.auth-hero-text { text-shadow: 0 1px 10px color-mix(in srgb, var(--cover) 55%, transparent); }
+body.auth-body .auth-hero-college { border-top: 3px solid var(--theme-accent, #8b0000); letter-spacing: 0; text-transform: none; font-size: .875rem; }
 
 /* ---- Pop-ups ---- */
 body.auth-body dialog { border: 0; border-radius: 16px; box-shadow: 0 24px 70px rgb(20 26 38 / 28%); }
@@ -126,7 +132,7 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
   body.register-page .brand.brand { margin-bottom: 16px; padding-block: 10px; }
   body.register-page .step-indicator { margin-bottom: 14px; }
   body.register-page .switch { margin-top: 12px; padding-top: 12px; }
-  body.register-page .auth-panel { padding-top: 14px; }
+  body.register-page .auth-panel { padding-top: 14px; }  /* the foot stays where the sign-in page has it */
 }
 @media (max-height: 760px) and (min-width: 961px) {
   body.auth-body.auth-body { --pad-y: 16px; --pad-x: 28px; }
@@ -135,31 +141,21 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
   body.auth-body .brand img { width: 38px; height: 38px; }
 }
 @media (max-width: 960px) {
+  /* The sheet rises over the lower edge of the photo */
   body.auth-body { --pad-y: 22px; --pad-x: 20px; }
-  .auth-panel.auth-panel { padding: 20px 16px 8px; }
+  .auth-hero-text { padding-bottom: 46px; }
+  .auth-hero-overlay { background: linear-gradient(28deg, color-mix(in srgb, var(--cover) 88%, transparent) 30%, color-mix(in srgb, var(--brand) 45%, transparent)); }
+  .auth-panel {
+    position: relative; z-index: 1; height: calc(100% + 28px); margin-top: -28px; padding: 0 16px 10px;
+    background: linear-gradient(transparent 28px, var(--desk) 28px);
+  }
+  .auth-card { margin-block: 0 auto; }
   body.auth-body .brand.brand { margin-bottom: 22px; padding-block: 12px; }
 }
 @media (max-width: 480px) {
-  body.auth-body .brand.brand { gap: 10px; }
-  body.auth-body .brand img { width: 42px; height: 42px; }
-  body.auth-body .brand span { font-size: clamp(.6875rem, 3.1vw, .75rem); }  /* the name of the portal stays on one line */
   body.auth-body .step-indicator { gap: 6px; }
   body.auth-body .step-indicator span { gap: 6px; font-size: .75rem; }
   body.auth-body .step-indicator span::before { width: 24px; height: 24px; }
-}
-
-/* ---- The sheet in two halves: the names on the left, the form on the right ---- */
-@media (min-width: 761px) {
-  .auth-card.auth-card { display: grid; grid-template-columns: minmax(0, 19fr) minmax(0, 25fr); max-width: 880px; padding: 0 !important; }
-  .auth-form { box-sizing: border-box; min-width: 0; align-self: center; padding: calc(var(--pad-y) + 8px) var(--pad-x); }
-  body.auth-body .auth-card .brand.brand {
-    flex-direction: column; align-items: flex-start; justify-content: center; gap: 22px;
-    margin: 0; padding: 32px clamp(24px, 3vw, 40px);
-    border-right: 3px solid var(--theme-accent, #8b0000); border-bottom: 0; border-radius: 16px 0 0 16px;
-  }
-  body.auth-body .auth-card .brand img { width: 76px; height: 76px; }
-  body.auth-body .auth-card .brand span { font-size: .9375rem; line-height: 1.5; text-wrap: balance; }
-  body.auth-body .auth-card .brand strong { margin-bottom: 10px; font-size: 1.625rem; letter-spacing: -.02em; line-height: 1.22; text-wrap: wrap; }
 }
 
 /* ---- On opening ---- */
