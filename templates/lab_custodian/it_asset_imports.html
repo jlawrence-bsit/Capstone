@@ -22,13 +22,11 @@
     <section class="schedule-panel">
         <div class="panel-header"><div class="panel-heading"><h3>Imported Files</h3></div></div>
         <div class="panel-body">
-            {% if pagination.items or has_filters %}
-            {% call m.filter_bar(url_for('records.it_asset_imports'), 'Filter imports', has_filters, q=filters.q, search='reference, file name or who imported it') %}
+            {% call m.filter_bar(url_for('records.it_asset_imports'), 'Filter imports', has_filters, q=filters.q, search='reference, file name or who imported it', empty=not pagination.items) %}
                 {{ m.select_filter('result', options.result, filters.result, 'Filter by Result') }}
                 {% if options.by|length > 2 or filters.by %}{{ m.select_filter('by', options.by, filters.by, 'Filter by Who Imported') }}{% endif %}
                 {{ m.date_range("from", filters.from, "to", filters.to, "Date Imported") }}
             {% endcall %}
-            {% endif %}
             {% if pagination.items %}
             <div class="table-wrap">
                 <table class="event-table schedule-table imports-table card-table">

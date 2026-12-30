@@ -16,7 +16,7 @@
 {% if not ready %}
 <div class="notice" role="status">{{ m.icon('alert', 16) }}<span>The history is not available until the database is updated. Imports and exports still work.</span></div>
 {% else %}
-{% call m.filter_bar(url_for(ns ~ '.transfers'), 'Filter the history', has_filters, q=filters.q, search='file name, page or who did it', results='transfer-results') %}
+{% call m.filter_bar(url_for(ns ~ '.transfers'), 'Filter the history', has_filters, q=filters.q, search='file name, page or who did it', results='transfer-results', empty=not pagination.items) %}
     {{ m.select_filter('type', options.type, filters.type, 'Filter by Type') }}
     {{ m.select_filter('module', options.module, filters.page, 'Filter by Page') }}
     {% if options.role %}{{ m.select_filter('role', options.role, filters.role, 'Filter by Role') }}{% endif %}

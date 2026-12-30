@@ -166,7 +166,7 @@
         </div>
     </div>
 
-    {% call m.filter_bar(url_for('superadmin.security'), 'Filter security events', has_filters, q=filters.q, search='name, email or IP address') %}
+    {% call m.filter_bar(url_for('superadmin.security'), 'Filter security events', has_filters, q=filters.q, search='name, email or IP address', empty=not pagination.items) %}
         {{ m.select_filter('position', options.position, filters.position, 'Filter by Position') }}
         {{ m.action_filter(options.action, filters.action, "Event") }}
         {{ m.select_filter('alerts', options.alerts, filters.alerts, 'Filter by Result') }}

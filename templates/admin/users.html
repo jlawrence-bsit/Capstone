@@ -50,7 +50,7 @@
     {% endif %}
 
     <!-- FILTERS -->
-    {% call m.filter_bar(url_for(ns ~ '.users'), 'Filter users', has_filters, q=filters.q, search='name, User ID or email', sorts=sorts, sort=filters.sort) %}
+    {% call m.filter_bar(url_for(ns ~ '.users'), 'Filter users', has_filters, q=filters.q, search='name, User ID or email', sorts=sorts, sort=filters.sort, empty=not pagination.items) %}
         {{ m.select_filter('position', options.position, filters.position, 'Filter by Position') }}
         {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
         {# Only pending registrations wait for their email to be verified. #}

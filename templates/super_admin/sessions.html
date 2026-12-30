@@ -15,7 +15,7 @@
             <p class="head-sub">{{ people }} {{ 'person' if people == 1 else 'people' }} signed in on {{ total }} {{ 'browser' if total == 1 else 'browsers' }}</p>
         </div>
     </div>
-    {% call m.filter_bar(url_for('superadmin.sessions'), 'Filter sessions', q or position, q=q, search='name, email, device or IP address') %}
+    {% call m.filter_bar(url_for('superadmin.sessions'), 'Filter sessions', q or position, q=q, search='name, email, device or IP address', empty=not sessions) %}
         {{ m.select_filter('position', options.position, position, 'Filter by Position') }}
     {% endcall %}
     {% if not sessions %}{{ m.no_match('sessions') }}{% else %}

@@ -236,17 +236,21 @@
    The filters are the block: {% call m.filter_bar(url, "Filter events", has_filters, ...) %}{{ m.select_filter(...) }}{% endcall %}
    search: what the search box looks through, for screen readers (leave out for a list without one).
    sorts: {key: label}; the first one is the usual order. The sort is not a filter: "Clear" keeps it.
-   results: the id of the element that static/js/live_filters.js reloads; without it the page is updated by static/js/app.js. #}
-{% macro filter_bar(url, label, active, q=None, search=None, sorts=None, sort=None, results=None) -%}
+   results: the id of the element that static/js/live_filters.js reloads; without it the page is updated by static/js/app.js.
+   empty: nothing is listed. Without a filter in use the list has no records yet: only the search box is shown, no filters and
+   no sort. A search made there says so (bare), so that they stay away while it finds nothing. #}
+{% macro filter_bar(url, label, active, q=None, search=None, sorts=None, sort=None, results=None, empty=False) -%}
+{%- set bare = empty and (not active or request.args.get('bare')) -%}
+{%- if search or not bare -%}
 {%- set keep = {'sort': request.args.sort} if request.args.get('sort') else {} -%}
 {%- set clear = clear_link(url ~ ('?' ~ keep|urlencode if keep else ''), active) -%}
 <form method="get" action="{{ url }}" class="filter-toolbar" {% if results %}data-live-filters data-results="{{ results }}"{% else %}data-autosubmit{% endif %} role="search" aria-label="{{ label }}">
     {% if search %}
     {{ search_box(q, search, clear) }}
     {% endif %}
-    {{ caller() }}
+    {% if bare %}<input type="hidden" name="bare" value="1" data-not-a-filter>{% else %}{{ caller() }}{% endif %}
     {% if not search %}{{ clear }}{% endif %}
-    {% if sorts %}
+    {% if sorts and not bare %}
     <div class="sort-field">
         {{ icon('sort', 16) }}
         <select data-menu name="sort" aria-label="Sort by" data-not-a-filter>
@@ -256,6 +260,7 @@
     {% endif %}
     <noscript><button type="submit" class="btn-solid schedule-btn schedule-btn-primary">Apply</button></noscript>
 </form>
+{%- endif -%}
 {%- endmacro %}
 
 {# The filter bar of a table whose rows are all on the page and whose columns come from an imported file: a search box, and

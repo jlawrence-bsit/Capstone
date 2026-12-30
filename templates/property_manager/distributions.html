@@ -16,7 +16,7 @@
         </div>
         <div class="panel-body">
             {% if ready %}
-            {% call m.filter_bar(url_for('property.supply_distribution'), 'Filter distributions', has_filters, q=filters.q, search='item, office, group, remarks or who recorded it', results='distribution-results') %}
+            {% call m.filter_bar(url_for('property.supply_distribution'), 'Filter distributions', has_filters, q=filters.q, search='item, office, group, remarks or who recorded it', results='distribution-results', empty=not pagination.items) %}
                 {{ m.select_filter('served', options.served, filters.served, 'Filter by Who Was Served') }}
                 {{ m.select_filter('year', options.year, filters.year, 'Filter by School Year') }}
                 {{ m.select_filter('semester', options.semester, filters.semester, 'Filter by Semester') }}

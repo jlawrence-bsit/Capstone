@@ -21,7 +21,7 @@
             <button type="submit" class="schedule-btn" data-loading-text="Saving...">Set Cleaning Schedules</button>
         </form>
         {% endif %}
-        {% call m.filter_bar(url_for('records.maintenance'), 'Filter maintenance', has_filters, q=filters.q, search='maintenance name, or the property number or description of an item', results='maintenance-results') %}
+        {% call m.filter_bar(url_for('records.maintenance'), 'Filter maintenance', has_filters, q=filters.q, search='maintenance name, or the property number or description of an item', results='maintenance-results', empty=not pagination.items) %}
             {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
             {{ m.select_filter('unit', options.unit, filters.unit, 'Filter by Weeks or Months') }}
             {% if options.every|length > 2 or filters.every %}{{ m.select_filter('every', options.every, filters.every, 'Filter by Interval') }}{% endif %}

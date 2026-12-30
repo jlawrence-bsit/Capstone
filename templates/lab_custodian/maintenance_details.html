@@ -35,14 +35,12 @@
     <section class="schedule-panel asset-panel" aria-labelledby="sec-items">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">Items</h3></div></div>
         <div class="panel-body">
-            {% if total %}
-            {% call m.filter_bar(here, 'Filter items', has_filters, q=filters.q, search='property number, property codes, description, location or accountable person', results='item-results') %}
+            {% call m.filter_bar(here, 'Filter items', has_filters, q=filters.q, search='property number, property codes, description, location or accountable person', results='item-results', empty=not total) %}
                 {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
                 {{ m.select_filter('condition', options.condition, filters.condition, 'Filter by Condition') }}
                 {% if located %}{{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}{% endif %}
                 {{ m.select_filter('lab', options.lab, filters.lab, 'Filter by Laboratory') }}
             {% endcall %}
-            {% endif %}
             <div id="item-results" class="live-results" aria-live="polite">
                 {% include "lab_custodian/_maintenance_items.html" %}
             </div>

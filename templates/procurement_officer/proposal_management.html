@@ -24,7 +24,7 @@
         </div>
 
         <div class="panel-body">
-            {% call m.filter_bar(url_for('procurement.proposal_management'), 'Filter proposals', has_filters, q=filters.q, search='Proposal No., Event ID, proposal name, event title or office') %}
+            {% call m.filter_bar(url_for('procurement.proposal_management'), 'Filter proposals', has_filters, q=filters.q, search='Proposal No., Event ID, proposal name, event title or office', empty=not pagination.items) %}
                 {{ m.select_filter('office', options.office, filters.office, 'Filter by Office') }}
                 {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
                 {{ m.date_range("from", filters.date_from.isoformat() if filters.date_from else "", "to", filters.date_to.isoformat() if filters.date_to else "", "Last Update") }}

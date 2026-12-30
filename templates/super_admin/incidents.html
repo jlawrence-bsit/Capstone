@@ -23,7 +23,7 @@
         </div>
         <div class="page-actions"><button type="button" class="btn-sm btn-main" data-open-dialog="incident-dialog">{{ m.icon('plus', 15) }} New Incident</button></div>
     </div>
-    {% call m.filter_bar(url_for('superadmin.incident_list'), 'Filter incidents', q or status or severity, q=q, search='title or details') %}
+    {% call m.filter_bar(url_for('superadmin.incident_list'), 'Filter incidents', q or status or severity, q=q, search='title or details', empty=not items) %}
         {{ m.select_filter('status', options.status, status, 'Filter by Status') }}
         {{ m.select_filter('severity', options.severity, severity, 'Filter by Severity') }}
     {% endcall %}

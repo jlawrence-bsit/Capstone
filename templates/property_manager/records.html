@@ -23,7 +23,7 @@
             </div>
         </div>
         <div class="panel-body">
-            {% call m.filter_bar(url_for('property.' ~ section.nav), 'Filter ' ~ section.title, view.has_filters, q=view.q, search='any column', results='asset-results') %}
+            {% call m.filter_bar(url_for('property.' ~ section.nav), 'Filter ' ~ section.title, view.has_filters, q=view.q, search='any column', results='asset-results', empty=not pagination.items) %}
                 {% for name, label, options, chosen in view.filters %}
                 <select data-menu name="{{ name }}" data-prefix="{{ label }}" aria-label="Filter by {{ label }}">
                     {% for option in options %}<option value="{{ option[0] }}"{% if option|length > 2 %} data-count="{{ option[2] }}"{% endif %}{{ ' selected' if option[0]|lower == chosen|lower }}>{{ option[1] }}</option>{% endfor %}

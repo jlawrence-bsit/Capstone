@@ -25,7 +25,7 @@
         </div>
 
         <div class="panel-body">
-            {% call m.filter_bar(url_for('procurement.program_activity_schedule'), 'Filter events', has_filters, q=filters.q, search='Event ID or Event Title', sorts=sorts, sort=filters.sort) %}
+            {% call m.filter_bar(url_for('procurement.program_activity_schedule'), 'Filter events', has_filters, q=filters.q, search='Event ID or Event Title', sorts=sorts, sort=filters.sort, empty=not pagination.items) %}
                 {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
                 {{ m.date_range("from", filters.date_from, "to", filters.date_to, "Event Date", presets=date_presets) }}
             {% endcall %}

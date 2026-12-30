@@ -105,7 +105,7 @@
         </div>
     </div>
 
-    {% call m.filter_bar(url_for('superadmin.maintenance'), 'Filter backups', has_filters) %}
+    {% call m.filter_bar(url_for('superadmin.maintenance'), 'Filter backups', has_filters, empty=not pagination.items) %}
         {{ m.select_filter('kind', options.kind, filters.kind, 'Filter by Type') }}
         {{ m.date_range("date_from", filters.date_from, "date_to", filters.date_to, "Date Created", preset_name="range", preset_value=(filters.range if filters.range != "custom" else "")) }}
     {% endcall %}

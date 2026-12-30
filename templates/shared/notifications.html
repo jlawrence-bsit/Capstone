@@ -37,18 +37,21 @@
     </div>
 
     <div class="panel-body">
+    {% set bare = not total and (not (q or kind) or request.args.get('bare')) %}{# no notifications yet: the search only, no tabs #}
     <form method="get" action="{{ url_for(ns ~ '.notifications') }}" class="filter-toolbar inbox-search" data-autosubmit role="search" aria-label="Search notifications">
         {{ m.search_box(q, 'title, ID, keyword or message', m.clear_link(url_for(ns ~ '.notifications', state=state or None), q or kind)) }}
-        {% if kinds|length > 2 or kind %}{{ m.select_filter('type', kinds, kind, 'Filter by Type') }}{% endif %}
+        {% if bare %}<input type="hidden" name="bare" value="1">{% elif kinds|length > 2 or kind %}{{ m.select_filter('type', kinds, kind, 'Filter by Type') }}{% endif %}
         <input type="hidden" name="state" value="{{ state }}">
         <noscript><button type="submit" class="schedule-btn schedule-btn-primary">Search</button></noscript>
     </form>
 
+    {% if not bare %}
     <nav class="tabs ws-tabs" aria-label="Filter notifications">
         <a href="{{ url_for(ns ~ '.notifications', type=kind or None, q=q or None) }}" class="{{ 'active' if not state }}" {{ 'aria-current=page' if not state }}>All <b>{{ total }}</b></a>
         <a href="{{ url_for(ns ~ '.notifications', state='unread', type=kind or None, q=q or None) }}" class="{{ 'active' if state == 'unread' }}" {{ 'aria-current=page' if state == 'unread' }}>Unread <b>{{ unread }}</b></a>
         <a href="{{ url_for(ns ~ '.notifications', state='read', type=kind or None, q=q or None) }}" class="{{ 'active' if state == 'read' }}" {{ 'aria-current=page' if state == 'read' }}>Read <b>{{ total - unread }}</b></a>
     </nav>
+    {% endif %}
 
     {% if pagination.items %}
         <ul class="notification-list" data-urgency-scope data-urgency-url="{{ url_for(ns ~ '.notification_urgency_state') }}">

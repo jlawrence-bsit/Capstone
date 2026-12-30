@@ -41,7 +41,7 @@ def test_the_procurement_archive_has_no_deliveries(app):
 
 
 def test_the_property_archive_filters_deliveries_and_notifications(app):
-    html = client_for(app, "Supply and Property Officer").get("/my/archive").get_data(as_text=True)
+    html = client_for(app, "Supply and Property Officer").get("/my/archive?q=a").get_data(as_text=True)  # an empty Archive shows its filters only when searched
     assert 'value="deliveries"' in html and 'value="notifications"' in html
 
 

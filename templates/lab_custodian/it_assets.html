@@ -22,7 +22,7 @@
 
     <div class="panel-body">
         {% include "lab_custodian/_pcs_waiting.html" %}
-        {% call m.filter_bar(url_for('records.all_it_assets'), 'Filter assets', has_filters, q=filters.q, search='Property Number, property codes, description, accountable person, assigned user, office, location or remarks', sorts=sorts, sort=filters.sort, results='asset-results') %}
+        {% call m.filter_bar(url_for('records.all_it_assets'), 'Filter assets', has_filters, q=filters.q, search='Property Number, property codes, description, accountable person, assigned user, office, location or remarks', sorts=sorts, sort=filters.sort, results='asset-results', empty=not pagination.items) %}
             {{ m.select_filter('office', options.office, filters.office, 'Filter by Office') }}
             {{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}
             {{ m.select_filter('accountable', options.accountable, filters.accountable, 'Filter by Accountable Person') }}
