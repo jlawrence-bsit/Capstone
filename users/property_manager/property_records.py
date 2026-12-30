@@ -171,8 +171,7 @@ def review_records(page, token):
         return redirect(_home(section))
     plan = rules.build_plan(section, data)
     return _no_store(render_template("property_manager/records_import.html", nav=section.nav, section=section, data=data,
-                                     token=token, plan=plan, digest=plan.digest(),
-                                     fields=rules.KEPT, places={at: name for name, at in plan.kept.items()}))
+                                     token=token, plan=plan, digest=plan.digest()))
 
 
 @property_bp.route(f"{_PAGES}/import/<token>/cancel", methods=["POST"])
@@ -199,9 +198,6 @@ def confirm_records(page, token):
             db.session.rollback()
             flash("The records changed after the preview, so nothing was saved yet. Check the updated preview and confirm again.", "warning")
             return import_reply.opened(review)
-        edits = rules.read_edits(request.form.get("edits"), plan)
-        if edits:
-            plan = rules.build_plan(section, data, edits)
         claimed = it_assets.claim(current_user.id, token)
         if claimed is None:
             db.session.rollback()

@@ -280,7 +280,10 @@ def test_importing_the_same_file_again_says_so(world):
     assert note() == "File imported successfully."
     _confirm(world, _upload(world, body, "one.xlsx"))
     assert note() == "File re-imported successfully. No changes detected."
-    _confirm(world, _upload(world, body, "one.xlsx"), edits={"0": {"condition": "Fair"}})
+    from database.connection import db
+    _asset("ZZ-T-1").condition = "Fair"  # edited on its page since: the file's own comes back
+    db.session.commit()
+    _confirm(world, _upload(world, body, "one.xlsx"))
     assert note() == "File re-imported successfully. 1 asset updated."
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition"], ["ZZ-T-1", "Fair"]]), "one.xlsx"))
     assert note() == "File imported successfully."  # the same name, another file
@@ -455,27 +458,26 @@ def test_the_lists_show_the_standard_columns_and_the_view_page_the_others(world)
     assert all(text in details for text in ("Acme", "Lamp Hours", "320", "Registrar")) and "supplier" in details.lower()
 
 
-def test_only_the_remarks_and_the_condition_can_be_edited_in_the_preview(world):
+def test_nothing_can_be_edited_in_the_preview(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], *([f"ZZ-T-{n}", "Good", "Old"] for n in (1, 2, 3))])))
     review = _upload(world, _xlsx([["Property No.", "Item", "Condition", "Remarks"], ["ZZ-T-1", "Printer", "Bad", "New"],
-                                   ["ZZ-T-2", "Mouse", "", ""], ["ZZ-T-3", "Cable", "", ""], [None, "No number", "x", "x"]]))
+                                   ["ZZ-T-2", "Mouse", "", ""], ["ZZ-T-3", "Cable", "", ""], [None, "ZZ-N-1 no number", "x", "x"]]))
     html = world.get(review).get_data(as_text=True)
-    assert sorted(re.findall(r'data-edit="(\w+)" data-at="(\d)"', html)) == sorted(
-        (key, str(n)) for key in ("remarks", "condition") for n in range(3))  # not a row that has no asset
-    _, saved = _confirm(world, review, edits={
-        "0": {"condition": "", "remarks": "Typed"},   # emptied: the file's new value is refused, the saved one stays
-        "1": {"condition": "Fair", "description": "Changed", "property_number": "ZZ-X-1"},
-        "2": {"remarks": "  ", "condition": 5}, "3": {"condition": "Typed"}, "99": {"condition": "Typed"}, "x": 1})
-    assert _kept(["ZZ-T-1", "ZZ-T-2", "ZZ-T-3"]) == ["Good", "Fair", "Good"]
-    assert [_asset(f"ZZ-T-{n}").remarks for n in (1, 2, 3)] == ["Typed", "Old", "Old"]  # a blank keeps
+    table = html[html.index("data-import-rows"):html.index("</table>")]
+    assert not re.search(r"<(input|textarea|select)|contenteditable|Can be edited|Click to edit", table) and 'name="edits"' not in html
+    assert _cells(html, "Condition") == {"ZZ-T-1": "Bad", "ZZ-T-2": "Good", "ZZ-T-3": "Good", "ZZ-N-1": "x"}  # both are shown
+    assert _cells(html, "Remarks") == {"ZZ-T-1": "New", "ZZ-T-2": "Old", "ZZ-T-3": "Old", "ZZ-N-1": "x"}
+    _, saved = _confirm(world, review, edits={"0": {"condition": "Typed", "remarks": "Typed"}, "1": {"condition": "Typed"}})  # sent anyway: not read
+    assert _kept(["ZZ-T-1", "ZZ-T-2", "ZZ-T-3"]) == ["Bad", "Good", "Good"]
+    assert [_asset(f"ZZ-T-{n}").remarks for n in (1, 2, 3)] == ["New", "Old", "Old"]  # a blank keeps
     page = world.get(saved.location).get_data(as_text=True)
-    assert "Changed" not in page and "ZZ-X-1" not in page and "data-edit" not in page
+    assert "Typed" not in page
     main = world.get("/my/it-assets").get_data(as_text=True)
     for shown in (page, main, world.get("/my/it-assets/all").get_data(as_text=True)):
         assert 'data-label="Condition"' not in shown and 'data-label="Remarks"' not in shown
     for end in ("", "/edit"):  # both are on the asset's pages
         details = world.get(f"/my/it-assets/{_asset('ZZ-T-2').asset_id}{end}").get_data(as_text=True)
-        assert "Fair" in details and "Old" in details
+        assert "Good" in details and "Old" in details
 
 
 def test_edit_has_only_the_columns_of_the_newest_import(world):

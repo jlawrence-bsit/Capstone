@@ -8,5 +8,3 @@
 }
 /* The filters stay beside the search box. */
 @media (min-width: 1200px) { .record-panel .filter-toolbar .filter-search { flex: 1 1 200px; min-width: 200px; } }
-/* The note under a condition typed in the import's preview stands in the middle, under its value. */
-.record-table td:has(> div > .cell-edit) .import-change { display: block; width: 100%; max-width: none; margin-inline: 0; text-align: center; }

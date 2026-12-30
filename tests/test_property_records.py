@@ -117,13 +117,11 @@ def test_common_use_supplies_get_no_column_either(monkeypatch):
     assert result.headers == ["Stock No.", "Item"]
 
 
-def test_remarks_are_kept_replaced_or_typed(monkeypatch):
+def test_remarks_are_kept_or_replaced(monkeypatch):
     listed(monkeypatch, ["Property No.", "Remarks"], [["1", "Old"], ["2", "Old"], ["3", "Old"]], remarks="remarks")
     data = file(["Property No.", "Remarks"], ["1", ""], ["2", "New"], ["3", "New"])
     before = rules.build_plan(SECTION, data)
     assert [(r.kind, r.cells[1], r.carried) for r in before.rows] == [("same", "Old", ["remarks"]), ("update", "New", []), ("update", "New", [])]
-    after = rules.build_plan(SECTION, data, rules.read_edits('{"0": {"remarks": "a  b\\nc"}, "2": {"remarks": ""}}', before))
-    assert [(r.kind, r.cells[1]) for r in after.rows] == [("update", "a b\nc"), ("update", "New"), ("same", "Old")]
 
 
 def test_equal_items_are_matched_by_their_remarks_and_condition_first(monkeypatch):
@@ -169,16 +167,6 @@ def test_the_condition_goes_to_the_lists_own_column(monkeypatch):
     listed(monkeypatch, ["Property No.", "Status"], [["1", "Good"]], "status")
     result = rules.build_plan(SECTION, file(["Property No.", "Condition"], ["1", "Damaged"]))
     assert result.names == ["Property No.", "Status"] and result.rows[0].was == {1: "Good"}
-
-
-def test_a_typed_condition_counts_as_the_files(monkeypatch):
-    listed(monkeypatch, ["Property No.", "Condition"], [["1", "Good"]], "condition")
-    data = file(["Property No.", "Condition"], ["1", ""], ["2", ""])
-    before = rules.build_plan(SECTION, data)
-    edits = rules.read_edits('{"0": {"condition": " For  Repair "}, "1": {"condition": "New"}, "9": {"condition": "x"}, "a": 1}', before)
-    after = rules.build_plan(SECTION, data, edits)
-    assert [(r.kind, r.cells[1]) for r in after.rows] == [("update", "For Repair"), ("add", "New")]
-    assert rules.build_plan(SECTION, data).digest() == before.digest() and rules.read_edits("[bad", before) == {}
 
 
 def test_only_the_condition_and_the_operational_columns_are_edited(monkeypatch):

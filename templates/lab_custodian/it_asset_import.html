@@ -1,8 +1,7 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
-{% import "shared/_import_cell.html" as typed %}
 
-{# The preview of an imported file in its own columns: without what the import does to each row. The Remarks and the Condition are typed in place, when the file has them; the rest is read only. Nothing is saved before Confirm Import.
+{# The preview of an imported file in its own columns: without what the import does to each row. It is read only. Nothing is saved before Confirm Import.
    Context: users/lab_custodian/it_assets.py (review_it_asset_import) and services/lab_custodian/asset_imports.py (build_plan). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
@@ -28,21 +27,18 @@
     <form method="post" action="{{ url_for('records.confirm_it_asset_import', token=token) }}" class="schedule-panel import-panel" aria-labelledby="import-review" data-guard-changes data-import-confirm>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="digest" value="{{ digest }}">
-        <input type="hidden" name="edits" value="" autocomplete="off" data-import-edits>
         <div class="panel-header"><div class="panel-heading"><h3 id="import-review">Import Preview</h3></div></div>
         <div class="panel-body">
             <p class="asset-total"><span data-find-count data-noun="row" aria-live="polite">{{ '{:,}'.format(plan.rows|length) }} row{{ '' if plan.rows|length == 1 else 's' }}</span></p>
 
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows>
-                    <thead><tr>{% for header in plan.headers %}<th>{{ header|heading }}{% if loop.index0 in places %}{{ typed.heading() }}{% endif %}</th>{% endfor %}</tr></thead>
+                    <thead><tr>{% for header in plan.headers %}<th>{{ header|heading }}</th>{% endfor %}</tr></thead>
                     <tbody>
                         {% for row in plan.rows %}
-                        {% set at = loop.index0 %}
                         <tr data-row="{{ row.row }}">
                             {% for cell in row.cells %}
-                            {% set key = places.get(loop.index0) %}
-                            <td data-label="{{ plan.headers[loop.index0]|heading }}"{% if cell|length > 60 %} class="col-wide"{% endif %}>{% if key and row.kind in ('add', 'update', 'same') %}{{ typed.cell(fields[key], cell, at, row.number or 'row ' ~ row.row, row.saved[key]) }}{% else %}<div>{{ cell }}</div>{% endif %}</td>
+                            <td data-label="{{ plan.headers[loop.index0]|heading }}"{% if cell|length > 60 %} class="col-wide"{% endif %}><div>{{ cell }}</div></td>
                             {% endfor %}
                         </tr>
                         {% endfor %}
@@ -60,5 +56,4 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
-<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
-<script src="{{ url_for('static', filename='js/it_asset_import.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

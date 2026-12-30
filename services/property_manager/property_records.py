@@ -7,7 +7,7 @@ is a new record. Importing never deletes.
 
 As in IT Asset Management, what a file says is not edited here, except the Condition and the columns of EDITABLE (location,
 assigned user, remarks; the accountable person is only shown), on a record's Edit page. The tables of the lists leave
-the Condition and the Remarks out: they are in the import's preview, where they can be typed, and on a record's View and Edit pages. A blank one in a file
+the Condition and the Remarks out: they are in the import's preview, read only like the rest, and on a record's View and Edit pages. A blank one in a file
 never empties a saved one.
 """
 import hashlib
@@ -41,7 +41,7 @@ class Section:
     icon: str
     nav: str                # the sidebar link, and the name of the page: property.<nav>
     numbers: tuple          # names of the column that identifies a record, the first ones first
-    kept: tuple = ("condition",)  # the columns of KEPT that are typed in the preview, when the file has them
+    kept: tuple = ("condition",)  # the columns of KEPT that a file of the section can have
 
 
 _PROPERTY_NUMBERS = tuple(name for f in it_assets.FIELDS if f.key in ("property_number", "new_property_code", "old_property_code")
@@ -423,7 +423,6 @@ class Row:
     was: dict = field(default_factory=dict)      # {column position: the value it replaces}
     counts: list = ()                            # [[position in the file, heading, value]] of the columns that count its rows
     note: str = ""
-    saved: dict = field(default_factory=dict)    # {key of KEPT: the value of its record}
     carried: list = field(default_factory=list)  # those the file gives no value for: the saved one is shown and kept
 
 
@@ -521,25 +520,8 @@ def _kept_column(name, found, keys, rows):
     return at[key]
 
 
-def read_edits(text_, plan):
-    """What was typed in the preview (JSON from its page): {position of the row: {key of KEPT: text}}."""
-    try:
-        sent = json.loads(text_ or "{}")
-    except ValueError:
-        return {}
-    return {int(n): {name: _clean(KEPT[name], typed[name])[:KEPT[name].max_length] for name in plan.kept
-                     if isinstance(typed.get(name), str)}
-            for n, typed in (sent.items() if isinstance(sent, dict) else ())
-            if n.isdecimal() and int(n) < len(plan.rows) and isinstance(typed, dict)}
-
-
-def _clean(field_, value):
-    return (it_assets.clean_long if field_.kind == "long" else it_assets.clean_text)(value)
-
-
-def build_plan(section, data, edits=None):
-    """What importing a held file would do, row by row. edits: what was typed in the preview (read_edits); it does not
-    change which record a row is."""
+def build_plan(section, data):
+    """What importing a held file would do, row by row."""
     found, headers = load(section), list(data["headers"])
     keys = _columns(found, headers, section)
     records = [[row[0], *row[1:]] for row in data["rows"] if str(row[0]) not in data["notes"]]
@@ -607,13 +589,13 @@ def build_plan(section, data, edits=None):
             taken.add(row.record_id)
             row.was = {at: old.get(k, "") for at, k in enumerate(keys) if k not in apart and not _same(cells[k], old.get(k, ""))}
 
-    # 3. the remarks and the condition: the typed one, else the file's, else the saved one
-    for position, row in enumerate(rows):
+    # 3. the remarks and the condition: the file's, else the saved one
+    for row in rows:
         if row.kind == "skip":
             continue
         for name, at in kept.items():
-            old = row.saved[name] = saved[row.record_id].get(keys[at], "") if row.record_id else ""
-            value = (edits or {}).get(position, {}).get(name, row.cells[at])
+            old = saved[row.record_id].get(keys[at], "") if row.record_id else ""
+            value = row.cells[at]
             if old and not value:
                 value = old
                 row.carried.append(name)

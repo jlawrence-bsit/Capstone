@@ -17,8 +17,8 @@ is only filled in where it is empty, never replaced (except a year taken from th
 Condition, location, accountable person, assigned user and remarks follow the newest import; the old values stay in
 the import's record. A blank cell never empties a saved value.
 
-Remarks and Condition (KEPT; "remarks" and "condition" are the positions of their columns): in the preview, where they can be typed, and on the asset's
-View and Edit pages; the lists leave them out (hidden_columns); none is ever added. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
+Remarks and Condition (KEPT; "remarks" and "condition" are the positions of their columns): in the preview, read only like the rest, and on the asset's
+View and Edit pages, where they are edited; the lists leave them out (hidden_columns); none is ever added. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
 the asset's saved one stays. A different one replaces it only when the import is confirmed.
 """
 import io
@@ -44,7 +44,7 @@ from services.shared.search import matches
 
 FORMAT = 2
 EXTENSIONS = (".xlsx", ".xls", ".csv", ".pdf")
-KEPT = ("remarks", "condition")  # typed in the preview, not in the lists; the saved value is kept where a cell is blank
+KEPT = ("remarks", "condition")  # in the preview, not in the lists; the saved value is kept where a cell is blank
 CELL_LONGEST = 4000
 MAX_FILE_BYTES = 50 * 1024 * 1024  # scans are large
 MAX_PAGES = 500          # pages of one PDF
@@ -645,10 +645,9 @@ class Plan:
         return sha256(json.dumps(self.rows, sort_keys=True, default=str).encode()).hexdigest()
 
 
-def build_plan(data, lock=False, edits=None):
+def build_plan(data, lock=False):
     """The preview of a held file: its rows, and the asset each is connected to. Nothing is saved. lock: also lock the
-    assets it connects to, for saving. edits: {position of the row: {key of KEPT: text}} typed in the preview, read as if
-    the file had them."""
+    assets it connects to, for saving."""
     index, mapping = Index(), data["mapping"]
     width = len(data["headers"])
     plan = Plan(headers=list(data["headers"]), kept={key: mapping[key] for key in KEPT if key in mapping})
@@ -664,7 +663,7 @@ def build_plan(data, lock=False, edits=None):
     # An asset in a laboratory has the laboratory as its Location (pc_distribution.locate), whatever the file says.
     inside = _numbers_in_labs() if "location" in mapping else ()
     after = {}  # {asset: what it has after its row}, for the rows that repeat it
-    for position, row in enumerate(plan.rows):
+    for row in plan.rows:
         asset = saved.get(row["asset"])
         values = row.pop("values")
         if asset is not None and asset.property_number in inside:
@@ -672,7 +671,7 @@ def build_plan(data, lock=False, edits=None):
         own = row["kind"] in ("add", "update")  # the row its asset takes its details from
         key = row["asset"] or number_key(row["number"])
         known = after.get(key, {}) if row["kind"] == "repeat" else {k: getattr(asset, k, None) or "" for k in KEPT}
-        values.update(_kept_values(row, plan.kept, known, (edits or {}).get(position, {}) if own else {}))
+        values.update(_kept_values(row, plan.kept, known))
         if own:
             after[key] = known | {k: values[k][0] or known[k] for k in plan.kept}
             _changes(row, asset, values)
@@ -686,35 +685,24 @@ def _numbers_in_labs():
     return laboratories.asset_numbers_in_labs()
 
 
-def _kept_values(row, places, known, typed):
+def _kept_values(row, places, known):
     """{key: (value, problem)} of a row's Remarks and Condition, those the file has. Their cells show the saved one where it gives none, and
     row["was"] has the saved ones that it would replace. row["carried"]: the keys of those it gives none for,
     which the preview notes as from the previous record."""
-    values, row["saved"], row["was"], row["carried"] = {}, {}, {}, []
+    values, row["was"], row["carried"] = {}, {}, []
     for key, at in places.items():
-        value, problem = base._value(FIELD_BY_KEY[key], typed.get(key, row["cells"][at]))
+        value, problem = base._value(FIELD_BY_KEY[key], row["cells"][at])
         held = known.get(key) or ""
         if value is None and not problem and held:
             value = held
             row["carried"].append(key)
-        if value is not None or key in typed:
-            row["cells"][at] = value or ""
+        if value is not None:
+            row["cells"][at] = value
         if held and value and value != held and row["kind"] == "update":
             row["was"][key] = held
-        row["saved"][key], values[key] = held, (value, problem)
+        values[key] = (value, problem)
     row["condition"] = (values["condition"][0] if "condition" in values else known.get("condition")) or ""
     return values
-
-
-def read_edits(text, plan):
-    """What was typed in the preview (JSON from its page), for build_plan: only the Remarks and Condition of its rows."""
-    try:
-        sent = json.loads(text or "{}")
-    except ValueError:
-        return {}
-    return {int(n): {k: v for k, v in typed.items() if k in KEPT and isinstance(v, str)}
-            for n, typed in (sent.items() if isinstance(sent, dict) else ())
-            if n.isdecimal() and int(n) < len(plan.rows) and isinstance(typed, dict)}
 
 
 def _match_row(raw, width, mapping, index, used):

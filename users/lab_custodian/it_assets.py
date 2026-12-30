@@ -359,14 +359,13 @@ def _held_or_restart(token):
 @lab_custodian_required
 def review_it_asset_import(token):
     """The preview of a file in its own columns, before Confirm. Its sheets and columns are recognized
-    automatically. Only the Remarks and the Condition can be edited."""
+    automatically. It is read only."""
     data = _held_or_restart(token)
     if data is None:
         return redirect(url_for("records.it_assets"))
     plan = imports.build_plan(data)
     return _no_store(render_template(
-        "lab_custodian/it_asset_import.html", nav="it_assets", data=data, token=token, plan=plan, digest=plan.digest(),
-        fields=rules.FIELD_BY_KEY, places={at: key for key, at in plan.kept.items()}))
+        "lab_custodian/it_asset_import.html", nav="it_assets", data=data, token=token, plan=plan, digest=plan.digest()))
 
 
 @records_bp.route("/it-assets/import/<token>/cancel", methods=["POST"])
@@ -387,12 +386,9 @@ def confirm_it_asset_import(token):
     plan = imports.build_plan(data, lock=True)
     if plan.digest() != request.form.get("digest"):
         db.session.rollback()
-        flash("The inventory changed after the preview, so nothing was saved yet. Check the updated preview, "
-              f"{'type your changes again ' if request.form.get('edits') else ''}and confirm again.", "warning")
+        flash("The inventory changed after the preview, so nothing was saved yet. Check the updated preview "
+              "and confirm again.", "warning")
         return import_reply.opened(review)
-    edits = imports.read_edits(request.form.get("edits"), plan)
-    if edits:
-        plan = imports.build_plan(data, lock=True, edits=edits)
     claimed = rules.claim(current_user.id, token)
     if claimed is None:
         db.session.rollback()

@@ -288,12 +288,6 @@ a.asset-number:hover { text-decoration: underline; }
 @media (min-width: 761px) { .asset-file-table td.col-wide, .asset-file-table td.col-wide:first-child { min-width: 300px; max-width: 340px; } }
 .import-file-name { overflow-wrap: anywhere; }
 .asset-file-table td .import-change { display: block; margin-top: 2px; }
-/* The Condition in the preview: plain text until pointed at or typed in */
-.asset-file-table .cell-edit { display: block; width: 100%; min-width: 110px; height: 30px; margin: 0; padding: 4px 6px; border: 0; border-radius: 5px; background: transparent; box-shadow: none; color: inherit; font: inherit; text-align: center; cursor: text; }
-.asset-file-table textarea.cell-edit { min-width: 180px; height: auto; min-height: 30px; max-height: 160px; line-height: 1.45; resize: none; field-sizing: content; }  /* Remarks: as tall as what it holds */
-@media (max-width: 760px) { .asset-file-table :is(input, textarea).cell-edit { min-width: 0; padding-inline: 0; text-align: left; } }
-.asset-file-table .cell-edit:hover { background: #eef6f5; }
-.asset-file-table .cell-edit:focus { background: #fff; outline: 2px solid var(--theme-primary, #0f766e); }
 .col-edit { color: #64748b; vertical-align: -1px; }
 
 /* "3 days overdue" beside the date in the rows of a panel (Asset Maintenance, and the asset's own page). */
