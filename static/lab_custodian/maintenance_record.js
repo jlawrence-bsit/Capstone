@@ -1,4 +1,4 @@
-/* Record Maintenance with several items (form[data-record-each]): Mark as Done saves that item alone and the page stays, so
+/* Record Maintenance of a notification with several items (form[data-record-each]): Mark as Done saves that item alone and the page stays, so
    what is typed for the other items is kept. Enter in an item's field saves that item. */
 (function () {
     "use strict";

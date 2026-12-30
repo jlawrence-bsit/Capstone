@@ -178,7 +178,7 @@ def test_an_unreadable_import_report_never_breaks_the_asset_page(clean):
     assert page.status_code == 200 and "without a record" in page.get_data(as_text=True)
 
 
-def test_items_are_recorded_one_at_a_time_each_with_its_condition(clean):
+def test_the_items_of_a_notification_are_recorded_one_at_a_time_each_with_its_condition(clean):
     from database.models import MaintenanceRecord
     more = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-2", "CPU (HP)", "05/01/2023"], ["ZZ-PC-3", "CPU (HP)", "05/01/2023"]]
     _confirm(clean, _upload(clean, _xlsx(more)))
@@ -212,6 +212,38 @@ def test_items_are_recorded_one_at_a_time_each_with_its_condition(clean):
     assert wrong.status_code == 422 and "Enter the condition after" in wrong.get_json()["error"]
     assert _post(clean, "/my/maintenance/record", only=one, **sent).status_code == 302  # without JavaScript
     assert _asset("ZZ-PC-1").condition == "Good"
+
+
+def test_ticked_items_share_one_record_form_and_record_is_for_its_item_only(clean):
+    from database.connection import db
+    from database.models import MaintenanceRecord
+    _confirm(clean, _upload(clean, _xlsx([HEAD, *[[f"ZZ-PC-{n}", "CPU (ACER)", "05/01/2023"] for n in (1, 2, 3)]])))
+    _place(clean)
+    one, two, three = (_asset(f"ZZ-PC-{n}").asset_id for n in (1, 2, 3))
+    for n in (1, 2):
+        _asset(f"ZZ-PC-{n}").condition = "GC"
+    db.session.commit()
+    today = it_assets.today()
+
+    def shown(*ids):
+        page = clean.get("/my/maintenance/record", query_string={"asset": ids}).get_data(as_text=True)
+        return page, re.search(r'<input[^>]* name="condition"[^>]*>', page)[0]
+    page, field = shown(one, two)
+    assert "Items Maintained (2)" in page and page.count(">Save Record<") == 1 and "Mark as Done" not in page and 'name="listed"' not in page
+    assert 'placeholder="GC"' in field and 'placeholder="Enter the condition"' in shown(one, two, three)[1]  # not all have the same one
+    sent = {"done_on": today.isoformat(), "work_done": "Cleaned", "remarks": "Dusty fans"}
+    refused = _post(clean, "/my/maintenance/record", asset=[one, two], **sent)
+    assert refused.status_code == 400 and "Items Maintained (2)" in refused.get_data(as_text=True) and MaintenanceRecord.query.count() == 0
+    saved = _post(clean, "/my/maintenance/record", asset=[one, two], back="q=cpu", condition="Good", **sent)
+    assert saved.status_code == 302 and saved.location.endswith("/my/maintenance?q=cpu")
+    records = {r.asset_id: (r.done_on, r.condition, r.work_done, r.remarks) for r in MaintenanceRecord.query}
+    assert records == dict.fromkeys((one, two), (today, "Good", "Cleaned", "Dusty fans"))
+    assert _asset("ZZ-PC-1").condition == _asset("ZZ-PC-2").condition == "Good" and _asset("ZZ-PC-3").condition != "Good"
+    assert _item("ZZ-PC-1").next_due == _item("ZZ-PC-2").next_due == today + timedelta(weeks=1)
+
+    assert "Item Maintained" in shown(three)[0]  # Record on a row
+    _post(clean, "/my/maintenance/record", asset=three, condition="For Repair", **sent)
+    assert MaintenanceRecord.query.count() == 3 and _asset("ZZ-PC-3").condition == "For Repair" and _asset("ZZ-PC-1").condition == "Good"
 
 
 def test_the_condition_after_is_required_and_the_field_shows_the_present_one(clean):

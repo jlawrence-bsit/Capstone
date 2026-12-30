@@ -1,7 +1,7 @@
 """Laboratory Custodian: IT Maintenance.
 
 The list of every item on a schedule, Scheduling (which equipment is maintained, and how often), recording a maintenance as
-done one item at a time, and the history of what was done. The rules are in
+done, and the history of what was done. The rules are in
 services/lab_custodian/asset_maintenance.py.
 """
 from urllib.parse import urlencode
@@ -184,18 +184,23 @@ def _items(ids):
 @records_bp.route("/maintenance/record", methods=["GET", "POST"])
 @lab_custodian_required
 def record_maintenance():
-    """For the chosen items (?asset=), or for a maintenance (?plan= with whole=1, or due= from a notification): all its
-    items are listed then, laboratory by laboratory. One item is saved at a time, with its own condition and remarks."""
-    ids, listed = _chosen(), _chosen()
+    """For the chosen items (?asset=): one, or several that were ticked and share the date, condition, work done and remarks. Or for a
+    maintenance (?plan= with whole=1, or due= from a notification): its items are listed then, laboratory by laboratory, and
+    saved one at a time, each with its own condition and remarks."""
+    ids, listed, each = _chosen(), _chosen(), False
     background = request.headers.get("X-Requested-With") == "fetch"  # static/lab_custodian/maintenance_record.js
     plan_id = request.values.get("plan", type=int)
     if request.method == "GET" and not ids and plan_id:
+        each = True
         listed = rules.ids_on(plan_id)
         ids = rules.ids_due(plan_id, listing.iso_date(request.args.get("due", "")))
         if not ids and request.args.get("due"):  # an old address: they were maintained since
             flash("These items are no longer due for maintenance.", "info")
             return redirect(_solved(()))
+    elif request.method == "POST" and not request.form.get("listed"):
+        only, saving = None, ids
     elif request.method == "POST":
+        each = True
         listed = list(dict.fromkeys([int(i) for i in request.form.get("listed", "").split(",") if i.isascii() and i.isdigit()] + ids))[:rules.MAX_ITEMS]
         only = request.form.get("only", type=int)  # the button of one item
         saving = [only] if only in listed else listed if len(listed) == 1 else []
@@ -223,7 +228,7 @@ def record_maintenance():
         status = 400 if problems else 500
     else:
         values = {"done_on": it_assets.today().isoformat(), "condition": "", "remarks": "", "work_done": ""}
-    return _render("maintenance_record_form", status, items=items, notice=notification_view.notice_back(),
+    return _render("maintenance_record_form", status, items=items, each=each and len(items) > 1, notice=notification_view.notice_back(),
                    values=values, problems=problems, back_url=back_url,
                    back_query=request.values.get("back", ""), origin=request.values.get("origin", ""), plan_id=request.values.get("plan", type=int),
                    today=it_assets.today().isoformat())
