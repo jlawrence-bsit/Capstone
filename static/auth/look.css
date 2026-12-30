@@ -33,7 +33,7 @@ body.auth-body {
   --pad-x: 34px;
   --tint: color-mix(in srgb, var(--brand) 5.5%, #fff);
   --tint-strong: color-mix(in srgb, var(--brand) 13%, #fff);
-  --hairline: rgb(20 26 38 / 20%);
+  --hairline: color-mix(in srgb, var(--brand) 5%, #eaecef);
   background: var(--desk);
   color: #151a23;
   font-family: var(--font);
@@ -50,17 +50,10 @@ body.auth-body .flash { font-family: var(--font) !important; }
   max-width: 484px;
   padding: var(--pad-y) var(--pad-x) !important;
   border-radius: 16px;
-  background: rgb(255 255 255 / 64%);  /* the photo shows a little through the form */
-  -webkit-backdrop-filter: blur(9px);
-  backdrop-filter: blur(9px);
+  background: #fff;
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 10%, transparent), 0 2px 4px rgb(20 26 38 / 4%), 0 24px 60px -12px color-mix(in srgb, var(--cover) 62%, transparent);
 }
 .auth-card h2 { color: #151a23; font-weight: 700; letter-spacing: -.02em; }
-/* Words straight on the see-through sheet are a little darker than elsewhere */
-.auth-card { --danger: #991b1b; --red: #991b1b; }
-.auth-card :is(.field label, .label-row label, .terms-checkbox-label, .terms-checkbox-label span) { color: #1f2937; }
-.auth-card :is(.otp-meta, .otp-timer, .verify-foot, .change-notes) { color: #2f3949; }
-.auth-card .resend-button:disabled { color: #4b5563; }
 
 /* The name of the system: a band in the system colour across the top of the sheet, closed by the accent colour */
 body.auth-body .brand.brand {
@@ -75,7 +68,7 @@ body.auth-body .brand.brand {
 }
 body.auth-body .brand img { width: 46px; height: 46px; object-fit: contain; }  /* the logo on its own, nothing behind it */
 body.auth-body .brand span { color: rgb(255 255 255 / 86%); font-size: .75rem; }
-.auth-body :is(.subtitle, .subtitle strong, .switch, .auth-footer, .help-text, .muted) { color: #2f3949; }
+.auth-body :is(.subtitle, .subtitle strong, .switch, .auth-footer, .help-text, .muted) { color: #59657a; }
 body.auth-body .auth-footer.auth-footer { color: #fff; }  /* on the photo */
 body.auth-body .brand strong { color: #fff; font-size: .9375rem; font-weight: 700; letter-spacing: -.005em; line-height: 1.3; text-wrap: balance; }
 .switch { border-top-color: var(--hairline) !important; }
@@ -99,14 +92,14 @@ body.auth-body .register-step h3 { color: #151a23; font-weight: 600; }
 body.auth-body .step-indicator { display: flex; gap: 10px; padding: 0 !important; border: 0; background: none; counter-reset: step; }
 body.auth-body .step-indicator span {
   display: flex; flex: 1 1 auto; align-items: center; gap: 8px; min-width: 0; padding: 0;
-  border: 0; border-radius: 0; background: none; box-shadow: none; color: #2f3949; font-size: .8125rem; font-weight: 500; white-space: nowrap; counter-increment: step;
+  border: 0; border-radius: 0; background: none; box-shadow: none; color: #59657a; font-size: .8125rem; font-weight: 500; white-space: nowrap; counter-increment: step;
 }
 body.auth-body .step-indicator span:last-child { flex: 0 0 auto; }
 body.auth-body .step-indicator span::before {
   content: counter(step); display: grid; flex: none; place-items: center; box-sizing: border-box; width: 28px; height: 28px;
   border: 1.5px solid #c3cedc; border-radius: 50%; background: #fff; font-size: .8125rem; font-weight: 600;
 }
-body.auth-body .step-indicator span:not(:last-child)::after { content: ""; flex: 1 1 auto; min-width: 8px; height: 2px; border-radius: 2px; background: rgb(20 26 38 / 26%); }
+body.auth-body .step-indicator span:not(:last-child)::after { content: ""; flex: 1 1 auto; min-width: 8px; height: 2px; border-radius: 2px; background: #dbe2ec; }
 body.auth-body .step-indicator span.active { background: none; box-shadow: none; color: #151a23; font-weight: 600; }
 body.auth-body .step-indicator span.active::before { border-color: var(--fill); background: var(--fill); box-shadow: 0 0 0 4px var(--tint-strong); color: var(--on-fill); }
 body.auth-body .step-indicator span:has(~ .active) { color: var(--brand); }
