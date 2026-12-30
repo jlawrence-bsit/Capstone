@@ -1,16 +1,16 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# Every maintenance done, opened with its button on IT Maintenance; with ?asset=, those of one item. #}
-{% block title %}Maintenance History · IT Maintenance{% endblock %}
+{# Every maintenance done, a panel of its own in the sidebar; with ?asset=, those of one item. #}
+{% block page_heading %}Maintenance History{% endblock %}
+{% block title %}Maintenance History{% endblock %}
 {% block content %}
 <div class="schedule-page">
-<header class="page-head">
-    {% if asset %}{{ m.back_button(back_url, back_label) }}
-    {% else %}{{ m.back_button(url_for('records.maintenance'), 'IT Maintenance') }}{% endif %}
-    <div class="page-head-text"><h2>{{ asset.property_number if asset else 'Maintenance History' }}</h2></div>
+{% if asset %}<header class="page-head">
+    {{ m.back_button(back_url, back_label) }}
+    <div class="page-head-text"><h2>{{ asset.property_number }}</h2></div>
 </header>
-<section class="schedule-panel asset-panel" aria-labelledby="sec-records">
+{% endif %}<section class="schedule-panel asset-panel" aria-labelledby="sec-records">
     <div class="panel-header">
         <div class="panel-heading"><h3 id="sec-records">Maintenance Records</h3></div>
         <div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.export_maintenance_records') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download these records as an Excel file">{{ m.icon('download', 15) }} Export</a></div>

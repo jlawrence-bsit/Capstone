@@ -8,7 +8,6 @@
     <div class="panel-header">
         <div class="panel-heading"><h3>Maintenance {{ m.attention_tags(maintenance_attention()) }}</h3></div>
         <div class="panel-actions">
-            <a class="schedule-btn" href="{{ url_for('records.maintenance_records') }}">{{ m.icon('clock', 15) }} Maintenance History</a>
             <a class="schedule-btn" href="{{ url_for('records.export_maintenance') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
             <a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.edit_maintenance_schedule') }}">{{ m.icon('plus', 15) }} Add Maintenance</a>
         </div>
@@ -27,7 +26,6 @@
             {{ m.select_filter('kind', options.kind, kind, 'Filter by Equipment') }}
             {{ m.select_filter('lab', options.lab, filters.lab, 'Filter by Laboratory') }}
             {{ m.select_filter('condition', options.condition, filters.condition, 'Filter by Condition') }}
-            {% if located %}{{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}{% endif %}
         {% endcall %}
         <div id="maintenance-results" class="live-results" aria-live="polite">
             {% include "lab_custodian/_maintenance_items.html" %}

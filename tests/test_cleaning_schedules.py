@@ -365,7 +365,7 @@ def test_the_main_page_lists_every_item_with_its_own_filters(clean):
     plan, aircon_id = pc.schedule_id, aircon.asset_id
     page, numbers = listed()
     assert numbers == {"ZZ-PC-1", "ZZ-PC-2", "ZZ-AC-1", "ZZ-PR-1"} and "1 due today" in page and "1 overdue" in page
-    assert page.count("> Record</a>") == 4 and "Add Maintenance" in page and "Maintenance History" in page
+    assert page.count("> Record</a>") == 4 and "Add Maintenance" in page and "All Locations" not in page
     for query, found in ((f"?schedule={plan}", {"ZZ-PC-1"}), ("?status=overdue", {"ZZ-PC-1"}), ("?status=today", {"ZZ-AC-1"}), ("?status=soon", {"ZZ-PR-1"}),
                          ("?status=ok", {"ZZ-PC-2"}), ("?q=floor+cpu", {"ZZ-PC-1", "ZZ-PC-2", "ZZ-AC-1"}), (f"?schedule={plan}&status=ok", set())):
         assert listed(query)[1] == found, query

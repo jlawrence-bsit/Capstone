@@ -21,6 +21,7 @@ from users.shared.records_blueprint import records_bp
 from .it_assets import _no_store, lab_custodian_required
 
 NAV = "maintenance"
+HISTORY = "maintenance_history"
 
 
 @records_bp.app_context_processor
@@ -327,7 +328,7 @@ def maintenance_records():
     response = _render("_maintenance_records_results" if partial else "maintenance_records", pagination=pagination, filters=filters,
                        has_filters=any(filters[k] for k in ("q", "schedule", "by", "from", "to", "asset")),
                        options=rules.record_options(filters),
-                       asset=asset, **(_item_page(asset) if asset else {}))
+                       nav=HISTORY, asset=asset, **(_item_page(asset) if asset else {}))
     response.headers["Vary"] = "X-Requested-With"
     return response
 
@@ -356,7 +357,7 @@ def _get_record(record_id):
 @records_bp.route("/maintenance/records/<int:record_id>")
 @lab_custodian_required
 def maintenance_record(record_id):
-    return _render("maintenance_record", record=_get_record(record_id))
+    return _render("maintenance_record", nav=HISTORY, record=_get_record(record_id))
 
 
 @records_bp.route("/maintenance/records/<int:record_id>/delete", methods=["POST"])

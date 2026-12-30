@@ -1,4 +1,5 @@
-{# Records and Account links of the Laboratory Custodian and the Supply and Property Officer (users/shared/officer_records.py). #}
+{# Records and Account links of the Laboratory Custodian and the Supply and Property Officer (users/shared/officer_records.py).
+   role_records: the links only one of them has, below Activity Logs. #}
 {% import "shared/macros.html" as m %}
             <p class="sidebar-section">Records</p>
             <a
@@ -9,6 +10,8 @@
                 {{ m.icon('clipboard-list', 18) }}
                 <span>Activity Logs</span>
             </a>
+
+            {{ role_records|default('') }}
 
             <a
                 href="{{ url_for('records.transfers') }}"

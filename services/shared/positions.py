@@ -21,7 +21,8 @@ _ACCOUNT = ("Account", (("bell", "Notifications"), ("user", "My Profile")))
 NAVIGATION = {
     "Laboratory Custodian": (
         ("Inventory", (("monitor", "IT Equipment Management"), ("building", "Laboratory Management"), ("wrench", "IT Maintenance"))),
-        ("Records", (("clipboard-list", "Activity Logs"), ("transfer", "Import & Export History"), ("archive", "Archive"))),
+        ("Records", (("clipboard-list", "Activity Logs"), ("clock", "Maintenance History"),
+                     ("transfer", "Import & Export History"), ("archive", "Archive"))),
         _ACCOUNT,
     ),
     "Supply and Property Officer": (

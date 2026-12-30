@@ -128,7 +128,6 @@ def list_filters(args):
         "schedule": args.get("schedule", type=int),  # one schedule, from a link to it
         "lab": args.get("lab", type=int),
         "condition": args.get("condition", "").strip()[:100],
-        "location": args.get("location", "").strip()[:255],
     }
 
 
@@ -200,9 +199,8 @@ def _item_conditions(filters, on):
         used["schedule"] = AssetMaintenance.schedule_id == filters["schedule"]
     if filters["kind"]:
         used["kind"] = _item_kinds().get(filters["kind"], false())
-    for key in ("condition", "location"):
-        if filters[key]:
-            used[key] = equals(getattr(A, key), filters[key])
+    if filters["condition"]:
+        used["condition"] = equals(A.condition, filters["condition"])
     if filters["lab"]:
         used["lab"] = _item_labs().get(str(filters["lab"]), false())
     return used
@@ -212,12 +210,11 @@ def item_options(filters):
     """The choices of the dropdowns of the list, with the items each one has. A laboratory without any item is left out."""
     A, on, of_kind = ItAsset, it_assets.today(), _item_kinds()
     n = count(_items(), _item_conditions(filters, on), {"status": _status_conditions(on), "kind": of_kind, "condition": A.condition,
-                                                        "location": A.location, "lab": _item_labs()})
+                                                        "lab": _item_labs()})
     labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or lab_id == filters["lab"]}
     return {"status": listed("All Statuses", ITEM_STATES, n["status"]),
             "kind": listed("All Equipment", list(of_kind), n["kind"]),
             "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
-            "location": found("All Locations", n["location"], filters["location"], "No Location", text=neat),
             "lab": listed("All Laboratories", labs, n["lab"])}
 
 

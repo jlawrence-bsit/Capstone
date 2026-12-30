@@ -69,15 +69,14 @@ def test_a_list_with_records_has_its_filters(app, monkeypatch):
         assert _has_filters(html)
 
 
-def test_maintenance_history_is_opened_with_a_button_on_it_maintenance(app):
+def test_maintenance_history_is_a_panel_of_its_own(app):
     client = client_for(app, "Laboratory Custodian")
     link = 'href="/my/maintenance/records"'
     sidebar = lambda html: re.search(r"<aside.*?</aside>", html, re.S)[0]
     page = client.get("/my/maintenance").get_data(as_text=True)
-    assert link in page and link not in sidebar(page)
+    assert link in sidebar(page) and page.count(link) == 1  # no button on IT Maintenance too
     history = client.get("/my/maintenance/records").get_data(as_text=True)
-    assert re.search(r'class="[^"]*back[^"]*"[^>]*href="/my/maintenance"|href="/my/maintenance"[^>]*class="[^"]*back', history)
-    assert re.search(r'href="/my/maintenance"\s+class="sidebar-link active"', sidebar(history))
+    assert re.search(r'href="/my/maintenance/records"\s+class="sidebar-link active"', sidebar(history)) and "appearance-back-button" not in history
 
 
 def test_the_laboratories_are_listed_without_room_and_building():
