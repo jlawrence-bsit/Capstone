@@ -105,12 +105,14 @@
             <dl class="ad-rows">
                 {# The shelf life and warranty are counted from the asset's own dates, whatever imports list it since. #}
                 {% if editing %}{{ edit_row('condition', fields['condition'].label, values.condition, 100) }}{% else %}{{ row('Condition', values.condition or '—') }}{% endif %}
+                {% if life %}{# PCs only #}
                 {{ row('Shelf Life', life.label) }}
                 {{ row('Remaining', life.remaining or life.problem or '—') }}
                 {{ row('Age', life.age or '—') }}
+                {% endif %}
                 {% if warranty %}{{ row('Warranty', warranty.detail or warranty.text) }}{% endif %}
             </dl>
-            {% if life.ends %}
+            {% if life and life.ends %}
             {% set used = ((this_year - asset.acquisition_year) / (life.ends - asset.acquisition_year) * 100)|round|int %}
             <div class="ad-life is-{{ life.status }}">
                 <div class="ad-life-bar" aria-hidden="true"><span style="width: {{ [used, 100]|min }}%"></span></div>

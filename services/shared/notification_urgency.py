@@ -197,7 +197,7 @@ def _shelf_life_ending(item, now):
 
     year = item.reference_id
     if not year or not shelf.count_of(year):
-        return _state(RESOLVED, note="These IT assets are no longer in a laboratory." if year else "")
+        return _state(RESOLVED, note="No PC of this acquisition year is in a laboratory." if year else "")
     today = now.astimezone(MANILA).date()
     if not shelf.is_due(year, today):  # the shelf life setting was lengthened: not due yet
         return _state(GONE, note="Not due yet under the current shelf life setting.")

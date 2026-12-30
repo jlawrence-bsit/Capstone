@@ -667,7 +667,7 @@ def _shelf_life_settings(r, _t):
     for part in (r or "").split("; "):
         m = re.match(r"Shelf life changed from (.+) to (.+)$", part)
         if m:
-            parts.append(f"the IT asset shelf life was changed from {m[1]} to {m[2]}")
+            parts.append(f"the PC shelf life was changed from {m[1]} to {m[2]}")
             continue
         m = re.match(r"Reminder changed from (.+) to (.+) before the end$", part)
         if m:

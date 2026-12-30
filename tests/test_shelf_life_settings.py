@@ -1,4 +1,4 @@
-"""IT Asset Shelf Life settings (System Configuration, services/admin/shelf_life_settings.py): the shelf life and its reminder
+"""PC Shelf Life settings (System Configuration, services/admin/shelf_life_settings.py): the shelf life and its reminder
 are set by the Administrator instead of being fixed at 5 and 2 years. Run against the configured database inside a
 transaction that is rolled back: nothing is kept."""
 
@@ -32,7 +32,8 @@ def test_a_saved_shelf_life_applies_to_the_assets_and_the_reminders(app, monkeyp
     from database.models import AdminActivityLog, ItAsset, SystemColor, User
     from services.shared import activity_text
     with app.app_context(), app.test_request_context():
-        asset = ItAsset.query.filter(ItAsset.acquisition_year.isnot(None)).first()
+        from services.lab_custodian import laboratories
+        asset = ItAsset.query.filter(ItAsset.acquisition_year.isnot(None), laboratories.pcs()).first()
         admin = next((u for u in User.query.all() if u.is_admin and u.is_approved), None)
         if asset is None or admin is None:
             pytest.skip("no IT asset with an acquisition year, or no approved Administrator")
@@ -56,7 +57,7 @@ def test_a_saved_shelf_life_applies_to_the_assets_and_the_reminders(app, monkeyp
 
             entry = AdminActivityLog.query.filter_by(action=settings.ACTION).order_by(AdminActivityLog.id.desc()).first()
             words = activity_text.RENDERERS[settings.ACTION](entry.remarks, None)
-            assert words.startswith(f"The IT asset shelf life was changed from {old[0]} years to {new[0]} years")
+            assert words.startswith(f"The PC shelf life was changed from {old[0]} years to {new[0]} years")
         finally:
             db.session.rollback()
 

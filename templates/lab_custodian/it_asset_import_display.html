@@ -43,7 +43,7 @@
                         <tr data-fact-type="{{ row.type }}">
                             <td data-label="Status" data-filter="{{ pill[1] }}"><div class="import-number">
                                 <span class="pill {{ pill[0] }}">{{ pill[1] }}</span>
-                                {% if life %}<a class="asset-number" href="{{ url_for('records.it_asset_details', asset_id=row.asset) }}">View asset</a>{% endif %}
+                                {% if row.asset in lives %}<a class="asset-number" href="{{ url_for('records.it_asset_details', asset_id=row.asset) }}">View asset</a>{% endif %}
                                 {% if row.note %}<span class="{{ 'import-note' if row.kind in ('check', 'repeat') else 'import-change' }}">{{ row.note }}</span>{% endif %}
                             </div></td>
                             {% for cell in row.cells %}

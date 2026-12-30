@@ -121,12 +121,12 @@ def _registration(endpoint, in_scope):
 
 
 def _acquisition_year(year):
-    """The laboratory IT assets acquired in one year (a shelf life reminder): opened as a list of just those items, each with
+    """The laboratory PCs acquired in one year (a shelf life reminder): opened as a list of just those PCs, each with
     its laboratory and station. Laboratory Custodian only."""
     if (getattr(current_user, "position", None) or "").strip() != "Laboratory Custodian":
         return None
-    return {**_concern("Acquired", str(year), "Items", "Laboratory IT assets acquired in " + str(year)),
-            "url": url_for("records.shelf_life_items", year=year), "action": "View items", "icon": "monitor"}
+    return {**_concern("Acquired", str(year), "PCs", "Laboratory PCs acquired in " + str(year)),
+            "url": url_for("records.shelf_life_items", year=year), "action": "View PCs", "icon": "monitor"}
 
 
 def _maintenance(schedule_id):

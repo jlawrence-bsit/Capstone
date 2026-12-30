@@ -23,25 +23,25 @@ def test_the_years_left_read_as_the_reminder_says_them():
     assert [shelf.left_text(shelf.years_left(year, on)) for year in (2025, 2026, 2023, 2021, 2022)] == \
         ["2 years left", "3 years left", "Ends this year", "Ended 2 years ago", "Ended 1 year ago"]
     title, message = shelf.text(2025, 38, on)
-    assert title == "Shelf life ending in 2 years: 38 laboratory IT assets acquired in 2025"
-    assert message.startswith("38 laboratory IT assets acquired in 2025 will reach the end of their 5-year shelf life "
+    assert title == "Shelf life ending in 2 years: 38 laboratory PCs acquired in 2025"
+    assert message.startswith("38 laboratory PCs acquired in 2025 will reach the end of their 5-year shelf life "
                               "in 2030")
     # Past its shelf life: beyond its shelf life.
     title, message = shelf.text(2022, 5, on)
-    assert title == "Beyond shelf life: 5 laboratory IT assets acquired in 2022"
+    assert title == "Beyond shelf life: 5 laboratory PCs acquired in 2022"
     assert "are beyond their shelf life" in message
 
 
 def test_the_pop_up_says_what_the_assets_are_and_what_to_do(monkeypatch):
     on = date(2028, 6, 1)
     said = lambda year, count: (shelf.popup(year, count, on)["heading"], shelf.popup(year, count, on)["body"])
-    assert said(2025, 38) == ("Shelf life ending in 2 years", "These laboratory IT assets are nearing the end of their "
+    assert said(2025, 38) == ("Shelf life ending in 2 years", "These laboratory PCs are nearing the end of their "
                               "shelf life. Assessment of their condition is required for replacement or disposal.")
-    assert said(2023, 1) == ("Shelf life ends this year", "This laboratory IT asset reaches the end of its shelf life "
+    assert said(2023, 1) == ("Shelf life ends this year", "This laboratory PC reaches the end of its shelf life "
                              "this year. Assessment of its condition is required for replacement or disposal.")
     assert said(2021, 2)[0] == "Beyond shelf life" and "are beyond their shelf life" in said(2021, 2)[1]
     # The details follow, as in the other pop-ups, with the status beside the last one.
-    assert shelf.popup(2025, 38, on)["rows"] == [["Assets affected", "38"], ["Acquired in", "2025"], ["Shelf life", "5 years"],
+    assert shelf.popup(2025, 38, on)["rows"] == [["PCs affected", "38"], ["Acquired in", "2025"], ["Shelf life", "5 years"],
                                                  ["Ends in", "2030", "2 years remaining"]]
     assert shelf.popup(2021, 2, on)["rows"][-1] == ["Ended in", "2026", "Ended 2 years ago"]
 
@@ -52,12 +52,12 @@ def test_the_sidebar_counts_the_equipment_the_reminders_are_about(monkeypatch):
     monkeypatch.setattr(shelf, "years_due", lambda on: due)
     monkeypatch.setattr(shelf, "_attention", {"count": None, "text": ""})
     # Ending in 2 years (2025) and this year (2023) are near the end; 2021 and 2022 are past it.
-    assert shelf.attention() == {"count": 1208, "text": "PCs and equipment: 1,204 near the end of their shelf life, "
+    assert shelf.attention() == {"count": 1208, "text": "PCs: 1,204 near the end of their shelf life, "
                                                         "4 beyond shelf life"}
     # A page shows the last count; the check for new notifications counts again.
     due = {2023: 1}
     assert shelf.attention()["count"] == 1208
-    assert shelf.attention(fresh=True) == {"count": 1, "text": "PCs and equipment: 1 near the end of its shelf life"}
+    assert shelf.attention(fresh=True) == {"count": 1, "text": "PCs: 1 near the end of its shelf life"}
     due = {}
     assert shelf.attention(fresh=True) == shelf.attention() == {"count": 0, "text": ""}
 
@@ -69,7 +69,7 @@ def test_a_reminder_is_raised_once_per_year_with_2_years_left(app, monkeypatch):
     from services.shared import notification_popups, notification_urgency
     with app.app_context():
         year = db.session.query(ItAsset.acquisition_year).filter(ItAsset.acquisition_year.isnot(None),
-                                                                 laboratories.in_labs()) \
+                                                                 laboratories.pcs_in_labs()) \
             .order_by(ItAsset.acquisition_year.desc()).limit(1).scalar()
         people = shelf.custodian_ids()
         if year is None or not people:
@@ -104,14 +104,38 @@ def test_a_reminder_is_raised_once_per_year_with_2_years_left(app, monkeypatch):
             db.session.rollback()
 
 
-def test_only_the_items_in_a_laboratory_are_counted(app):
+def test_only_the_pcs_in_a_laboratory_are_counted(app):
     from database.models import ItAsset
     from services.lab_custodian import laboratories
     with app.app_context():
         numbers = laboratories.asset_numbers_in_labs()
         due = shelf.years_due(date(2100, 1, 1))  # every year is due by then
-        assert sum(due.values()) == ItAsset.query.filter(ItAsset.acquisition_year.isnot(None),
-                                                          ItAsset.property_number.in_(numbers or [""])).count()
+        found = ItAsset.query.filter(ItAsset.acquisition_year.isnot(None), ItAsset.property_number.in_(numbers or [""])).all()
+        assert sum(due.values()) == sum(laboratories.is_pc(asset) for asset in found)
+
+
+def test_only_a_pc_has_a_shelf_life(app):
+    """The rule in Python and the one in the queries agree."""
+    from database.connection import db
+    from database.models import ItAsset
+    from services.lab_custodian import it_assets, laboratories
+    kinds = {"CPU (ACER) SERIAL NO. X": True, "Desktop Computer Processor: Intel i7": True, "SYSTEM UNIT, HP": True, "PC": True,
+             "MONITOR (ACER) for CPU": False, "FLOOR MOUNTED (4.0HP)": False, "Laptop (ASUS) desktop replacement": False, "Printer model PC-90": False,
+             "Upcycled chair": False, "KEYBOARD, PC": False, None: False}
+    with app.app_context():
+        try:
+            assets = [ItAsset(property_number=f"ZZ-KIND-{n}", description=text, acquisition_year=2024) for n, text in enumerate(kinds)]
+            assets.append(ItAsset(property_number="ZZ-KIND-X", description="All-in-one (LENOVO)", acquisition_year=2024, station_slot="system_unit"))
+            with db.session.no_autoflush:
+                wanted = {a.property_number for a in assets if laboratories.is_pc(a)}
+                assert wanted == {f"ZZ-KIND-{n}" for n, yes in enumerate(kinds.values()) if yes} | {"ZZ-KIND-X"}
+                assert all((it_assets.shelf_life(a) is not None) == (a.property_number in wanted) for a in assets)
+            db.session.add_all(assets[:-1])
+            db.session.flush()
+            told = {a.property_number for a in ItAsset.query.filter(ItAsset.property_number.like("ZZ-KIND-%"), laboratories.pcs())}
+            assert told == wanted - {"ZZ-KIND-X"}
+        finally:
+            db.session.rollback()
 
 
 def test_the_list_can_show_one_acquisition_year():
@@ -126,7 +150,7 @@ def test_a_laboratory_item_past_its_shelf_life_is_beyond_shelf_life(monkeypatch)
     from types import SimpleNamespace
     from services.lab_custodian import it_assets, laboratories
     monkeypatch.setattr(it_assets, "today", lambda: date(2031, 3, 1))
-    life = lambda year: it_assets.shelf_life(SimpleNamespace(acquisition_year=year, acquisition_date_text=str(year)))
+    life = lambda year: it_assets.shelf_life(SimpleNamespace(description="CPU (ACER)", acquisition_year=year, acquisition_date_text=str(year)))
     assert laboratories.life_text(life(2025)) == "Beyond Shelf Life"  # ended in 2030
     assert laboratories.life_text(life(2026)) == "Ends this year"
     assert laboratories.life_text(life(2028)) == "2 years left"

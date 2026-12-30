@@ -1,7 +1,7 @@
 """Read-only figures of the operational modules for the Administrator's dashboard (users/admin/dashboard.py).
 
 Procurement (events and proposals of the Procurement Officer, deliveries of the Supply and Property Officer) and the
-Laboratory Custodian's IT Asset Management and Laboratories (shelf life: only the items in a laboratory). Every figure uses the same rule as the module's own pages
+Laboratory Custodian's IT Asset Management and Laboratories (shelf life: only the PCs in a laboratory). Every figure uses the same rule as the module's own pages
 (services.property_manager.delivery, services.procurement_officer.proposals, services.lab_custodian.it_assets), so the numbers agree with what the officers see.
 """
 from datetime import timedelta
@@ -63,13 +63,13 @@ def procurement():
 def laboratory():
     on = it_assets.today()
     total = _count(ItAsset.query)
-    in_labs = ItAsset.query.filter(laboratories.in_labs())  # shelf life counts only the items in a laboratory
+    pcs = ItAsset.query.filter(laboratories.pcs_in_labs())  # shelf life counts only the PCs in a laboratory
     A, first = ItAsset.acquisition_year, on.year - it_assets.shelf_life_years()  # acquired in `first`: ends this year
     life = {
-        "within": _count(in_labs.filter(A > first + 1, A <= on.year)),  # 2 years or more left
-        "ending": _count(in_labs.filter(A >= first, A <= first + 1)),  # ends this year or next
-        "beyond": _count(in_labs.filter(A < first)),  # shelf life passed: Beyond Shelf Life
-        "unknown": _count(in_labs.filter(A.is_(None) | (A > on.year))),
+        "within": _count(pcs.filter(A > first + 1, A <= on.year)),  # 2 years or more left
+        "ending": _count(pcs.filter(A >= first, A <= first + 1)),  # ends this year or next
+        "beyond": _count(pcs.filter(A < first)),  # shelf life passed: Beyond Shelf Life
+        "unknown": _count(pcs.filter(A.is_(None) | (A > on.year))),
     }
     due = shelf.years_due(on)
     reminded = sum(count for year, count in due.items() if shelf.years_left(year, on) >= 0)

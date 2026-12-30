@@ -87,10 +87,10 @@ def laboratories():
 @records_bp.route("/laboratories/shelf-life/<int:year>")
 @lab_custodian_required
 def shelf_life_items(year):
-    """What a shelf life reminder is about: the IT assets of one acquisition year that are in a laboratory, and where."""
+    """What a shelf life reminder is about: the PCs of one acquisition year that are in a laboratory, and where."""
     if not 1900 <= year <= 2100:
         abort(404)
-    items = ItAsset.query.filter(ItAsset.acquisition_year == year, rules.in_labs()).order_by(func.lower(ItAsset.property_number)).all()
+    items = ItAsset.query.filter(ItAsset.acquisition_year == year, rules.pcs_in_labs()).order_by(func.lower(ItAsset.property_number)).all()
     on = asset_rules.today()
     left = shelf_life_reminders.years_left(year, on)
     return _no_store(render_template(

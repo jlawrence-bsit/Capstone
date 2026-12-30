@@ -11,5 +11,5 @@ def test_the_figures_add_up(app):
         d = p["deliveries"]
         assert d["pending"] + d["partial"] + d["delivered"] == d["total"]
         assert p["proposals"]["in_process"] + p["proposals"]["completed"] == p["proposals"]["total"]
-        assert sum(lab["life"].values()) == lab["placed"]  # shelf life: only the items in a laboratory
+        assert sum(lab["life"].values()) <= lab["placed"]  # shelf life: only the PCs in a laboratory
         assert 0 <= lab["placed"] <= lab["assets"] and 0 <= lab["reminded"] <= lab["assets"]

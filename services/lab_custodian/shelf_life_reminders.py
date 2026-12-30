@@ -1,9 +1,9 @@
-"""In-system reminders for IT assets near the end of their shelf life (IT Asset Management, Laboratory Custodian).
+"""In-system reminders for PCs near the end of their shelf life (IT Asset Management, Laboratory Custodian).
 
-Only the IT assets in a laboratory (services.lab_custodian.laboratories.asset_numbers_in_labs) are counted. An asset's shelf life
+Only the PCs in a laboratory (services.lab_custodian.laboratories.pcs_in_labs) are counted. An asset's shelf life
 is a number of years from its acquisition year (services.lab_custodian.it_assets.shelf_life). Once the
 assets of one acquisition year have that many years left or less (both set by the Administrator in System
-Configuration > IT Asset Shelf Life: services.lab_custodian.it_assets.shelf_life_years and reminder_years), every approved Laboratory Custodian
+Configuration > PC Shelf Life: services.lab_custodian.it_assets.shelf_life_years and reminder_years), every approved Laboratory Custodian
 gets one notification for that year (not one per asset): how many assets, the year their shelf life ends and what is
 left. It is reworded as time passes (2 years left, 1 year left, ends this year, ended) and when the number of assets
 changes, so one acquisition year never fills the Inbox. Like the proposal and delivery follow-ups it pops up at every
@@ -56,7 +56,7 @@ def years_due(on):
     if ItAsset.query.filter(ItAsset.acquisition_year <= last).first() is None:
         return {}
     rows = (db.session.query(ItAsset.acquisition_year, func.count(ItAsset.asset_id))
-            .filter(ItAsset.acquisition_year.isnot(None), ItAsset.acquisition_year <= last, laboratories.in_labs())
+            .filter(ItAsset.acquisition_year.isnot(None), ItAsset.acquisition_year <= last, laboratories.pcs_in_labs())
             .group_by(ItAsset.acquisition_year).all())
     return {year: count for year, count in rows if count}
 
@@ -65,7 +65,7 @@ _attention = {"count": None, "text": ""}  # the last count, for the pages (atten
 
 
 def attention(fresh=False):
-    """The number beside Laboratory Management in the Laboratory Custodian's sidebar: the PCs and equipment the
+    """The number beside Laboratory Management in the Laboratory Custodian's sidebar: the PCs the
     reminders are about, {"count", "text" (in words)}. Matching the assets to the laboratories takes a moment, so a
     page shows the last count and the check for new notifications, which follows every page at once and then every half
     minute (static/js/notification_popup.js), counts again (fresh) and corrects it."""
@@ -84,7 +84,7 @@ def attention(fresh=False):
         return {"count": _attention["count"] or 0, "text": _attention["text"]}
     parts = [f"{near:,} near the end of {'its' if near == 1 else 'their'} shelf life"] if near else []
     parts += [f"{beyond:,} beyond shelf life"] if beyond else []
-    _attention.update(count=near + beyond, text="PCs and equipment: " + ", ".join(parts) if parts else "")
+    _attention.update(count=near + beyond, text="PCs: " + ", ".join(parts) if parts else "")
     return dict(_attention)
 
 
@@ -94,13 +94,13 @@ def is_due(year, on):
 
 
 def count_of(year):
-    return ItAsset.query.filter(ItAsset.acquisition_year == year, laboratories.in_labs()).count()
+    return ItAsset.query.filter(ItAsset.acquisition_year == year, laboratories.pcs_in_labs()).count()
 
 
 def text(year, count, on):
     left, life = years_left(year, on), it_assets.shelf_life_years()
     ends = year + life
-    items = f"{count:,} laboratory IT asset{'s' if count != 1 else ''}"
+    items = f"{count:,} laboratory PC{'s' if count != 1 else ''}"
     if left > 0:
         title = f"Shelf life ending in {left} year{'s' if left != 1 else ''}: {items} acquired in {year}"
         state = f"will reach the end of their {life}-year shelf life in {ends} ({left_text(left).lower()})"
@@ -118,7 +118,7 @@ def popup(year, count, on):
     heading, what to do, and the details with the status beside the last one."""
     left, life = years_left(year, on), it_assets.shelf_life_years()
     one = count == 1
-    these, their = ("This laboratory IT asset", "its") if one else ("These laboratory IT assets", "their")
+    these, their = ("This laboratory PC", "its") if one else ("These laboratory PCs", "their")
     if left > 0:
         heading = f"Shelf life ending in {left} year{'s' if left != 1 else ''}"
         state = f"{'is' if one else 'are'} nearing the end of {their} shelf life"
@@ -129,7 +129,7 @@ def popup(year, count, on):
         heading = "Beyond shelf life"
         state = f"{'is' if one else 'are'} beyond {their} shelf life"
     return {"heading": heading, "body": f"{these} {state}. {FOLLOW_UP.replace('their', their)}",
-            "rows": [["Assets affected", f"{count:,}"], ["Acquired in", str(year)],
+            "rows": [["PCs affected", f"{count:,}"], ["Acquired in", str(year)],
                      ["Shelf life", f"{life} year{'s' if life != 1 else ''}"],
                      ["Ends in" if left >= 0 else "Ended in", str(year + life), left_text(left).replace(" left", " remaining")]]}
 

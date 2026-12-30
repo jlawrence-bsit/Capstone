@@ -65,11 +65,11 @@
             <div class="mod-tiles">
                 {{ tile('monitor', 'navy', 'IT Assets', lb.assets, lb.placed ~ ' found in laboratories') }}
                 {{ tile('building', 'teal', 'Laboratories', lb.labs, lb.stations ~ (' PC' if lb.stations == 1 else ' PCs')) }}
-                {{ tile('bell', 'amber' if lb.reminded else 'teal', 'Shelf Life Reminders', lb.reminded, lb.reminder_years ~ ' years left or less') }}
+                {{ tile('bell', 'amber' if lb.reminded else 'teal', 'Shelf Life Reminders', lb.reminded, 'PCs with ' ~ lb.reminder_years ~ ' years left or less') }}
             </div>
             <div class="mod-section">
-                <p class="mod-title">Shelf Life Monitoring <span>{{ lb.shelf_life_years }} years{% if shelf_life_endpoint %} &middot; <a href="{{ url_for(shelf_life_endpoint) }}">Settings</a>{% endif %}</span></p>
-                {{ stack([('done', 'Within Shelf Life', lb.life.within), ('partial', 'Ending Soon', lb.life.ending), ('over', 'Beyond Shelf Life', lb.life.beyond), ('pending', 'No Valid Date', lb.life.unknown)], 'Laboratory IT assets by shelf life') }}
+                <p class="mod-title">PC Shelf Life Monitoring <span>{{ lb.shelf_life_years }} years{% if shelf_life_endpoint %} &middot; <a href="{{ url_for(shelf_life_endpoint) }}">Settings</a>{% endif %}</span></p>
+                {{ stack([('done', 'Within Shelf Life', lb.life.within), ('partial', 'Ending Soon', lb.life.ending), ('over', 'Beyond Shelf Life', lb.life.beyond), ('pending', 'No Valid Date', lb.life.unknown)], 'Laboratory PCs by shelf life') }}
             </div>
         {% else %}
             <p class="empty">The IT asset figures could not be read.</p>

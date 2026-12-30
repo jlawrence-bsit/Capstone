@@ -10,7 +10,7 @@ import re
 from datetime import datetime
 
 from flask import g, has_app_context
-from sqlalchemy import false, func, or_
+from sqlalchemy import and_, false, func, or_
 from sqlalchemy.orm import selectinload
 
 from database.connection import db
@@ -512,7 +512,7 @@ def match_serials(serials):
 
 def asset_numbers_in_labs():
     """Property Numbers of the IT assets in a laboratory: put at a station, or named by a station's serial number (the
-    two links of Laboratories). Shelf life is counted for these items only (dashboards, IT Asset Shelf Life settings,
+    two links of Laboratories). Shelf life is counted for the PCs among them only (dashboards, PC Shelf Life settings,
     shelf life reminders). Kept for the rest of the request."""
     cached = getattr(g, "_lab_asset_numbers", None) if has_app_context() else None
     if cached is not None:
@@ -566,6 +566,18 @@ def in_labs():
     """Query condition: the IT asset is in a laboratory (asset_numbers_in_labs)."""
     numbers = asset_numbers_in_labs()
     return ItAsset.property_number.in_(numbers) if numbers else false()
+
+
+def pcs():
+    """Query condition: the IT asset is a PC (is_pc). Shelf life is for PCs only."""
+    head = func.regexp_replace(func.lower(func.coalesce(ItAsset.description, "")), _HEAD_END.replace(r"\b", r"\y") + ".*$", "")
+    return or_(head.op("~")(dict(_SLOT_WORDS)["system_unit"].replace(r"\b", r"\y")),
+               func.coalesce(ItAsset.station_slot, "") == "system_unit")
+
+
+def pcs_in_labs():
+    """Query condition: a PC in a laboratory, what the shelf life figures and reminders are about."""
+    return and_(in_labs(), pcs())
 
 
 def detail_of(station, key):
@@ -673,10 +685,19 @@ _SLOT_WORDS = (
 )
 
 
+_HEAD_END = r"(?:\(|\bmodel\b|\bserial\b|,)"
+
+
 def _head(description):
     """The name part of a description: before its brand in brackets, MODEL or SERIAL."""
     text = (description or "").lower()
-    return re.split(r"\(|\bmodel\b|\bserial\b|,", text, maxsplit=1)[0]
+    return re.split(_HEAD_END, text, maxsplit=1)[0]
+
+
+def is_pc(asset):
+    """Whether an IT asset is a PC: described as a system unit, or put at a station as its System Unit. pcs() is the same
+    rule in a query."""
+    return slot_for(asset) == "system_unit" or getattr(asset, "station_slot", None) == "system_unit"
 
 
 def slot_for(asset):

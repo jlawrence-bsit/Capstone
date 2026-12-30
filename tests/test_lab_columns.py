@@ -339,7 +339,7 @@ def test_the_export_has_the_serial_number_and_its_property_number(monkeypatch):
                [SimpleNamespace(name="1", assets=[], details={"c_property_number": "SN1", "c_clean": "YES"}),
                 SimpleNamespace(name="2", assets=[], details={"c_property_number": "SN-404"})])
     lab.room = lab.building = ""
-    asset = SimpleNamespace(acquisition_year=2025, acquisition_date_text="2025")
+    asset = SimpleNamespace(description="CPU", acquisition_year=2025, acquisition_date_text="2025")
     monkeypatch.setattr(rules, "assets_by_number", lambda numbers: {"2025-05-030-0311-20": asset})
     monkeypatch.setattr(rules.assets, "today", lambda: __import__("datetime").date(2026, 12, 23))
     monkeypatch.setattr(rules.assets, "shelf_life_years", lambda: 5)  # the default setting, without the database

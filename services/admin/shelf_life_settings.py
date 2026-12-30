@@ -1,4 +1,4 @@
-"""IT asset shelf life settings (System Configuration > IT Asset Shelf Life, Administrator).
+"""PC shelf life settings (System Configuration > PC Shelf Life, Administrator).
 
 The shelf life of an IT asset (years from its acquisition year) and how many years before its end the Laboratory
 Custodian is reminded are kept on the one system settings row (system_color, id = 1, with the system name). Every
@@ -76,13 +76,13 @@ def save(life, remind, user_id):
 
 
 def inventory_by_year(on=None, life=None, remind=None):
-    """Each acquisition year of the IT assets in a laboratory (shelf life applies to them only) under the given (or saved) settings, newest first:
+    """Each acquisition year of the PCs in a laboratory (shelf life applies to them only) under the given (or saved) settings, newest first:
     {year, count, ends, left, left_text, status (within/reminded/ending/beyond), status_label}."""
     on = on or it_assets.today()
     life = life or it_assets.shelf_life_years()
     remind = it_assets.reminder_years() if remind is None else remind
     rows = (db.session.query(ItAsset.acquisition_year, func.count(ItAsset.asset_id))
-            .filter(ItAsset.acquisition_year.isnot(None), laboratories.in_labs())
+            .filter(ItAsset.acquisition_year.isnot(None), laboratories.pcs_in_labs())
             .group_by(ItAsset.acquisition_year).order_by(ItAsset.acquisition_year.desc()).all())
     years = []
     for year, count in rows:
@@ -131,7 +131,7 @@ def page_context(values=None, errors=None):
             ("beyond", "Beyond Shelf Life", by_status.get("beyond", 0), "Its shelf life has passed"),
         ],
         "labs": Laboratory.query.count(),
-        "no_year": ItAsset.query.filter(ItAsset.acquisition_year.is_(None), laboratories.in_labs()).count(),
+        "no_year": ItAsset.query.filter(ItAsset.acquisition_year.is_(None), laboratories.pcs_in_labs()).count(),
         "next_reminder": upcoming[0] if upcoming else None,
         "today": it_assets.today(),
         "updated_at": getattr(row, "updated_at", None),

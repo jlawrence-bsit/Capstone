@@ -395,7 +395,7 @@
 {%- endif -%}
 {%- endmacro %}
 
-{# PCs and equipment near the end of their shelf life or beyond it (services.lab_custodian.shelf_life_reminders.attention).
+{# PCs near the end of their shelf life or beyond it (services.lab_custodian.shelf_life_reminders.attention).
    static/js/notification_popup.js keeps it up to date. #}
 {% macro shelf_life_badge(shelf) -%}
 {%- if shelf.count -%}

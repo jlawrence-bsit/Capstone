@@ -206,7 +206,8 @@
             var option = addOption(select, choice.value, choice.text);
             option.dataset.count = "0";
         });
-        if (rows.some(function (row) { return !column.read(row).length; })) addOption(select, BLANK, "Blank").dataset.count = "0";
+        // A fact that a row does not have does not apply to it (the shelf life of a printer): no Blank choice.
+        if (typeof column.at !== "string" && rows.some(function (row) { return !column.read(row).length; })) addOption(select, BLANK, "Blank").dataset.count = "0";
         bar.insertBefore(select, end);
         column.select = select;
     }

@@ -159,7 +159,11 @@ def _years(n):
 
 def shelf_life(asset, on=None):
     """Age, remaining shelf life and classification of an asset, in whole years from its acquisition year.
-    {status: within/ending/beyond/unknown, label, age, remaining, ends (year or None), problem (text or None)}"""
+    {status: within/ending/beyond/unknown, label, age, remaining, ends (year or None), problem (text or None)}, or None
+    for an asset that is not a PC: shelf life is for PCs only."""
+    from services.lab_custodian.laboratories import is_pc
+    if not is_pc(asset):
+        return None
     on = on or today()
     year = asset.acquisition_year
     if year is None:
@@ -197,18 +201,19 @@ def life_text(life):
 
 def shelf_choices():
     """The choices of the Shelf Life filter, the most urgent first: {value: text}, the texts of life_text(). A number is
-    the years left: nearly every asset is "within" its shelf life, so that alone would not narrow the list."""
+    the years left: nearly every PC is "within" its shelf life, so that alone would not narrow the list."""
     return {"beyond": SHELF_LIFE["beyond"], "0": "Ends this year",
             **{str(n): f"{_years(n)} left" for n in range(1, shelf_life_years() + 1)}, "unknown": SHELF_LIFE["unknown"]}
 
 
 def _shelf_filter(choice, on):
-    """The assets of one of shelf_choices(), as a query condition with the boundaries of shelf_life()."""
+    """The PCs of one of shelf_choices(), as a query condition with the boundaries of shelf_life()."""
+    from services.lab_custodian.laboratories import pcs
     A = ItAsset.acquisition_year
     if choice == "unknown":
-        return A.is_(None) | (A > on.year)
+        return pcs() & (A.is_(None) | (A > on.year))
     first = on.year - shelf_life_years()  # acquired in this year: ends this year
-    return A < first if choice == "beyond" else A == first + int(choice)
+    return pcs() & (A < first if choice == "beyond" else A == first + int(choice))
 
 
 # ------------------------------------------------------------------ the list

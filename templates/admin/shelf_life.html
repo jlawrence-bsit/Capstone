@@ -1,4 +1,4 @@
-{#- IT Asset Shelf Life (System Configuration): for the Administrator and the Super
+{#- PC Shelf Life (System Configuration): for the Administrator and the Super
     Administrator (save_url). The values apply to IT Asset Management and Laboratories at once. -#}
 {% extends base_template %}
 {% import "shared/macros.html" as m %}
@@ -7,7 +7,7 @@
 {% set sub_nav = 'shelf_life' %}
 
 {% block page_css %}<link rel="stylesheet" href="{{ url_for('static', filename='admin/shelf_life.css') }}">{% endblock %}
-{% block title %}IT Asset Shelf Life{% endblock %}
+{% block title %}PC Shelf Life{% endblock %}
 
 {% block content %}
 <div class="shelf-settings">
@@ -16,7 +16,7 @@
         <div class="page-header">
             <div>
                 <h2>Shelf Life Rules</h2>
-                <p class="shelf-hint">Applies to laboratory IT assets, counted from the acquisition year.</p>
+                <p class="shelf-hint">Applies to the PCs in the laboratories only, counted from the acquisition year.</p>
             </div>
         </div>
 
@@ -26,7 +26,7 @@
             <div class="shelf-row">
                 <div class="shelf-row-text">
                     <label class="shelf-label" for="shelf_life_years">Shelf life</label>
-                    <p class="shelf-desc">Service period before an item is marked <b>Beyond Shelf Life</b>.</p>
+                    <p class="shelf-desc">Service period before a PC is marked <b>Beyond Shelf Life</b>.</p>
                 </div>
                 <div class="shelf-row-input">
                     <div class="shelf-input {{ 'is-invalid' if errors.shelf_life_years }}">
@@ -65,7 +65,7 @@
                     {% set wait = nr.remind_from - today.year %}
                     <p class="shelf-next-when"><b>{{ nr.remind_from }}</b>
                         <span class="shelf-next-in">{{ 'This year' if wait <= 0 else 'In 1 year' if wait == 1 else 'In ' ~ wait ~ ' years' }}</span></p>
-                    <p class="shelf-next-what">{{ '{:,}'.format(nr.count) }} laboratory item{{ 's' if nr.count != 1 }} acquired in {{ nr.year }}
+                    <p class="shelf-next-what">{{ '{:,}'.format(nr.count) }} laboratory PC{{ 's' if nr.count != 1 }} acquired in {{ nr.year }}
                         &middot; shelf life ends {{ nr.ends }}</p>
                     {% else %}
                     <p class="shelf-next-when"><b>None scheduled</b></p>
@@ -90,7 +90,7 @@
     <section class="panel">
         <div class="page-header">
             <div>
-                <h2>Laboratory Items</h2>
+                <h2>Laboratory PCs</h2>
                 <p class="shelf-hint">As of {{ today.strftime('%B %d, %Y') }}</p>
             </div>
             <span class="shelf-rule-chip">{{ m.icon('clock', 14) }} {{ life }}-year shelf life &middot; reminded {{ remind }} year{{ 's' if remind != 1 }} before</span>
@@ -99,7 +99,7 @@
         {#- The totals: all the items, then each status with its share and what it means. -#}
         <div class="shelf-stats">
             <div class="shelf-stat is-total">
-                <small>Total Items</small>
+                <small>Total PCs</small>
                 <strong>{{ '{:,}'.format(total) }}</strong>
                 <span>In {{ labs }} laborator{{ 'y' if labs == 1 else 'ies' }}</span>
             </div>
@@ -115,19 +115,19 @@
             {% for key, label, count, note in summary if count %}<span class="is-{{ key }}" style="flex-grow: {{ count }}" title="{{ label }}: {{ '{:,}'.format(count) }}"></span>{% endfor %}
             {% if not total %}<span class="is-empty"></span>{% endif %}
         </div>
-        {% if no_year %}<p class="shelf-warn-note">{{ m.icon('alert', 14) }} {{ no_year }} laboratory item{{ 's have' if no_year != 1 else ' has' }} no acquisition year and {{ 'are' if no_year != 1 else 'is' }} not counted.</p>{% endif %}
+        {% if no_year %}<p class="shelf-warn-note">{{ m.icon('alert', 14) }} {{ no_year }} laboratory PC{{ 's have' if no_year != 1 else ' has' }} no acquisition year and {{ 'are' if no_year != 1 else 'is' }} not counted.</p>{% endif %}
 
         <p class="shelf-subhead">By Acquisition Year <span class="count-badge">{{ years|length }}</span></p>
 
         {% if years %}
         <div class="table-wrap">
             <table class="card-table shelf-table">
-                <thead><tr><th>Acquired</th><th>Items</th><th>Shelf Life Used</th><th>Reminder</th><th>Ends</th><th>Status</th></tr></thead>
+                <thead><tr><th>Acquired</th><th>PCs</th><th>Shelf Life Used</th><th>Reminder</th><th>Ends</th><th>Status</th></tr></thead>
                 <tbody>
                     {% for y in years %}
                     <tr>
                         <td data-label="Acquired"><strong>{{ y.year }}</strong></td>
-                        <td data-label="Items">{{ '{:,}'.format(y.count) }}</td>
+                        <td data-label="PCs">{{ '{:,}'.format(y.count) }}</td>
                         <td data-label="Shelf Life Used">
                             <div class="shelf-used is-{{ y.status }}">
                                 <span class="shelf-used-bar"><span style="width: {{ y.used }}%"></span></span>
@@ -143,7 +143,7 @@
             </table>
         </div>
         {% else %}
-        <p class="shelf-empty">No IT asset in a laboratory has an acquisition year yet.</p>
+        <p class="shelf-empty">No PC in a laboratory has an acquisition year yet.</p>
         {% endif %}
     </section>
 

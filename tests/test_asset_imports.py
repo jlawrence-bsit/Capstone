@@ -460,7 +460,7 @@ def test_a_detail_blank_in_the_newest_import_is_blank_on_the_assets_page(world, 
 
 def test_the_year_is_the_files_date_or_the_first_digits_of_the_property_number(world):
     head = ["Property No.", "Acquisition Date"]
-    _confirm(world, _upload(world, _xlsx([head, ["2021-ZZ-1", None], ["2021-ZZ-2", "05/30/2023"], ["ZZ-T-3", None]])))
+    _confirm(world, _upload(world, _xlsx([[*head, "Description"], ["2021-ZZ-1", None, "CPU"], ["2021-ZZ-2", "05/30/2023", "CPU"], ["ZZ-T-3", None, "CPU"]])))
     years = lambda: [_asset(n).acquisition_year for n in ("2021-ZZ-1", "2021-ZZ-2", "ZZ-T-3")]
     assert years() == [2021, 2023, None]  # blank: from the number; a value: the value
     life = rules.shelf_life(_asset("2021-ZZ-2"))
@@ -515,7 +515,11 @@ def test_the_list_can_be_filtered_by_type_and_shelf_life(world):
                                           ["ZZ-T-1", "CPU (ACER)", str(year)], ["ZZ-T-2", "Projector (EPSON)", "2001"]])))
     page = world.get("/my/it-assets").get_data(as_text=True)
     assert f'data-fact-type="PC" data-fact-life="{rules.shelf_life_years()} years left"' in page
-    assert 'data-fact-type="Projector" data-fact-life="Beyond Shelf Life"' in page
+    assert 'data-fact-type="Projector" data-fact-life=""' in page  # shelf life is for PCs only
+    import re as _re
+    projector = world.get(f"/my/it-assets/{_asset('ZZ-T-2').asset_id}").get_data(as_text=True)
+    assert "Shelf Life" not in _re.sub(r"<(nav|aside).*?</\1>", "", projector, flags=_re.S)
+    assert "Shelf Life" in world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
 
 
 def test_the_shelf_life_filter_tells_the_years_left(world):
