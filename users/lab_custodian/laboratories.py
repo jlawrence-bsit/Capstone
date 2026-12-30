@@ -101,13 +101,13 @@ def shelf_life_items(year):
 
 def _file_view(table):
     """What the system reads in a stations file, to show as it is: {stations, headers, rows, total}. A column with
-    nothing in it is left out, and so are Remarks and Condition (on a PC's View and Edit pages only); at most PREVIEW_SHOWN rows."""
+    nothing in it is left out; at most PREVIEW_SHOWN rows."""
     width = len(table["headers"])
     every = []
     for raw in table["rows"]:
         cells = [_cell_text(cell) for cell in raw[1:width + 1]]
         every.append(cells + [""] * (width - len(cells)))
-    kept = [i for i in range(width) if any(row[i] for row in every) and not asset_imports.off_table(table["headers"][i])]
+    kept = [i for i in range(width) if any(row[i] for row in every)]
     station = rules.file_mapping(table["headers"]).get("station")
     return {"stations": rules.station_rows(table), "headers": [str(table["headers"][i] or "") for i in kept],
             "station_index": kept.index(station) if station in kept else None,

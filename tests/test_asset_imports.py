@@ -323,7 +323,8 @@ def test_the_condition_is_retrieved_kept_or_replaced_after_review(world):
     review = _upload(world, _xlsx([["CONDITION", "Property No.", "Serial No."],
                                    *([v, number, serial] for number, serial, v in rows)]))
     preview = world.get(review).get_data(as_text=True)
-    assert 'data-label="CONDITION"' not in preview and "<th>CONDITION" not in preview  # on the View and Edit pages only
+    assert _cells(preview.replace("ZZSNT0003", "ZZ-T-3"), "CONDITION") == {  # a blank shows the saved one
+        "ZZ-T-1": "Good", "ZZ-T-2": "Fair", "ZZ-T-3": "For Repair", "ZZ-T-4": "", "ZZ-T-5": "Good", "ZZ-N-1": "New", "ZZ-N-2": ""}
     assert "<th>Status" not in preview and "import-note" not in preview and "import-change" not in preview  # the file alone
     assert _kept(numbers) == first  # nothing is replaced before Confirm
     _confirm(world, review)
@@ -338,10 +339,10 @@ def test_a_column_that_an_earlier_import_added_is_not_shown(world):
         r"<th(?: [^>]*)?>(.*?)</th>", world.get(url).get_data(as_text=True), re.S)]
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], ["ZZ-T-1", "Good", "Old"]])))
     review = _upload(world, _xlsx([["Property No.", "2025 Remarks", "Office"], ["ZZ-T-1", "Checked", "x"]]))
-    order = ["Property No.", "Office"]  # without the remarks, whatever the file calls them
-    assert heads(review) == order  # no Status column
+    assert heads(review) == ["Property No.", "2025 Remarks", "Office"]  # the file's own columns, no Status
+    order = ["Property No.", "Office"]  # the list: without the remarks, whatever the file calls them
     html, _ = _confirm(world, review)
-    assert "Checked" not in html
+    assert _cells(html, "2025 Remarks") == {"ZZ-T-1": "Checked"}
     assert heads("/my/it-assets")[:-1] == order and (_asset("ZZ-T-1").condition, _asset("ZZ-T-1").remarks) == ("Good", "Checked")
 
     # An earlier import, saved with an added Condition at the end or before Remarks, is shown without it.
@@ -359,12 +360,13 @@ def test_a_column_that_an_earlier_import_added_is_not_shown(world):
         assert "Checked" not in page and _cells(page, "Office") == {"ZZ-T-1": "x"}
 
 
-def test_the_preview_is_read_only_and_only_the_remarks_and_the_condition_can_be_sent(world):
+def test_only_the_remarks_and_the_condition_can_be_edited_in_the_preview(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], *([f"ZZ-T-{n}", "Good", "Old"] for n in (1, 2, 3))])))
     review = _upload(world, _xlsx([["Property No.", "Item", "Condition", "Remarks"], ["ZZ-T-1", "Printer", "Bad", "New"],
                                    ["ZZ-T-2", "Mouse", "", ""], ["ZZ-T-3", "Cable", "", ""], [None, "No number", "x", "x"]]))
     html = world.get(review).get_data(as_text=True)
-    assert "data-edit=" not in html and _cells(html.replace("No number", "ZZ-NONE-1"), "Item")["ZZ-T-1"] == "Printer"
+    assert sorted(re.findall(r'data-edit="(\w+)" data-at="(\d)"', html)) == sorted(
+        (key, str(n)) for key in ("remarks", "condition") for n in range(3))  # not a row that has no asset
     _, saved = _confirm(world, review, edits={
         "0": {"condition": "", "remarks": "Typed"},   # emptied: the file's new value is refused, the saved one stays
         "1": {"condition": "Fair", "description": "Changed", "property_number": "ZZ-X-1"},
@@ -374,7 +376,7 @@ def test_the_preview_is_read_only_and_only_the_remarks_and_the_condition_can_be_
     page = world.get(saved.location).get_data(as_text=True)
     assert "Changed" not in page and "ZZ-X-1" not in page and "data-edit" not in page
     main = world.get("/my/it-assets").get_data(as_text=True)
-    for shown in (html, page, main, world.get("/my/it-assets/all").get_data(as_text=True)):
+    for shown in (page, main, world.get("/my/it-assets/all").get_data(as_text=True)):
         assert 'data-label="Condition"' not in shown and 'data-label="Remarks"' not in shown
     for end in ("", "/edit"):  # both are on the asset's pages
         details = world.get(f"/my/it-assets/{_asset('ZZ-T-2').asset_id}{end}").get_data(as_text=True)
@@ -421,9 +423,9 @@ def test_remarks_of_past_files_are_kept_until_a_file_or_an_edit_replaces_them(wo
     kept = lambda: "Past remark" not in pages()[0] and "Past remark" in pages()[1] and "Past remark" in view()
     assert kept()
 
-    # A blank cell or no Remarks column: the asset's pages still have them; no table does.
+    # A blank cell or no Remarks column: the asset's pages still have them; the list does not.
     html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", None]])))
-    assert "Past remark" not in html and kept()
+    assert _cells(html, "Remarks") == {"ZZ-T-1": "Past remark"} and kept()
     html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", "x"]])))
     main, edit = pages()
     assert 'data-label="Remarks"' not in html + main and "Past remark" not in main
@@ -432,7 +434,7 @@ def test_remarks_of_past_files_are_kept_until_a_file_or_an_edit_replaces_them(wo
 
     # A different one replaces it after Confirm.
     html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", "New remark"]])))
-    assert "New remark" not in html and _asset("ZZ-T-1").remarks == "New remark"
+    assert _cells(html, "Remarks") == {"ZZ-T-1": "New remark"} and _asset("ZZ-T-1").remarks == "New remark"
 
 
 def test_a_detail_blank_in_the_newest_import_is_blank_on_the_assets_page(world, monkeypatch):

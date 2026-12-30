@@ -172,7 +172,7 @@ def review_records(page, token):
     plan = rules.build_plan(section, data)
     return _no_store(render_template("property_manager/records_import.html", nav=section.nav, section=section, data=data,
                                      token=token, plan=plan, digest=plan.digest(),
-                                     hidden=asset_imports.hidden_columns(plan.headers, plan.kept.values())))
+                                     fields=rules.KEPT, places={at: name for name, at in plan.kept.items()}))
 
 
 @property_bp.route(f"{_PAGES}/import/<token>/cancel", methods=["POST"])

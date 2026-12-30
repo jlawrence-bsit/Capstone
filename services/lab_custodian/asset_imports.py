@@ -17,8 +17,8 @@ is only filled in where it is empty, never replaced (except a year taken from th
 Condition, location, accountable person, assigned user and remarks follow the newest import; the old values stay in
 the import's record. A blank cell never empties a saved value.
 
-Remarks and Condition (KEPT; "remarks" and "condition" are the positions of their columns): on the asset's View and Edit pages only,
-every table of an imported file leaves them out (hidden_columns); none is ever added. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
+Remarks and Condition (KEPT; "remarks" and "condition" are the positions of their columns): in the preview, where they can be typed, and on the asset's
+View and Edit pages; the lists leave them out (hidden_columns); none is ever added. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
 the asset's saved one stays. A different one replaces it only when the import is confirmed.
 """
 import io
@@ -44,7 +44,7 @@ from services.shared.search import matches
 
 FORMAT = 2
 EXTENSIONS = (".xlsx", ".xls", ".csv", ".pdf")
-KEPT = ("remarks", "condition")  # their columns are not in the tables; the saved value is kept where a cell is blank
+KEPT = ("remarks", "condition")  # typed in the preview, not in the lists; the saved value is kept where a cell is blank
 CELL_LONGEST = 4000
 MAX_FILE_BYTES = 50 * 1024 * 1024  # scans are large
 MAX_PAGES = 500          # pages of one PDF
@@ -610,8 +610,8 @@ def off_table(name):
 
 
 def hidden_columns(headers, kept=()):
-    """The positions of the Remarks and Condition columns of an imported file, which its tables leave out: they are on the
-    View and Edit pages only. `kept`: the positions known to hold them, whatever their names (a Status column, Notes)."""
+    """The positions of the Remarks and Condition columns of an imported file, which the lists leave out: they are in the
+    preview and on the View and Edit pages. `kept`: the positions known to hold them, whatever their names (a Status column, Notes)."""
     return {at for at, name in enumerate(headers) if off_table(name)} | {at for at in kept if at is not None}
 
 

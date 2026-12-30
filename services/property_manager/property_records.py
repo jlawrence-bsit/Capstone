@@ -5,8 +5,8 @@ has all the same values, else the only one with its number and description, its 
 is a new record. Importing never deletes.
 
 As in IT Asset Management, what a file says is not edited here, except the Condition and the columns of EDITABLE (location,
-accountable person, assigned user, remarks), on a record's Edit page. The tables of the lists and of the
-import's preview leave the Condition and the Remarks out: they are on a record's View and Edit pages. A blank one in a file
+accountable person, assigned user, remarks), on a record's Edit page. The tables of the lists leave
+the Condition and the Remarks out: they are in the import's preview, where they can be typed, and on a record's View and Edit pages. A blank one in a file
 never empties a saved one.
 """
 import hashlib

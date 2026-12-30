@@ -13,24 +13,11 @@
 
     // What is typed goes with the form; what is as it was opened does not.
     var note = function (cell) {
-        var value = cell.value.trim(), saved = cell.dataset.saved, at = cell.dataset.at, was = cell.parentNode.querySelector("[data-was]");
+        var value = cell.value.trim(), at = cell.dataset.at;
         edits[at] = edits[at] || {};
         if (value === cell.defaultValue) delete edits[at][cell.dataset.edit]; else edits[at][cell.dataset.edit] = value;
         if (!Object.keys(edits[at]).length) delete edits[at];
         sent.value = Object.keys(edits).length ? JSON.stringify(edits) : "";
-
-        // Its note: the saved value it would replace, or that the value shown is the saved one.
-        var replaces = !!saved && !!value && value !== saved;
-        var kept = !!saved && value === saved && (cell.hasAttribute("data-carried") || value !== cell.defaultValue);
-        cell.closest("td").classList.toggle("is-changed", replaces);
-        if (was) was.remove();
-        if (replaces || kept) {
-            was = document.createElement("span");
-            was.className = "import-change";
-            was.setAttribute("data-was", "");
-            was.textContent = replaces ? "Previous record: " + saved : "From previous record";
-            cell.parentNode.appendChild(was);
-        }
     };
     table.addEventListener("input", function (event) {
         var cell = event.target.closest("[data-edit]");

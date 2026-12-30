@@ -374,14 +374,14 @@ def _held_or_restart(token):
 @lab_custodian_required
 def review_it_asset_import(token):
     """The preview of a file in its own columns, before Confirm. Its sheets and columns are recognized
-    automatically. The Remarks and the Condition are not in its table: they are viewed and edited on an asset's page."""
+    automatically. Only the Remarks and the Condition can be edited."""
     data = _held_or_restart(token)
     if data is None:
         return redirect(url_for("records.it_assets"))
     plan = imports.build_plan(data)
     return _no_store(render_template(
         "lab_custodian/it_asset_import.html", nav="it_assets", data=data, token=token, plan=plan, digest=plan.digest(),
-        hidden=imports.hidden_columns(plan.headers, plan.kept.values())))
+        fields=rules.FIELD_BY_KEY, places={at: key for key, at in plan.kept.items()}))
 
 
 @records_bp.route("/it-assets/import/<token>/cancel", methods=["POST"])
