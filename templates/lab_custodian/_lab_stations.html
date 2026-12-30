@@ -64,7 +64,7 @@
                             {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Shelf Life') }}" class="asset-life-cell"><div class="asset-life">{{ shelf(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}
                             <td class="col-actions">
                                 <div class="row-actions">
-                                    <a class="schedule-btn btn-icon" href="{{ edit_url }}" title="Edit" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>
+                                    <a class="schedule-btn btn-icon btn-edit" href="{{ edit_url }}" title="Edit" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>
                                 </div>
                             </td>
                         </tr>

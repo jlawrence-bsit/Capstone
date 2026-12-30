@@ -22,7 +22,7 @@
                 {% endfor %}
                 <td class="col-actions">
                     <div class="row-actions">
-                        <a class="schedule-btn btn-icon" href="{{ url_for('property.edit_record', page=section.slug, record_id=record_id, back=back, opened='list') }}" title="Edit" aria-label="Edit {{ name }}">{{ m.icon('edit', 15) }}</a>
+                        <a class="schedule-btn btn-icon btn-edit" href="{{ url_for('property.edit_record', page=section.slug, record_id=record_id, back=back, opened='list') }}" title="Edit" aria-label="Edit {{ name }}">{{ m.icon('edit', 15) }}</a>
                     </div>
                 </td>
             </tr>

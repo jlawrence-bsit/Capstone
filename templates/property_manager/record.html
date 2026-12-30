@@ -35,7 +35,7 @@
         <div class="page-head-text"><h2>{{ 'Edit ' if editing }}{{ title }}</h2></div>
         {% if not editing %}
         <div class="page-head-actions">
-            <a class="schedule-btn schedule-btn-primary" href="{{ url_for('property.edit_record', page=section.slug, record_id=record.record_id, back=back or None) }}" aria-label="Edit {{ title }}">{{ m.icon('edit', 15) }} Edit</a>
+            <a class="schedule-btn btn-edit" href="{{ url_for('property.edit_record', page=section.slug, record_id=record.record_id, back=back or None) }}" aria-label="Edit {{ title }}">{{ m.icon('edit', 15) }} Edit</a>
         </div>
         {% endif %}
     </header>

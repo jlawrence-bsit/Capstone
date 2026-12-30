@@ -57,7 +57,7 @@
                             <td data-label="Status">{{ m.proposal_status(r.proposal.proposal_status == completed_status, r.waiting) }}</td>
                             <td class="col-actions">
                                 <div class="row-actions">
-                                    {% if r.proposal.proposal_status != completed_status %}<a class="schedule-btn btn-icon" href="{{ url_for('procurement.edit_proposal', proposal_id=r.proposal.proposal_id) }}" title="Update" aria-label="Update Proposal No. {{ r.proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>{% endif %}
+                                    {% if r.proposal.proposal_status != completed_status %}<a class="schedule-btn btn-icon btn-edit" href="{{ url_for('procurement.edit_proposal', proposal_id=r.proposal.proposal_id) }}" title="Update" aria-label="Update Proposal No. {{ r.proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>{% endif %}
                                     <form method="post" action="{{ url_for('procurement.archive_proposal', proposal_id=r.proposal.proposal_id) }}"
                                           data-confirm="Proposal No. {{ r.proposal.proposal_code }} will be moved to the Archive."
                                           data-confirm-title="Delete proposal?" data-confirm-label="Delete">
