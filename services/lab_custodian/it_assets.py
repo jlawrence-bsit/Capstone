@@ -109,6 +109,9 @@ FIELDS = (
 )
 FIELD_BY_KEY = {f.key: f for f in FIELDS}
 EDITABLE = tuple(f for f in FIELDS if not f.official)  # condition, location, accountable person, assigned to, remarks
+# The columns of every main list, whatever an imported file has or calls them: its other columns are on a record's View page.
+STANDARD = {"property_number": "Property Code", "acquisition_year": "Acquisition Date", "description": "Description",
+            "accountable_person": "Accountable Person", "acquisition_cost": "Acquisition Cost / Unit Value", "location": "Location"}
 FIXED = "accountable_person"  # shown on the Edit pages, never changed there: only an import gives it
 
 SHELF_LIFE = {

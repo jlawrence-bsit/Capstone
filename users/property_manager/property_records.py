@@ -35,7 +35,7 @@ def _list(slug):
     page = "_records_results" if request.headers.get("X-Requested-With") == "fetch" else "records"
     file_name = rules.newest_file(section) if page == "records" and view.found.records else None
     response = _no_store(render_template(f"property_manager/{page}.html", nav=section.nav, section=section, view=view,
-                                         found=view.found, shown=rules.table_columns(view.found), pagination=view.pagination(), is_amount=rules.is_amount,
+                                         found=view.found, table=rules.table(section, view.found), pagination=view.pagination(),
                                          file_name=file_name))
     response.headers["Vary"] = "X-Requested-With"
     return response

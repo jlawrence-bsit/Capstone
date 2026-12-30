@@ -1,6 +1,7 @@
 """Property and MOOE, and Common-Use Supplies (Supply and Property Officer): lists filled from imported files.
 
-A record keeps the columns of its file, so each list shows the columns its files have. A row of a file is the record that
+A record keeps every column of its file, whatever they are. The list of Property and MOOE shows the standard columns (table()), the
+list of Common-Use Supplies those its files have; a record's View page shows all of them. A row of a file is the record that
 has all the same values, else the only one with its number and description, its number, or its description; any other row
 is a new record. Importing never deletes.
 
@@ -102,6 +103,7 @@ class Listing:
     unit: str = None
     kept: dict = field(default_factory=dict)  # {key of Section.kept that the list has: the key of its column}
     widest: list = ()       # rows made of the widest values of each column in the whole list: {column key: value}
+    table: object = None    # what table() made of it
 
 
 def _widest(headers, records, rows=3):
@@ -162,6 +164,56 @@ def load(section):
 def table_columns(found):
     """{column key: its name} of the list's table: all but the remarks and the condition, which are on the View and Edit pages only."""
     return {key: name for key, name in found.headers.items() if key not in found.kept.values() and not asset_imports.off_table(name)}
+
+
+@dataclass
+class Table:
+    """What the page of a list shows of its records."""
+    columns: dict           # {column key: its heading}
+    rows: dict              # {record id: {column key: value}}
+    number: str             # the columns of the number and the description, or None, and those of amounts
+    description: str
+    amounts: set
+    widest: list
+
+
+def table(section, found):
+    """The table of a list. Property and MOOE: the standard columns (it_assets.STANDARD), whatever each file calls them;
+    every other column of a file is on the record's View page. Common-Use Supplies, which have other things to tell (stock
+    number, unit, quantity): the columns of their files."""
+    if found.table is None:
+        if section.slug == "property-mooe":
+            columns = dict(it_assets.STANDARD)
+            read = _standard_reader(section, found.headers)
+            rows = {record_id: read(cells) for record_id, cells in found.records}
+            found.table = Table(columns, rows, "property_number", "description", {"acquisition_cost"}, _widest(columns, rows.items()))
+        else:
+            columns = table_columns(found)
+            found.table = Table(columns, dict(found.records), found.number, found.description,
+                                {key for key in columns if is_amount(found, key)}, found.widest)
+    return found.table
+
+
+def _standard_reader(section, headers):
+    """A function that gives a record's values of it_assets.STANDARD. Files name these columns differently, so each record is read by
+    the names it has: the exact ones first, then one that contains a known name ("Location of Property")."""
+    named = {name for f in it_assets.FIELDS for name in f.synonyms} | set(section.numbers)
+    names = {}
+    for key in it_assets.STANDARD:
+        known = {"property_number": section.numbers, "description": _DESCRIPTIONS}.get(key, it_assets.FIELD_BY_KEY[key].synonyms)
+        exact = [name for name in known if name in headers]
+        close = [name for name in headers if name not in named and any(len(one) >= 5 and one in name for one in known)
+                 and (key == "acquisition_year" or not _DATED.search(name)) and not asset_imports.off_table(name)]
+        names[key] = (exact, close)
+    names["acquisition_cost"] = (_cost_columns(headers), [])  # what one item costs, never a total
+
+    def read(cells):
+        values = {}
+        for key, (exact, close) in names.items():
+            own = [name for name in exact if name in cells] or [name for name in close if name in cells]
+            values[key] = next((cells[name] for name in own if cells[name]), "")
+        return values
+    return read
 
 
 def _known(section, headers):

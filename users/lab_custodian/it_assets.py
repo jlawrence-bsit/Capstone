@@ -114,16 +114,15 @@ def _get_asset(asset_id):
 @records_bp.route("/it-assets")
 @lab_custodian_required
 def it_assets():
-    """The main page: the newest import, in its own columns. Without one (or with filters, as in older links): all the
+    """The main page: the newest import, in the standard columns (rules.STANDARD). Without one (or with filters, as in older links): all the
     assets."""
     latest = None if request.args else imports.latest()
     if latest is None:
         return redirect(url_for("records.all_it_assets", **request.args.to_dict()))
     record, shown = latest
     return _no_store(render_template(
-        "lab_custodian/it_assets_latest.html", nav="it_assets", record=record,
-        hidden=imports.hidden_columns(shown["headers"], [shown.get(key) for key in imports.KEPT]),
-        shown=imports.add_facts(imports.with_edits(record, shown)), **_assignment()))
+        "lab_custodian/it_assets_latest.html", nav="it_assets", record=record, columns=rules.STANDARD,
+        shown=imports.add_facts(imports.standard_rows(record, imports.with_edits(record, shown))), **_assignment()))
 
 
 def _assignment():

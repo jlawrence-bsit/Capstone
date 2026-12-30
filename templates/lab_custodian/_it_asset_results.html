@@ -1,5 +1,5 @@
 {# Results of the IT Asset Management inventory; reloaded on its own when the search or filters change.
-   Condition and Remarks are on the asset's View and Edit pages only. #}
+   The standard columns only (rules.STANDARD); everything else is on the asset's View page. #}
 {% import "shared/macros.html" as m %}
 {% set back = request.query_string.decode('latin-1') or 'all' %}
 {% if pagination.items %}
@@ -8,15 +8,11 @@
     <table class="event-table schedule-table asset-table card-table" data-csrf="{{ csrf_token() }}">
         <thead>
             <tr>
-                <th class="col-number">Property Number</th>
+                <th class="col-number">Property Code</th>
                 <th class="col-year">Acquisition Date</th>
                 <th class="col-desc">Description</th>
-                <th class="col-old">Old Property Code</th>
-                <th class="col-new">New Property Code</th>
-                <th class="col-cost">Acquisition Cost</th>
                 <th class="col-person">Accountable Person</th>
-                <th class="col-person">Assigned To</th>
-                <th class="col-office">Office</th>
+                <th class="col-cost">Acquisition Cost / Unit Value</th>
                 <th class="col-location">Location</th>
                 <th class="col-actions">Actions</th>
             </tr>
@@ -25,16 +21,12 @@
             {% for asset in pagination.items %}
             {% set open_url = url_for('records.it_asset_details', asset_id=asset.asset_id, back=back or None) %}
             <tr{% if asset.asset_id in waiting %} class="is-waiting" title="Not assigned to a laboratory yet"{% endif %} data-open="{{ open_url }}">
-                <td data-label="Property Number" class="col-code col-number"><a class="asset-number row-link" href="{{ open_url }}">{{ asset.property_number }}</a></td>
-                <td data-label="Acquisition Date" class="col-year">{{ asset.acquisition_year or asset.acquisition_date_text or '' }}</td>
-                <td data-label="Description" class="col-desc"><span class="asset-desc">{{ asset.description or '' }}</span></td>
-                <td data-label="Old Property Code" class="col-code col-old">{{ asset.old_property_code or '' }}</td>
-                <td data-label="New Property Code" class="col-code col-new">{{ asset.new_property_code or '' }}</td>
-                <td data-label="Acquisition Cost" class="col-cost">{{ '{:,.2f}'.format(asset.acquisition_cost) if asset.acquisition_cost is not none else '' }}</td>
-                <td data-label="Accountable Person" class="col-person">{{ asset.accountable_person or '' }}</td>
-                <td data-label="Assigned To" class="col-person">{{ asset.assigned_to or '' }}</td>
-                <td data-label="Office" class="col-office">{{ asset.office or '' }}</td>
-                <td data-label="Location" class="col-location">{{ asset.location or '' }}</td>
+                <td data-label="Property Code" class="col-code col-number"><a class="asset-number row-link" href="{{ open_url }}">{{ asset.property_number }}</a></td>
+                <td data-label="Acquisition Date" class="col-year">{{ asset.acquisition_year or asset.acquisition_date_text or '—' }}</td>
+                <td data-label="Description" class="col-desc"><span class="asset-desc">{{ asset.description or '—' }}</span></td>
+                <td data-label="Accountable Person" class="col-person">{{ asset.accountable_person or '—' }}</td>
+                <td data-label="Acquisition Cost / Unit Value" class="col-cost">{{ '{:,.2f}'.format(asset.acquisition_cost) if asset.acquisition_cost is not none else '—' }}</td>
+                <td data-label="Location" class="col-location">{{ asset.location or '—' }}</td>
                 <td class="col-actions">
                     <div class="row-actions">
                         <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back or None, opened='list') }}" title="Edit" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }}</a>

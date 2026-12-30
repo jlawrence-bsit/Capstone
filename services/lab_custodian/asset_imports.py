@@ -900,6 +900,34 @@ def with_edits(record, shown):
     return shown
 
 
+def standard_rows(record, shown):
+    """The rows of the newest import as the main list shows them: row["main"], its values of base.STANDARD, whatever the
+    file calls these columns (one that the file does not have: the asset's own value). Office and Assigned To go to the filters
+    (row["office"], row["assigned_to"]), and the text of every other column to the search (row["more"])."""
+    headers = shown["headers"]
+    places = {key: headers.index(name) for key, name in json.loads(record.column_map or "{}").items() if name in headers}
+    assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_({r["asset"] for r in shown["rows"] if r["asset"]}))}
+    left_out = hidden_columns(headers, [shown.get(key) for key in KEPT])
+    left_out |= {places[key] for key in base.STANDARD if key in places}
+
+    def own(asset, key):
+        if asset is None:
+            return ""
+        if key == "acquisition_cost":
+            return "" if asset.acquisition_cost is None else f"{asset.acquisition_cost:,.2f}"
+        value = getattr(asset, key) or (asset.acquisition_date_text if key == "acquisition_year" else "")
+        return str(value or "")
+
+    for row in shown["rows"]:
+        asset, cells = assets.get(row["asset"]), row["cells"]
+        values = {key: cells[places[key]] if key in places else own(asset, key) for key in (*base.STANDARD, "office", "assigned_to")}
+        values["property_number"] = row["number"] or values["property_number"] or own(asset, "property_number")
+        row["office"], row["assigned_to"] = values.pop("office"), values.pop("assigned_to")
+        row["main"] = values
+        row["more"] = " ".join(cell for at, cell in enumerate(cells) if cell and at not in left_out)
+    return shown
+
+
 def add_facts(shown):
     """What the filters of a list ask that its file has no column for: each row's kind of item and its asset's shelf life today
     (row["type"], row["life"]), read by static/js/table_filter.js."""

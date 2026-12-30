@@ -38,11 +38,8 @@ a.asset-number:hover { text-decoration: underline; }
   .asset-table .col-number   { width: 184px; min-width: 184px; }
   .asset-table .col-year     { width: 96px;  min-width: 96px; }
   .asset-table .col-desc     { width: 320px; min-width: 320px; max-width: 320px; }
-  .asset-table .col-old      { width: 124px; min-width: 124px; }
-  .asset-table .col-new      { width: 176px; min-width: 176px; }
   .asset-table .col-cost     { width: 120px; min-width: 120px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .asset-table .col-person   { width: 168px; min-width: 168px; max-width: 168px; }
-  .asset-table .col-office   { width: 104px; min-width: 104px; max-width: 104px; }
   .asset-table .col-location { width: 128px; min-width: 128px; max-width: 128px; }
   .asset-table :is(th, td).col-condition { width: 132px; min-width: 132px; }
   .asset-table .col-remarks  { width: 176px; min-width: 176px; max-width: 176px; }

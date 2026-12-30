@@ -242,7 +242,10 @@ def test_the_main_page_shows_the_newest_import_with_later_edits(world, monkeypat
     _confirm(world, _upload(world, _xlsx(FIRST), "first.xlsx"))
     _confirm(world, _upload(world, _xlsx(SECOND), "second.xlsx"))
     page = world.get("/my/it-assets").get_data(as_text=True)
-    assert "second.xlsx" in page and "Custom Field" in page and "Date Acquired" not in page and "Matched" not in page
+    assert "second.xlsx" in page and "Custom Field" not in page and "Matched" not in page
+    assert [_cells(page, name)["ZZ-T-1"] for name in rules.STANDARD.values()] == [
+        "ZZ-T-1", "2026", "Printer SERIAL NO. ZZSNT0001", "—", "99", "Lab 9"]  # not in the file (the code, the item): the asset's own
+    assert 'data-more="ZZSNT0001 kept as is"' in page  # the search finds the file's other columns
     asset = _asset("ZZ-T-1")
     # Back and Cancel of Edit return to where it was opened: this page, or the asset's page.
     details = f"/my/it-assets/{asset.asset_id}"
@@ -312,8 +315,10 @@ def test_the_condition_is_retrieved_kept_or_replaced_after_review(world):
     html, saved = _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", "x"], ["ZZ-T-2", "x"]])))
     page = world.get(saved.location).get_data(as_text=True)
     main = world.get("/my/it-assets").get_data(as_text=True)
+    assert 'data-label="Office"' in html and 'data-label="Office"' in page
+    assert 'data-label="Office"' not in main and 'data-fact-office="x"' in main  # a filter of the main list, not a column
     for shown in (html, page, main):
-        assert 'data-label="Office"' in shown and "Added column" not in shown
+        assert "Added column" not in shown
         assert 'data-label="Condition"' not in shown and 'data-label="Remarks"' not in shown
     assert _kept(numbers) == first
 
@@ -340,7 +345,7 @@ def test_a_column_that_an_earlier_import_added_is_not_shown(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], ["ZZ-T-1", "Good", "Old"]])))
     review = _upload(world, _xlsx([["Property No.", "2025 Remarks", "Office"], ["ZZ-T-1", "Checked", "x"]]))
     assert heads(review) == ["Property No.", "2025 Remarks", "Office"]  # the file's own columns, no Status
-    order = ["Property No.", "Office"]  # the list: without the remarks, whatever the file calls them
+    order = list(rules.STANDARD.values())  # the list: always the standard columns
     html, _ = _confirm(world, review)
     assert _cells(html, "2025 Remarks") == {"ZZ-T-1": "Checked"}
     assert heads("/my/it-assets")[:-1] == order and (_asset("ZZ-T-1").condition, _asset("ZZ-T-1").remarks) == ("Good", "Checked")
@@ -357,7 +362,21 @@ def test_a_column_that_an_earlier_import_added_is_not_shown(world):
         db.session.commit()
         page = world.get("/my/it-assets").get_data(as_text=True)
         assert heads("/my/it-assets")[:-1] == order
-        assert "Checked" not in page and _cells(page, "Office") == {"ZZ-T-1": "x"}
+        assert "Checked" not in page and 'data-fact-office="x"' in page
+
+
+def test_the_lists_show_the_standard_columns_and_the_view_page_the_others(world):
+    head = ["PROPERTY CODE", "ACQUISITION DATE", "DESCRIPTION", "ACCOUNTABLE PERSON", "ACQUISITION COST/ UNIT VALUE", "LOCATION"]
+    row = ["ZZ-T-1", "2024", "Projector (EPSON)", "ANA CRUZ", "12,500.00", "Room 5"]
+    _confirm(world, _upload(world, _xlsx([["SUPPLIER", *reversed(head), "Office", "Lamp Hours"], ["Acme", *reversed(row), "Registrar", "320"]])))
+    names = ["Property Code", "Acquisition Date", "Description", "Accountable Person", "Acquisition Cost / Unit Value", "Location"]
+    for url in ("/my/it-assets", "/my/it-assets/all?q=ZZ-T-1"):
+        page = world.get(url).get_data(as_text=True)
+        assert re.findall(r'<td data-label="([^"]+)"', page) == names
+        cells = [" ".join(re.sub(r"<[^>]+>", " ", cell).split()) for cell in re.findall(r'<td data-label=.*?>(.*?)</td>', page, re.S)]
+        assert cells == row
+    details = world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
+    assert all(text in details for text in ("Acme", "Lamp Hours", "320", "Registrar")) and "supplier" in details.lower()
 
 
 def test_only_the_remarks_and_the_condition_can_be_edited_in_the_preview(world):

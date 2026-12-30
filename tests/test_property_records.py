@@ -1,4 +1,6 @@
 """Property and MOOE, and Common-Use Supplies: which record a row of an imported file is. No database is used."""
+from types import SimpleNamespace
+
 import pytest
 
 from services.property_manager import property_records as rules
@@ -235,6 +237,34 @@ def test_the_list_is_filtered_and_counted_by_type(monkeypatch):
 def test_only_property_and_mooe_with_a_cost_has_the_type(monkeypatch):
     assert "type" not in view(monkeypatch, ["Stock No.", "Unit Cost"], [["1", "60,000"]], "common-use-supplies", type="mooe").options
     assert "type" not in view(monkeypatch, ["Property No.", "Total Cost"], [["1", "60,000"]]).options
+
+
+def test_property_and_mooe_shows_the_standard_columns_whatever_the_files_call_them(monkeypatch):
+    headers = ["Fund", "Property No.", "PROPERTY CODE", "Item Description", "Article", "Year Acquired", "Accountable Officer", "Unit Cost",
+               "Total Cost", "ACQUISITION COST/ UNIT VALUE", "Location of Property", "Office"]
+    known = {rules.plain(h): h for h in headers}
+    first = {"fund": "GAA", "propertyno": "1", "itemdescription": "Chair", "yearacquired": "2020", "accountableofficer": "ANA", "unitcost": "50",
+             "totalcost": "100", "locationofproperty": "Room 1", "office": "Registrar"}
+    second = {"propertycode": "2", "article": "Desk", "acquisitioncostunitvalue": "75,000", "totalcost": "9"}
+    found = rules.Listing([(1, first), (2, second), (3, {"fund": "GAA", "totalcost": "7"})], known, *rules._known(SECTION, known))
+    table = rules.table(SECTION, found)
+    assert list(table.columns.values()) == ["Property Code", "Acquisition Date", "Description", "Accountable Person",
+                                            "Acquisition Cost / Unit Value", "Location"]
+    assert [list(cells.values()) for cells in table.rows.values()] == [
+        ["1", "2020", "Chair", "ANA", "50", "Room 1"], ["2", "", "Desk", "", "75,000", ""], [""] * 6]  # a total is not a unit value
+    assert len(table.widest) == 3 and set(table.widest[0]) == set(table.columns)
+    monkeypatch.setattr(rules, "load", lambda section: found)
+    record = SimpleNamespace(record_id=1, cells=[[known[key], value] for key, value in first.items()])
+    official = dict(rules.details(SECTION, record)[1])
+    assert (official["Fund"], official["Total Cost"], official["Office"]) == ("GAA", "100", "Registrar")  # on the View page
+
+
+def test_common_use_supplies_show_the_columns_of_their_files():
+    section, headers = rules.SECTIONS["common-use-supplies"], ["Stock No.", "Item", "Unit", "Qty", "Remarks"]
+    known = {rules.plain(h): h for h in headers}
+    found = rules.Listing([(1, dict(zip(known, ["1", "Pen", "box", "3", "x"])))], known, *rules._known(section, known))
+    table = rules.table(section, found)
+    assert list(table.columns.values()) == headers[:-1] and table.amounts == {"qty"} and table.number == "stockno"
 
 
 def test_the_table_leaves_out_the_remarks_and_the_condition(monkeypatch):

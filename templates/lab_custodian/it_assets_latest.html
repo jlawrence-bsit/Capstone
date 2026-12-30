@@ -1,8 +1,8 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# The main page of IT Asset Management: the newest import, in its file's own columns, each row with its asset's View
-   and Edit. Context: users/lab_custodian/it_assets.py (it_assets). #}
+{# The main page of IT Asset Management: the newest import, in the standard columns (rules.STANDARD); the other columns
+   of its file are on the asset's View page, and found by the search. Each row opens its asset and has its Edit. Context: users/lab_custodian/it_assets.py (it_assets). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
@@ -26,18 +26,15 @@
         {{ m.table_filter('the assets of this list') }}
         <p class="asset-total" data-find-count data-noun="asset" aria-live="polite">{{ '{:,}'.format(shown.rows|length) }} asset{{ 's' if shown.rows|length != 1 }}</p>
         <div class="table-wrap" data-hscroll-source>
-            <table class="event-table asset-changes-table asset-file-table card-table" data-filter-table data-filter-skip="condition" data-filter-facts='{"type": "Type", {% if waiting %}"assigned": "Assignment", {% endif %}"life": "Shelf Life"}'>
-                <thead><tr>{% for header in shown.headers %}{% if loop.index0 not in hidden %}<th>{{ header }}</th>{% endif %}{% endfor %}<th class="col-actions">Actions</th></tr></thead>
+            <table class="event-table asset-changes-table asset-file-table card-table" data-filter-table data-filter-facts='{"type": "Type", {% if waiting %}"assigned": "Assignment", {% endif %}"office": "Office", "user": "Assigned To", "life": "Shelf Life"}'>
+                <thead><tr>{% for label in columns.values() %}<th>{{ label }}</th>{% endfor %}<th class="col-actions">Actions</th></tr></thead>
                 <tbody>
-                    {#- Remarks and Condition (hidden) are on the View and Edit pages only. -#}
-                    {% set last = range(shown.headers|length)|reject('in', hidden)|list|last %}
                     {% for row in shown.rows %}
                     {% set open_url = url_for('records.it_asset_details', asset_id=row.asset) if row.asset else none %}
-                    {% set ns = namespace(linked=not open_url) %}
                     {% set waits = row.asset in waiting %}
-                    <tr{% if waits %} class="is-waiting" title="Not assigned to a laboratory yet"{% endif %}{% if open_url %} data-open="{{ open_url }}"{% endif %} data-fact-type="{{ row.type }}" data-fact-life="{{ row.life }}"{% if waiting and row.type == 'PC' %} data-fact-assigned="{{ 'Pending' if waits else 'Assigned' }}"{% endif %}>
-                        {#- The whole row opens the asset (js/open_row.js); its property number is the link for the keyboard. #}
-                        {% for cell in row.cells %}{% if loop.index0 not in hidden %}{% set link = not ns.linked and cell and (cell == row.number or loop.index0 == last) %}{% if link %}{% set ns.linked = true %}{% endif %}<td data-label="{{ shown.headers[loop.index0] }}" class="{{ 'col-wide' if cell|length > 60 }}"><div>{% if link %}<a class="row-link" href="{{ open_url }}">{{ cell }}</a>{% else %}{{ cell }}{% endif %}</div></td>{% endif %}{% endfor %}
+                    <tr{% if waits %} class="is-waiting" title="Not assigned to a laboratory yet"{% endif %}{% if open_url %} data-open="{{ open_url }}"{% endif %} data-fact-type="{{ row.type }}" data-fact-life="{{ row.life }}" data-fact-office="{{ row.office }}" data-fact-user="{{ row.assigned_to }}" data-more="{{ row.more }}"{% if waiting and row.type == 'PC' %} data-fact-assigned="{{ 'Pending' if waits else 'Assigned' }}"{% endif %}>
+                        {#- The whole row opens the asset (js/open_row.js); its property code is the link for the keyboard. #}
+                        {% for key, label in columns.items() %}{% set value = row.main[key] %}<td data-label="{{ label }}" class="{{ 'col-wide' if value|length > 60 }}"><div>{% if open_url and key == 'property_number' %}<a class="row-link" href="{{ open_url }}">{{ value }}</a>{% else %}{{ value or '—' }}{% endif %}</div></td>{% endfor %}
                         <td class="col-actions">
                             {% if row.asset %}
                             <div class="row-actions">

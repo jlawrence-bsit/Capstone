@@ -6,6 +6,7 @@
      numbers of one item are left to the search box. Another file, with other columns, gets other filters.
    - data-filter-facts on the table names filters whose value is not in a column: {"type": "Type"} reads data-fact-type of
      each row. A column of the same name takes its place.
+   - data-more on a row holds what the search also finds: the columns of the file that the table does not show.
    - A search is first looked for as it is typed ("Laboratory 1"); when no row has it, each of its words is.
    - data-filter-skip on the table names a column that gets no filter; "all": the search box only.
    - A cell can name its value for the filter with data-filter; a field in it counts by what is typed.
@@ -238,7 +239,7 @@
             var typed = Array.prototype.map.call(row.querySelectorAll("input:not([type=checkbox]), textarea"), function (f) { return f.value; }).join(" ");
             facts = {
                 text: tidy(Array.prototype.map.call(row.cells, function (cell) { return cell.textContent; })
-                    .concat(row.getAttribute("data-fact-type") || "", typed).join(" ")).toLowerCase(),
+                    .concat(row.getAttribute("data-fact-type") || "", row.getAttribute("data-more") || "", typed).join(" ")).toLowerCase(),
                 read: columns.map(function (column) { return column.read(row); })
             };
             known.set(row, facts);
