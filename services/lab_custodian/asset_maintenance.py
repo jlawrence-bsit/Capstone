@@ -373,6 +373,8 @@ def record_problems(values):
         problems.append("Check the year of the maintenance date.")
     if not values["work_done"]:
         problems.append("Enter the work done.")
+    if not values["condition"]:
+        problems.append("Enter the condition after the maintenance.")
     for key, label, longest in (("condition", "Condition", 100),
                                 ("work_done", "Work Done", LONGEST), ("remarks", "Remarks", LONGEST)):
         if len(values[key]) > longest:
@@ -381,23 +383,25 @@ def record_problems(values):
 
 
 def save_records(ids, values, user):
-    """One record for each item, its next due date and, when given, its condition. Performed By is the user who records it.
+    """One record for each item, its next due date and its condition (the same one typed in other capitals is no change). Performed By is the user who records it.
     The caller commits."""
     assets, items = lock(ids)
     done = date.fromisoformat(values["done_on"])
     before = _latest(ids)
     for asset in assets:
-        item = items.get(asset.asset_id)
+        item, condition = items.get(asset.asset_id), values["condition"]
+        if condition.lower() == (asset.condition or "").lower():
+            condition = asset.condition
         db.session.add(MaintenanceRecord(
             asset_id=asset.asset_id, done_on=done, due_on=item.next_due if item else None,
             schedule_name=item.schedule.name if item else None, work_done=values["work_done"],
-            condition=values["condition"] or asset.condition, performed_by=user.full_name,
+            condition=condition, performed_by=user.full_name,
             remarks=values["remarks"] or None, recorded_by=user.id, recorded_by_name=user.full_name))
         if item:  # an older maintenance added later does not move the date back
             item.next_due = next_date(max(done, before.get(asset.asset_id) or done), item.schedule.interval_months)
             item.updated_at, item.updated_by = utcnow(), user.id
-        if values["condition"]:
-            _set_condition(asset, values["condition"], user)
+        if condition:
+            _set_condition(asset, condition, user)
     if assets:
         audit.log_event("ASSET_MAINTENANCE_RECORDED", category="USER", remarks=
                         f"Maintenance done on {day_text(done)} by {user.full_name} was recorded for {_items_text(assets)}")

@@ -65,7 +65,7 @@
         <div class="panel-body">
             <div class="table-wrap mt-pick mt-record">
                 <table class="event-table schedule-table mt-table card-table" data-record-table data-own-columns{{ ' style="min-width: 1040px"'|safe if show_schedule }}>
-                    <thead><tr><th class="mt-number">Property Number</th><th class="mt-item">Description</th>{% if located %}<th class="is-short">Location</th>{% endif %}{% if show_schedule %}<th class="is-short">Schedule</th>{% endif %}<th class="is-short">Next Due</th><th class="is-typed">Condition After</th><th class="is-typed">Remarks</th><th class="col-actions">Action</th></tr></thead>
+                    <thead><tr><th class="mt-number">Property Number</th><th class="mt-item">Description</th>{% if located %}<th class="is-short">Location</th>{% endif %}{% if show_schedule %}<th class="is-short">Schedule</th>{% endif %}<th class="is-short">Next Due</th><th class="is-typed">Condition After <span class="form-required">*</span></th><th class="is-typed">Remarks</th><th class="col-actions">Action</th></tr></thead>
                     <tbody>{% for asset, item, schedule, last in items %}{% set id = asset.asset_id|string %}{% set done = last and last >= today %}
                         <tr{{ ' data-done' if done }}>
                             <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
@@ -73,7 +73,7 @@
                             {% if located %}<td data-label="Location">{{ asset.location|neat('location') or '—' }}</td>{% endif %}
                             {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ schedule.name }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
                             <td data-label="Next Due"><div data-next-due>{{ due(rules, item.next_due if item else none) }}</div></td>
-                            <td data-label="Condition After"><input type="text" name="condition_{{ id }}" value="{{ form.get('condition_' ~ id, '') }}" maxlength="100" autocomplete="off" placeholder="{{ asset.condition|neat('condition') or 'Condition' }}" title="Leave blank if unchanged" aria-label="Condition after, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>
+                            <td data-label="Condition After"><input type="text" name="condition_{{ id }}" value="{{ form.get('condition_' ~ id, '') }}" maxlength="100" autocomplete="off" placeholder="{{ asset.condition|neat('condition') or 'Condition' }}" aria-required="true" aria-label="Condition after, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>
                             <td data-label="Remarks"><input type="text" name="remarks_{{ id }}" value="{{ form.get('remarks_' ~ id, '') }}" maxlength="4000" autocomplete="off" placeholder="Findings" aria-label="Remarks, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>
                             <td class="col-actions"><div class="row-actions">{% if done %}<span class="pill mt-pill is-ok">Done</span>{% else %}<button type="submit" class="schedule-btn schedule-btn-primary btn-save mt-one" name="only" value="{{ id }}" title="Record the maintenance of this item" aria-label="Mark as done: property {{ asset.property_number }}">Mark as Done</button>{% endif %}</div></td>
                         </tr>{% endfor %}

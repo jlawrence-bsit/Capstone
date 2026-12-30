@@ -95,7 +95,7 @@ def test_past_dates_are_shown_but_never_saved_as_done(clean):
     assert clean.get(url).get_data(as_text=True).count("No Record") == len(past)
     assert f"{len(past)} without a record" in clean.get(f"/my/it-assets/{aircon.asset_id}").get_data(as_text=True)
     done = it_assets.today()
-    sent = _post(clean, "/my/maintenance/record", asset=aircon.asset_id, listed=aircon.asset_id, done_on=done.isoformat(), work_done="Cleaned")
+    sent = _post(clean, "/my/maintenance/record", asset=aircon.asset_id, listed=aircon.asset_id, done_on=done.isoformat(), work_done="Cleaned", condition="Good")
     assert sent.status_code == 302 and _item("ZZ-AC-1").next_due == asset_maintenance.add_months(done, 6)
     page = clean.get(url).get_data(as_text=True)
     assert page.count("No Record") == len(past) and page.count(">Done<") == 1
@@ -192,8 +192,29 @@ def test_items_are_recorded_one_at_a_time_each_with_its_condition(clean):
 
     wrong = clean.post("/my/maintenance/record", data={"csrf_token": token, "only": one, **sent, "work_done": ""}, headers={"X-Requested-With": "fetch"})
     assert wrong.status_code == 422 and "Enter the work done" in wrong.get_json()["error"]
+    wrong = clean.post("/my/maintenance/record", data={"csrf_token": token, "only": one, **sent, f"condition_{one}": " "}, headers={"X-Requested-With": "fetch"})
+    assert wrong.status_code == 422 and "Enter the condition after" in wrong.get_json()["error"]
     assert _post(clean, "/my/maintenance/record", only=one, **sent).status_code == 302  # without JavaScript
     assert _asset("ZZ-PC-1").condition == "Good"
+
+
+def test_the_condition_after_is_required_and_the_field_shows_the_present_one(clean):
+    from database.connection import db
+    from database.models import MaintenanceRecord
+    _confirm(clean, _upload(clean, _xlsx([HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"]])))
+    pc = _asset("ZZ-PC-1").asset_id
+    field = lambda: re.search(r'<input[^>]* name="condition"[^>]*>', clean.get(f"/my/maintenance/record?asset={pc}").get_data(as_text=True))[0]
+    assert " required" in field() and 'placeholder="Enter the condition"' in field()  # it has none yet
+    _asset("ZZ-PC-1").condition = "GC"
+    db.session.commit()
+    assert 'placeholder="GC"' in field() and 'value=""' in field()
+    sent = {"asset": pc, "listed": pc, "done_on": it_assets.today().isoformat(), "work_done": "Cleaned"}
+    refused = _post(clean, "/my/maintenance/record", **sent)
+    assert refused.status_code == 400 and "Enter the condition after the maintenance." in refused.get_data(as_text=True)
+    assert _post(clean, "/my/maintenance/record", **sent, condition="gc", remarks="Fan replaced").status_code == 302
+    assert (MaintenanceRecord.query.filter_by(asset_id=pc).one().condition, _asset("ZZ-PC-1").condition) == ("GC", "GC")
+    latest = clean.get(f"/my/it-assets/{pc}").get_data(as_text=True).split(">Latest Maintenance<")[1]
+    assert re.search(r"<dt>Remarks</dt><dd>\s*Fan replaced", latest)
 
 
 def test_items_are_always_listed_laboratory_by_laboratory(clean):

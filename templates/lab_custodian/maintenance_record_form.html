@@ -24,7 +24,7 @@
             <div class="panel-header"><div class="panel-heading"><h3 id="sec-done">Maintenance Details</h3></div></div>
             <div class="panel-body mt-form">
                 <div class="field {{ 'is-two' if one else 'is-wide' }}"><label id="done-label">Date Done <span class="form-required">*</span></label>{{ m.date_field('done_on', values.done_on, 'done-label', max=today, required=True) }}</div>
-                {% if one %}<div class="field"><label for="mt-condition">Condition After</label><input type="text" id="mt-condition" name="condition" value="{{ values.condition }}" maxlength="100" autocomplete="off" placeholder="Leave blank if unchanged"></div>{% endif %}
+                {% if one %}<div class="field"><label for="mt-condition">Condition After <span class="form-required">*</span></label><input type="text" id="mt-condition" name="condition" value="{{ values.condition }}" maxlength="100" required autocomplete="off" placeholder="{{ items[0][0].condition|neat('condition') or 'Enter the condition' }}"></div>{% endif %}
                 <div class="field {{ 'is-two' if one else 'is-wide' }}"><label for="mt-work">Work Done <span class="form-required">*</span></label><textarea id="mt-work" name="work_done" rows="4" maxlength="4000" required placeholder="One task per line">{{ values.work_done }}</textarea></div>
                 {% if one %}<div class="field"><label for="mt-remarks">Remarks</label><textarea id="mt-remarks" name="remarks" rows="4" maxlength="4000" placeholder="Findings or parts replaced">{{ values.remarks }}</textarea></div>{% endif %}
             </div>

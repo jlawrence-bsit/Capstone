@@ -25,6 +25,7 @@
 .mt-pick { max-height: 600px; margin-top: 14px; overflow: auto; }
 .mt-pick thead th { position: sticky; top: 0; z-index: 1; }
 .schedule-page .mt-record.mt-record td input[type="text"] { box-sizing: border-box; width: 100%; min-width: 110px; height: 36px; padding: 0 10px; border: 1px solid #d5dde8; border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; }
+.schedule-page .mt-record.mt-record td input[aria-invalid="true"]:placeholder-shown { border-color: #c2334a; }
 .schedule-page .mt-record.mt-record td input[type="text"]:disabled { border-color: transparent; background: transparent; }
 .mt-record td input:disabled::placeholder { color: transparent; }
 @media (min-width: 761px) { .mt-table .mt-item { width: 30%; min-width: 220px; } .mt-table .mt-work { width: 30%; }

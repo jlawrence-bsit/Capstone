@@ -164,7 +164,8 @@
                 {{ row('Date Done', maint.day_text(upkeep.last.done_on) if upkeep.last else '—') }}
                 {{ row('Work Done', upkeep.last.work_done if upkeep.last else '—') }}
                 {{ row('Performed By', upkeep.last.performed_by if upkeep.last else '—') }}
-                {{ row('Condition After', (upkeep.last.condition if upkeep.last else '') or '—') }}
+                {{ row('Condition After', (upkeep.last.condition if upkeep.last else '')|neat or '—') }}
+                {{ row('Remarks', (upkeep.last.remarks if upkeep.last else '')|neat or '—') }}
             </dl>
             </div></div>
         </div>

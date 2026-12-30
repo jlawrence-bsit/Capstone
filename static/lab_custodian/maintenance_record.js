@@ -24,6 +24,14 @@
     }
     function save(button) {
         var row = button.closest("tr"), inputs = row.querySelectorAll("input"), data = new FormData(form);
+        var condition = row.querySelector('input[name^="condition_"]'), missing = !condition.value.trim();
+        condition.removeAttribute("aria-invalid");
+        if (missing) {
+            condition.setAttribute("aria-invalid", "true");
+            condition.focus();
+            window.showToast("warning", "Enter the condition after the maintenance.");
+            return;
+        }
         data.set("only", button.value);
         button.disabled = true;
         button.textContent = "Saving...";
