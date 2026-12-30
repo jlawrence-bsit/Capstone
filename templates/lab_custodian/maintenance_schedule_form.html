@@ -22,8 +22,6 @@
                 <div class="field"><label for="ms-unit">Weeks/Months <span class="form-required">*</span></label>
                     <select data-menu id="ms-unit" name="unit" aria-label="Weeks/Months">{% for unit, label in rules.UNITS.items() if unit == 'months' or rules.weeks_ready() %}<option value="{{ unit }}"{{ ' selected' if values.unit == unit }}>{{ label }}</option>{% endfor %}</select></div>
                 <div class="field" data-equivalent data-today="{{ today_iso() }}"><label id="due-label">Date Equivalent</label>{{ m.date_field('next_due', values.next_due, 'due-label', placeholder='Enter the interval') }}</div>
-                <div class="field is-wide"><label for="ms-tasks">Work to Do</label><textarea id="ms-tasks" name="tasks" rows="4" maxlength="4000" placeholder="One task per line">{{ values.tasks }}</textarea>
-                    <small class="field-help">Used as the default Work Done of each record.</small></div>
             </div>
         </section>
         <section class="schedule-panel" aria-labelledby="sec-items">

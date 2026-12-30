@@ -87,7 +87,7 @@ def test_past_dates_are_shown_but_never_saved_as_done(clean):
 def test_a_person_can_change_everything_and_an_import_keeps_it(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
-    _post(clean, f"/my/maintenance/{schedule}/edit", name="Computers", length="2", unit="weeks", tasks="Dust", next_due="", had=pc, asset=pc)
+    _post(clean, f"/my/maintenance/{schedule}/edit", name="Computers", length="2", unit="weeks", next_due="", had=pc, asset=pc)
     item = _item("ZZ-PC-1")
     assert (item.schedule.name, item.schedule.interval_months) == ("Computers", -2)
     assert item.next_due == rules.next_due(date(2023, 5, 1), -2, it_assets.today())  # counted again
@@ -200,12 +200,21 @@ def test_items_are_always_listed_laboratory_by_laboratory(clean):
         assert found == ["4", "2", "3", "1", "6", "5"], url
 
 
+def test_work_to_do_is_shown_nowhere_and_work_done_stays_filled_in(clean):
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
+    _post(clean, f"/my/maintenance/{schedule}/edit", name="Computers", length="1", unit="weeks", next_due="", had=pc, asset=pc)
+    for url in ("/my/maintenance", "/my/maintenance/new", f"/my/maintenance/{schedule}", f"/my/maintenance/{schedule}/edit"):
+        assert "work to do" not in clean.get(url).get_data(as_text=True).lower(), url
+    assert ">Clean the system unit" in clean.get(f"/my/maintenance/record?asset={pc}").get_data(as_text=True)
+
+
 def test_a_date_chosen_by_a_person_stays_when_the_interval_changes(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
     chosen = rules.next_due(date(2023, 5, 1), -1, it_assets.today()) + timedelta(days=3)
     _post(clean, "/my/maintenance/assign", asset=pc, schedule=schedule, next_due=chosen.isoformat())
-    _post(clean, f"/my/maintenance/{schedule}/edit", name="PC Cleaning", length="1", unit="months", tasks="", next_due="", had=pc, asset=pc)
+    _post(clean, f"/my/maintenance/{schedule}/edit", name="PC Cleaning", length="1", unit="months", next_due="", had=pc, asset=pc)
     assert _item("ZZ-PC-1").next_due == chosen
 
 

@@ -1,6 +1,6 @@
 """IT asset maintenance (Laboratory Custodian): which items need maintenance, how often, and what was done.
 
-A schedule has a name, an interval in months or weeks and the work to do. Both are kept in interval_months: 3 is every
+A schedule has a name and an interval in months or weeks. Both are kept in interval_months: 3 is every
 3 months, -3 is every 3 weeks (next_date, every). An IT asset follows one schedule at most. Recording a
 maintenance sets the item's next due date: the latest maintenance date plus the schedule's interval. The records keep the
 schedule's name and the due date as they were, so changing or deleting a schedule never changes them.
@@ -271,7 +271,7 @@ def _plan_conditions(filters, items, due):
     """The filters in use on the maintenances: {name: query condition}."""
     S, used = MaintenanceSchedule, {}
     if filters["q"]:
-        used["q"] = matches(filters["q"], S.name, S.tasks, _with_item)
+        used["q"] = matches(filters["q"], S.name, _with_item)
     if filters["status"]:
         used["status"] = _plan_states(items, due)[filters["status"]]
     if filters["unit"]:
@@ -504,8 +504,7 @@ _WEEKS = []
 
 def schedule_values(form):
     unit = form.get("unit", "months")
-    return {"name": it_assets.clean_text(form.get("name")), "length": form.get("length", "").strip(), "unit": unit if unit in UNITS else "months",
-            "tasks": it_assets.clean_long(form.get("tasks"))}
+    return {"name": it_assets.clean_text(form.get("name")), "length": form.get("length", "").strip(), "unit": unit if unit in UNITS else "months"}
 
 
 def schedule_problems(values, schedule=None):
@@ -523,24 +522,23 @@ def schedule_problems(values, schedule=None):
         problems.append(f"Enter the number of {values['unit']}, from 1 to {MAX_INTERVAL}.")
     elif values["unit"] == "weeks" and not weeks_ready():
         problems.append("An interval in weeks can be used after the database is updated.")
-    if len(values["tasks"]) > LONGEST:
-        problems.append(f"Work to Do can have at most {LONGEST:,} characters.")
     return problems
 
 
 def save_schedule(schedule, values, user):
     """Add or change a schedule. With a new interval, the items already maintained are due again from their latest
     maintenance, and those counted from their acquisition date are counted again (cleaning_schedules.recount); the others
-    keep their due date. Returns (schedule, whether anything changed)."""
+    keep their due date. Its tasks are not shown or edited; they only fill in Work Done when a maintenance is recorded.
+    Returns (schedule, whether anything changed)."""
     interval, new = int(values["length"]) * (-1 if values["unit"] == "weeks" else 1), schedule is None
     if new:
         schedule = MaintenanceSchedule()
         db.session.add(schedule)
-    elif (schedule.name, schedule.interval_months, schedule.tasks or "") == (values["name"], interval, values["tasks"]):
+    elif (schedule.name, schedule.interval_months) == (values["name"], interval):
         return schedule, False
     moved = not new and schedule.interval_months != interval
     old, before = ("", None) if new else (schedule.name, schedule.interval_months)
-    schedule.name, schedule.interval_months, schedule.tasks = values["name"], interval, values["tasks"] or None
+    schedule.name, schedule.interval_months = values["name"], interval
     schedule.updated_at, schedule.updated_by = utcnow(), user.id
     db.session.flush()
     if moved:

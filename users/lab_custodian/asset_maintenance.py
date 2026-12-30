@@ -131,13 +131,13 @@ def _export(name, title, columns, query, row, back, used, page="Asset Maintenanc
 @lab_custodian_required
 def export_maintenance():
     columns = [Column("name", "Maintenance", width=30), Column("every", "Interval", width=18),
-               Column("tasks", "Work to Do", "long", width=44), Column("items", "Items", "number", width=10),
+               Column("items", "Items", "number", width=10),
                Column("late", "Overdue", "number", width=10), Column("last", "Last Maintenance", "date", width=18),
                Column("due", "Next Due", "date", width=16), Column("status", "Status", width=14)]
 
     def row(found):
         plan, items, late, due, last = found
-        return {"name": plan.name, "every": rules.every(plan.interval_months), "tasks": plan.tasks, "items": items,
+        return {"name": plan.name, "every": rules.every(plan.interval_months), "items": items,
                 "late": int(late), "last": last, "due": due, "status": rules.STATUSES[rules.status_of(due, interval=plan.interval_months)] if items else "No Items"}
     filters = rules.plan_filters(request.args)
     return _export("asset-maintenance", "Asset Maintenance", columns, rules.plans_query(filters), row, url_for("records.maintenance"),
@@ -300,8 +300,8 @@ def edit_maintenance_schedule(schedule_id=None):
                 problems = [f"There is already a maintenance named “{values['name']}”."]
         status = 400
     else:
-        values = {"name": schedule.name, "length": abs(schedule.interval_months), "unit": "weeks" if schedule.interval_months < 0 else "months", "tasks": schedule.tasks or ""} if schedule else \
-            {"name": "", "length": "", "unit": "months", "tasks": ""}
+        values = {"name": schedule.name, "length": abs(schedule.interval_months), "unit": "weeks" if schedule.interval_months < 0 else "months"} if schedule else \
+            {"name": "", "length": "", "unit": "months"}
         values["next_due"], chosen = "", None
     items = rules.pick_list(schedule)
     own = {asset.asset_id for asset, item, _, _ in items if item and item.schedule_id == schedule_id}

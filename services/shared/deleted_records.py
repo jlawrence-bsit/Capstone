@@ -116,7 +116,7 @@ def keep_schedule(schedule, user):
     data = {"schedule": _row(schedule), "items": [
         {"asset_id": asset.asset_id, "number": asset.property_number, "description": asset.description or "", "next_due": item.next_due.isoformat()}
         for item, asset in items]}
-    _keep(MAINTENANCE, schedule.name, f"{rules.every(schedule.interval_months)} · {_many(len(items), 'item')}", schedule.tasks or "",
+    _keep(MAINTENANCE, schedule.name, f"{rules.every(schedule.interval_months)} · {_many(len(items), 'item')}", "",
           data, schedule.created_at, user)
     return True
 
