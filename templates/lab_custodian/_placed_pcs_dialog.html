@@ -1,0 +1,22 @@
+{# After an IT asset import: the laboratories its PCs were put in, each with a link to it. Opened once by static/js/placed_pcs.js.
+   Context: placed = {total, labs: [[id, name, PCs]], more} (services/lab_custodian/pc_distribution.py for_popup). #}
+{% import "shared/macros.html" as m %}
+<dialog class="reminder-dialog placed-pcs" id="placed-pcs" data-urgency="none" tabindex="-1" aria-labelledby="placed-pcs-title">
+    <header class="rpop-head">
+        <span class="rpop-badge" aria-hidden="true">{{ m.icon('monitor', 18) }}</span>
+        <div class="rpop-heading">
+            <span class="rpop-eyebrow">Laboratory Management</span>
+            <h3 id="placed-pcs-title">{{ '{:,}'.format(placed.total) }} PC{{ 's' if placed.total != 1 }} assigned</h3>
+        </div>
+    </header>
+    <ul class="placed-pcs-list">
+        {% for id, name, count in placed.labs %}
+        <li><span class="placed-pcs-lab">{{ name }}</span><span>{{ count }} PC{{ 's' if count != 1 }}</span><a href="{{ url_for('records.laboratory', lab_id=id) }}" aria-label="View {{ name }}">View</a></li>
+        {% endfor %}
+        {% if placed.more %}<li><span class="placed-pcs-lab">and {{ placed.more }} more</span></li>{% endif %}
+    </ul>
+    <footer class="rpop-actions">
+        <button type="button" class="rpop-dismiss" data-dialog-close>Close</button>
+        <a class="rpop-open" href="{{ url_for('records.laboratories') }}">View Laboratories</a>
+    </footer>
+</dialog>

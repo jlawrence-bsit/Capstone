@@ -11,7 +11,7 @@ from datetime import date
 from functools import wraps
 from pathlib import Path
 
-from flask import abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request, send_from_directory, url_for
+from flask import abort, current_app, flash, g, jsonify, make_response, redirect, render_template, request, send_from_directory, session, url_for
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import secure_filename
@@ -26,6 +26,8 @@ from services.lab_custodian import laboratories as lab_rules
 from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
+
+PLACED = "placed_pcs"  # in the session: where the PCs of the import just confirmed were put
 
 POSITION = "Laboratory Custodian"
 PREVIEW_SHOWN = 300
@@ -118,7 +120,8 @@ def it_assets():
         return redirect(url_for("records.all_it_assets", **request.args.to_dict()))
     record, shown = latest
     return _no_store(render_template(
-        "lab_custodian/it_assets_latest.html", nav="it_assets", record=record, shown=imports.with_edits(record, shown)))
+        "lab_custodian/it_assets_latest.html", nav="it_assets", record=record, shown=imports.with_edits(record, shown),
+        placed=session.pop(PLACED, None)))
 
 
 @records_bp.route("/it-assets/all")
@@ -398,7 +401,7 @@ def confirm_it_asset_import(token):
         audit.log_event(rules.IMPORT_ACTION, category="USER",
                         remarks=f"Imported “{data['file_name']}”: {rules.import_summary(record)} ({reference})")
         placed = pc_distribution.after_import(record, current_user)  # its PCs, into the laboratories
-        in_labs = pc_distribution.summary(placed)
+        in_labs = pc_distribution.for_popup(placed)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -413,16 +416,13 @@ def confirm_it_asset_import(token):
     transfer_history.imported("IT Asset Management", data["file_name"], target.read_bytes() if target.is_file() else None,
                               len(plan.rows), plan.count("add"), plan.count("update"), plan.count("same"),
                               plan.count("check", "repeat"))
-    message = f"{data['file_name']} imported, {len(plan.rows):,} row{'' if len(plan.rows) == 1 else 's'}."
+    message = "File imported successfully."
     if again:
         changed = plan.count("add", "update")
         message = "File re-imported successfully. " + (
             f"{changed:,} asset{'' if changed == 1 else 's'} updated." if changed else "No changes detected.")
-    apart = plan.count("check")
-    if apart:
-        message += f" {apart:,} row{' is' if apart == 1 else 's are'} not connected to an asset."
     if placed:
-        message += f" {in_labs}"
+        session[PLACED] = in_labs  # shown once, in a pop-up of the page that opens next
         shelf_life_reminders.refresh(current_user)  # those of the assets in a laboratory
     flash(message, "success")
     return import_reply.opened(url_for("records.it_assets"))

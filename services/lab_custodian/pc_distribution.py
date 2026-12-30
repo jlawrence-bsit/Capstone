@@ -22,6 +22,7 @@ from services.lab_custodian import laboratories as labs
 from services.shared import audit
 
 CAPACITY = 40
+SHOWN = 25  # laboratories listed in the pop-up after an import
 MARK = "_placed"  # not a column's key: those start with a letter
 SYSTEM_UNIT = "system_unit"
 HEADING = "PC #"
@@ -164,15 +165,10 @@ def after_import(record, user):
     return distribute(found, user, dates, record.file_name)
 
 
-def summary(places):
-    """ "45 PCs placed: Laboratory 1 (5), Laboratory 2 (40, new)." or "" """
-    if not places:
-        return ""
-    total, new = sum(count for _, count, _ in places), sum(is_new for *_, is_new in places)
-    start = f"{total:,} PC{'s' if total != 1 else ''} placed"
-    if len(places) > 5:
-        return f"{start} in {len(places)} laboratories{f', {new} of them new' if new else ''}."
-    return f"{start}: " + ", ".join(f"{lab.name} ({count}{', new' if is_new else ''})" for lab, count, is_new in places) + "."
+def for_popup(places):
+    """What the pop-up after an import shows: {total, labs: [[id, name, how many PCs it got]], more: laboratories left out}."""
+    labs_ = [[lab.lab_id, lab.name[:60], count] for lab, count, _ in places]
+    return {"total": sum(count for *_, count in labs_), "labs": labs_[:SHOWN], "more": max(len(labs_) - SHOWN, 0)}
 
 
 # ------------------------------------------------------------------ when a laboratory's own file says where its PCs are

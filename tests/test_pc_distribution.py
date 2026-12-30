@@ -77,7 +77,15 @@ def _pcs(first, count, when, kind="CPU (ACER)"):
 
 def _import(client, rows, name="zz.xlsx"):
     _confirm(client, _upload(client, _xlsx([["Property No.", "Description", "Serial No.", "Acquisition Date"], *rows]), name))
-    return client.get("/my/it-assets").get_data(as_text=True)
+    page = client.get("/my/it-assets").get_data(as_text=True)
+    assert "placed-pcs" not in client.get("/my/it-assets").get_data(as_text=True)  # the pop-up shows once
+    return page
+
+
+def _popup(page):
+    """(its title, [(laboratory, PCs)]) of the pop-up after an import, or None."""
+    title = re.search(r'id="placed-pcs-title">([^<]+)<', page)
+    return title and (title[1], re.findall(r'placed-pcs-lab">([^<]+)</span><span>(\d+) PCs?</span><a href="/my/laboratories/\d+"', page))
 
 
 def _labs():
@@ -95,19 +103,19 @@ def _where(number):
 
 def test_deliveries_fill_the_laboratories_one_after_the_other(empty):
     page = _import(empty, _pcs(1, 35, "2023") + [["ZZ-MON-1", "Monitor (AOC)", "ZZSNMON1", "2023"], ["ZZ-LAP-1", "Laptop (ACER)", "ZZSNLAP1", "2023"]])
-    assert "35 PCs placed: Laboratory 1 (35, new)." in page
+    assert _popup(page) == ("35 PCs assigned", [("Laboratory 1", "35")]) and "File imported successfully." in page
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 35}  # the PCs only
     assert _where("ZZ-PC-1") == [("Laboratory 1", "1")]
 
     page = _import(empty, _pcs(100, 44, "05/20/2024") + _pcs(150, 1, "01/10/2024"))
-    assert "45 PCs placed: Laboratory 1 (5), Laboratory 2 (40, new)." in page
+    assert _popup(page) == ("45 PCs assigned", [("Laboratory 1", "5"), ("Laboratory 2", "40")])
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40}
     assert _where("ZZ-PC-150") == [("Laboratory 1", "36")]  # the oldest of the delivery, whatever its place in the file
     assert _where("ZZ-PC-1") == [("Laboratory 1", "1")]  # nobody moved
     assert _asset("ZZ-PC-1").location is None
 
     page = _import(empty, _pcs(1, 35, "2023"))  # the same PCs again: nothing to place
-    assert "placed" not in page and len(_labs()) == 2
+    assert _popup(page) is None and len(_labs()) == 2
     from database.models import Laboratory
     for lab in Laboratory.query.all():
         html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
@@ -121,7 +129,7 @@ def test_a_place_left_empty_is_used_again(empty):
     asset = _asset("ZZ-PC-7")
     labs.take_asset(asset, SimpleNamespace(id=None), log=False)
     db.session.flush()
-    assert "1 PC placed: Laboratory 1 (1)." in _import(empty, _pcs(50, 1, "2024"))
+    assert _popup(_import(empty, _pcs(50, 1, "2024"))) == ("1 PC assigned", [("Laboratory 1", "1")])
     assert _where("ZZ-PC-50") == [("Laboratory 1", "7")] and len(_labs()["Laboratory 1"]) == 40
 
 

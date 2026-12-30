@@ -270,16 +270,16 @@ def test_the_same_file_again_is_a_new_import(world):
 
 
 def test_importing_the_same_file_again_says_so(world):
-    note = lambda: re.search(r"(?:one\.xlsx imported|File re-imported)[^<\"]*", world.get("/my/it-assets").get_data(as_text=True))[0].strip()
+    note = lambda: re.search(r"(?:File imported|File re-imported)[^<\"]*", world.get("/my/it-assets").get_data(as_text=True))[0].strip()
     body = _xlsx([["Property No.", "Condition"], ["ZZ-T-1", "Good"]])
     _confirm(world, _upload(world, body, "one.xlsx"))
-    assert note() == "one.xlsx imported, 1 row."
+    assert note() == "File imported successfully."
     _confirm(world, _upload(world, body, "one.xlsx"))
     assert note() == "File re-imported successfully. No changes detected."
     _confirm(world, _upload(world, body, "one.xlsx"), edits={"0": {"condition": "Fair"}})
     assert note() == "File re-imported successfully. 1 asset updated."
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition"], ["ZZ-T-1", "Fair"]]), "one.xlsx"))
-    assert note() == "one.xlsx imported, 1 row."  # the same name, another file
+    assert note() == "File imported successfully."  # the same name, another file
 
 
 def test_blank_cells_never_empty_a_saved_value(world):

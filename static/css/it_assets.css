@@ -310,3 +310,10 @@ a.asset-number:hover { text-decoration: underline; }
 
 /* "3 days overdue" beside the date in the rows of a panel (Asset Maintenance, and the asset's own page). */
 .ad-rows dd .due-today-tag { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; white-space: nowrap; }
+
+/* The pop-up after an import: the laboratories its PCs were put in */
+.placed-pcs-list { max-height: min(320px, 45dvh); margin: 16px 24px 0; padding: 0; overflow-y: auto; list-style: none; font-size: .88rem; color: var(--ink); }
+.placed-pcs-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 20px; align-items: center; padding: 10px 0; }
+.placed-pcs-list li + li { border-top: 1px solid #eceef2; }
+.placed-pcs-lab { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.placed-pcs-list a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
