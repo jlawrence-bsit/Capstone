@@ -19,7 +19,7 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
-from services.lab_custodian import asset_imports, pc_distribution, serviceable_life_reminders
+from services.lab_custodian import asset_imports, cleaning_schedules, pc_distribution, serviceable_life_reminders
 from services.lab_custodian import serviceable_life_items as life_items
 from services.lab_custodian import serviceable_life_settings as life_rules
 from services.lab_custodian import it_assets as asset_rules
@@ -226,6 +226,7 @@ def _add_form(name="", chosen=(), problems=(), status=200):
 
 @records_bp.route("/laboratories/new", methods=["GET", "POST"])
 @lab_custodian_required
+@cleaning_schedules.follows_laboratories
 def add_laboratory():
     """A new laboratory: its name, and the PCs and Macs chosen for it among those in no laboratory."""
     if request.method == "GET":
@@ -279,6 +280,7 @@ def count_lab_stations():
 
 @records_bp.route("/laboratories/<int:lab_id>/edit", methods=["GET", "POST"])
 @lab_custodian_required
+@cleaning_schedules.follows_laboratories
 def edit_laboratory(lab_id):
     lab = _get_lab(lab_id, full=True)
     if request.method == "GET":
@@ -333,6 +335,7 @@ def edit_laboratory(lab_id):
 
 @records_bp.route("/laboratories/<int:lab_id>/delete", methods=["POST"])
 @lab_custodian_required
+@cleaning_schedules.follows_laboratories
 def delete_laboratory(lab_id):
     lab = _get_lab(lab_id, lock=True)
     kept = deleted_records.keep_laboratory(lab, current_user)  # whole, with the items at its PCs
@@ -372,6 +375,7 @@ def laboratory(lab_id):
 
 @records_bp.route("/laboratories/stations/<int:station_id>/delete", methods=["POST"])
 @lab_custodian_required
+@cleaning_schedules.follows_laboratories
 def delete_lab_station(station_id):
     station = _get_station(station_id, lock=True)
     lab_id, lab, name = station.lab_id, station.lab, station.name
@@ -421,6 +425,7 @@ def view_lab_station(station_id):
 
 @records_bp.route("/laboratories/stations/<int:station_id>", methods=["GET", "POST"])
 @lab_custodian_required
+@cleaning_schedules.follows_laboratories
 def lab_station(station_id):
     station = _get_station(station_id)
     if request.method == "GET":

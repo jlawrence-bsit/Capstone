@@ -144,7 +144,7 @@
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-maintenance">Maintenance</h3></div>
             {% if not editing %}<div class="panel-actions">
                 {% if upkeep.total %}<a class="schedule-btn" href="{{ url_for('records.maintenance_records', asset=asset.asset_id) }}">{{ m.icon('clock', 15) }} History ({{ upkeep.total }})</a>{% endif %}
-                <a class="schedule-btn" href="{{ url_for('records.assign_maintenance', asset=asset.asset_id, origin='asset') }}">{{ m.icon('calendar-days', 15) }} {{ 'Change Schedule' if upkeep.schedule else 'Set Schedule' }}</a>
+                {% if not upkeep.unplaced %}<a class="schedule-btn" href="{{ url_for('records.assign_maintenance', asset=asset.asset_id, origin='asset') }}">{{ m.icon('calendar-days', 15) }} {{ 'Change Schedule' if upkeep.schedule else 'Set Schedule' }}</a>{% endif %}
                 <a class="schedule-btn" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, origin='asset') }}">{{ m.icon('wrench', 15) }} Record Maintenance</a>
             </div>{% endif %}
         </div>

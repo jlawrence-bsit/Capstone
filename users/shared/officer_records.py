@@ -17,7 +17,7 @@ from werkzeug.exceptions import HTTPException
 from users.shared import team_activity, import_export_history as transfer_pages
 from database.connection import db
 from database.models import DeletedRecord, DeliveryRecord, Notification, SupplyDistribution, utcnow
-from services.lab_custodian import asset_maintenance, maintenance_reminders, serviceable_life_reminders
+from services.lab_custodian import asset_maintenance, cleaning_schedules, maintenance_reminders, serviceable_life_reminders
 from services.shared import audit, deleted_records, listing, notification_urgency, notification_view
 from services.property_manager import supply_distribution
 from services.shared import archive as archive_service
@@ -450,6 +450,7 @@ def _one(kind, record_id, change, done_text, failed_text):
 
 @records_bp.route("/archive/<kind>/<int:record_id>/restore", methods=["POST"])
 @records_user_required
+@cleaning_schedules.follows_laboratories
 def restore_archived(kind, record_id):
     return _one(kind, record_id, _restore, "restored", "Unable to restore the record. Nothing was changed.")
 
@@ -463,6 +464,7 @@ def purge_archived(kind, record_id):
 
 @records_bp.route("/archive/bulk", methods=["POST"])
 @records_user_required
+@cleaning_schedules.follows_laboratories
 def bulk_archive():
     """Restore or permanently delete several archived records. One that cannot be changed does not stop the rest."""
     back = redirect(_safe_next(_archive_url()))

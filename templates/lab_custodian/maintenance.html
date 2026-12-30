@@ -14,11 +14,11 @@
         </div>
     </div>
     <div class="panel-body">
-        {% if without %}{# PCs, printers and air conditioners imported before their schedules were set by themselves #}
+        {% if without %}{# items imported before their schedules were set by themselves, or whose schedule was deleted #}
         <form method="post" action="{{ url_for('records.set_up_cleaning') }}" class="pcs-waiting">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <span class="pcs-waiting-mark" aria-hidden="true"></span>
-            <p>{% for kind, count in without.items() %}{{ '' if loop.first else ' and ' if loop.last else ', ' }}<strong>{{ '{:,}'.format(count) }} {{ kind if kind == 'PC' else kind|lower }}{{ 's' if count != 1 }}</strong>{% endfor %} without a cleaning schedule.</p>
+            <p>{% for kind, count in without.items() %}{{ '' if loop.first else ' and ' if loop.last else ', ' }}<strong>{{ '{:,}'.format(count) }} {{ kind if kind in ('PC', 'Mac') else kind|lower }}{{ 's' if count != 1 }}</strong>{% endfor %} without a cleaning schedule.</p>
             <button type="submit" class="schedule-btn" data-loading-text="Saving...">Set Cleaning Schedules</button>
         </form>
         {% endif %}

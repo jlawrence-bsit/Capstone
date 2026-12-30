@@ -133,6 +133,7 @@ def _assignment():
 
 @records_bp.route("/it-assets/assign-laboratories", methods=["POST"])
 @lab_custodian_required
+@cleaning_schedules.follows_laboratories
 def assign_laboratories():
     """Yes, Assign Now: the PCs that wait get a place in a laboratory; those not enough for a new one go on waiting."""
     try:
@@ -277,6 +278,7 @@ def it_asset_details(asset_id):
 
 @records_bp.route("/it-assets/<int:asset_id>/edit", methods=["GET", "POST"])
 @lab_custodian_required
+@cleaning_schedules.follows_laboratories
 def edit_it_asset(asset_id):
     """Edit an asset and, with the same Save, the values of its laboratory record: both are saved, or neither."""
     asset = _get_asset(asset_id)
@@ -387,6 +389,7 @@ def cancel_it_asset_import(token):
 
 @records_bp.route("/it-assets/import/<token>/confirm", methods=["POST"])
 @lab_custodian_required
+@cleaning_schedules.follows_laboratories
 def confirm_it_asset_import(token):
     review = url_for("records.review_it_asset_import", token=token)
     data = _held_or_restart(token)

@@ -52,7 +52,7 @@
                 </div>
                 <div data-find-none hidden>{% call m.empty_state('search', 'No matching items') %}Try another search or filter.{% endcall %}</div>
                 {% elif any_assets %}
-                {% call m.empty_state('monitor', 'Every item already has a schedule') %}{% endcall %}
+                {% call m.empty_state('monitor', 'No items to add') %}{% endcall %}
                 {% else %}
                 {% call m.empty_state('monitor', 'No Equipment Records Found') %}{% endcall %}
                 {% endif %}

@@ -92,7 +92,7 @@ def maintenance():
 @records_bp.route("/maintenance/set-up", methods=["POST"])
 @lab_custodian_required
 def set_up_cleaning():
-    """The PCs, printers and air conditioners that were imported before their cleaning schedules were set by themselves."""
+    """The items that were imported before their cleaning schedules were set by themselves, or whose schedule was deleted."""
     try:
         added = cleaning_schedules.set_up(current_user)
     except Exception:  # noqa: BLE001
@@ -102,7 +102,7 @@ def set_up_cleaning():
         return redirect(url_for("records.maintenance"))
     if _saved("the cleaning schedules"):
         count = sum(added.values())
-        flash(f"Cleaning schedules set for {count:,} item{'s' if count != 1 else ''}." if count else "Every PC, printer and air conditioner has a schedule.",
+        flash(f"Cleaning schedules set for {count:,} item{'s' if count != 1 else ''}." if count else "Nothing is without a cleaning schedule.",
               "success" if count else "info")
     return redirect(url_for("records.maintenance"))
 
@@ -250,6 +250,8 @@ def assign_maintenance():
             problems.append("Choose a schedule.")
         if values["next_due"] and (due is None or not 2000 <= due.year <= 2100):
             problems.append("Choose a valid due date.")
+        if schedule and not problems and rules.unplaced([asset for asset, item, _, _ in items if item is None]):
+            problems.append("A PC must be assigned to a laboratory before its maintenance is scheduled.")
         if not problems:
             saved = rules.assign(ids, schedule, due, current_user)
             if _saved("a maintenance schedule of items"):

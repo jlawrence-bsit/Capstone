@@ -211,13 +211,25 @@ def items_query(filters=None, on=None, ids=None):
 
 def pick_list(schedule=None):
     """The IT assets to choose the items of a schedule from, as items_query gives them: its own first, then those without a
-    schedule, each by laboratory. An item of another schedule is not listed; it is moved from its own page or from that schedule."""
+    schedule, each by laboratory. An item of another schedule is not listed; it is moved from its own page or from that schedule.
+    Nor is a PC in no laboratory: it is not maintained yet."""
     A, M, S, last = ItAsset, AssetMaintenance, MaintenanceSchedule, _last_done()
     query = (db.session.query(A, M, S, last.c.last).outerjoin(M, M.asset_id == A.asset_id)
              .outerjoin(S, S.schedule_id == M.schedule_id).outerjoin(last, last.c.asset_id == A.asset_id))
     mine = [case((M.schedule_id == schedule.schedule_id, 0), else_=1)] if schedule else []
     free = M.schedule_id.is_(None)
-    return query.filter(or_(free, M.schedule_id == schedule.schedule_id) if schedule else free).order_by(*mine, *_by_laboratory()).all()
+    found = query.filter(or_(free, M.schedule_id == schedule.schedule_id) if schedule else free).order_by(*mine, *_by_laboratory()).all()
+    out = unplaced([row[0] for row in found if row[1] is None])
+    return [row for row in found if row[0].asset_id not in out]
+
+
+def unplaced(assets):
+    """The ids of the PCs (Macs too) among these assets that are in no laboratory: they have no maintenance until they are assigned."""
+    from services.lab_custodian import asset_imports, laboratories
+    kinds = asset_imports.types_of(assets)
+    pcs = [asset for asset in assets if kinds[asset.asset_id] == "PC"]
+    inside = laboratories.asset_numbers_in_labs() if pcs else ()
+    return {asset.asset_id for asset in pcs if asset.property_number not in inside}
 
 
 def ids_on(schedule_id):
@@ -328,6 +340,7 @@ def of(asset):
     mine = MaintenanceRecord.query.filter_by(asset_id=asset.asset_id)
     return {"schedule": item.schedule if item else None, "next_due": item.next_due if item else None,
             "status": status_of(item.next_due, interval=item.schedule.interval_months) if item else "none", "total": mine.count(),
+            "unplaced": bool(unplaced([asset])),
             "last": mine.order_by(MaintenanceRecord.done_on.desc(), MaintenanceRecord.record_id.desc()).first()}
 
 
@@ -470,8 +483,11 @@ def redo_record(record, change, user):
 
 def assign(ids, schedule, next_due, user):
     """Put items on a schedule (None: take them off theirs). next_due None: today plus the interval; an item
-    already on the schedule keeps its due date."""
+    already on the schedule keeps its due date. A PC in no laboratory is not put on one."""
     assets, items = lock(ids)
+    if schedule:
+        out = unplaced([asset for asset in assets if asset.asset_id not in items])
+        assets = [asset for asset in assets if asset.asset_id not in out]
     first = next_due or (next_date(it_assets.today(), schedule.interval_months) if schedule else None)
     for asset in assets:
         item = items.get(asset.asset_id)
