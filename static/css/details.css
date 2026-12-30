@@ -24,6 +24,7 @@
 .ad-rows .deadline-note { display: inline; margin: 0 0 0 8px; }
 .ad-rows .reg-chip { margin-left: 6px; }
 .ad-rows dd .due-today-tag { display: inline-flex; margin: 0 0 0 6px; vertical-align: middle; }
+.ad-rows dd .due-today-tag.is-alone { margin-left: 0; }  /* the whole value: in line with the values above and below */
 .asset-detail .ad-rows dd { white-space: pre-line; }
 .ad-rows .ad-with-action { align-items: center; padding-block: 3px; }
 .ad-rows .ad-with-action dd { display: flex; align-items: center; justify-content: space-between; gap: 12px; }

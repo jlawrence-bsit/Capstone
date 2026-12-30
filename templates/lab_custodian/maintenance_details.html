@@ -27,7 +27,7 @@
         </div><div class="ad-side">
             <dl class="ad-rows">
                 <div><dt>Status</dt><dd>{{ status_pill(rules, next_due, 'No Items', plan.interval_months) }}</dd></div>
-                {{ row('Items', '{:,}'.format(total) ~ (' ({:,} overdue)'.format(late) if late)) }}
+                <div><dt>Items</dt><dd>{{ '{:,}'.format(total) }}{% if late %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ '{:,}'.format(late) }} overdue</span>{% endif %}</dd></div>
                 {{ row('Last Maintenance', rules.day_text(last) or '—') }}
             </dl>
         </div></div></div>

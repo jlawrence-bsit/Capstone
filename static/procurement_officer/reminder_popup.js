@@ -50,6 +50,15 @@
         Object.keys(fields).forEach(function (key) {
             if (fields[key]) fields[key].textContent = current[key] || "";
         });
+        // Due today and overdue are the red chip, as in the lists.
+        var due = current.urgency === "today" || current.urgency === "overdue";
+        fields.status.className = due ? "due-today-tag" : "rpop-status";
+        if (due) {
+            var dot = document.createElement("span");
+            dot.className = "due-today-dot";
+            dot.setAttribute("aria-hidden", "true");
+            fields.status.insertBefore(dot, fields.status.firstChild);
+        }
         openLink.href = current.url;
 
         if (total > 1) {

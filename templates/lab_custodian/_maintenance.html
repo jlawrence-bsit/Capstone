@@ -12,7 +12,7 @@
 {# The same as two rows of a panel: the date, and the days that remain. #}
 {% macro due_rows(rules, day) -%}
 <div><dt>Next Due</dt><dd>{{ rules.day_text(day) or '—' }}</dd></div>
-{% if day %}<div><dt>Days Remaining</dt><dd>{% if rules.mark_class(day) == 'is-due-today' %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ rules.due_text(day) }}</span>{% else %}{{ rules.days_left(day) }}{% endif %}</dd></div>{% endif %}
+{% if day %}<div><dt>Days Remaining</dt><dd>{% if rules.mark_class(day) == 'is-due-today' %}<span class="due-today-tag is-alone"><span class="due-today-dot" aria-hidden="true"></span>{{ rules.due_text(day) }}</span>{% else %}{{ rules.days_left(day) }}{% endif %}</dd></div>{% endif %}
 {%- endmacro %}
 
 {# Delete a maintenance (its row in the list, and its page). #}

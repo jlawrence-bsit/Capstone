@@ -69,6 +69,16 @@
     mark.replaceChildren(number, words);
   }
 
+  // Due today and overdue are the red chip here too, as in the lists.
+  var DUE = /^(today|due today|\d[\d,]* days? overdue)$/i;
+  function asDue(words) {
+    var dot = document.createElement("span");
+    dot.className = "due-today-dot";
+    dot.setAttribute("aria-hidden", "true");
+    words.className = "due-today-tag";
+    words.insertBefore(dot, words.firstChild);
+  }
+
   function fill(item) {
     dialog.setAttribute("data-urgency", item.urgency);
     part("type").textContent = item.type;
@@ -85,11 +95,13 @@
       line.className = "rpop-row";
       name.textContent = row[0];
       words.textContent = row[1];
+      if (DUE.test(row[1])) asDue(words);
       value.appendChild(words);
       if (row[2]) {
         var status = document.createElement("span");
         status.className = "rpop-status";
         status.textContent = row[2];
+        if (DUE.test(row[2])) asDue(status);
         value.appendChild(status);
       }
       line.appendChild(name);

@@ -393,5 +393,6 @@ dialog.reminder-dialog:not(.pdf-password-dialog) { border: 0; border-radius: 8px
 .reminder-dialog:not(.pdf-password-dialog) .rpop-row { padding: 4px 0; border: 0; }
 .reminder-dialog:not(.pdf-password-dialog) .rpop-row dt { font-size: .82rem; font-weight: 400; }
 .reminder-dialog:not(.pdf-password-dialog) .rpop-status { padding: 0; background: none; font-size: .8rem; }
+.reminder-dialog .rpop-row .due-today-tag { display: inline-flex; margin: 0; }  /* due today and overdue: the red chip */
 .reminder-dialog:not(.pdf-password-dialog) .rpop-actions { margin-top: 24px; padding: 0 24px 22px; border: 0; background: none; }
 .reminder-dialog:not(.pdf-password-dialog) .rpop-open { border-color: var(--theme-primary, #000034); background: var(--theme-primary, #000034); }
