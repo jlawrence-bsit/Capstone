@@ -121,9 +121,15 @@
         if (n === filled && texts.every(function (text) { return CODE.test(text); })) return null;  // codes of single items
         if (values.some(function (text) { return text.length > LONGEST; })) return null;  // sentences
         if (values.every(function (text) { return /^[\d.,\s]+$/.test(text); })) return null;
+        // The shelf life goes from the most urgent: passed, ends this year, then the years left.
+        var urgency = [/^beyond/, /^ends this/, /\bleft$/];
+        function turn(value) {
+            var i = urgency.findIndex(function (test) { return test.test(value); });
+            return column.name !== "Shelf Life" ? 0 : i < 0 ? urgency.length : i;
+        }
         var lab = /^(computer |com )?lab(oratory)?\b/;  // the laboratories first, then the other places
         column.options = values.sort(function (a, b) {
-            return lab.test(b) - lab.test(a) || a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+            return turn(a) - turn(b) || lab.test(b) - lab.test(a) || a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
         }).map(function (value) { return { value: value, text: seen[value] }; });
         column.read = read;
         return column;

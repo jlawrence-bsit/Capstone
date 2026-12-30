@@ -898,7 +898,7 @@ def add_facts(shown):
     for row in shown["rows"]:
         asset = assets.get(row["asset"])
         row["type"] = item_type(asset.description) if asset else ""
-        row["life"] = base.shelf_life(asset, on)["label"] if asset else ""
+        row["life"] = base.life_text(base.shelf_life(asset, on)) if asset else ""
     return shown
 
 

@@ -184,17 +184,31 @@ def shelf_life(asset, on=None):
             "remaining": remaining, "ends": ends, "problem": None}
 
 
-def _shelf_filter(status, on):
-    """The same boundaries as shelf_life(), as a query condition."""
+def life_text(life):
+    """A shelf life (shelf_life()) in words: "4 years left", "Ends this year", or Beyond Shelf Life once it has passed."""
+    if not life:
+        return ""
+    if life.get("passed"):
+        return SHELF_LIFE["beyond"]
+    if not life["remaining"]:
+        return life["label"]
+    return life["remaining"] + (" left" if life["status"] in ("within", "ending") else "")
+
+
+def shelf_choices():
+    """The choices of the Shelf Life filter, the most urgent first: {value: text}, the texts of life_text(). A number is
+    the years left: nearly every asset is "within" its shelf life, so that alone would not narrow the list."""
+    return {"beyond": SHELF_LIFE["beyond"], "0": "Ends this year",
+            **{str(n): f"{_years(n)} left" for n in range(1, shelf_life_years() + 1)}, "unknown": SHELF_LIFE["unknown"]}
+
+
+def _shelf_filter(choice, on):
+    """The assets of one of shelf_choices(), as a query condition with the boundaries of shelf_life()."""
     A = ItAsset.acquisition_year
-    life = shelf_life_years()
-    beyond, ending = on.year - life, on.year - life + 1
-    return {
-        "beyond": A <= beyond,
-        "ending": A == ending,
-        "within": (A > ending) & (A <= on.year),
-        "unknown": A.is_(None) | (A > on.year),
-    }[status]
+    if choice == "unknown":
+        return A.is_(None) | (A > on.year)
+    first = on.year - shelf_life_years()  # acquired in this year: ends this year
+    return A < first if choice == "beyond" else A == first + int(choice)
 
 
 # ------------------------------------------------------------------ the list
@@ -207,7 +221,7 @@ def list_filters(args):
         "location": args.get("location", "").strip()[:255],
         "condition": args.get("condition", "").strip()[:100],
         "accountable": args.get("accountable", "").strip()[:255],
-        "shelf": shelf if shelf in SHELF_LIFE else "",
+        "shelf": shelf if shelf in shelf_choices() else "",
         # One acquisition year (from a shelf life reminder's "View items").
         "acquired": args.get("acquired", type=int) if hasattr(args, "getlist") else None,
         "sort": sort if sort in SORTS else "property",
@@ -239,14 +253,16 @@ def _conditions(filters, on):
 def filter_options(filters, on=None):
     """The choices of the list's dropdowns, with the assets each one has."""
     on = on or today()
+    shelf = shelf_choices()
     n = count(ItAsset.query.select_from(ItAsset), _conditions(filters, on), {
-        **_COLUMNS, "shelf": {key: _shelf_filter(key, on) for key in SHELF_LIFE}, "acquired": ItAsset.acquisition_year})
+        **_COLUMNS, "shelf": {key: _shelf_filter(key, on) for key in shelf}, "acquired": ItAsset.acquisition_year})
     return {
         "office": found("All Offices", n["office"], filters["office"], "No Office"),
         "location": found("All Locations", n["location"], filters["location"], "No Location"),
         "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition"),
         "accountable": found("Accountable Person", n["accountable"], filters["accountable"], "No Accountable Person"),
-        "shelf": listed("All Shelf Life", SHELF_LIFE, n["shelf"]),
+        "shelf": [choice for choice in listed("All Shelf Life", shelf, n["shelf"])  # only those some asset has
+                  if len(choice) == 2 or choice[2] or choice[0] == filters["shelf"]],
         "acquired": found("All Years", n["acquired"], filters["acquired"] or "", reverse=True),
     }
 

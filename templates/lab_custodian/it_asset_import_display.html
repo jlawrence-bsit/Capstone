@@ -50,7 +50,7 @@
                             {% set was = (row.original or {}).get(loop.index0|string) %}
                             <td data-label="{{ shown.headers[loop.index0] }}" class="{{ 'col-wide' if cell|length > 60 }}{{ ' is-changed' if was is not none }}"{% if was is not none %} title="In the file: {{ was or 'empty' }}"{% endif %}><div>{{ cell }}</div></td>
                             {% endfor %}
-                            <td data-label="Shelf Life" class="col-derived" data-filter="{{ life.label if life else '' }}">{% if life %}<span class="pill shelf-pill is-{{ life.status }}" title="{{ life.problem or life.remaining or '' }}">{{ life.label }}</span>{% endif %}</td>
+                            <td data-label="Shelf Life" class="col-derived" data-filter="{{ row.life }}">{% if life %}<span class="pill shelf-pill is-{{ life.status }}" title="{{ life.problem or life.remaining or '' }}">{{ row.life }}</span>{% endif %}</td>
                         </tr>
                         {% endfor %}
                     </tbody>

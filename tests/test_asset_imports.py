@@ -514,5 +514,21 @@ def test_the_list_can_be_filtered_by_type_and_shelf_life(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "Description", "Date Acquired"],
                                           ["ZZ-T-1", "CPU (ACER)", str(year)], ["ZZ-T-2", "Projector (EPSON)", "2001"]])))
     page = world.get("/my/it-assets").get_data(as_text=True)
-    assert 'data-fact-type="PC" data-fact-life="Within Shelf Life"' in page
+    assert f'data-fact-type="PC" data-fact-life="{rules.shelf_life_years()} years left"' in page
     assert 'data-fact-type="Projector" data-fact-life="Beyond Shelf Life"' in page
+
+
+def test_the_shelf_life_filter_tells_the_years_left(world):
+    on, life = date.today(), rules.shelf_life_years()
+    years = [on.year - life - 1, on.year - life, on.year - life + 1, on.year]
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Description", "Date Acquired"],
+                                          *([f"ZZ-L-{i}", "CPU (ACER)", str(y)] for i, y in enumerate(years))])))
+    choices = rules.shelf_choices()
+    assert list(choices)[:3] == ["beyond", "0", "1"] and choices["1"] == "1 year left"
+    for i, choice in enumerate(["beyond", "0", "1", str(life)]):
+        found = {a.property_number: a for a in rules.assets_query(rules.list_filters({"shelf": choice, "q": "ZZ-L-"}), on)}
+        assert list(found) == [f"ZZ-L-{i}"]
+        assert rules.life_text(rules.shelf_life(found[f"ZZ-L-{i}"], on)) == choices[choice]  # the same words on both lists
+    offered = [choice[0] for choice in rules.filter_options(rules.list_filters({"q": "ZZ-L-"}), on)["shelf"]]
+    assert offered == ["", "beyond", "0", "1", str(life)]  # none without an asset
+    assert rules.list_filters({"shelf": "within"})["shelf"] == ""  # a choice of an older link

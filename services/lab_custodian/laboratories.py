@@ -402,16 +402,8 @@ def assets_by_number(numbers):
 
 
 def life_text(life):
-    """A laboratory item's shelf life (it_assets.shelf_life) in words, as on the Laboratories pages and exports:
-    "4 years left", "Ends this year", or Beyond Shelf Life once its shelf life has passed. (IT Asset Management's own
-    list keeps its words.)"""
-    if not life:
-        return ""
-    if life.get("passed"):
-        return assets.SHELF_LIFE["beyond"]
-    if not life["remaining"]:
-        return life["label"]
-    return life["remaining"] + (" left" if life["status"] in ("within", "ending") else "")
+    """A laboratory item's shelf life in words, as on the Laboratories pages and exports."""
+    return assets.life_text(life)
 
 
 def serial_heading(label):
