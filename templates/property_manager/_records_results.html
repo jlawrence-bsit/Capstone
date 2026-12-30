@@ -12,15 +12,16 @@
         <tbody>
             {% for record_id, cells in pagination.items %}
             {% set name = cells[found.number] or cells[found.description] or 'record ' ~ record_id %}
-            <tr>
+            {% set back = request.query_string.decode('latin-1') or None %}
+            {% set open_url = url_for('property.view_record', page=section.slug, record_id=record_id, back=back) %}
+            {% set link_key = found.number if cells[found.number] else found.description if cells[found.description] else found.headers|first %}
+            <tr data-open="{{ open_url }}">
                 {% for key, header in found.headers.items() %}
                 {% set value = cells[key] %}
-                <td data-label="{{ header }}"{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% elif value and value|length > 60 %} class="col-wide"{% endif %}><div>{% if key == found.number and value %}<strong>{{ value }}</strong>{% else %}{{ value or '—' }}{% endif %}</div></td>
+                <td data-label="{{ header }}"{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% elif value and value|length > 60 %} class="col-wide"{% endif %}><div>{% if key == link_key %}<a class="row-link" href="{{ open_url }}">{% endif %}{% if key == found.number and value %}<strong>{{ value }}</strong>{% else %}{{ value or '—' }}{% endif %}{% if key == link_key %}</a>{% endif %}</div></td>
                 {% endfor %}
                 <td class="col-actions">
                     <div class="row-actions">
-                        {% set back = request.query_string.decode('latin-1') or None %}
-                        {{ m.view_button(url_for('property.view_record', page=section.slug, record_id=record_id, back=back), name) }}
                         <a class="schedule-btn btn-icon" href="{{ url_for('property.edit_record', page=section.slug, record_id=record_id, back=back, opened='list') }}" title="Edit" aria-label="Edit {{ name }}">{{ m.icon('edit', 15) }}</a>
                     </div>
                 </td>

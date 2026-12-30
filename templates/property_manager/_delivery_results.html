@@ -17,8 +17,9 @@
             {% for record in pagination.items %}
             {% set due = is_expected_today(record) %}
             {% set late = is_overdue(record) %}
-            <tr class="{{ 'is-due-today' if due or late }}">
-                <td data-label="Delivery ID"><span class="delivery-id">{{ record.delivery_code }}</span></td>
+            {% set open_url = url_for(details_endpoint, record_id=record.record_id) %}
+            <tr data-open="{{ open_url }}" class="{{ 'is-due-today' if due or late }}">
+                <td data-label="Delivery ID"><a class="delivery-id row-link" href="{{ open_url }}">{{ record.delivery_code }}</a></td>
                 <td data-label="Reference">{{ record.reference or record.category or '—' }}</td>
                 <td data-label="Expected"><div>
                     <span class="nowrap">{{ record.expected_date.strftime('%b %d, %Y') if record.expected_date else '—' }}</span>
@@ -31,7 +32,6 @@
                 </td>
                 <td class="col-actions">
                     <div class="row-actions">
-                        {{ m.view_button(url_for(details_endpoint, record_id=record.record_id), 'delivery record ' ~ record.delivery_code) }}
                         {% if can_edit %}
                         {% if record.status == 'DELIVERED' %}
                         <button type="button" class="schedule-btn btn-icon" disabled title="Every expected item has been received" aria-label="Record acquisition of {{ record.delivery_code }}">{{ m.icon('package-check', 15) }}</button>

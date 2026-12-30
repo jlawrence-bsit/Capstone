@@ -138,13 +138,12 @@
   .mt-plans th:nth-child(5) { width: 14% !important; }
   .mt-plans th:nth-child(6) { width: 9.5% !important; }
   .mt-plans th:nth-child(7) { width: 13.5% !important; }
-  .mt-records th:nth-child(1) { width: 11% !important; }
-  .mt-records th:nth-child(2) { width: 16% !important; }
-  .mt-records th:nth-child(3) { width: 26% !important; }
-  .mt-records th:nth-child(4) { width: 16% !important; }
-  .mt-records th:nth-child(5) { width: 11% !important; }
-  .mt-records th:nth-child(6) { width: 12% !important; }
-  .mt-records th:nth-child(7) { width: 8% !important; }
+  .mt-records th:nth-child(1) { width: 12% !important; }
+  .mt-records th:nth-child(2) { width: 18% !important; }
+  .mt-records th:nth-child(3) { width: 28% !important; }
+  .mt-records th:nth-child(4) { width: 17% !important; }
+  .mt-records th:nth-child(5) { width: 12% !important; }
+  .mt-records th:nth-child(6) { width: 13% !important; }
   .lab-table th:nth-child(1) { width: 27% !important; }
   .lab-table th:nth-child(2) { width: 14% !important; }
   .lab-table th:nth-child(3) { width: 17% !important; }
@@ -213,7 +212,8 @@
 @media not screen, screen and (max-width: 760px) { .col-sizer, .col-sizer * { display: none !important; } }
 
 /* A row that opens its record (js/open_row.js); its name is a link for the keyboard. */
-tr[data-open] { cursor: pointer; }
-tr[data-open] > :is(.pick-cell, .col-actions) { cursor: default; }
+tr:is([data-open], [data-expand]) { cursor: pointer; }
+tr:is([data-open], [data-expand]) > :is(.pick-cell, .col-actions) { cursor: default; }
 a.row-link { color: inherit; font: inherit; text-decoration: none; }
-a.row-link:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 3px; border-radius: 4px; }
+button.row-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+:is(a, button).row-link:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 3px; border-radius: 4px; }

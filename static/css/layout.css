@@ -2219,16 +2219,17 @@ button.btn-primary:hover {
 }
 
 .terms-version-content {
-  max-width: min(680px, 70vw);
   max-height: 360px;
   overflow: auto;
-  margin: 10px 0 0;
+  margin: 0;
   padding: 13px 14px;
   color: var(--ink);
   background: #f7f9fc;
   border: 1px solid #e4eaf2;
   border-radius: 8px;
+  text-align: left;
   font-family: inherit;
+  font-weight: 400;
   font-size: .75rem;
   line-height: 1.65;
   white-space: pre-wrap;
@@ -2240,22 +2241,16 @@ button.btn-primary:hover {
   .terms-admin-page {
     gap: 16px;
   }
-
-  .terms-version-content {
-    max-width: min(560px, 65vw);
-  }
 }
 
 @media (max-width: 600px) {
   .terms-version-content {
-    max-width: 68vw;
     max-height: 280px;
   }
 }
 
 @media (max-width: 380px) {
   .terms-version-content {
-    max-width: 62vw;
     padding: 10px;
     font-size: .71rem;
   }

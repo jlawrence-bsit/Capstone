@@ -81,12 +81,12 @@
                 <thead><tr><th>Source</th><th>Attempts</th><th>Latest</th><th>Actions</th></tr></thead>
                 <tbody>
                     {% for kind, source, attempts, latest, account in suspicious %}
-                        <tr>
-                            <td data-label="Source"><div><strong>{{ source }}</strong><br><span class="muted">{{ kind }}</span></div></td>
+                        {% set open_url = url_for('superadmin.security', q=source, action='LOGIN_FAILED') %}
+                        <tr data-open="{{ open_url }}">
+                            <td data-label="Source"><div><a class="row-link" href="{{ open_url }}"><strong>{{ source }}</strong></a><br><span class="muted">{{ kind }}</span></div></td>
                             <td data-label="Attempts"><span class="pill pill-rejected">{{ attempts }}</span></td>
                             <td class="nowrap" data-label="Latest">{{ latest|log_datetime }}</td>
                             <td class="col-actions"><div class="row-actions">
-                                {{ m.view_button(url_for('superadmin.security', q=source, action='LOGIN_FAILED'), 'failed sign-ins of ' ~ source) }}
                                 {% if kind == 'IP address' and source in blocked_set %}<span class="muted">Blocked</span>
                                 {% elif kind == 'IP address' and can_block(source) %}<button type="button" class="btn-sm btn-view btn-icon" data-open-dialog="block-dialog" data-fill-address="{{ source }}" title="Block this address" aria-label="Block {{ source }}">{{ m.icon('lock', 15) }}</button>
                                 {% elif account and account.is_approved %}

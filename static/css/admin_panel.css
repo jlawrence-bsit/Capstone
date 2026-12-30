@@ -32,12 +32,11 @@ table .btn-sm, .notification .row-actions .btn-sm, .task .btn-sm { min-height: 3
 @media (min-width: 1200px) { .filter-toolbar > .filter-search { flex: 1 1 170px; min-width: 170px; } }
 
 .panel .users-table { table-layout: fixed; width: 100%; }
-.panel .users-table th:nth-last-child(6) { width: 8%; }    /* User ID */
-.panel .users-table th:nth-last-child(5) { width: 30%; }   /* User Name, with the email address */
-.panel .users-table th:nth-last-child(4) { width: 25%; }   /* Position: the longest name on one line */
-.panel .users-table th:nth-last-child(3) { width: 14%; }   /* Last Sign-in */
-.panel .users-table th:nth-last-child(2) { width: 13%; }   /* Account Status */
-.panel .users-table th:nth-last-child(1) { width: 10%; }   /* Actions */
+.panel .users-table th:nth-last-child(5) { width: 9%; }    /* User ID */
+.panel .users-table th:nth-last-child(4) { width: 33%; }   /* User Name, with the email address */
+.panel .users-table th:nth-last-child(3) { width: 27%; }   /* Position: the longest name on one line */
+.panel .users-table th:nth-last-child(2) { width: 16%; }   /* Last Sign-in */
+.panel .users-table th:nth-last-child(1) { width: 15%; }   /* Account Status */
 .panel .users-table .pick-cell { width: 42px; padding-inline: 0; text-align: center; }
 .users-table tr.is-selected > td { background: color-mix(in srgb, var(--theme-primary, #000034) 6%, #fff); }
 
@@ -79,10 +78,9 @@ table .btn-sm, .notification .row-actions .btn-sm, .task .btn-sm { min-height: 3
 .dash-col .panel > :is(.task-list, .activity-list, .status-list) { margin-top: -12px; }
 .panel .review-table { table-layout: fixed; width: 100%; min-width: 0; }
 .review-table :is(th, td) { padding-right: 8px; padding-left: 8px; }
-.panel .review-table th:nth-child(1) { width: 35%; }  /* Applicant */
-.panel .review-table th:nth-child(2) { width: 29%; }  /* Position */
-.panel .review-table th:nth-child(3) { width: 20%; }  /* Registered */
-.panel .review-table th:nth-child(4) { width: 16%; }  /* Actions */
+.panel .review-table th:nth-child(1) { width: 40%; }  /* Applicant */
+.panel .review-table th:nth-child(2) { width: 36%; }  /* Position */
+.panel .review-table th:nth-child(3) { width: 24%; }  /* Registered */
 .review-table td { overflow-wrap: anywhere; }
 .review-table .position-badge { max-width: 100%; white-space: normal; line-height: 1.25; }
 .activity-list strong { color: var(--ws-ink); font-weight: 650; }

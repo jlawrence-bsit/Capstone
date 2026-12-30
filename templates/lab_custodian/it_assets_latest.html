@@ -29,12 +29,14 @@
                 <thead><tr>{% for header in shown.headers %}<th>{{ header }}</th>{% endfor %}<th class="col-actions">Actions</th></tr></thead>
                 <tbody>
                     {% for row in shown.rows %}
-                    <tr data-fact-type="{{ row.type }}" data-fact-life="{{ row.life }}">
-                        {% for cell in row.cells %}<td data-label="{{ shown.headers[loop.index0] }}" class="{{ 'col-wide' if cell|length > 60 }}"><div>{{ cell }}</div></td>{% endfor %}
+                    {% set open_url = url_for('records.it_asset_details', asset_id=row.asset) if row.asset else none %}
+                    {% set ns = namespace(linked=not open_url) %}
+                    <tr{% if open_url %} data-open="{{ open_url }}"{% endif %} data-fact-type="{{ row.type }}" data-fact-life="{{ row.life }}">
+                        {#- The whole row opens the asset (js/open_row.js); its property number is the link for the keyboard. #}
+                        {% for cell in row.cells %}{% set link = not ns.linked and cell and (cell == row.number or loop.last) %}{% if link %}{% set ns.linked = true %}{% endif %}<td data-label="{{ shown.headers[loop.index0] }}" class="{{ 'col-wide' if cell|length > 60 }}"><div>{% if link %}<a class="row-link" href="{{ open_url }}">{{ cell }}</a>{% else %}{{ cell }}{% endif %}</div></td>{% endfor %}
                         <td class="col-actions">
                             {% if row.asset %}
                             <div class="row-actions">
-                                {{ m.view_button(url_for('records.it_asset_details', asset_id=row.asset), 'property ' ~ row.number) }}
                                 <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_it_asset', asset_id=row.asset, opened='list') }}" title="Edit" aria-label="Edit property {{ row.number }}">{{ m.icon('edit', 15) }}</a>
                             </div>
                             {% else %}<span class="muted" title="{{ row.note }}">Not connected</span>{% endif %}

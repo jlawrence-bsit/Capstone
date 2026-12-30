@@ -16,10 +16,11 @@
             {{ m.table_filter('the items') }}
             <div class="table-wrap">
                 <table class="event-table schedule-table mt-table card-table" data-filter-table>
-                    <thead><tr><th class="col-desc" data-no-filter>Item</th><th data-no-filter>Unit</th><th>Served</th><th data-no-filter>Semesters</th><th data-no-filter>Total Given</th><th data-no-filter title="For each semester, the newest ones counting more">Average per Person</th><th data-no-filter>Latest Semester</th><th>Trend</th><th class="col-actions">Actions</th></tr></thead>
+                    <thead><tr><th class="col-desc" data-no-filter>Item</th><th data-no-filter>Unit</th><th>Served</th><th data-no-filter>Semesters</th><th data-no-filter>Total Given</th><th data-no-filter title="For each semester, the newest ones counting more">Average per Person</th><th data-no-filter>Latest Semester</th><th>Trend</th></tr></thead>
                     <tbody>{% for item in items %}
-                        <tr>
-                            <td data-label="Item" class="col-desc"><strong>{{ item.name }}</strong></td>
+                        {% set open_url = url_for('property.supply_usage_item', served=item.served, item=item.name, unit=item.unit) %}
+                        <tr data-open="{{ open_url }}">
+                            <td data-label="Item" class="col-desc"><a class="row-link" href="{{ open_url }}"><strong>{{ item.name }}</strong></a></td>
                             <td data-label="Unit">{{ item.unit }}</td>
                             <td data-label="Served">{{ rules.SERVED[item.served] }}</td>
                             <td data-label="Semesters">{{ item.periods|length }}</td>
@@ -27,7 +28,6 @@
                             <td data-label="Average per Person">{{ rules.per_person(item.average) }}</td>
                             <td data-label="Latest Semester">{{ rules.per_person(item.periods[-1].rate) }}</td>
                             <td data-label="Trend"><span class="pill sd-trend {{ rules.TRENDS[item.trend][0] }}">{{ rules.TRENDS[item.trend][1] }}</span></td>
-                            <td class="col-actions"><div class="row-actions">{{ m.view_button(url_for('property.supply_usage_item', served=item.served, item=item.name, unit=item.unit), item.name) }}</div></td>
                         </tr>{% endfor %}
                     </tbody>
                 </table>

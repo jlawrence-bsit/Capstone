@@ -4,6 +4,7 @@
    - Nothing to set for a table: any .card-table gets it, also one added later or loaded by a search.
    - A row hidden by a search or a filter ([hidden]) does not count. When other rows match, the first page shows again.
    - A heading between the rows (a day, one cell over all the columns) is not a record: it goes with the row under it.
+   - What a row shows under itself (.row-content, js/open_row.js) is not a record either: it goes with the row above it.
    - Rows of other pages stay in the table (.off-page), so ticks, totals and what is typed in them are kept and sent.
      Printing shows every row.
    Left out: tables being filled in row by row (.sd-form), and the sheets of a document, which are not .card-table. */
@@ -16,7 +17,7 @@
 
   function isHeading(row) { return row.cells.length === 1 && row.cells[0].matches("th[colspan]"); }
   function matching(table) {
-    return Array.from(table.tBodies[0].rows).filter(function (row) { return !row.hidden && !row.classList.contains("col-sizer") && !isHeading(row); });
+    return Array.from(table.tBodies[0].rows).filter(function (row) { return !row.hidden && !row.matches(".col-sizer, .row-content") && !isHeading(row); });
   }
 
   // The bar of a list that comes in pages from the server belongs to the last table before it.
@@ -36,6 +37,9 @@
     Array.from(table.tBodies[0].rows).filter(isHeading).forEach(function (heading) {
       var next = heading.nextElementSibling;
       heading.classList.toggle("off-page", !!next && next.classList.contains("off-page"));
+    });
+    Array.from(table.tBodies[0].querySelectorAll(":scope > .row-content")).forEach(function (content) {  // it goes with the row above it
+      content.classList.toggle("off-page", content.previousElementSibling.classList.contains("off-page"));
     });
     if (many && !(state.bar && state.bar.isConnected)) addBar(table, state);  // a search can have replaced what is under the table
     if (state.bar) {

@@ -30,16 +30,16 @@
     {% if items %}
     <div class="table-wrap">
         <table class="card-table incidents-table">
-            <thead><tr><th>No.</th><th>Incident</th><th>Severity</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead>
+            <thead><tr><th>No.</th><th>Incident</th><th>Severity</th><th>Status</th><th>Updated</th></tr></thead>
             <tbody>
                 {% for i in items %}
-                <tr>
+                {% set open_url = url_for('superadmin.incident_details', incident_id=i.id) %}
+                <tr data-open="{{ open_url }}">
                     <td data-label="No.">{{ i.id }}</td>
-                    <td data-label="Incident"><div>{{ i.title }}{% if i.times > 1 %}<br><span class="muted">Happened {{ i.times }} times</span>{% endif %}</div></td>
+                    <td data-label="Incident"><div><a class="row-link" href="{{ open_url }}">{{ i.title }}</a>{% if i.times > 1 %}<br><span class="muted">Happened {{ i.times }} times</span>{% endif %}</div></td>
                     <td data-label="Severity">{{ severities[i.severity] }}</td>
                     <td data-label="Status">{{ statuses[i.status] }}</td>
                     <td data-label="Updated">{{ i.updated|log_datetime }}</td>
-                    <td class="col-actions">{{ m.view_button(url_for('superadmin.incident_details', incident_id=i.id), 'incident ' ~ i.id) }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

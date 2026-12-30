@@ -98,7 +98,6 @@ table :is(th, td) .row-form {
 .review-table th:nth-child(1) { width: 32%; }  /* Applicant */
 .review-table th:nth-child(2) { width: 27%; }  /* Position */
 .review-table th:nth-child(3) { width: 22%; }  /* Registered */
-.review-table th:nth-child(4) { width: 19%; }  /* Review */
 
 /* Super Administrator: security log and failed sign-ins, backups, terms history. */
 .security-log-table th:nth-child(1) { width: 12.2%; }  /* Time */

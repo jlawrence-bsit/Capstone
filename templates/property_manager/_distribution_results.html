@@ -5,15 +5,15 @@
     <table class="event-table schedule-table mt-table card-table">
         <thead><tr><th>Date Distributed</th><th>Semester</th><th>Served</th><th>Office or Group</th><th>People Served</th><th class="col-desc">Items</th><th class="col-actions">Actions</th></tr></thead>
         <tbody>{% for r in pagination.items %}
-            <tr>
-                <td data-label="Date Distributed"><strong class="nowrap">{{ rules.day_text(r.distributed_on) }}</strong></td>
+            {% set open_url = url_for('property.distribution_details', record_id=r.distribution_id) %}
+            <tr data-open="{{ open_url }}">
+                <td data-label="Date Distributed"><a class="row-link" href="{{ open_url }}"><strong class="nowrap">{{ rules.day_text(r.distributed_on) }}</strong></a></td>
                 <td data-label="Semester">{{ rules.term(r.school_year, r.semester) }}</td>
                 <td data-label="Served">{{ rules.SERVED[r.served] }}</td>
                 <td data-label="Office or Group">{{ r.group_name or 'All' }}</td>
                 <td data-label="People Served">{{ '{:,}'.format(r.people) }}</td>
                 <td data-label="Items" class="col-desc"><span class="asset-desc">{% for item in r.items %}{{ item.name }} ({{ rules.number(item.quantity) }} {{ item.unit }}){{ '; ' if not loop.last }}{% endfor %}</span></td>
                 <td class="col-actions"><div class="row-actions">
-                    {{ m.view_button(url_for('property.distribution_details', record_id=r.distribution_id), 'distribution of ' ~ rules.day_text(r.distributed_on)) }}
                     <a class="schedule-btn btn-icon" href="{{ url_for('property.edit_distribution', record_id=r.distribution_id) }}" title="Edit" aria-label="Edit distribution of {{ rules.day_text(r.distributed_on) }}">{{ m.icon('edit', 15) }}</a>
                 </div></td>
             </tr>{% endfor %}

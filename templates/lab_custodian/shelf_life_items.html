@@ -44,14 +44,14 @@
                     <thead><tr><th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th><th>Laboratory</th><th data-no-filter>PC</th><th>Condition</th><th class="col-actions" data-no-filter>Actions</th></tr></thead>
                     <tbody>{% for asset in items %}
                         {% set lab, station, is_record = places.get(asset.property_number, [(none, none, false)])[0] %}
-                        <tr>
-                            <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
+                        {% set open_url = url_for('records.it_asset_details', asset_id=asset.asset_id) %}
+                        <tr data-open="{{ open_url }}">
+                            <td data-label="Property Number"><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ asset.property_number }}</strong></a></td>
                             <td data-label="Description" class="mt-item"><span class="mt-clip" data-desc-tip>{{ asset.description or '—' }}</span></td>
                             <td data-label="Laboratory">{{ lab.name if lab else '—' }}</td>
                             <td data-label="PC">{{ station.name if station else '—' }}</td>
                             <td data-label="Condition">{{ asset.condition or '—' }}</td>
                             <td class="col-actions"><div class="row-actions">
-                                {{ m.view_button(url_for('records.it_asset_details', asset_id=asset.asset_id), 'property ' ~ asset.property_number) }}
                                 {% if station %}
                                 {#- A station that is the record of one asset changes with its laboratory's file; the others on their own page. -#}
                                 <a class="schedule-btn btn-icon" href="{{ url_for('records.edit_laboratory', lab_id=lab.lab_id) if is_record else url_for('records.lab_station', station_id=station.station_id) }}" title="{{ 'Edit laboratory' if is_record else 'Edit PC' }}" aria-label="Edit {{ lab.name if is_record else station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>

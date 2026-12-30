@@ -75,25 +75,21 @@
                     {{ sort_th('Position', 'position', 'position') }}
                     {{ sort_th('Last Sign‑in', 'sign_in', 'sign_in_desc') }}
                     {{ sort_th('Account Status', 'status', 'status') }}
-                    <th class="col-actions">Actions</th>
                 </tr>
             </thead>
             <tbody>
                 {% for u in pagination.items %}
-                    {% set ready = u.email_verified_at %}
-                    <tr>
+                    {% set open_url = url_for(ns ~ '.registration_details', user_id=u.id) %}
+                    <tr data-open="{{ open_url }}">
                         {% if manages %}<td class="pick-cell" data-label="Select">{% if u.account_status in selectable %}<input type="checkbox" name="user_id" value="{{ u.id }}" form="users-bulk" data-bulk-item aria-label="Select {{ u.full_name }}">{% endif %}</td>{% endif %}
                         <td class="nowrap id-cell" data-label="User ID">{{ u.id }}</td>
-                        <td class="name-cell" data-label="User Name"><div><strong>{{ u.full_name }}</strong><span class="user-email">{{ u.email }}</span></div></td>
+                        <td class="name-cell" data-label="User Name"><div><a class="row-link" href="{{ open_url }}"><strong>{{ u.full_name }}</strong></a><span class="user-email">{{ u.email }}</span></div></td>
                         <td data-label="Position">{{ m.position_badge(u.position) }}</td>
                         <td class="nowrap" data-label="Last Sign-in"><div>{% if last_sign_ins.get(u.id) %}{{ last_sign_ins[u.id]|log_date }}<br><span class="muted">{{ last_sign_ins[u.id]|log_time }}</span>{% else %}<span class="muted">Never</span>{% endif %}</div></td>
                         <td data-label="Account Status">{{ m.status_pill(u.account_status) }}</td>
-                        <td class="row-action col-actions">
-                            {{ m.view_button(url_for(ns ~ '.registration_details', user_id=u.id), 'account of ' ~ u.full_name, title='Review' if u.account_status == 'Pending' and ready else 'View') }}
-                        </td>
                     </tr>
                 {% else %}
-                    <tr><td colspan="{{ 7 if manages else 6 }}" class="empty">No users yet.</td></tr>
+                    <tr><td colspan="{{ 6 if manages else 5 }}" class="empty">No users yet.</td></tr>
                 {% endfor %}
             </tbody>
         </table>

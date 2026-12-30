@@ -126,10 +126,12 @@
             </thead>
             <tbody>
                 {% for b in pagination.items %}
-                    <tr>
+                    {# The row compares the backup with the system now. #}
+                    {% set open_url = url_for('superadmin.backup_details', filename=b.filename) if b.readable else none %}
+                    <tr{% if open_url %} data-open="{{ open_url }}"{% endif %}>
                         <td data-label="Backup"><div>
                             <span class="backup-kind is-{{ 'safety' if b.kind == 'pre-restore' else 'manual' }}">{{ m.icon('shield' if b.kind == 'pre-restore' else 'database', 13) }} {{ kinds.get(b.kind, 'Manual backup') }}</span>
-                            <span class="backup-file" title="{{ b.filename }}">{{ b.filename }}</span>
+                            <{% if open_url %}a href="{{ open_url }}" class="backup-file row-link"{% else %}span class="backup-file"{% endif %} title="{{ b.filename }}">{{ b.filename }}</{{ 'a' if open_url else 'span' }}>
                             {% if not b.readable %}<span class="pill pill-rejected">Unreadable</span>{% endif %}
                         </div></td>
                         <td data-label="Created"><div>
@@ -150,7 +152,6 @@
                                 <a class="btn-sm btn-view btn-icon" href="{{ url_for('superadmin.download_backup', filename=b.filename) }}" title="Download" aria-label="Download {{ b.filename }}">{{ m.icon('download', 15) }}</a>
 
                                 {% if b.readable %}
-                                    {{ m.view_button(url_for('superadmin.backup_details', filename=b.filename), b.filename, title='Compare with the system now') }}
                                     <form method="post" action="{{ url_for('superadmin.verify_backup', filename=b.filename) }}">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                         <button type="submit" class="btn-sm btn-view btn-icon" title="Verify backup" aria-label="Check {{ b.filename }}">{{ m.icon('check', 15) }}</button>

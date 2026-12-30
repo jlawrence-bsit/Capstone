@@ -53,15 +53,15 @@
                 <div class="table-wrap">
                     <table class="review-table card-table">
                         <thead>
-                            <tr><th>Applicant</th><th>Position</th><th>Registered</th><th>Actions</th></tr>
+                            <tr><th>Applicant</th><th>Position</th><th>Registered</th></tr>
                         </thead>
                         <tbody>
                             {% for u in review_queue %}
-                                <tr>
-                                    <td data-label="Applicant"><div><strong>{{ u.full_name }}</strong><br><span class="muted">{{ u.email }}</span></div></td>
+                                {% set open_url = url_for('admin.registration_details', user_id=u.id) %}
+                                <tr data-open="{{ open_url }}">
+                                    <td data-label="Applicant"><div><a class="row-link" href="{{ open_url }}"><strong>{{ u.full_name }}</strong></a><br><span class="muted">{{ u.email }}</span></div></td>
                                     <td data-label="Position">{{ m.position_badge(u.position) }}</td>
                                     <td data-label="Registered">{{ u.created_at|log_date }}</td>
-                                    <td class="col-actions">{{ m.view_button(url_for('admin.registration_details', user_id=u.id), 'account of ' ~ u.full_name, title='Review') }}</td>
                                 </tr>
                             {% endfor %}
                         </tbody>

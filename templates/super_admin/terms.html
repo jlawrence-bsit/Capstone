@@ -187,9 +187,9 @@
 
         <tbody>
           {% for item in history %}
-          <tr>
+          <tr data-expand="terms-content-{{ item.id }}">
             <td data-label="Version">
-              <div>v{{ item.version_number }}
+              <div><button type="button" class="row-link" aria-expanded="false" aria-controls="terms-content-{{ item.id }}" title="Show the content">v{{ item.version_number }}</button>
 
               {% if latest and item.id == latest.id %}
                 <span class="pill pill-green">Current</span>
@@ -210,11 +210,6 @@
 
             <td class="col-actions">
               <div class="row-actions">
-              <details>
-                <summary class="view-btn btn-icon" title="View content" aria-label="View content of version {{ item.version_number }}">{{ m.icon('eye', 15) }}</summary>
-                <pre class="terms-version-content">{{ item.content }}</pre>
-              </details>
-
               {% if not latest or item.id != latest.id %}
               <form
                 method="post"
@@ -235,6 +230,7 @@
               </div>
             </td>
           </tr>
+          <tr id="terms-content-{{ item.id }}" class="row-content" hidden><td colspan="5"><pre class="terms-version-content">{{ item.content }}</pre></td></tr>
 
           {% else %}
           <tr>
