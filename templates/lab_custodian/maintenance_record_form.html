@@ -22,11 +22,11 @@
         <input type="hidden" name="plan" value="{{ plan_id or '' }}">
         <section class="schedule-panel" aria-labelledby="sec-done">
             <div class="panel-header"><div class="panel-heading"><h3 id="sec-done">Maintenance Details</h3></div></div>
-            <div class="panel-body mt-form mt-done{{ ' is-one' if one }}">
-                <div class="field"><label id="done-label">Date Done <span class="form-required">*</span></label>{{ m.date_field('done_on', values.done_on, 'done-label', max=today, required=True) }}</div>
-                {% if one %}<div class="field"><label for="mt-condition">Condition After</label><input type="text" id="mt-condition" name="condition" value="{{ values.condition }}" maxlength="100" autocomplete="off" placeholder="{{ items[0][0].condition or 'Condition' }}" title="Leave blank if unchanged"></div>{% endif %}
-                <div class="field is-text"><label for="mt-work">Work Done <span class="form-required">*</span></label><textarea id="mt-work" name="work_done" rows="2" maxlength="4000" required placeholder="One task per line">{{ values.work_done }}</textarea></div>
-                {% if one %}<div class="field is-text"><label for="mt-remarks">Remarks</label><textarea id="mt-remarks" name="remarks" rows="2" maxlength="4000" placeholder="Findings or parts replaced">{{ values.remarks }}</textarea></div>{% endif %}
+            <div class="panel-body mt-form">
+                <div class="field {{ 'is-two' if one else 'is-wide' }}"><label id="done-label">Date Done <span class="form-required">*</span></label>{{ m.date_field('done_on', values.done_on, 'done-label', max=today, required=True) }}</div>
+                {% if one %}<div class="field"><label for="mt-condition">Condition After</label><input type="text" id="mt-condition" name="condition" value="{{ values.condition }}" maxlength="100" autocomplete="off" placeholder="Leave blank if unchanged"></div>{% endif %}
+                <div class="field {{ 'is-two' if one else 'is-wide' }}"><label for="mt-work">Work Done <span class="form-required">*</span></label><textarea id="mt-work" name="work_done" rows="4" maxlength="4000" required placeholder="One task per line">{{ values.work_done }}</textarea></div>
+                {% if one %}<div class="field"><label for="mt-remarks">Remarks</label><textarea id="mt-remarks" name="remarks" rows="4" maxlength="4000" placeholder="Findings or parts replaced">{{ values.remarks }}</textarea></div>{% endif %}
             </div>
         </section>
         {% if one %}
