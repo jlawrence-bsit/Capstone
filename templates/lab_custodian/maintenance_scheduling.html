@@ -1,0 +1,80 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# Scheduling, opened with its button on IT Maintenance: the equipment that is maintained automatically, each with its interval, typed over
+   right in the table (the last row adds one). services/lab_custodian/maintenance_scheduling.py #}
+{% block title %}Scheduling · IT Maintenance{% endblock %}
+{% block page_css %}{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/serviceable_life.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/maintenance_scheduling.css') }}">{% endblock %}
+
+{% macro interval(length_name, unit_name, length, unit, saved_length, saved_unit, label, error, id) %}
+<div class="serviceable-years">
+    <span class="serviceable-input scheduling-interval{{ ' is-invalid' if error }}">
+        <input name="{{ length_name }}" type="number" inputmode="numeric" min="1" max="{{ rules.MAX_INTERVAL }}" step="1" value="{{ length }}" data-saved="{{ saved_length }}" data-length aria-label="Interval of {{ label }}"
+               {%- if error %} aria-invalid="true" aria-describedby="{{ id }}-error"{% endif %}>
+        <select data-menu name="{{ unit_name }}" data-saved="{{ saved_unit }}" data-unit aria-label="Weeks or months, {{ label }}">{% for value, text in units.items() %}<option value="{{ value }}"{{ ' selected' if value == unit }}>{{ text }}</option>{% endfor %}</select>
+    </span>
+    {% if error %}<p class="field-error" id="{{ id }}-error">{{ error }}</p>{% endif %}
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="schedule-page serviceable-page scheduling-page">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.maintenance'), 'IT Maintenance') }}
+        <div class="page-head-text"><h2>Scheduling</h2></div>
+    </header>
+
+    <form class="schedule-panel" method="post" action="{{ url_for('records.maintenance_scheduling') }}" aria-label="Equipment maintained automatically" data-dirty-form{{ ' data-dirty-now' if rows|rejectattr('saved')|list }} novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table schedule-table card-table serviceable-table" data-own-columns data-scheduling data-today="{{ today }}">
+                    <thead><tr><th>Name</th><th>Interval</th><th>Date Equivalent</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for r in rows %}
+                        <tr>
+                            <td data-label="Name"><input type="hidden" name="name" value="{{ r.name }}"><strong>{{ r.name }}</strong></td>
+                            <td data-label="Interval">{{ interval('length', 'unit', r.length, r.unit, r.saved_length, r.saved_unit, r.name, errors[r.name], 'interval-' ~ loop.index) }}</td>
+                            <td data-label="Date Equivalent"><span data-equivalent>—</span></td>
+                            <td class="col-actions"><div class="row-actions">
+                                <button type="submit" class="schedule-btn schedule-btn-danger btn-icon-delete" title="Delete" aria-label="Delete {{ r.name }}" form="scheduling-delete-{{ loop.index }}">{{ m.icon('trash', 15) }}</button>
+                            </div></td>
+                        </tr>
+                        {% endfor %}
+                        {# The last row adds one; the plus button saves the changes of the other rows with it. #}
+                        <tr class="serviceable-new">
+                            <td data-label="Name">
+                                <input class="serviceable-name{{ ' is-invalid' if errors.new_name }}" type="text" name="new_name" value="{{ new.name }}" data-saved="" maxlength="{{ name_longest }}" list="scheduling-kinds" placeholder="Add equipment" autocomplete="off" aria-label="Equipment to add"{% if errors.new_name %} aria-invalid="true" aria-describedby="new_name-error"{% endif %}>
+                                <datalist id="scheduling-kinds">{% for kind in suggestions %}<option value="{{ kind }}"></option>{% endfor %}</datalist>
+                                {% if errors.new_name %}<p class="field-error" id="new_name-error">{{ errors.new_name }}</p>{% endif %}
+                            </td>
+                            <td data-label="Interval">{{ interval('new_length', 'new_unit', new.length, new.unit, '', 'months', 'the new equipment', errors.new, 'new') }}</td>
+                            <td data-label="Date Equivalent"><span data-equivalent>—</span></td>
+                            <td class="col-actions"><div class="row-actions"><button type="submit" name="add" value="1" class="schedule-btn btn-icon" title="Add" aria-label="Add the equipment">{{ m.icon('plus', 15) }}</button></div></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="schedule-btn" data-dirty-reset hidden>Cancel</button>
+            <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-dirty-save data-loading-text="Saving...">Save Changes</button>
+        </div>
+    </form>
+    {% for r in rows %}
+    <form method="post" id="scheduling-delete-{{ loop.index }}" action="{{ url_for('records.delete_maintenance_schedule') }}" hidden
+          data-confirm="&ldquo;{{ r.name }}&rdquo; will no longer be scheduled for maintenance. Its maintenance history is retained.{{ ' It can be restored from the Archive.' if keeps_deleted() }}" data-confirm-title="Delete schedule?" data-confirm-label="Delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="name" value="{{ r.name }}">
+    </form>
+    {% endfor %}
+</div>
+{% endblock %}
+
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='admin/config_forms.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/maintenance_scheduling.js') }}"></script>
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
+{% endblock %}

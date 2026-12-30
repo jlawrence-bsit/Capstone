@@ -1,14 +1,7 @@
 {# The items of the list (maintenance.html); reloaded on its own when the search or filters change. #}
 {% import "shared/macros.html" as m %}
-{% from "lab_custodian/_maintenance.html" import status_pill, due, delete_plan %}
+{% from "lab_custodian/_maintenance.html" import status_pill, due %}
 {% set back = request.query_string.decode('latin-1') %}
-{% if plan %}{# the one schedule these items follow #}
-<div class="mt-plan">
-    <p><strong>{{ plan.name }}</strong><span>{{ rules.every(plan.interval_months) }}</span></p>
-    <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_maintenance_schedule', schedule_id=plan.schedule_id) }}" title="Edit" aria-label="Edit {{ plan.name }}">{{ m.icon('edit', 15) }}</a>
-    {{ delete_plan(plan, plan_items, csrf_token(), keeps_deleted()) }}
-</div>
-{% endif %}
 {% if pagination.items %}
 {% set total = '{:,}'.format(pagination.total) ~ ' item' ~ ('s' if pagination.total != 1) %}
 <form method="get" action="{{ url_for('records.record_maintenance') }}" id="maintenance-bulk" class="bulk-bar" data-bulk-form aria-label="Actions for the selected items">

@@ -165,7 +165,8 @@ def _by_laboratory():
 
 
 def kind_of(name):
-    """What a schedule is for, in plain words: "PC Cleaning – Mar 6, 2025" -> PC. One that a person named keeps its name."""
+    """What a schedule is for, in plain words: "PC Cleaning – Mar 6, 2025", as they were named before -> PC.
+    The name of any other stays (IT Maintenance > Scheduling)."""
     own = re.fullmatch(r"(PC|Mac|Printer|Air Conditioner) Cleaning(?: – .+| \d+)?", name)
     return own[1] if own else name
 
@@ -213,7 +214,7 @@ def item_options(filters):
                                                         "lab": _item_labs()})
     labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or lab_id == filters["lab"]}
     return {"status": listed("All Statuses", ITEM_STATES, n["status"]),
-            "kind": listed("All Equipment", list(of_kind), n["kind"]),
+            "kind": listed("All Equipment", [kind for kind in of_kind if n["kind"].get(kind) or kind == filters["kind"]], n["kind"]),
             "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
             "lab": listed("All Laboratories", labs, n["lab"])}
 
@@ -228,20 +229,6 @@ def items_query(filters=None, on=None, ids=None):
         return query.filter(A.asset_id.in_(ids)).order_by(*_by_laboratory())
     used = _item_conditions(filters, on or it_assets.today())
     return query.filter(M.schedule_id.isnot(None), *used.values()).order_by(*best_first(used), *_by_laboratory())
-
-
-def pick_list(schedule=None):
-    """The IT assets to choose the items of a schedule from, as items_query gives them: its own first, then those without a
-    schedule, each by laboratory. An item of another schedule is not listed; it is moved from its own page or from that schedule.
-    Nor is a PC in no laboratory: it is not maintained yet."""
-    A, M, S, last = ItAsset, AssetMaintenance, MaintenanceSchedule, _last_done()
-    query = (db.session.query(A, M, S, last.c.last).outerjoin(M, M.asset_id == A.asset_id)
-             .outerjoin(S, S.schedule_id == M.schedule_id).outerjoin(last, last.c.asset_id == A.asset_id))
-    mine = [case((M.schedule_id == schedule.schedule_id, 0), else_=1)] if schedule else []
-    free = M.schedule_id.is_(None)
-    found = query.filter(or_(free, M.schedule_id == schedule.schedule_id) if schedule else free).order_by(*mine, *_by_laboratory()).all()
-    out = unplaced([row[0] for row in found if row[1] is None])
-    return [row for row in found if row[0].asset_id not in out]
 
 
 def unplaced(assets):
@@ -477,29 +464,6 @@ def weeks_ready():
 _WEEKS = []
 
 
-def schedule_values(form):
-    unit = form.get("unit", "months")
-    return {"name": it_assets.clean_text(form.get("name")), "length": form.get("length", "").strip(), "unit": unit if unit in UNITS else "months"}
-
-
-def schedule_problems(values, schedule=None):
-    problems = []
-    if not values["name"]:
-        problems.append("Enter the name of the maintenance.")
-    elif len(values["name"]) > 150:
-        problems.append("The name can have at most 150 characters.")
-    else:
-        same = MaintenanceSchedule.query.filter(func.lower(MaintenanceSchedule.name) == values["name"].lower()).first()
-        if same is not None and same is not schedule:
-            problems.append(f"There is already a maintenance named “{same.name}”.")
-    length = values["length"]
-    if not (length.isascii() and length.isdigit() and len(length) <= 4 and 1 <= int(length) <= MAX_INTERVAL):
-        problems.append(f"Enter the number of {values['unit']}, from 1 to {MAX_INTERVAL}.")
-    elif values["unit"] == "weeks" and not weeks_ready():
-        problems.append("An interval in weeks can be used after the database is updated.")
-    return problems
-
-
 def save_schedule(schedule, values, user):
     """Add or change a schedule. With a new interval, the items already maintained are due again from their latest
     maintenance, and those counted from their acquisition date are counted again (cleaning_schedules.recount); the others
@@ -528,18 +492,6 @@ def save_schedule(schedule, values, user):
     audit.log_event("MAINTENANCE_SCHEDULE_CREATED" if new else "MAINTENANCE_SCHEDULE_UPDATED", category="USER", remarks=
                     f"Maintenance schedule “{schedule.name}”{renamed}, {every(interval).lower()}, was {'added' if new else 'updated'}")
     return schedule, True
-
-
-def set_items(schedule, chosen, had, next_due, user):
-    """The items ticked on the schedule's page. had: the ones that were on it when the page was opened; only those are
-    taken off when they are not ticked any more. The due date is for the items added now. Returns whether anything changed."""
-    now = {i for (i,) in db.session.query(AssetMaintenance.asset_id).filter_by(schedule_id=schedule.schedule_id)}
-    added = [i for i in chosen if i not in now]
-    removed = [i for i in had if i in now and i not in set(chosen)]
-    if removed:
-        assign(removed, None, None, user)
-        db.session.flush()
-    return bool((assign(added, schedule, next_due, user) if added else []) or removed)
 
 
 def delete_schedule(schedule, user):

@@ -1,6 +1,6 @@
 """Laboratory Custodian: IT Maintenance.
 
-The list of every item on a schedule, the schedules (name, interval and items), recording a maintenance as
+The list of every item on a schedule, Scheduling (which equipment is maintained, and how often), recording a maintenance as
 done one item at a time, and the history of what was done. The rules are in
 services/lab_custodian/asset_maintenance.py.
 """
@@ -15,6 +15,7 @@ from database.models import ItAsset, MaintenanceRecord, MaintenanceSchedule
 from services.lab_custodian import asset_maintenance as rules
 from services.shared import audit, deleted_records, listing, notification_view, sheets, transfer_history
 from services.lab_custodian import cleaning_schedules, it_assets, maintenance_reminders
+from services.lab_custodian import maintenance_scheduling as scheduling
 from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
@@ -96,11 +97,9 @@ def _live(page, results, **values):
 def maintenance():
     filters = rules.list_filters(request.args)
     pagination = listing.page_of(rules.items_query(filters))
-    only = [filters["schedule"]] if filters["schedule"] else rules.kinds().get(filters["kind"], ())  # its Edit and Delete are shown
-    plan = db.session.get(MaintenanceSchedule, only[0]) if len(only) == 1 else None
+    chosen = db.session.get(MaintenanceSchedule, filters["schedule"]) if filters["schedule"] else None  # from a link to one schedule
     return _live("maintenance", "_maintenance_items", pagination=pagination, filters=filters, has_filters=any(filters.values()),
-                 kind=filters["kind"] or (rules.kind_of(plan.name) if plan else ""),
-                 plan=plan, plan_items=rules.items_on(plan.schedule_id) if plan else 0,
+                 kind=filters["kind"] or (rules.kind_of(chosen.name) if chosen else ""),
                  without=cleaning_schedules.waiting(), located=rules.any_location(), options=rules.item_options(filters))
 
 
@@ -114,17 +113,17 @@ def maintenance_details(schedule_id):
 @records_bp.route("/maintenance/set-up", methods=["POST"])
 @lab_custodian_required
 def set_up_cleaning():
-    """The items that were imported before their cleaning schedules were set by themselves, or whose schedule was deleted."""
+    """The items that were there before the first schedules: these are saved now, with their items."""
     try:
         added = cleaning_schedules.set_up(current_user)
     except Exception:  # noqa: BLE001
         db.session.rollback()
-        current_app.logger.exception("Unable to set up the cleaning schedules.")
+        current_app.logger.exception("Unable to set up the maintenance schedules.")
         flash("Unable to save. Nothing was changed. Please try again.", "error")
         return redirect(url_for("records.maintenance"))
-    if _saved("the cleaning schedules"):
+    if _saved("the maintenance schedules"):
         count = sum(added.values())
-        flash(f"Cleaning schedules set for {count:,} item{'s' if count != 1 else ''}." if count else "Nothing is without a cleaning schedule.",
+        flash(f"Maintenance scheduled for {count:,} item{'s' if count != 1 else ''}." if count else "No items without a schedule.",
               "success" if count else "info")
     return redirect(url_for("records.maintenance"))
 
@@ -264,58 +263,45 @@ def assign_maintenance():
 
 
 # ------------------------------------------------------------------ schedules
-def _get_schedule(schedule_id):
-    return db.session.get(MaintenanceSchedule, schedule_id) or abort(404)
+@records_bp.route("/maintenance/scheduling", methods=["GET", "POST"])
+@lab_custodian_required
+def maintenance_scheduling():
+    """The equipment that is maintained automatically, each with its interval: typed over in the table, the last row adds one."""
+    if request.method == "GET":
+        return _render("maintenance_scheduling", **scheduling.page_context())
+    intervals, new, errors = scheduling.read_form(request.form)
+    if errors:
+        flash("Please correct the highlighted fields.", "error")
+        return _render("maintenance_scheduling", 400, **scheduling.page_context(request.form, errors))
+    try:
+        changed = cleaning_schedules.save(intervals, new, current_user)
+        added = rules.items_on(cleaning_schedules.schedules()[new[0]].schedule_id) if new else 0
+    except IntegrityError:  # the same equipment, added by someone else at the same moment
+        db.session.rollback()
+        flash("That equipment is already in the list.", "error")
+        return redirect(url_for("records.maintenance_scheduling"))
+    if _saved("the maintenance schedules"):
+        flash(f"{new[0]} added with {added:,} item{'s' if added != 1 else ''}." if new else "Scheduling saved." if changed else "No changes to save.",
+              "success" if changed else "info")
+    return redirect(url_for("records.maintenance_scheduling"))
 
 
-@records_bp.route("/maintenance/new", methods=["GET", "POST"])
-@records_bp.route("/maintenance/<int:schedule_id>/edit", methods=["GET", "POST"])
+@records_bp.route("/maintenance/scheduling/delete", methods=["POST"])
+@lab_custodian_required
+def delete_maintenance_schedule():
+    name = request.form.get("name", "").strip()
+    kept = cleaning_schedules.remove(name, current_user)
+    if _saved("the deletion of a maintenance schedule"):
+        flash(f"{name} is no longer in the list." if kept is None else f"{name} {'moved to the Archive' if kept else 'deleted'}.", "info" if kept is None else "success")
+    return redirect(url_for("records.maintenance_scheduling"))
+
+
+@records_bp.route("/maintenance/new")
+@records_bp.route("/maintenance/<int:schedule_id>/edit")
 @lab_custodian_required
 def edit_maintenance_schedule(schedule_id=None):
-    """The schedule and its items, on one page with one Save."""
-    schedule = _get_schedule(schedule_id) if schedule_id else None
-    problems, status = [], 200
-    if request.method == "POST":
-        values = rules.schedule_values(request.form)
-        values["next_due"] = request.form.get("next_due", "").strip()
-        due, chosen = listing.iso_date(values["next_due"]), set(request.form.getlist("asset", type=int))
-        had = {int(i) for i in request.form.get("had", "").split(",") if i.isascii() and i.isdigit()}
-        problems = rules.schedule_problems(values, schedule)
-        if values["next_due"] and (due is None or not 2000 <= due.year <= 2100):
-            problems.append("Choose a valid due date.")
-        if not problems:
-            try:
-                saved, changed = rules.save_schedule(schedule, values, current_user)
-                changed = rules.set_items(saved, sorted(chosen), had, due, current_user) or changed
-                saved_id, name, count = saved.schedule_id, saved.name, rules.items_on(saved.schedule_id)
-                db.session.commit()
-                flash(f"Maintenance “{name}” {'updated' if schedule_id else 'added'} with {count} item{'s' if count != 1 else ''}." if changed else "No changes to save.",
-                      "success" if changed else "info")
-                return redirect(url_for("records.maintenance", schedule=saved_id))
-            except IntegrityError:  # the same name, added by someone else at the same moment
-                db.session.rollback()
-                problems = [f"There is already a maintenance named “{values['name']}”."]
-        status = 400
-    else:
-        values = {"name": schedule.name, "length": abs(schedule.interval_months), "unit": "weeks" if schedule.interval_months < 0 else "months"} if schedule else \
-            {"name": "", "length": "", "unit": "months"}
-        values["next_due"], chosen = "", None
-    items = rules.pick_list(schedule)
-    own = {asset.asset_id for asset, item, _, _ in items if item and item.schedule_id == schedule_id}
-    return _render("maintenance_schedule_form", status, schedule_id=schedule_id, values=values, problems=problems, items=items,
-                   any_assets=bool(items) or db.session.query(ItAsset.asset_id).first() is not None,
-                   had=sorted(own if request.method == "GET" else had & own), chosen=own if chosen is None else chosen)
-
-
-@records_bp.route("/maintenance/<int:schedule_id>/delete", methods=["POST"])
-@lab_custodian_required
-def delete_maintenance_schedule(schedule_id):
-    schedule = _get_schedule(schedule_id)
-    name = schedule.name
-    kept = rules.delete_schedule(schedule, current_user)
-    if _saved("the deletion of a maintenance schedule"):
-        flash(f"Maintenance “{name}” {'moved to the Archive' if kept else 'deleted'}. Its history is retained.", "success")
-    return redirect(url_for("records.maintenance"))
+    """Old addresses: the schedules are set in Scheduling."""
+    return redirect(url_for("records.maintenance_scheduling"))
 
 
 # ------------------------------------------------------------------ records

@@ -172,7 +172,7 @@ def _restore_schedule(row, user):
     from services.lab_custodian import asset_maintenance as rules
     kept = row.data["schedule"]
     if MaintenanceSchedule.query.filter(func.lower(MaintenanceSchedule.name) == kept["name"].lower()).first() is not None:
-        raise ArchiveError(f"There is already a maintenance named “{kept['name']}”. Rename that one first, then restore this.")
+        raise ArchiveError(f"There is already a maintenance named “{kept['name']}”. Delete that one in Scheduling first, then restore this.")
     schedule = _write(MaintenanceSchedule, [kept])[kept["schedule_id"]]
     due = {item["asset_id"]: date.fromisoformat(item["next_due"]) for item in row.data["items"]}
     assets = _locked(due)

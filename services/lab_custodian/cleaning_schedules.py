@@ -1,21 +1,19 @@
-"""The cleaning schedules that are set by themselves (IT Maintenance, Laboratory Custodian): PCs and Macs every week,
-printers every three months, air conditioners every six months.
+"""The equipment that is maintained automatically (IT Maintenance > Scheduling, Laboratory Custodian).
 
-Each kind has one schedule for every acquisition date ("PC Cleaning – Mar 6, 2025"; the year alone when the files give no more),
-and Macs are never with the other PCs. A PC or Mac has one only while it is in a laboratory: it gets it when it is assigned to one,
-and leaves it when it is taken out (follows_laboratories). Printers and air conditioners get theirs with their import.
+A row of Scheduling is a schedule: the name of the equipment (PC, Mac, Printer, Air Conditioner, or any other word, "Projector") and its
+interval. An item goes on the schedule of its equipment as soon as it is imported; a PC or Mac only when it is assigned to a laboratory,
+and it leaves it when it is taken out (follows_laboratories). Macs are never with the other PCs. The first schedules are the usual ones
+(DEFAULTS); one that a person deletes does not come back.
 
-The files say when an item was acquired but not when it was cleaned, so its dates are counted from its acquisition date: every
+The files say when an item was acquired but not when it was cleaned, so its dates are counted from its own acquisition date: every
 interval since then, up to the first one that is today or later, which is its next due date. The earlier ones are worked out when
 a page shows them (dates_of) and are never saved as maintenance done: nobody recorded any. From the first real record on, the
 next date follows the records (asset_maintenance.save_records).
 
-They are ordinary schedules: their name, interval and items can be changed, or they can be deleted. New items join the schedule
-of their acquisition date, or get a new one. An item that the inventory has already (matched by its Property Number,
-asset_imports.Index) keeps its schedule, its next date and its records, whatever its new file says; one taken off by a person stays off.
+An item that the inventory has already (matched by its Property Number, asset_imports.Index) keeps its schedule, its next date and its
+records, whatever its new file says; one put on another schedule, or taken off, by a person stays so.
 """
 import re
-from collections import Counter
 from datetime import date, timedelta
 from functools import wraps
 
@@ -24,18 +22,16 @@ from flask_login import current_user
 from sqlalchemy import text
 
 from database.connection import db
-from database.models import AdminActivityLog, AssetMaintenance, ItAsset, ItAssetImport, MaintenanceRecord, MaintenanceSchedule, utcnow
+from database.models import AssetMaintenance, DeletedRecord, ItAsset, ItAssetImport, MaintenanceRecord, MaintenanceSchedule, utcnow
 from services.lab_custodian import asset_maintenance as rules
-from services.lab_custodian import it_assets, laboratories, pc_distribution, serviceable_life_reminders
-from services.shared import audit
+from services.lab_custodian import it_assets, laboratories, pc_distribution, serviceable_life_items, serviceable_life_reminders
+from services.shared import audit, deleted_records
+from services.shared.archive import MAINTENANCE
 
 PC, MAC, PRINTER, AIRCON = "PC", "Mac", "Printer", "Air Conditioner"  # as laboratories.item_type names them; a Mac is a PC there
-KINDS = {  # kind: (name of its schedules, before their date; interval)
-    PC: ("PC Cleaning", -1),
-    MAC: ("Mac Cleaning", -1),
-    PRINTER: ("Printer Cleaning", 3),
-    AIRCON: ("Air Conditioner Cleaning", 6),
-}
+DEFAULTS = {PC: -1, MAC: -1, PRINTER: 3, AIRCON: 6}  # {name: interval} of the first schedules
+_OTHER_NAMES = ((MAC, r"(?:apple )?(?:i-?mac|mac(?:intosh)?)(?: (?:mini|studio|pro|pc|desktop|computer))?s?"),
+                (PC, r"(?:desktop )?computers?|desktops?|pcs?"))
 
 
 # ------------------------------------------------------------------ the dates, without the database
@@ -85,120 +81,191 @@ def _counted_from(days, interval, due):
     return next((day for day in days if next_due(day, interval, due) == due), None)
 
 
-def _inventory():
-    """{kind: [(asset id, its schedule or None)]} of the items that get a cleaning schedule: a PC or Mac only in a laboratory."""
-    from services.lab_custodian import asset_imports
-    A, M, found = ItAsset, AssetMaintenance, {kind: [] for kind in KINDS}
-    rows = (db.session.query(A.asset_id, A.property_number, A.description, A.first_import_id, A.last_import_id, M.schedule_id)
-            .outerjoin(M, M.asset_id == A.asset_id).order_by(A.asset_id).all())
-    kinds = asset_imports.types_of(rows)
-    pcs = [row for row in rows if kinds[row.asset_id] == PC]
-    inside, macs = laboratories.asset_numbers_in_labs() if pcs else (), pc_distribution._macs(pcs)
-    for row in rows:
-        kind = kinds[row.asset_id]
-        if kind in found and (kind != PC or row.property_number in inside):
-            found[MAC if row.asset_id in macs else kind].append((row.asset_id, row.schedule_id))
+# ------------------------------------------------------------------ the schedules and what each is for
+def named(name):
+    """The name of the schedule of the equipment that a name means: Aircon -> Air Conditioner, PC Cleaning -> PC. Another word stays."""
+    name = " ".join((name or "").split())
+    plain = re.sub(r"(?i)(?:\s+(?:cleaning|maintenance))+$", "", rules.kind_of(name))
+    for kind, pattern in _OTHER_NAMES:
+        if re.fullmatch(pattern, plain, re.I):
+            return kind
+    return serviceable_life_items.canonical(plain) if plain else ""
+
+
+def _old(schedule):
+    """Whether it was made before Scheduling: "PC Cleaning", or another name that a person gave it."""
+    return named(schedule.name) != schedule.name
+
+
+def schedules():
+    """{name: its schedule}. Of those that were made before for one kind of equipment (one for each date): the one with the most items."""
+    items = dict(db.session.query(AssetMaintenance.schedule_id, db.func.count()).group_by(AssetMaintenance.schedule_id))
+    found = {}
+    for s in sorted(MaintenanceSchedule.query, key=lambda s: (_old(s), -items.get(s.schedule_id, 0), s.schedule_id)):
+        found.setdefault(named(s.name), s)
     return found
 
 
-def _by_name(kind, ids):
-    """{the name of their schedule: [(asset id, the date to count from or None)]}: one for each acquisition date, the earliest first."""
-    assets = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).order_by(ItAsset.asset_id).all() if ids else []
-    dates, groups = _acquired(assets), {}
-    for asset in assets:
-        days = dates[asset.asset_id]
-        year_only = len(days) == 1 and asset.acquisition_year is not None  # then January 1 of the year is all there is
-        when = "" if not days else f" – {days[0].year}" if year_only else f" – {rules.day_text(days[0])}"
-        groups.setdefault((days[0] if days else date.max, KINDS[kind][0] + when), []).append((asset.asset_id, next(iter(days), None)))
-    return {name: items for (_, name), items in sorted(groups.items())}
+def _missing(found):
+    """{name: interval} of the first schedules that are not saved yet: all of them before there is any, or those that the schedules
+    made before ("PC Cleaning") did not have. One that a person deleted does not come back."""
+    before = any(map(_old, found.values())) and not any(s.name in DEFAULTS for s in found.values())
+    if not before and (found or deleted_records.ready() and DeletedRecord.query.filter_by(kind=MAINTENANCE).first()):
+        return {}
+    pc = found[PC].interval_months if PC in found else DEFAULTS[PC]
+    return {name: pc if name == MAC else interval for name, interval in DEFAULTS.items()
+            if name not in found and (interval > 0 or rules.weeks_ready())}
 
 
-def _finder():
-    """A function that gives the id of the schedule with a name, or with the name it was given since (asset_maintenance.save_schedule
-    writes the renames in the Activity Logs); None when there is none."""
-    ids = {name.lower(): id_ for id_, name in db.session.query(MaintenanceSchedule.schedule_id, MaintenanceSchedule.name)}
-    Log, renames = AdminActivityLog, []
-    for (remarks,) in db.session.query(Log.remarks).filter(
-            Log.action == "MAINTENANCE_SCHEDULE_UPDATED", Log.remarks.contains(" (was “", autoescape=True)).order_by(Log.created_at):
-        found = re.match(r"Maintenance schedule “(.+)” \(was “(.+)”\), every ", remarks)
-        if found:
-            renames.append((found[2].lower(), found[1].lower()))
-
-    def find(name):
-        name = name.lower()
-        if name in ids:
-            return ids[name]
-        for old, new in renames:
-            name = new if old == name else name
-        return ids.get(name)
-    return find
+def plan():
+    """[(name, interval, whether it is saved)] of the schedules, by name."""
+    found = schedules()
+    rows = [(name, s.interval_months, True) for name, s in found.items()] + [(name, n, False) for name, n in _missing(found).items()]
+    return sorted(rows, key=lambda row: row[0].lower())
 
 
-def _add_schedule(name, interval, user):
-    schedule = MaintenanceSchedule(name=name, interval_months=interval, updated_by=user.id)
-    db.session.add(schedule)
-    db.session.flush()
-    audit.log_event("MAINTENANCE_SCHEDULE_CREATED", category="USER", actor_id=user.id, remarks=
-                    f"Maintenance schedule “{name}”, {rules.every(interval).lower()}, was added automatically")
-    return schedule
+def _members(names):
+    """{name: [(asset id, the id of the schedule it is on or None)]}: the items that each of these schedules is for. A PC or Mac only in
+    a laboratory. An item belongs to the longest other word in its name, else to its kind."""
+    from services.lab_custodian import asset_imports
+    A, M, found = ItAsset, AssetMaintenance, {name: [] for name in names}
+    rows = (db.session.query(A.asset_id, A.property_number, A.description, A.first_import_id, A.last_import_id, M.schedule_id)
+            .outerjoin(M, M.asset_id == A.asset_id).order_by(A.asset_id).all())
+    kinds, known = asset_imports.types_of(rows), {MAC, *(label for label, _ in serviceable_life_items.known_kinds())}
+    words = [(serviceable_life_items._word(name), name) for name in sorted(names, key=len, reverse=True) if name not in known]
+    pcs = [row for row in rows if kinds[row.asset_id] == PC]
+    inside, macs = laboratories.asset_numbers_in_labs() if pcs else (), pc_distribution._macs(pcs)
+    for row in rows:
+        name = kinds[row.asset_id]
+        if name == PC:
+            name = None if row.property_number not in inside else MAC if row.asset_id in macs else PC
+        elif words:
+            head = laboratories._head(row.description)
+            name = next((other for word, other in words if word.search(head)), name)
+        if name in found:
+            found[name].append((row.asset_id, row.schedule_id))
+    return found
 
 
 def _lock():
     db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext('cleaning_schedules'))"))
 
 
-def waiting():
-    """{kind: how many} items without a schedule whose acquisition date has none either: imported before this was automatic, or their
-    schedule was deleted."""
-    find, found = _finder(), {}
-    for kind, items in _inventory().items():
-        free = [asset for asset, schedule in items if schedule is None]
-        count = sum(len(group) for name, group in _by_name(kind, free).items() if find(name) is None)
-        if count:
-            found[kind] = count
-    return found
+def _put(ids, schedule, user, keep_due=False):
+    """Put items on a schedule, due from their acquisition date or their last maintenance. keep_due: they stay due when they were.
+    Returns how many."""
+    assets, have = rules.lock(ids)
+    assets = [asset for asset in assets if getattr(have.get(asset.asset_id), "schedule_id", None) != schedule.schedule_id]
+    if not assets:
+        return 0
+    ids, today, by = [asset.asset_id for asset in assets], it_assets.today(), user.id
+    dates, last = _acquired(assets), rules._latest(ids)
+    for asset in assets:
+        item = have.get(asset.asset_id)
+        if item is None or not keep_due:
+            due = next_due(next(iter(dates[asset.asset_id]), today), schedule.interval_months, today)
+            if last.get(asset.asset_id):  # maintained before
+                after = rules.next_date(last[asset.asset_id], schedule.interval_months)
+                due = after if after >= today else due
+        else:
+            due = item.next_due
+        if item is None:
+            item = AssetMaintenance(asset_id=asset.asset_id, schedule_id=schedule.schedule_id, next_due=due)
+            db.session.add(item)
+        item.schedule_id, item.next_due, item.updated_at, item.updated_by = schedule.schedule_id, due, utcnow(), by
+    db.session.flush()
+    audit.log_event("ASSET_MAINTENANCE_ASSIGNED", category="USER", actor_id=user.id, remarks=
+                    f"{rules._items_text(assets)} {'were' if len(assets) != 1 else 'was'} put on the maintenance schedule “{schedule.name}” automatically")
+    return len(assets)
 
 
-def set_up(user, new=None):
-    """Give the items without one their cleaning schedule, that of their acquisition date. new: the ids that were just imported or
-    assigned to a laboratory; None: a person asked, for those that waiting() counts. Returns {name of the schedule: items added}.
-    The caller commits."""
+def _save(schedule, name, interval, user):
+    return rules.save_schedule(schedule, {"name": name, "length": str(abs(interval)), "unit": "weeks" if interval < 0 else "months"}, user)
+
+
+def prepare(user):
+    """Save the first schedules, once. Those made before for one kind of equipment ("PC Cleaning", one for each date) become its one
+    schedule: their items go on being due when they were, Macs go apart, and the PCs in no laboratory leave. Returns the names added."""
     _lock()
-    find, today, done = _finder(), it_assets.today(), {}
-    every = dict(db.session.query(MaintenanceSchedule.schedule_id, MaintenanceSchedule.interval_months))
-    for kind, items in _inventory().items():
-        free = [asset for asset, schedule in items if schedule is None and (new is None or asset in new)]
-        if not free:
-            continue
-        # A new schedule takes over the interval that more than half of the kind follows: a person may have changed it.
-        followed = Counter(every[schedule] for _, schedule in items if schedule)
-        most = followed.most_common(1)
-        interval = most[0][0] if most and most[0][1] * 2 > followed.total() else KINDS[kind][1]
-        if interval < 0 and not rules.weeks_ready():
-            continue
-        for name, group in _by_name(kind, free).items():
-            schedule_id = find(name)
-            if schedule_id is not None and new is None:
-                continue  # taken off by a person
-            assets, have = rules.lock([asset for asset, _ in group])
-            assets = [asset for asset in assets if asset.asset_id not in have]
-            if not assets:
-                continue
-            schedule = db.session.get(MaintenanceSchedule, schedule_id) if schedule_id else _add_schedule(name, interval, user)
-            starts, last = dict(group), rules._latest([asset.asset_id for asset in assets])
-            for asset in assets:
-                due = next_due(starts[asset.asset_id] or today, schedule.interval_months, today)
-                if last.get(asset.asset_id):  # maintained before, and back in a laboratory
-                    after = rules.next_date(last[asset.asset_id], schedule.interval_months)
-                    due = after if after >= today else due
-                db.session.add(AssetMaintenance(asset_id=asset.asset_id, schedule_id=schedule.schedule_id, next_due=due,
-                                                updated_at=utcnow(), updated_by=user.id))
-            db.session.flush()
-            audit.log_event("ASSET_MAINTENANCE_ASSIGNED", category="USER", actor_id=user.id, remarks=
-                            f"{rules._items_text(assets)} {'were' if len(assets) != 1 else 'was'} put on the maintenance schedule “{schedule.name}” "
-                            "automatically, counted from the acquisition date")
-            done[schedule.name] = len(assets)
+    found = schedules()
+    missing = _missing(found)
+    old = [s for s in MaintenanceSchedule.query if _old(s)]
+    for s in old:
+        keep = found[named(s.name)]
+        if s is not keep:
+            _put(rules.ids_on(s.schedule_id), keep, user, keep_due=True)
+            audit.log_event("MAINTENANCE_SCHEDULE_DELETED", category="USER", actor_id=user.id, remarks=
+                            f"Maintenance schedule “{s.name}” was joined with “{named(s.name)}”")
+            db.session.delete(s)
+    db.session.flush()
+    for name, s in found.items():
+        if s in old:
+            _save(s, name, s.interval_months, user)
+    for name, interval in missing.items():
+        found[name] = _save(None, name, interval, user)[0]
+    if old:
+        _leave(user)
+        if MAC in found and PC in found:
+            on_pc = found[PC].schedule_id
+            _put([asset for asset, on in _members([MAC])[MAC] if on == on_pc], found[MAC], user, keep_due=True)
+    return set(missing)
+
+
+def waiting():
+    """{name: how many} items without a schedule that one of the first schedules is for, while it is not saved yet."""
+    names = list(_missing(schedules()))
+    found = {name: sum(on is None for _, on in items) for name, items in (_members(names) if names else {}).items()}
+    return {name: n for name, n in found.items() if n}
+
+
+def set_up(user, new=()):
+    """Put the items of `new` (ids just imported, or assigned to a laboratory) that have no schedule on that of their equipment, and
+    every item of the first schedules when these are saved only now. Returns {name: items added}. The caller commits."""
+    made, found, done = prepare(user), schedules(), {}
+    for name, items in _members(list(found)).items():
+        free = [asset for asset, on in items if on is None and (name in made or asset in new)]
+        if free:
+            done[name] = _put(free, found[name], user)
     return done
+
+
+# ------------------------------------------------------------------ the Scheduling page
+def save(intervals, new, user):
+    """intervals: {name: interval} of the rows. new: (name, interval) of the row to add, or None: every item it is for goes on it, except
+    those that a person put on another schedule. Returns whether anything changed. The caller commits."""
+    laboratories.forget_records()
+    saved = lambda: {(s.schedule_id, s.name, s.interval_months) for s in MaintenanceSchedule.query}
+    before = saved()
+    set_up(user)
+    changed, found = before != saved(), schedules()
+    for name, interval in intervals.items():
+        if name in found and interval != found[name].interval_months:  # one deleted meanwhile stays deleted
+            _save(found[name], name, interval, user)
+            changed = True
+    if new and new[0] not in found:
+        name, interval = new
+        was = {asset: found[other].schedule_id for other, items in _members(list(found)).items() for asset, _ in items}
+        schedule = _save(None, name, interval, user)[0]
+        ids = [asset for asset, on in _members([*found, name])[name] if on is None or on == was.get(asset)]
+        if ids:
+            _put(ids, schedule, user)
+        changed = True
+    return changed
+
+
+def remove(name, user):
+    """Move a schedule to the Archive. Its items go to another one that is for them, else they have none; their records stay. Returns
+    whether the Archive keeps it, or None when there is no such schedule."""
+    laboratories.forget_records()
+    set_up(user)
+    schedule = schedules().get(name)
+    if schedule is None:
+        return None
+    ids = set(rules.ids_on(schedule.schedule_id))
+    kept = rules.delete_schedule(schedule, user)
+    db.session.flush()
+    set_up(user, ids)
+    return kept
 
 
 def after_import(record, user):
@@ -208,44 +275,29 @@ def after_import(record, user):
         with db.session.begin_nested():
             return set_up(user, {id_ for (id_,) in db.session.query(ItAsset.asset_id).filter_by(first_import_id=record.import_id)})
     except Exception:  # noqa: BLE001
-        current_app.logger.exception("The cleaning schedules of an import could not be set.")
+        current_app.logger.exception("The maintenance schedules of an import could not be set.")
         return {}
 
 
 # ------------------------------------------------------------------ the PCs that come into a laboratory, or leave it
 def _leave(user):
-    """Take the PCs in no laboratory off their schedules; their records stay. A schedule set by itself goes with its last item.
-    Returns how many."""
+    """Take the PCs in no laboratory off their schedules; their records stay. Returns how many."""
     pcs = ItAsset.query.join(AssetMaintenance, AssetMaintenance.asset_id == ItAsset.asset_id).order_by(ItAsset.asset_id).all()
     out = rules.unplaced(pcs)
     if not out:
         return 0
     assets, items = rules.lock(out)
-    left = {item.schedule_id for item in items.values()}
     for item in items.values():
         db.session.delete(item)
     db.session.flush()
     audit.log_event("ASSET_MAINTENANCE_ASSIGNED", category="USER", actor_id=user.id, remarks=
                     f"{rules._items_text(assets)} {'were' if len(assets) != 1 else 'was'} taken off the maintenance schedule automatically: "
                     "in no laboratory")
-    _drop_empty(left, user)
     return len(items)
 
 
-def _drop_empty(schedule_ids, user):
-    """Delete those of these schedules that have no items left and are still as they were set by themselves."""
-    for schedule in MaintenanceSchedule.query.filter(MaintenanceSchedule.schedule_id.in_(schedule_ids)).all():
-        same = any(re.fullmatch(re.escape(name) + r"(?: – .+| \d+)?", schedule.name) and schedule.interval_months == interval
-                   for name, interval in KINDS.values())
-        if same and not rules.items_on(schedule.schedule_id):
-            audit.log_event("MAINTENANCE_SCHEDULE_DELETED", category="USER", actor_id=user.id, remarks=
-                            f"Maintenance schedule “{schedule.name}” was deleted automatically: it had no items left")
-            db.session.delete(schedule)
-    db.session.flush()
-
-
 def follows_laboratories(view):
-    """For the pages whose Save can put PCs in a laboratory or take them out: afterwards those that came in get their cleaning
+    """For the pages whose Save can put PCs in a laboratory or take them out: afterwards those that came in get their maintenance
     schedule, and those in no laboratory leave theirs. Saved apart: a problem here never undoes what the page saved."""
     @wraps(view)
     def saved(*args, **kwargs):
@@ -262,45 +314,15 @@ def follows_laboratories(view):
             if came:
                 changed += sum(set_up(current_user, {id_ for (id_,) in db.session.query(ItAsset.asset_id).filter(
                     ItAsset.property_number.in_(came))}).values())
-            if changed:
+            if changed or came:
                 db.session.commit()
                 from services.lab_custodian import maintenance_reminders
                 maintenance_reminders.refresh(current_user)
         except Exception:  # noqa: BLE001
             db.session.rollback()
-            current_app.logger.exception("The cleaning schedules could not follow the laboratories.")
+            current_app.logger.exception("The maintenance schedules could not follow the laboratories.")
         return response
     return saved
-
-
-def separate(user):
-    """Once, for the schedules that were set before each acquisition date had its own ("PC Cleaning", "PC Cleaning 2"): their items go to
-    the schedule of their date with the same next due date, Macs apart, and the PCs in no laboratory leave. The maintenance records
-    stay. Returns {name of the schedule: items moved to it}. The caller commits."""
-    _lock()
-    laboratories.forget_records()
-    _leave(user)
-    old = {s.schedule_id: s for s in MaintenanceSchedule.query.all()
-           if any(re.fullmatch(re.escape(name) + r"(?: \d+)?", s.name) for name, _ in KINDS.values())}
-    find, done = _finder(), {}
-    for kind, items in _inventory().items():
-        for from_id, schedule in old.items():
-            for name, group in _by_name(kind, [asset for asset, on in items if on == from_id]).items():
-                to_id = find(name)
-                if to_id == from_id:
-                    continue  # no acquisition date
-                to = db.session.get(MaintenanceSchedule, to_id) if to_id else _add_schedule(name, schedule.interval_months, user)
-                find = _finder()
-                assets, rows = rules.lock([asset for asset, _ in group])
-                for row in rows.values():
-                    row.schedule_id, row.updated_at, row.updated_by = to.schedule_id, utcnow(), user.id
-                db.session.flush()
-                audit.log_event("ASSET_MAINTENANCE_ASSIGNED", category="USER", actor_id=user.id, remarks=
-                                f"{rules._items_text(assets)} {'were' if len(assets) != 1 else 'was'} put on the maintenance schedule “{to.name}” "
-                                "automatically, by acquisition date")
-                done[to.name] = done.get(to.name, 0) + len(rows)
-    _drop_empty(set(old), user)
-    return done
 
 
 def recount(items, old, new):

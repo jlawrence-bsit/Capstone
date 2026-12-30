@@ -18,12 +18,6 @@
 {% if day and not (with_status and rules.mark_class(day) == 'is-due-today') %}<div><dt>Days Remaining</dt><dd>{% if rules.mark_class(day) == 'is-due-today' %}<span class="due-today-tag is-alone"><span class="due-today-dot" aria-hidden="true"></span>{{ rules.due_text(day) }}</span>{% else %}{{ rules.days_left(day) }}{% endif %}</dd></div>{% endif %}
 {%- endmacro %}
 
-{# Delete a maintenance schedule. #}
-{% macro delete_plan(plan, items, token, keeps=false) -%}
-<form method="post" action="{{ url_for('records.delete_maintenance_schedule', schedule_id=plan.schedule_id) }}" data-confirm="{{ (items ~ (' item' if items == 1 else ' items') ~ ' will have no maintenance schedule. ') if items }}Its maintenance history is retained.{{ ' It can be restored from the Archive.' if keeps }}" data-confirm-title="Delete “{{ plan.name }}”?" data-confirm-label="Delete">
-    <input type="hidden" name="csrf_token" value="{{ token }}">{{ m.delete_button('Delete ' ~ plan.name) }}</form>
-{%- endmacro %}
-
 {# The maintenance of one item: its schedule and its latest maintenance. A panel of the item's page (it_asset_details.html), in IT Equipment
    Management and in IT Maintenance. origin, back: where its buttons return to. #}
 {% macro upkeep_panel(rules, asset, upkeep, counted, editing=false, origin='asset', back=none) %}

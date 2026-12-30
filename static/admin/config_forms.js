@@ -1,5 +1,6 @@
 /* System Configuration forms (form[data-dirty-form]): Save can only be pressed once something has changed, and Cancel
-   (optional, [data-dirty-reset]) puts the saved values back. A field may give its saved value in data-saved. */
+   (optional, [data-dirty-reset]) puts the saved values back. A field may give its saved value in data-saved. data-dirty-now on the
+   form: what it shows is not saved yet, Save can be pressed at once. */
 (function () {
     "use strict";
 
@@ -18,16 +19,18 @@
         }
         function update() {
             var changed = fields.some(function (field) { return value(field, field.value) !== value(field, saved(field)); });
-            if (save) save.disabled = !changed;
+            if (save) save.disabled = !changed && !form.hasAttribute("data-dirty-now");
             if (cancel) cancel.hidden = !changed;
         }
 
         form.addEventListener("input", update);
+        form.addEventListener("change", update);
         if (cancel) {
             cancel.addEventListener("click", function () {
                 fields.forEach(function (field) {
                     field.value = saved(field);
                     field.dispatchEvent(new Event("input", { bubbles: true }));
+                    if (field.tagName === "SELECT") field.dispatchEvent(new Event("menu-sync"));
                 });
             });
         }

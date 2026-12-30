@@ -1,0 +1,4 @@
+/* Scheduling (IT Maintenance): the table is that of Serviceable Life (serviceable_life.css) */
+.scheduling-interval { gap: 8px; }
+.serviceable-page .scheduling-interval .smenu { width: 112px; min-width: 0; }
+.serviceable-page .scheduling-interval .smenu-trigger { box-sizing: border-box; width: 100%; height: 34px; min-height: 34px; padding: 0 10px; border-color: #d5deea; border-radius: 8px; background-color: #fff; font-size: 13px; font-weight: 400; }
