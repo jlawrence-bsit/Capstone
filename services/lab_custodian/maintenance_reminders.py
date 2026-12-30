@@ -14,7 +14,7 @@ from flask import current_app
 from sqlalchemy import func
 
 from database.connection import db
-from database.models import AssetMaintenance, ItAsset, MaintenanceRecord, MaintenanceSchedule, Notification
+from database.models import AssetMaintenance, MaintenanceRecord, MaintenanceSchedule, Notification
 from services.lab_custodian import asset_maintenance as rules
 from services.lab_custodian import it_assets, shelf_life_reminders
 from services.shared import notification_service
@@ -76,22 +76,18 @@ def text(trigger, name, months, due, count, on=None):
 
 def popup(schedule, due, on):
     """The pop-up of one notification (services/shared/notification_popups.py), as things are now."""
-    numbers = [n for (n,) in db.session.query(ItAsset.property_number)
-               .join(AssetMaintenance, AssetMaintenance.asset_id == ItAsset.asset_id)
-               .filter(AssetMaintenance.schedule_id == schedule.schedule_id, AssetMaintenance.next_due == due)
-               .order_by(ItAsset.property_number)]
-    return popup_of(schedule.name, schedule.interval_months, numbers, due, on)
+    return popup_of(schedule.name, schedule.interval_months, count_of(schedule.schedule_id, due), due, on)
 
 
-def popup_of(name, months, numbers, due, on):
-    """The words of that pop-up. numbers: the property numbers of the items still due."""
+def popup_of(name, months, count, due, on):
+    """The words of that pop-up. count: the items still due."""
     late, today = due < on, due == on
-    shown = ", ".join(numbers[:3]) + (f" and {len(numbers) - 3:,} more" if len(numbers) > 3 else "")
     return {"heading": "Maintenance overdue" if late else "Maintenance due today" if today else "Maintenance due soon",
             "body": FOLLOW_UP[OVERDUE if late else SOON],
             "rows": [["Schedule", name], ["Interval", rules.every(months)],
-                     ["Items", f"{len(numbers):,}"], ["Property No.", shown],
-                     ["Was due" if late else "Due", _long_date(due), rules.due_text(due, on)]]}
+                     ["Items", f"{count:,}"],
+                     ["Was due" if late else "Due", _long_date(due)],
+                     ["Days Remaining", rules.due_text(due, on) if due <= on else rules.days_left(due, on)]]}
 
 
 def create_notifications(on=None):

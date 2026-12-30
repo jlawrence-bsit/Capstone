@@ -153,6 +153,13 @@ def assign_laboratories():
     return redirect(url_for("records.it_assets"))
 
 
+@records_bp.route("/it-assets/assign-laboratories/pcs")
+@lab_custodian_required
+def pcs_to_assign():
+    """For the pop-up that asks: the PCs each laboratory would get, read when it opens (js/pc_assignment.js)."""
+    return _no_store(jsonify(pc_distribution.expected_pcs()))
+
+
 @records_bp.route("/it-assets/all")
 @lab_custodian_required
 def all_it_assets():

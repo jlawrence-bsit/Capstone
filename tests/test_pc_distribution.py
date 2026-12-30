@@ -101,7 +101,7 @@ def test_nothing_is_assigned_until_the_custodian_says_so(empty):
     first = [row + ["COM LAB 4"] for row in _pcs(1, 3, "2024")] + [["ZZ-PRN-1", "Printer (EPSON)", "ZZSNPRN1", "2023", "Registrar"]]
     _confirm(empty, _upload(empty, _xlsx([head, *first]), "one.xlsx"))
     page = empty.get("/my/it-assets").get_data(as_text=True)
-    assert ' data-ask' in page and "Laboratory Assignment Confirmation" in page and "File imported successfully." in page
+    assert ' data-ask' in page and "Assign 3 new PCs to laboratories?" in page and "File imported successfully." in page
     assert _labs() == {} and _asset("ZZ-PC-1").location == "COM LAB 4"  # nothing was done
     ours = lambda html: html.count('class="is-waiting"')
     others = ours(page) - 3
@@ -132,20 +132,26 @@ def test_the_pop_ups_say_which_laboratories_will_be_and_were_created(empty):
     page = empty.get("/my/it-assets").get_data(as_text=True)
     ask, places = listed(page, "assign-pcs")
     assert places == [("Laboratory 1", False, 10), ("Laboratory 2", True, 40), ("Laboratory 3", True, 5)]
-    assert "2 new laboratories</strong> will be created" in ask and list(_labs()) == ["Laboratory 1"]  # only said, not done
+    assert "2 new laboratories will be created" in ask and list(_labs()) == ["Laboratory 1"]  # only said, not done
+    # A click on one shows its PCs: those it then really gets.
+    told = empty.get("/my/it-assets/assign-laboratories/pcs").get_json()
+    assert {name: len(pcs) for name, pcs in told.items()} == {name: n for name, _, n in places} and list(_labs()) == ["Laboratory 1"]
+    assert all(number.startswith("ZZ-PC-") and "CPU" in words.upper() for pcs in told.values() for number, words in pcs)
     empty.post("/my/it-assets/assign-laboratories", data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]})
+    assert all({_where(number)[0][0] for number, _ in pcs} == {name} for name, pcs in told.items())
     done, now = listed(empty.get("/my/it-assets").get_data(as_text=True), "placed-pcs")
     assert now == places and "2 new laboratories created" in done and len(_labs()) == 3
     # Room for all: nothing is created, and nothing is said about it.
     _confirm(empty, _upload(empty, _xlsx([head, *_pcs(201, 3, "2025")]), "three.xlsx"))
     ask, places = listed(empty.get("/my/it-assets").get_data(as_text=True), "assign-pcs")
-    assert places == [("Laboratory 3", False, 3)] and "will be created" not in ask and "create the new" not in ask
+    assert places == [("Laboratory 3", False, 3)] and "will be created" not in ask 
 
 
 def _popup(page):
     """(its title, [(laboratory, PCs)]) of the pop-up after an import, or None."""
     title = re.search(r'id="placed-pcs-title">([^<]+)<', page)
-    return title and (title[1], re.findall(r'placed-pcs-lab">([^<]+?)(?: <span class="placed-pcs-new">New</span>)?</span><span>(\d+) PCs?</span><a href="/my/laboratories/\d+"', page))
+    return title and (title[1], re.findall(r'<a class="placed-pcs-row" href="/my/laboratories/\d+"><span class="placed-pcs-lab">([^<]+?)'
+                                           r'(?: <span class="placed-pcs-new">New</span>)?</span><span>(\d+) PCs?</span>', page))
 
 
 def _labs():

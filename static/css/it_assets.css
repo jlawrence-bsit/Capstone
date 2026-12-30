@@ -293,16 +293,24 @@ a.asset-number:hover { text-decoration: underline; }
 /* "3 days overdue" beside the date in the rows of a panel (Asset Maintenance, and the asset's own page). */
 .ad-rows dd .due-today-tag { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; white-space: nowrap; }
 
-/* The pop-up after PCs were assigned: the laboratories they were put in */
-.placed-pcs-list { max-height: min(320px, 45dvh); margin: 16px 24px 0; padding: 0; overflow-y: auto; list-style: none; font-size: .88rem; color: var(--ink); }
-.placed-pcs-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 20px; align-items: center; padding: 10px 0; }
-.placed-pcs-list li + li { border-top: 1px solid #eceef2; }
+/* The pop-ups before and after PCs are assigned: a row for each laboratory, which opens its PCs (before) or its page (after) */
+.placed-pcs-list { max-height: min(380px, 50dvh); margin: 14px 12px 0; padding: 0; overflow-y: auto; list-style: none; font-size: .88rem; color: var(--ink); }
+.placed-pcs-list > li + li { border-top: 1px solid #eceef2; }
+.placed-pcs-row { display: grid; grid-template-columns: 1fr auto 16px; gap: 12px; align-items: center; padding: 11px 12px; border-radius: 8px; color: var(--ink) !important; font-weight: 400 !important; text-decoration: none !important; list-style: none; }
+.placed-pcs-row::-webkit-details-marker { display: none; }
+:is(a, summary).placed-pcs-row { cursor: pointer; }
+:is(a, summary).placed-pcs-row:hover { background: #f3f6f9; color: var(--ink); }
+.placed-pcs-row:focus-visible { outline: 2px solid var(--theme-primary, #0f766e); outline-offset: -2px; }
+.placed-pcs-row svg { color: #64748b; transition: transform .15s ease; }
+details[open] > .placed-pcs-row svg { transform: rotate(180deg); }
+.assign-pcs .rpop-body { color: var(--ink) !important; }
 .placed-pcs-lab { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .placed-pcs-new { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #e6f6ec; color: #157a3d; font-size: .72rem; font-weight: 600; vertical-align: 1px; }
 .placed-pcs-made { margin: 2px 0 0; color: var(--ink); font-size: .84rem; }
-.assign-pcs-body .placed-pcs-list { max-height: none; margin: 0; border-top: 1px solid #eceef2; overflow: visible; }
-.assign-pcs-body .placed-pcs-list li { grid-template-columns: 1fr auto; padding: 7px 12px 7px 0; }
-.placed-pcs-list a { color: var(--ink); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.assign-pcs-items { display: grid; grid-template-columns: max-content 1fr; column-gap: 14px; margin: 0 12px 10px; padding: 2px 12px; border-radius: 8px; background: #f8fafb; font-size: .8rem; list-style: none; }
+.assign-pcs-items li { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; padding: 6px 0; }
+.assign-pcs-items li > span { min-width: 0; overflow-wrap: anywhere; }
+.assign-pcs-items li > span:only-child { grid-column: 1 / -1; }
 
 /* PCs in no laboratory yet: the line over the inventory, their rows, and the pop-up that asks to assign them */
 .pcs-waiting { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 10px 12px 10px 14px; border-radius: 9px; background: #fff8e6; color: var(--ink); font-size: .85rem; }
@@ -311,15 +319,7 @@ a.asset-number:hover { text-decoration: underline; }
 tr.is-waiting > td, .table-wrap table tbody tr.is-waiting > td.col-actions { background: #fff8e6 !important; }
 tr.is-waiting:hover > td, .table-wrap table tbody tr.is-waiting:hover > td.col-actions { background: #fff1cc !important; }
 tr.is-waiting > td:first-child { box-shadow: inset 4px 0 0 #f59e0b; }
-dialog.reminder-dialog.assign-pcs { width: min(540px, calc(100% - 32px)); max-width: 540px; }
-.assign-pcs-body { max-height: 56dvh; margin: 16px 24px 0; overflow-y: auto; color: var(--ink); font-size: .87rem; line-height: 1.55; }
-.assign-pcs-body p { margin: 0 0 10px; }
-.assign-pcs-body dl { margin: 14px 0; border-block: 1px solid #eceef2; }
-.assign-pcs-body dl > div { padding: 10px 0; }
-.assign-pcs-body dl > div + div { border-top: 1px solid #eceef2; }
-.assign-pcs-body dt { font-weight: 600; }
-.assign-pcs-body dd { margin: 2px 0 0; }
-.assign-pcs-body .assign-pcs-note { margin-bottom: 0; font-size: .82rem; }
+dialog.reminder-dialog.assign-pcs { width: min(500px, calc(100% - 32px)); max-width: 500px; }
 @media (max-width: 600px) {
   .pcs-waiting { flex-wrap: wrap; }
   .pcs-waiting .schedule-btn { flex: 1 1 100%; justify-content: center; }

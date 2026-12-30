@@ -81,9 +81,9 @@ def due_text(next_due, on=None):
     return f"{days} overdue" if left < 0 else "Due today" if left == 0 else f"In {days}" if left <= SOON_DAYS else ""
 
 
-def days_left(next_due):
+def days_left(next_due, on=None):
     """"1 day", "1,204 days": the days until a date that is still to come."""
-    left = (next_due - it_assets.today()).days
+    left = (next_due - (on or it_assets.today())).days
     return f"{left:,} day{'s' if left != 1 else ''}"
 
 

@@ -13,6 +13,7 @@ gets another one. Places given by a person or a file are never touched.
 import json
 import re
 from collections import Counter
+from itertools import islice
 
 from sqlalchemy import text
 from sqlalchemy.orm import selectinload
@@ -196,6 +197,19 @@ def assign(user):
     found = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).populate_existing().all() if ids else []
     if not found:
         return []
+    records, dates = _imports_of(found)
+    latest = {a.last_import_id for a in found}
+    names = list(dict.fromkeys(r.file_name for r in records if r.import_id in latest))
+    source = "”, “".join(names[:3]) + (f"”, “{len(names) - 3} more" if len(names) > 3 else "")
+    places = distribute(found, user, dates, source)
+    for record in records:
+        if record.import_id in latest:
+            locate(record, user)
+    return places
+
+
+def _imports_of(found):
+    """The imports that these assets came with, the oldest first, and {asset id: its full acquisition date}."""
     came = {n for a in found for n in (a.first_import_id, a.last_import_id) if n}
     records = ItAssetImport.query.filter(ItAssetImport.import_id.in_(came)).order_by(
         ItAssetImport.imported_at, ItAssetImport.import_id).all()
@@ -205,14 +219,7 @@ def assign(user):
     # the saved year decides (a later file never replaces it): a full date of another year is not used
     dates = {a.asset_id: dates[a.asset_id] for a in found
              if a.asset_id in dates and a.acquisition_year in (None, dates[a.asset_id].year)}
-    latest = {a.last_import_id for a in found}
-    names = list(dict.fromkeys(r.file_name for r in records if r.import_id in latest))
-    source = "”, “".join(names[:3]) + (f"”, “{len(names) - 3} more" if len(names) > 3 else "")
-    places = distribute(found, user, dates, source)
-    for record in records:
-        if record.import_id in latest:
-            locate(record, user)
-    return places
+    return records, dates
 
 
 def locate(record, user):
@@ -241,12 +248,13 @@ def locate(record, user):
     return {asset.asset_id for group in changed.values() for asset in group}
 
 
-def _listed(places):
+def _listed(places, all_of_them=False):
     """[[laboratory id or None, name, how many PCs, whether it is new]] as the pop-ups show them: the new ones are never left out
     for being the last."""
-    places = sorted(places, key=lambda place: not place[3]) if len(places) > SHOWN else places
-    return {"total": sum(place[2] for place in places), "new": sum(place[3] for place in places), "labs": places[:SHOWN],
-            "more": max(len(places) - SHOWN, 0)}
+    places = sorted(places, key=lambda place: not place[3]) if len(places) > SHOWN and not all_of_them else places
+    shown = len(places) if all_of_them else SHOWN
+    return {"total": sum(place[2] for place in places), "new": sum(place[3] for place in places), "labs": places[:shown],
+            "more": len(places[shown:])}
 
 
 def for_popup(places):
@@ -254,12 +262,24 @@ def for_popup(places):
     return _listed([[lab.lab_id, lab.name[:60], count, is_new] for lab, count, is_new in places])
 
 
-def expected(count):
+def expected(count, all_of_them=False):
     """The same for the pop-up that asks: where `count` waiting PCs would go now, by the rules of distribute(). Nothing is saved."""
     every = _every_lab()
     given, new = share_out(count, [sum(not _blank(s) for s in lab.stations) for lab in every])
     return _listed([[lab.lab_id, lab.name[:60], n, False] for lab, n in zip(every, given) if n]
-                   + [[None, name, n, True] for name, n in zip(new_lab_names([lab.name for lab in every], len(new)), new)])
+                   + [[None, name, n, True] for name, n in zip(new_lab_names([lab.name for lab in every], len(new)), new)], all_of_them)
+
+
+def expected_pcs():
+    """{laboratory's name: [[Property Number, description]]}: which PCs each one of expected() would get, in the order of distribute().
+    Nothing is saved."""
+    ids = waiting()
+    found = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).all() if ids else []
+    if not found:
+        return {}
+    dates = _imports_of(found)[1]
+    queue, places = iter(sorted(found, key=lambda a: age_key(a, dates))), expected(len(found), all_of_them=True)["labs"]
+    return {name: [[a.property_number, a.description or ""] for a in islice(queue, count)] for _, name, count, _ in places}
 
 
 # ------------------------------------------------------------------ when a laboratory's own file says where its PCs are

@@ -66,3 +66,12 @@ def test_title_says_when_it_is_due():
         return reminders.text(reminders.trigger_of(due, TODAY), "Aircon", 6, due, 2, TODAY)[0]
     assert [title(d) for d in (-3, 0, 5)] == [
         "Maintenance overdue: Aircon (2 items)", "Maintenance due today: Aircon (2 items)", "Maintenance due soon: Aircon (2 items)"]
+
+
+def test_the_reminder_has_the_number_of_items_and_the_days_on_their_own_row():
+    from services.lab_custodian.maintenance_reminders import popup_of
+    rows = lambda due: popup_of("PC Cleaning", -1, 97, due, date(2026, 12, 30))["rows"]
+    assert rows(date(2026, 12, 31)) == [["Schedule", "PC Cleaning"], ["Interval", "Every week"], ["Items", "97"],
+                                        ["Due", "Thursday, December 31, 2026"], ["Days Remaining", "1 day"]]
+    assert rows(date(2026, 12, 30))[-1] == ["Days Remaining", "Due today"]
+    assert rows(date(2026, 12, 28))[-2:] == [["Was due", "Monday, December 28, 2026"], ["Days Remaining", "2 days overdue"]]
