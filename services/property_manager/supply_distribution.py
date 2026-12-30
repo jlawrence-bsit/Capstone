@@ -185,9 +185,9 @@ def _move(changes):
     column, now = _stock_column(property_records.load(SUPPLIES)), utcnow()
     for record in PropertyRecord.query.filter(PropertyRecord.record_id.in_(changes)).with_for_update().populate_existing():
         cells = []
-        for name, value in record.cells:
-            amount = property_records.number(value) if property_records.plain(name) == column else None
-            cells.append([name, number(amount + changes[record.record_id]) if amount is not None else value])
+        for name, value, *mark in record.cells:
+            amount = property_records.number(value) if property_records.plain(name) == column and not mark else None
+            cells.append([name, number(amount + changes[record.record_id]) if amount is not None else value, *mark])
         record.cells, record.updated_at = cells, now
     db.session.flush()
 

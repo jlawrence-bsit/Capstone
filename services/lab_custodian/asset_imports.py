@@ -37,7 +37,7 @@ from sqlalchemy import false, func, text
 from database.connection import db
 from database.models import ItAsset, ItAssetImport
 from services.lab_custodian import it_assets as base
-from services.shared import pdf_password
+from services.shared import pdf_password, sheets
 from services.shared.filtering import count, equals, found, listed
 from services.lab_custodian.it_assets import FIELD_BY_KEY, FIELDS, ImportError_, clean_text
 from services.shared.search import matches
@@ -935,6 +935,67 @@ def standard_rows(record, shown):
         row["main"] = values
         row["more"] = " ".join(cell for at, cell in enumerate(cells) if cell and at not in left_out)
     return shown
+
+
+def every_column(assets):
+    """The assets with every column of all the files they came from, for the export: ([(key, heading)], [{key: value}]). The columns
+    are named and placed as in the files, the newest first. The inventory's own fields have what the asset has now; any other column
+    has the asset's newest value in it."""
+    order, names, values = [], {}, {asset.asset_id: {} for asset in assets}
+    years = {asset.asset_id: asset.acquisition_year for asset in assets}
+    for record in ItAssetImport.query.filter(ItAssetImport.report.like(_LIKE_FORMAT)).order_by(
+            ItAssetImport.imported_at.desc(), ItAssetImport.import_id.desc()):
+        shown = display(record)
+        if shown is None:
+            continue
+        headers, places, keys, seen = shown["headers"], {}, [], {}
+        # One column can be the property number and the old or new code: it is that code then.
+        for key, name in sorted(json.loads(record.column_map or "{}").items(), key=lambda pair: pair[0] != "property_number"):
+            if name in headers:
+                places[headers.index(name)] = base.renamed_key(key)
+        places.update({shown[key]: key for key in KEPT if key in shown})
+        for at, heading in enumerate(headers):
+            key = places.get(at)
+            if key is None:
+                name = base._heading(heading) or heading
+                seen[name] = seen.get(name, 0) + 1  # a name used twice in a file stays two columns
+                key = f"other:{name}:{seen[name]}"
+            keys.append(key)
+            names.setdefault(key, heading)
+        sheets.add_columns(order, keys)
+        for row in shown["rows"]:
+            own = values.get(row["asset"])
+            if own is None:
+                continue
+            for key, cell in zip(keys, row["cells"]):
+                if not cell or key in own:
+                    continue
+                if key == "acquisition_year":  # the full date, when it is of the asset's year
+                    day, _ = base.parse_date(cell)
+                    if day is None or day.year != years[row["asset"]]:
+                        continue
+                elif key in FIELD_BY_KEY:
+                    continue
+                own[key] = cell
+    rows = []
+    for asset in assets:
+        row = values[asset.asset_id]
+        for f in FIELDS:
+            value = getattr(asset, f.key)
+            if f.key == "acquisition_cost":
+                value = None if value is None else float(value)
+            elif f.key == "acquisition_year":
+                value = row.get(f.key) or str(value or "") or asset.acquisition_date_text
+            row[f.key] = value
+        rows.append(row)
+    # A field that no file has a column for, but some asset has: in its usual place.
+    fields, had = [f.key for f in FIELDS], bool(order)
+    for f in FIELDS:
+        if f.key not in names and (not had or f.key == "property_number" or any(row[f.key] not in (None, "") for row in rows)):
+            before = next((key for key in reversed(fields[:fields.index(f.key)]) if key in order), None)
+            order.insert(order.index(before) + 1 if before else 0, f.key)
+            names[f.key] = f.label
+    return [(key, names[key]) for key in order], rows
 
 
 def add_facts(shown):

@@ -29,6 +29,7 @@ MAX_UNPACKED_BYTES = 60 * 1024 * 1024
 MAX_COLUMNS = 50
 HEADER_SEARCH_ROWS = 10              # the column names may sit below a title someone added
 PENDING_SECONDS = 60 * 60
+EXPORT_ROWS = 10_000                 # in the exports of the imported lists, which leave nothing out
 
 _FORMULA_START = ("=", "+", "-", "@")
 _TEXT_DATES = ("%Y-%m-%d", "%Y/%m/%d", "%m/%d/%Y", "%b %d, %Y", "%B %d, %Y", "%d %b %Y", "%d %B %Y")
@@ -46,6 +47,17 @@ class Column:
     def __init__(self, key, label, kind="text", width=18, required=False, info=False, low=1, high=1_000_000):
         self.key, self.label, self.kind, self.width = key, label, kind, width
         self.required, self.info, self.low, self.high = required, info, low, high
+
+
+def add_columns(order, columns):
+    """Add to `order` (a list of columns) those of another file that it does not have, each after the one it follows there."""
+    after = 0
+    for column in columns:
+        if column in order:
+            after = order.index(column) + 1
+        else:
+            order.insert(after, column)
+            after += 1
 
 
 # ------------------------------------------------------------------ writing

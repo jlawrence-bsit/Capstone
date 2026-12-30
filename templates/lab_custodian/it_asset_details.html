@@ -14,13 +14,13 @@
    newest import has a column for or that have a value, then the file's own other columns. #}
 {% macro property_rows() %}
                 {% if asset.description or (columns and 'description' in columns) %}{{ row('Description', asset.description or '—') }}{% endif %}
-                {{ fact('property_number') }}
-                {# A code that is the Property Number itself is not repeated. #}
-                {% for key in ['old_property_code', 'new_property_code'] if asset[key] != asset.property_number and (asset[key] or (columns and key in columns)) %}{{ fact(key) }}{% endfor %}
+                {# The old number always comes before the present one. A code that is the Property Number itself is not repeated. #}
+                {% for heading, value in others if is_old(heading) %}{{ row(heading, value or '—') }}{% endfor %}
+                {% for key in ['old_property_code', 'property_number', 'new_property_code'] if key == 'property_number' or asset[key] != asset.property_number and (asset[key] or (columns and key in columns)) %}{{ fact(key) }}{% endfor %}
                 {% if acquired_on %}{{ row('Acquisition Date', acquired_on) }}
                 {% elif asset.acquisition_year or asset.acquisition_date_text or (columns and 'acquisition_year' in columns) %}{{ fact('acquisition_year') }}{% endif %}
                 {% for key in ['acquisition_cost', 'office'] if asset[key] is not none or (columns and key in columns) %}{{ fact(key) }}{% endfor %}
-                {% for heading, value in others %}{{ row(heading, value or '—') }}{% endfor %}
+                {% for heading, value in others if not is_old(heading) %}{{ row(heading, value or '—') }}{% endfor %}
 {% endmacro %}
 
 {# Its laboratory record, matched by the serial number in its description (services/lab_custodian/laboratories.py station_record). On

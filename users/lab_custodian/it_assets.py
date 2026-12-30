@@ -171,17 +171,6 @@ def all_it_assets():
     return response
 
 
-# The inventory as an Excel file, with the columns of the property records file, so it can be imported again.
-ASSET_SHEET_COLUMNS = [
-    Column("property_number", "Property Number", width=22), Column("acquisition_year", "Acquisition Date", width=16),
-    Column("description", "Description", "long", width=44), Column("old_property_code", "Old Property Code", width=20),
-    Column("new_property_code", "New Property Code", width=22), Column("acquisition_cost", "Acquisition Cost", "money", width=16),
-    Column("accountable_person", "Accountable Person", width=24), Column("assigned_to", "Assigned To", width=22),
-    Column("office", "Office", width=18), Column("location", "Location", width=20), Column("condition", "Condition", width=16),
-    Column("remarks", "Remarks", "long", width=32),
-]
-
-
 @records_bp.route("/it-assets/export-latest")
 @lab_custodian_required
 def export_latest_it_assets():
@@ -190,9 +179,6 @@ def export_latest_it_assets():
     if latest is None:
         return redirect(url_for("records.export_it_assets"))
     record, shown = latest[0], imports.with_edits(*latest)
-    if len(shown["rows"]) > sheets.MAX_ROWS:
-        flash(f"The import has more than {sheets.MAX_ROWS:,} rows. Download its file from Import & Export History instead.", "warning")
-        return redirect(url_for("records.it_assets"))
     columns = [Column(str(n), header, "long" if any(len(r["cells"][n]) > 60 for r in shown["rows"]) else "text",
                       width=44 if any(len(r["cells"][n]) > 60 for r in shown["rows"]) else 22)
                for n, header in enumerate(shown["headers"])]
@@ -206,18 +192,17 @@ def export_latest_it_assets():
 @records_bp.route("/it-assets/export")
 @lab_custodian_required
 def export_it_assets():
+    """All the assets found, with every column of the files they came from, also those the list does not show."""
     filters = rules.list_filters(request.args)
-    assets = rules.assets_query(filters).limit(sheets.MAX_ROWS + 1).all()
-    if len(assets) > sheets.MAX_ROWS:
-        flash(f"There are more than {sheets.MAX_ROWS:,} assets. Use the search or filters to export fewer.", "warning")
+    assets = rules.assets_query(filters).limit(sheets.EXPORT_ROWS + 1).all()
+    if len(assets) > sheets.EXPORT_ROWS:
+        flash(f"There are more than {sheets.EXPORT_ROWS:,} assets. Use the search or filters to export fewer.", "warning")
         return redirect(_back_to_list())
-    rows = []
-    for asset in assets:
-        row = {c.key: getattr(asset, c.key) for c in ASSET_SHEET_COLUMNS}
-        row["acquisition_year"] = str(asset.acquisition_year or "") or asset.acquisition_date_text or ""
-        row["acquisition_cost"] = float(asset.acquisition_cost) if asset.acquisition_cost is not None else None
-        rows.append(row)
-    body = sheets.workbook("IT Assets", ASSET_SHEET_COLUMNS, rows)
+    names, rows = imports.every_column(assets)
+    kinds = {"acquisition_cost": "money", "description": "long", "remarks": "long"}
+    columns = [Column(key, name, kinds.get(key, "long" if any(len(str(row.get(key) or "")) > 60 for row in rows) else "text"),
+                      width=44 if key == "description" else 32 if kinds.get(key) == "long" else 22) for key, name in names]
+    body = sheets.workbook("IT Assets", columns, rows)
     audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"laboratory IT assets (XLSX), {len(rows)} record(s)")
     db.session.commit()
     return transfer_history.exported(sheets.download(body, "it-assets"), "IT Asset Management", len(rows),
@@ -261,7 +246,7 @@ def _render_asset(asset, editing=False, values=None, problems=(), status=200, la
         "lab_custodian/it_asset_details.html", nav="laboratories" if origin else "it_assets", asset=asset, editing=editing,
         origin=origin[0] if origin else {}, from_lab=bool(origin),
         back_label=origin[2] if origin else "IT Asset Management",
-        blank=blank, others=others,
+        blank=blank, others=others, is_old=rules.is_old_number,
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
         fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.shelf_life(asset),
         warranty=imports.warranty(asset, imports.appearances(asset)), acquired_on=imports.acquired_on(asset),

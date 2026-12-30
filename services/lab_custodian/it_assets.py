@@ -72,6 +72,12 @@ def _heading(name):
     return _plain(str(name or "").replace("#", " no "))
 
 
+def is_old_number(heading):
+    """Whether a column holds an earlier property number ("Old Property No.", "Previous Code"): pages show it before the present one."""
+    name = _heading(heading)
+    return name in FIELD_BY_KEY["old_property_code"].synonyms or bool(re.match(r"(old|prev|former)\w*(prop|code|number|no$)", name))
+
+
 # The names files use for the same thing, the surest first: when a file has two of them, the first one here is the field.
 FIELDS = (
     Field("property_number", "Property Number", max_length=100, synonyms=(

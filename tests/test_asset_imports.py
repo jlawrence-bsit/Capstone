@@ -382,6 +382,31 @@ def test_the_surest_name_is_the_field_when_a_file_has_two():
     assert (found["property_number"], found["description"], found["acquisition_cost"]) == (3, 4, 5)
 
 
+def _sheet(world, url):
+    from openpyxl import load_workbook
+    return [["" if value is None else value for value in row] for row in load_workbook(io.BytesIO(world.get(url).data)).active.iter_rows(values_only=True)]
+
+
+def test_the_exports_have_every_column_and_row_of_the_files(world):
+    first = [["No.", "Supplier", "Old Property No.", "PROPERTY CODE", "Date Acquired", "Description", "Serial No.", "Unit Cost", "2025 Remarks", "Empty"],
+             ["1", "Acme", "OLD-1", "ZZ-T-1", "05/06/2024", "Projector", "ZZSNT0001", "12,500.00", "Checked", ""],
+             ["2", "", "", "", "", "A row without a number", "", "", "", ""]]
+    _confirm(world, _upload(world, _xlsx(first), "first.xlsx"))
+    assert _sheet(world, "/my/it-assets/export-latest") == first  # as the file: hidden and blank columns, every row
+
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Lamp Hours", "Office"], ["ZZ-T-2", "320", "Registrar"]]), "second.xlsx"))
+    heads, *rows = _sheet(world, "/my/it-assets/export?q=ZZ-T-")
+    assert set(first[0]) - {"PROPERTY CODE"} | {"Property No.", "Lamp Hours", "Office"} <= set(heads)
+    one, two = (dict(zip(heads, row)) for row in sorted(rows, key=lambda row: row[heads.index("Property No.")]))
+    assert [one[h] for h in ("Property No.", "Supplier", "Old Property No.", "Date Acquired", "Serial No.", "Unit Cost", "2025 Remarks")] == [
+        "ZZ-T-1", "Acme", "OLD-1", "05/06/2024", "ZZSNT0001", 12500, "Checked"]
+    assert (two["Property No."], two["Lamp Hours"], two["Office"], two["Supplier"]) == ("ZZ-T-2", "320", "Registrar", "")
+
+    # View: the old number before the present one, wherever the file has it.
+    details = world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
+    assert details.index("<dt>Old Property Code") < details.index("<dt>Property Number")
+
+
 def test_the_lists_show_the_standard_columns_and_the_view_page_the_others(world):
     head = ["PROPERTY CODE", "ACQUISITION DATE", "DESCRIPTION", "ACCOUNTABLE PERSON", "ACQUISITION COST/ UNIT VALUE", "LOCATION"]
     row = ["ZZ-T-1", "2024", "Projector (EPSON)", "ANA CRUZ", "12,500.00", "Room 5"]

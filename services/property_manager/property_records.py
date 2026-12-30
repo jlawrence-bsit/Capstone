@@ -109,6 +109,8 @@ class Listing:
     kept: dict = field(default_factory=dict)  # {key of Section.kept that the list has: the key of its column}
     widest: list = ()       # rows made of the widest values of each column in the whole list: {column key: value}
     table: object = None    # what table() made of it
+    every: dict = field(default_factory=dict)  # headers with the columns that no page shows, for the export: blank ones, and ...
+    counted: dict = field(default_factory=dict)  # {record id: {column key: value}}: ... those that count the rows of a file ("No.")
 
 
 def _widest(headers, records, rows=3):
@@ -148,19 +150,24 @@ def load(section):
         return kept[1]
     rows = (db.session.query(PropertyRecord.record_id, PropertyRecord.cells).filter(PropertyRecord.section == section.key)
             .order_by(PropertyRecord.record_id).all())
-    headers, records = {}, []
+    names, order, shapes, counted, records = {}, [], set(), {}, []
     for record_id, cells in rows:
-        for name, _ in cells:
-            headers.setdefault(plain(name) or name, name)
-        records.append((record_id, {plain(name) or name: value for name, value in cells}))
+        keys = [("#" if mark else "") + (plain(name) or name) for name, _, *mark in cells]
+        if tuple(keys) not in shapes:  # the columns of another file
+            shapes.add(tuple(keys))
+            names = {key: cell[0] for key, cell in zip(keys, cells)} | names
+            sheets.add_columns(order, keys)
+        records.append((record_id, {key: cell[1] for key, cell in zip(keys, cells) if len(cell) == 2}))
+        counted[record_id] = {key: cell[1] for key, cell in zip(keys, cells) if len(cell) > 2}
+    every = {key: names[key] for key in order}
     filled = {key for _, cells in records for key, value in cells.items() if value}
-    headers = {key: name for key, name in headers.items() if key in filled}  # one without any value is not shown
+    headers = {key: name for key, name in every.items() if key in filled}  # one without any value is not shown
     kept = {}
     for name in section.kept if records else ():
         key = _find(name, headers, lambda key: [cells.get(key, "") for _, cells in records])
         if key is not None:
             kept[name] = key
-    found = Listing(records, headers, *_known(section, headers), kept, _widest(headers, records))
+    found = Listing(records, headers, *_known(section, headers), kept, _widest(headers, records), every=every, counted=counted)
     with _lock:
         _kept[section.key] = (stamp, found)
     return found
@@ -390,12 +397,13 @@ def is_amount(found, key):
 
 
 def workbook(view):
-    """The records found as an Excel file that can be imported again."""
+    """The records found as an Excel file that can be imported again: with every column of their files, also those that no page shows."""
     found, columns, kinds = view.found, [], {}
-    for key, header in found.headers.items():
-        values = [cells[key] for _, cells in view.records if cells.get(key)]
+    records = [cells | found.counted.get(record_id, {}) for record_id, cells in view.records]
+    for key, header in (found.every or found.headers).items():
+        values = [cells[key] for cells in records if cells.get(key)]
         kind = "text"
-        if values and is_amount(found, key) and all(number(v) is not None for v in values):
+        if values and (is_amount(found, key) or key.startswith("#")) and all(number(v) is not None for v in values):
             kind = "money" if any("." in v for v in values) else "number"
         elif any(len(v) > 60 for v in values):
             kind = "long"
@@ -403,7 +411,7 @@ def workbook(view):
         longest = max([len(header)] + [len(v) for v in values])
         columns.append(Column(key, header, kind, 44 if kind == "long" else min(max(longest + 3, 12), 34)))
     rows = [{key: number(value) if kinds[key] in ("money", "number") and value else value for key, value in cells.items()}
-            for _, cells in view.records]
+            for cells in records]
     return sheets.workbook(sheets.sheet_title(view.section.title, set()), columns, rows)
 
 
@@ -415,6 +423,7 @@ class Row:
     cells: list                                  # as shown: one a column
     record_id: int = None
     was: dict = field(default_factory=dict)      # {column position: the value it replaces}
+    counts: list = ()                            # [[position in the file, heading, value]] of the columns that count its rows
     note: str = ""
     saved: dict = field(default_factory=dict)    # {key of KEPT: the value of its record}
     carried: list = field(default_factory=list)  # those the file gives no value for: the saved one is shown and kept
@@ -461,7 +470,9 @@ def read(name, body):
         elif not any(cells):
             continue
         kept.append([row[0]] + cells)
-    return {**table, "headers": headers, "rows": kept, "notes": notes}
+    counts = {str(row[0]): [[at, it_assets.clean_text(table["headers"][at], 120), row[at + 1]] for at in range(len(table["headers"])) if at not in keep]
+              for row in rows} if len(keep) < len(table["headers"]) else {}
+    return {**table, "headers": headers, "rows": kept, "notes": notes, "counts": counts}
 
 
 def _is_row_number(header, values):
@@ -557,7 +568,7 @@ def build_plan(section, data, edits=None):
     for raw in data["rows"]:
         cells = raw[1:]
         note = data["notes"].get(str(raw[0]), "")
-        row = Row(raw[0], "skip" if note else "add", cells, note=note)
+        row = Row(raw[0], "skip" if note else "add", cells, note=note, counts=data.get("counts", {}).get(str(raw[0]), []))
         rows.append(row)
         if not note:
             pending.append((row, dict(zip(keys, cells))))
@@ -650,6 +661,12 @@ def lock(section):
     db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext(:name))"), {"name": f"property_records:{section.key}"})
 
 
+def _add_counts(cells, row):
+    """The column that counts the rows of the file ("No."), in its place: kept for the export only, and marked so."""
+    for at, header, value in row.counts:
+        cells.insert(at, [header, value, "row number"])
+
+
 def save(section, plan, user):
     now, new = utcnow(), []
     changed = {row.record_id: row for row in plan.rows if row.kind == "update"}
@@ -657,12 +674,17 @@ def save(section, plan, user):
         for record in PropertyRecord.query.filter(PropertyRecord.section == section.key, PropertyRecord.record_id.in_(changed)):
             row = changed[record.record_id]
             values = {plan.keys[at]: row.cells[at] for at in row.was}
-            cells = [[name, values.pop(plain(name) or name, value)] for name, value in record.cells]
-            cells += [[plan.names[plan.keys.index(key)], value] for key, value in values.items()]
+            cells = [[name, values.pop(plain(name) or name, value) if not mark else value, *mark] for name, value, *mark in record.cells
+                     if not mark or not row.counts]
+            had = {plain(cell[0]) or cell[0] for cell in cells if len(cell) == 2}
+            cells += [[plan.names[at], row.cells[at]] for at, key in enumerate(plan.keys) if key not in had]
+            _add_counts(cells, row)
             record.cells, record.updated_at, record.updated_by = cells, now, user.id
     for row in plan.rows:
         if row.kind == "add":
-            new.append({"section": section.key, "cells": [list(pair) for pair in zip(plan.names, row.cells)],
+            cells = [list(pair) for pair in zip(plan.names, row.cells)]
+            _add_counts(cells, row)
+            new.append({"section": section.key, "cells": cells,
                         "created_at": now, "updated_at": now, "updated_by": user.id})
     if new:
         db.session.execute(PropertyRecord.__table__.insert(), new)
@@ -674,11 +696,17 @@ def details(section, record):
     [(name, value)], and those that are: (key, name, value, longest), the condition and a list of the others.
     Without a longest length (the accountable person) it is only shown."""
     found = load(section)
-    cells = {plain(name) or name: (name, value) for name, value in record.cells}
+    cells = {plain(name) or name: (name, value) for name, value, *mark in record.cells if not mark}
     key = found.kept.get("condition") or "condition"
     remarks = (found.kept.get("remarks") or "remarks") if "remarks" in section.kept else None
     editable = [(key, CONDITION.label, cells.get(key, ("", ""))[1], CONDITION.max_length)]
     official = []
+    numbers = [own for own in cells if own in section.numbers and not it_assets.is_old_number(cells[own][0])]
+    if numbers:  # an old property number always comes before the present one
+        order = [own for own in cells if not it_assets.is_old_number(cells[own][0])]
+        at = order.index(numbers[0])
+        order[at:at] = [own for own in cells if own not in order]
+        cells = {own: cells[own] for own in order}
     for own, (name, value) in cells.items():
         if own == key:
             continue
@@ -719,7 +747,7 @@ def edit(section, record, form, user):
     if problems or not changed:
         return changed, problems
     values = {key: new for key, (_, _, new) in changed.items()}
-    cells = [[name, values.pop(plain(name) or name, value)] for name, value in record.cells]
+    cells = [[name, value if mark else values.pop(plain(name) or name, value), *mark] for name, value, *mark in record.cells]
     found = load(section)
     cells += [[found.headers.get(key, changed[key][0]), value] for key, value in values.items()]
     record.cells, record.updated_at, record.updated_by = cells, utcnow(), user.id

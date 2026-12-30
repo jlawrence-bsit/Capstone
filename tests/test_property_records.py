@@ -1,8 +1,10 @@
-"""Property and MOOE, and Common-Use Supplies: which record a row of an imported file is. No database is used."""
+"""Property and MOOE, and Common-Use Supplies: which record a row of an imported file is. Only the export's test uses the database,
+and saves nothing in it."""
 from types import SimpleNamespace
 
 import pytest
 
+from clients import app  # noqa: F401 - a fixture
 from services.property_manager import property_records as rules
 
 SECTION = rules.SECTIONS["property-mooe"]
@@ -272,6 +274,47 @@ def test_two_costs_or_a_market_value_stay_apart(plan):
     assert plan([["001", "Chair", "2", "50"]], [["001", "Chair", "100", "50"]], names).names == names[:3] + ["Unit Cost"]
     names = ["Property No.", "Description", "Market Value"]
     assert plan([["001", "Chair", "2", "50"]], [["001", "Chair", "20"]], names).names == names
+
+
+def test_an_old_property_number_comes_before_the_present_one(monkeypatch):
+    record = SimpleNamespace(record_id=1, cells=[["No.", "1", "row number"], ["Property Code", "2"], ["Fund", "GAA"], ["OLD PROPERTY NO.", "1"]])
+    monkeypatch.setattr(rules, "load", lambda section: rules.Listing([], {}))
+    assert rules.details(SECTION, record)[1] == [("OLD Property NO.", "1"), ("Property Code", "2"), ("Fund", "GAA")]
+
+
+def test_the_export_has_every_column_of_the_files(app, monkeypatch):
+    from io import BytesIO
+    from database.connection import db
+    from database.models import PropertyRecord
+    from openpyxl import load_workbook
+    grid = [["No.", "PROPERTY CODE", "Description", "Unit Cost", "Remarks", "Blank", "Fund"],
+            ["1", "ZZ-1", "Chair", "50.00", "ok", "", "GAA"], ["2", "ZZ-2", "Desk", "75.50", "", "", ""]]
+    text_ = "\n".join(",".join(row) for row in grid)
+    section = rules.SECTIONS["common-use-supplies"]
+    with app.app_context():
+        monkeypatch.setattr(db.session, "commit", db.session.flush)
+        try:
+            PropertyRecord.query.filter_by(section=section.key).delete()
+            data = rules.read("zz.csv", text_.encode())
+            assert "No." not in data["headers"]
+            plan = rules.build_plan(section, data)
+            rules.save(section, plan, SimpleNamespace(id=None))
+            rules._kept.clear()
+            assert "no" not in rules.load(section).headers  # no page shows it
+            rows = lambda: [["" if v is None else v for v in row] for row in load_workbook(
+                BytesIO(rules.workbook(rules.View(section, {})))).active.iter_rows(values_only=True)]
+            assert rows() == [grid[0], [1, "ZZ-1", "Chair", 50, "ok", "", "GAA"], [2, "ZZ-2", "Desk", 75.5, "", "", ""]]
+            # Imported again with a new column and other values: nothing is lost, and the rows are counted as in the new file.
+            data = rules.read("zz.csv", b"No.,PROPERTY CODE,Description,Unit Cost,Supplier\n1,ZZ-2,Desk,80.00,\n2,ZZ-1,Chair,60.00,Acme")
+            rules.save(section, rules.build_plan(section, data), SimpleNamespace(id=None))
+            rules._kept.clear()
+            heads, *found = rows()
+            assert set(heads) == {*grid[0], "Supplier"} and len(heads) == 8
+            chair = dict(zip(heads, next(row for row in found if "ZZ-1" in row)))
+            assert (chair["No."], chair["Unit Cost"], chair["Remarks"], chair["Supplier"], chair["Fund"]) == (2, 60, "ok", "Acme", "GAA")
+        finally:
+            db.session.rollback()
+            rules._kept.clear()
 
 
 def test_common_use_supplies_show_the_columns_of_their_files():
