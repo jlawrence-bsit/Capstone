@@ -1,5 +1,5 @@
 {# After Yes, Assign Now: the laboratories the PCs were put in, each row a link to it. Opened once by static/js/pc_assignment.js.
-   Context: placed = {total, new, labs: [[id, name, PCs, is new]], more} (services/lab_custodian/pc_distribution.py for_popup). #}
+   Context: placed = {total, new, labs: [[id, name, PCs, is new]], more, left} (services/lab_custodian/pc_distribution.py for_popup). #}
 {% import "shared/macros.html" as m %}
 <dialog class="reminder-dialog placed-pcs" id="placed-pcs" data-urgency="none" tabindex="-1" aria-labelledby="placed-pcs-title">
     <header class="rpop-head">
@@ -8,6 +8,7 @@
             <span class="rpop-eyebrow">Laboratory Management</span>
             <h3 id="placed-pcs-title">{{ '{:,}'.format(placed.total) }} PC{{ 's' if placed.total != 1 }} assigned</h3>
             {% if placed.new %}<p class="placed-pcs-made">{{ placed.new }} new {{ 'laboratory' if placed.new == 1 else 'laboratories' }} created</p>{% endif %}
+            {% if placed.left %}<p class="placed-pcs-made">{{ placed.left }} PC{{ 's' if placed.left != 1 }} not assigned yet</p>{% endif %}
         </div>
     </header>
     <ul class="placed-pcs-list">

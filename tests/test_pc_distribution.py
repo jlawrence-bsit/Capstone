@@ -1,5 +1,5 @@
 """The PCs of an imported IT asset file go into the laboratories once the custodian says so (services/lab_custodian/pc_distribution.py):
-oldest first, at most 40 a laboratory, the ones with room first, then new ones.
+oldest first, at most 40 a laboratory, the ones with room first, then new ones, each only for a full 40.
 
 The page tests leave nothing in the database (see test_asset_imports.world)."""
 
@@ -19,19 +19,22 @@ from test_asset_imports import _asset, _confirm, _upload, _xlsx, world  # noqa: 
 # ------------------------------------------------------------------ the rules
 def test_laboratories_with_room_are_filled_before_a_new_one_is_added():
     assert rules.share_out(45, [35]) == ([5], [40])  # the example of the request
-    assert rules.share_out(35, []) == ([], [35])  # fewer than 40: what there is
-    assert rules.share_out(95, [40, 38, 55, 30]) == ([0, 2, 0, 10], [40, 40, 3])  # over 40: left alone
+    assert rules.share_out(39, []) == ([], [])  # fewer than 40: no laboratory for them
+    assert rules.share_out(165, []) == ([], [40, 40, 40, 40])  # nor for the 5 left over
+    assert rules.share_out(95, [40, 38, 55, 30]) == ([0, 2, 0, 10], [40, 40])  # over 40: left alone
     assert rules.share_out(3, [38, 10]) == ([2, 1], [])
     assert rules.share_out(0, [10]) == ([0], [])
 
 
 def test_the_example_of_the_request_from_2023_to_2026():
-    have = []
+    have, waiting, after = [], 0, []
     for delivery in (35, 40, 75, 35):
-        given, new = rules.share_out(delivery, have)
+        given, new = rules.share_out(waiting + delivery, have)
+        waiting += delivery - sum(given) - sum(new)
         have = [a + b for a, b in zip(have, given)] + new
-        assert all(n == 40 for n in have[:-1])  # never a new laboratory while another has room
-    assert have == [40, 40, 40, 40, 25]
+        assert all(n == 40 for n in have)  # only full ones are made
+        after.append((len(have), waiting))
+    assert after == [(0, 35), (1, 35), (3, 30), (4, 25)]  # those left over count with the next delivery
 
 
 def test_names_go_on_from_the_ones_in_use():
@@ -73,6 +76,14 @@ def empty(world):
     return world
 
 
+def _room(*names):
+    """Laboratories made by the custodian, with no PC yet."""
+    from database.connection import db
+    from database.models import Laboratory
+    db.session.add_all([Laboratory(name=name, station_columns=labs.saved_columns(labs.SLOTS, station=rules.HEADING)) for name in names])
+    db.session.flush()
+
+
 def _pcs(first, count, when, kind="CPU (ACER)"):
     return [[f"ZZ-PC-{n}", kind, f"ZZSNPC{n:04d}", when] for n in range(first, first + count)]
 
@@ -97,12 +108,13 @@ def _assign(client):
 
 
 def test_nothing_is_assigned_until_the_custodian_says_so(empty):
+    _room("Laboratory 1")
     head = ["Property No.", "Description", "Serial No.", "Acquisition Date", "Location"]
     first = [row + ["COM LAB 4"] for row in _pcs(1, 3, "2024")] + [["ZZ-PRN-1", "Printer (EPSON)", "ZZSNPRN1", "2023", "Registrar"]]
     _confirm(empty, _upload(empty, _xlsx([head, *first]), "one.xlsx"))
     page = empty.get("/my/it-assets").get_data(as_text=True)
     assert ' data-ask' in page and "Assign 3 new PCs to laboratories?" in page and "File imported successfully." in page
-    assert _labs() == {} and _asset("ZZ-PC-1").location == "COM LAB 4"  # nothing was done
+    assert _labs() == {"Laboratory 1": []} and _asset("ZZ-PC-1").location == "COM LAB 4"  # nothing was done
     ours = lambda html: html.count('class="is-waiting"')
     others = ours(page) - 3
     assert others == 0 and page.count('data-fact-assigned="Pending"') == 3  # the PCs, not the printer
@@ -126,25 +138,36 @@ def test_the_pop_ups_say_which_laboratories_will_be_and_were_created(empty):
         dialog = re.search(rf'<dialog[^>]*id="{id_}".*?</dialog>', page, re.S)[0]
         return dialog, [(name, bool(new), int(n)) for name, new, n in re.findall(
             r'placed-pcs-lab">([^<]+?)( <span class="placed-pcs-new">New</span>)?</span><span>(\d+) PCs?<', dialog)]
+    _room("Laboratory 1")
     _import(empty, _pcs(1, 30, "2023"))
     head = ["Property No.", "Description", "Serial No.", "Acquisition Date"]
     _confirm(empty, _upload(empty, _xlsx([head, *_pcs(101, 55, "2024")]), "two.xlsx"))
     page = empty.get("/my/it-assets").get_data(as_text=True)
     ask, places = listed(page, "assign-pcs")
-    assert places == [("Laboratory 1", False, 10), ("Laboratory 2", True, 40), ("Laboratory 3", True, 5)]
-    assert "2 new laboratories will be created" in ask and list(_labs()) == ["Laboratory 1"]  # only said, not done
+    assert places == [("Laboratory 1", False, 10), ("Laboratory 2", True, 40), ("Not assigned yet", False, 5)]
+    assert "Assign 50 new PCs to laboratories?" in ask and "1 new laboratory will be created" in ask and list(_labs()) == ["Laboratory 1"]  # only said, not done
     # A click on one shows its PCs: those it then really gets.
     told = empty.get("/my/it-assets/assign-laboratories/pcs").get_json()
-    assert {name: len(pcs) for name, pcs in told.items()} == {name: n for name, _, n in places} and list(_labs()) == ["Laboratory 1"]
+    left = told.pop("")
+    assert {name: len(pcs) for name, pcs in told.items()} == {name: n for name, _, n in places[:-1]} and len(left) == 5 and list(_labs()) == ["Laboratory 1"]
     assert all(number.startswith("ZZ-PC-") and "CPU" in words.upper() for pcs in told.values() for number, words in pcs)
     empty.post("/my/it-assets/assign-laboratories", data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]})
     assert all({_where(number)[0][0] for number, _ in pcs} == {name} for name, pcs in told.items())
     done, now = listed(empty.get("/my/it-assets").get_data(as_text=True), "placed-pcs")
-    assert now == places and "2 new laboratories created" in done and len(_labs()) == 3
-    # Room for all: nothing is created, and nothing is said about it.
+    assert now == places[:-1] and "1 new laboratory created" in done and "5 PCs not assigned yet" in done and len(_labs()) == 2
+    assert all(_where(number) == [] for number, _ in left)
+    # No room, and not enough for a new one: it does not ask, and they go on waiting.
     _confirm(empty, _upload(empty, _xlsx([head, *_pcs(201, 3, "2025")]), "three.xlsx"))
+    page = empty.get("/my/it-assets").get_data(as_text=True)
+    assert 'id="assign-pcs"' not in page and "data-assign-open" not in page and page.count('class="is-waiting"') == 3
+    assert "<strong>8 PCs</strong> not assigned" in page and "A new laboratory is created when there are 40." in page
+    token = {"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]}
+    empty.post("/my/it-assets/assign-laboratories", data=token)  # pressed on a page that was open before
+    assert "Nothing was assigned" in empty.get("/my/it-assets").get_data(as_text=True) and len(_labs()) == 2
+    # Room for all in a laboratory made by hand: nothing is created, and nothing is said about it.
+    _room("Laboratory 3")
     ask, places = listed(empty.get("/my/it-assets").get_data(as_text=True), "assign-pcs")
-    assert places == [("Laboratory 3", False, 3)] and "will be created" not in ask 
+    assert places == [("Laboratory 3", False, 8)] and "will be created" not in ask
 
 
 def _popup(page):
@@ -168,6 +191,7 @@ def _where(number):
 
 
 def test_deliveries_fill_the_laboratories_one_after_the_other(empty):
+    _room("Laboratory 1")
     page = _import(empty, _pcs(1, 35, "2023") + [["ZZ-MON-1", "Monitor (AOC)", "ZZSNMON1", "2023"], ["ZZ-LAP-1", "Laptop (ACER)", "ZZSNLAP1", "2023"]])
     assert _popup(page) == ("35 PCs assigned", [("Laboratory 1", "35")])
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 35}  # the PCs only
@@ -202,7 +226,8 @@ def test_a_place_left_empty_is_used_again(empty):
     assert rules.waiting() == set()  # taken out by a person: it does not wait for a new place
     assert _popup(_import(empty, _pcs(50, 1, "2024"))) == ("1 PC assigned", [("Laboratory 1", "1")])
     assert _where("ZZ-PC-50") == [("Laboratory 1", "7")] and len(_labs()["Laboratory 1"]) == 40
-    assert _popup(_import(empty, _pcs(7, 1, "2023"))) == ("1 PC assigned", [("Laboratory 2", "1")])  # listed by a file again
+    assert _popup(_import(empty, _pcs(7, 1, "2023"))) is None  # listed by a file again: it waits, with no room for it
+    assert rules.waiting() == {_asset("ZZ-PC-7").asset_id} and list(_labs()) == ["Laboratory 1"]
 
 
 def _lab_file(client, rows, lab=None, name="Laboratory 9"):
@@ -231,6 +256,7 @@ def kept_files(tmp_path, monkeypatch):
 
 def test_a_laboratorys_own_file_is_followed(empty, kept_files):
     from database.models import Laboratory
+    _room("Laboratory 1", "Laboratory 2")
     _import(empty, _pcs(1, 60, "2023"))
     numbers = [f"ZZ-PC-{n}" for n in range(1, 61)]
     lab = Laboratory.query.filter_by(name="Laboratory 1").one()
@@ -242,12 +268,13 @@ def test_a_laboratorys_own_file_is_followed(empty, kept_files):
     html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
     assert "Unmatched" not in html and html.count("GOOD") == 35 and html.count(">System Unit<") == 1
     # the next delivery goes on in the way of that file: named by the serial number
-    _import(empty, _pcs(200, 25, "2024"))
-    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40, "Laboratory 3": 5}
-    _everyone_once(numbers + [f"ZZ-PC-{n}" for n in range(200, 225)])
+    _import(empty, _pcs(200, 20, "2024"))
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40}
+    _everyone_once(numbers + [f"ZZ-PC-{n}" for n in range(200, 220)])
 
 
 def test_a_new_laboratory_from_its_file_takes_its_pcs(empty, kept_files):
+    _room("Laboratory 1", "Laboratory 2")
     _import(empty, _pcs(1, 45, "2023"))
     _lab_file(empty, [[n, f"ZZSNPC{n:04d}", "GOOD", "OK", "NO ISSUE"] for n in range(1, 11)])
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 30, "Laboratory 2": 5, "Laboratory 9": 10}
@@ -286,6 +313,7 @@ def test_a_restored_laboratory_takes_its_pcs_back(empty, kept_files):
     if not deleted_records.ready():
         pytest.skip("deleted records are not kept")
     someone = SimpleNamespace(id=None, full_name="ZZ")
+    _room("Laboratory 1", "Laboratory 2")
     _import(empty, _pcs(1, 45, "2023"))
     _lab_file(empty, [[n, f"ZZSNPC{n:04d}", "GOOD", "OK", "NO ISSUE"] for n in range(1, 11)])
     lab = Laboratory.query.filter_by(name="Laboratory 9").one()
@@ -304,6 +332,7 @@ def test_the_location_of_a_file_becomes_the_laboratory(empty, monkeypatch):
     from services.shared import audit
     logged = []
     monkeypatch.setattr(audit, "log_event", lambda action, *args, **kw: logged.append((action, kw.get("remarks"))))
+    _room("Laboratory 1", "Laboratory 2")
     head = ["Property No.", "Description", "Serial No.", "Acquisition Date", "Location"]
     rows = [row + ["COM LAB 4 NEW WEST BUILDING" if n else ""] for n, row in enumerate(_pcs(1, 42, "2023"))]
     rows.append(["ZZ-PRN-1", "Printer (EPSON)", "ZZSNPRN1", "2023", "Registrar"])

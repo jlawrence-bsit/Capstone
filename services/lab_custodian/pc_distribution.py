@@ -1,9 +1,9 @@
 """The PCs of the imported IT asset files, put into the laboratories (Laboratory Custodian).
 
 An import places nothing: its PCs that are in no laboratory wait (waiting), are highlighted in the inventory, and a pop-up
-asks whether to assign them now or later. Only on Yes (assign) does every waiting PC get a place, oldest acquisition date first:
+asks whether to assign them now or later. Only on Yes (assign) do the waiting PCs get a place, oldest acquisition date first:
 the laboratories with fewer than CAPACITY PCs are filled first (Laboratory 1, 2, ...), then new ones are added
-(Laboratory 5, 6, ...). A PC that already is in a laboratory never moves, and a laboratory that already has more than
+(Laboratory 5, 6, ...), each only when there are CAPACITY PCs for it. The PCs left over, the newest, go on waiting. A PC that already is in a laboratory never moves, and a laboratory that already has more than
 CAPACITY keeps all of them. A PC is an asset whose description starts as a system unit's (laboratories.slot_for).
 
 A station filled here remembers its PC in details[MARK]. When a laboratory's own file later says where that PC really
@@ -36,13 +36,13 @@ _NUMBERED = re.compile(r"(?:computer\s+)?lab(?:oratory)?\.?\s*(?:no\.?\s*)?#?\s*
 
 # ------------------------------------------------------------------ the rules, without the database
 def share_out(count, taken, capacity=CAPACITY):
-    """How many of `count` PCs each laboratory gets: ([for each of `taken`, the PCs a laboratory has now], [for each new one])."""
+    """How many of `count` PCs each laboratory gets: ([for each of `taken`, the PCs a laboratory has now], [for each new one]).
+    A new laboratory is only for a full `capacity`: the PCs that are not enough for one get no place."""
     given = []
     for have in taken:
         given.append(min(count, max(capacity - have, 0)))
         count -= given[-1]
-    new = [capacity] * (count // capacity) + ([count % capacity] if count % capacity else [])
-    return given, new
+    return given, [capacity] * (count // capacity)
 
 
 def new_lab_names(taken, count):
@@ -102,7 +102,7 @@ def _lock():
 
 
 def distribute(found, user, dates=None, source=None):
-    """Give each PC of `found` that is in no laboratory a place. Returns [(laboratory, how many, whether it is new)].
+    """Give the PCs of `found` that are in no laboratory a place, as far as share_out has one. Returns [(laboratory, how many, whether it is new)].
     `dates`: {asset id: full acquisition date}; `source`: the file's name, for the Activity Logs. The caller commits."""
     found = [asset for asset in found if labs.slot_for(asset) == SYSTEM_UNIT and asset.station_id is None]
     if not found:
@@ -189,7 +189,7 @@ def assets_of(record):
 
 
 def assign(user):
-    """Give every waiting PC a place (distribute), then its Location where its file has one (locate). Returns the
+    """Give the waiting PCs a place (distribute), then their Location where its file has one (locate). Returns the
     places. The caller commits."""
     _lock()
     labs.forget_records()
@@ -248,18 +248,18 @@ def locate(record, user):
     return {asset.asset_id for group in changed.values() for asset in group}
 
 
-def _listed(places, all_of_them=False):
+def _listed(places, left, all_of_them=False):
     """[[laboratory id or None, name, how many PCs, whether it is new]] as the pop-ups show them: the new ones are never left out
-    for being the last."""
+    for being the last. left: the PCs that get no place."""
     places = sorted(places, key=lambda place: not place[3]) if len(places) > SHOWN and not all_of_them else places
     shown = len(places) if all_of_them else SHOWN
     return {"total": sum(place[2] for place in places), "new": sum(place[3] for place in places), "labs": places[:shown],
-            "more": len(places[shown:])}
+            "more": len(places[shown:]), "left": left}
 
 
-def for_popup(places):
-    """What the pop-up after an assignment shows: {total, new: laboratories created, labs: [[id, name, PCs, is new]], more: left out}."""
-    return _listed([[lab.lab_id, lab.name[:60], count, is_new] for lab, count, is_new in places])
+def for_popup(places, left=0):
+    """What the pop-up after an assignment shows: {total, new: laboratories created, labs: [[id, name, PCs, is new]], more: left out, left: PCs still waiting}."""
+    return _listed([[lab.lab_id, lab.name[:60], count, is_new] for lab, count, is_new in places], left)
 
 
 def expected(count, all_of_them=False):
@@ -267,19 +267,21 @@ def expected(count, all_of_them=False):
     every = _every_lab()
     given, new = share_out(count, [sum(not _blank(s) for s in lab.stations) for lab in every])
     return _listed([[lab.lab_id, lab.name[:60], n, False] for lab, n in zip(every, given) if n]
-                   + [[None, name, n, True] for name, n in zip(new_lab_names([lab.name for lab in every], len(new)), new)], all_of_them)
+                   + [[None, name, n, True] for name, n in zip(new_lab_names([lab.name for lab in every], len(new)), new)],
+                   count - sum(given) - sum(new), all_of_them)
 
 
 def expected_pcs():
-    """{laboratory's name: [[Property Number, description]]}: which PCs each one of expected() would get, in the order of distribute().
-    Nothing is saved."""
+    """{laboratory's name: [[Property Number, description]]}: which PCs each one of expected() would get, in the order of distribute();
+    under "" those that go on waiting. Nothing is saved."""
     ids = waiting()
     found = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).all() if ids else []
     if not found:
         return {}
     dates = _imports_of(found)[1]
     queue, places = iter(sorted(found, key=lambda a: age_key(a, dates))), expected(len(found), all_of_them=True)["labs"]
-    return {name: [[a.property_number, a.description or ""] for a in islice(queue, count)] for _, name, count, _ in places}
+    told = {name: [[a.property_number, a.description or ""] for a in islice(queue, count)] for _, name, count, _ in places}
+    return {**told, "": [[a.property_number, a.description or ""] for a in queue]}
 
 
 # ------------------------------------------------------------------ when a laboratory's own file says where its PCs are
@@ -307,7 +309,7 @@ def given_places():
 def settle(given, told, user):
     """After a laboratory's file was saved. `given`: given_places from before it; `told`: the stations whose serial number
     it gave. A PC they name leaves the place it was given here, and one whose place now has another PC gets a new
-    place. Returns how many PCs changed place."""
+    place, or waits when there is none. Returns how many PCs changed place."""
     if not given:
         return 0
     _lock()

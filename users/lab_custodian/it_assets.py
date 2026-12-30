@@ -129,16 +129,17 @@ def _assignment():
     """For the inventory pages: the PCs that wait for a laboratory (highlighted), whether to ask about them now (once, after
     an import), where they would go, and where the PCs just assigned were put (once)."""
     waiting = pc_distribution.waiting()
-    return {"waiting": waiting, "expected": pc_distribution.expected(len(waiting)) if waiting else None, "ask_assign": session.pop(ASK_ASSIGN, False), "placed": session.pop(PLACED, None)}
+    return {"waiting": waiting, "expected": pc_distribution.expected(len(waiting)) if waiting else None, "capacity": pc_distribution.CAPACITY, "ask_assign": session.pop(ASK_ASSIGN, False), "placed": session.pop(PLACED, None)}
 
 
 @records_bp.route("/it-assets/assign-laboratories", methods=["POST"])
 @lab_custodian_required
 def assign_laboratories():
-    """Yes, Assign Now: every PC that waits gets a place in a laboratory."""
+    """Yes, Assign Now: the PCs that wait get a place in a laboratory; those not enough for a new one go on waiting."""
     try:
         places = pc_distribution.assign(current_user)
-        in_labs = pc_distribution.for_popup(places)
+        left = len(pc_distribution.waiting())
+        in_labs = pc_distribution.for_popup(places, left)
         db.session.commit()
     except Exception:  # noqa: BLE001
         db.session.rollback()
@@ -148,6 +149,8 @@ def assign_laboratories():
     if places:
         session[PLACED] = in_labs  # shown once, in a pop-up of the page that opens next
         shelf_life_reminders.refresh(current_user)  # those of the assets in a laboratory
+    elif left:
+        flash(f"Nothing was assigned: no laboratory has room, and a new one needs {pc_distribution.CAPACITY} PCs.", "info")
     else:
         flash("All PCs are already in a laboratory.", "info")
     return redirect(url_for("records.it_assets"))
