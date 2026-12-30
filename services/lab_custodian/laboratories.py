@@ -16,6 +16,7 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.lab_custodian import it_assets as assets
+from services.lab_custodian import printers
 from services.shared.filtering import count, equals, found, listed
 from services.shared.search import matches
 
@@ -670,7 +671,7 @@ def find_asset(number):
 # it takes at a station, or None for room equipment (air conditioner, printer, table, ...). A keyboard and mouse set
 # takes the Keyboard slot and covers the Mouse.
 _SLOT_WORDS = (
-    ("system_unit", r"\bcpu\b|system unit|desktop|\bpc\b|computer unit|tower"),
+    ("system_unit", r"\bcpu\b|system unit|desktop(?! (?:laser |inkjet |photo )?(?:printer|copier|scanner))|\bpc\b|computer unit|tower"),
     ("monitor", r"monitor|\blcd\b|\bled\b display"),
     ("keyboard", r"keyboard"),
     ("mouse", r"\bmouse\b"),
@@ -707,7 +708,7 @@ _TYPE_WORDS = (
     ("Tablet", r"\btablet\b|\bipad\b"),
     ("Projector", r"projector"),
     # not what is for a printer: its ink, table, cable, ...
-    ("Printer", r"(?<!for )(?<!for a )(?:printer|photocopier|copier)s?\b(?!\s+(?:ink|toner|cartridge|ribbon|drum|paper|table|stand|cabinet|rack|cable|cord)s?\b)"),
+    ("Printer", r"(?<!for )(?<!for a )(?:printer|photocopier|copier)s?\b(?!\s+(?:ink|toner|cartridge|ribbon|drum|paper|table|stand|cabinet|rack|cable|cord|part|supplies|accessories)s?\b)"),
     ("Scanner", r"scanner"),
     ("TV", r"\btv\b|television"),
     ("Access Point", r"access point|\bwi-?fi\b|\brouter\b"),
@@ -720,21 +721,32 @@ _TYPE_WORDS = (
 )
 
 
-def item_type(description):
-    """What kind of item a description names ("CPU (ACER)" -> PC, "FLOOR MOUNTED (4.0HP)" -> Air Conditioner), or Other;
-    "" without a description. Its name part decides; the rest only when that says nothing."""
-    text = (description or "").lower()
+def _named(text):
+    """The first kind of _TYPE_WORDS that a text names, or None."""
+    return min(((found.start(), label) for label, pattern in _TYPE_WORDS if (found := re.search(pattern, text))), default=(0, None))[1]
+
+
+def item_type(description, others=""):
+    """What kind of item a description names ("CPU (ACER)" -> PC, "FLOOR MOUNTED (4.0HP)" -> Air Conditioner, "EPSON L3210" ->
+    Printer), or Other; "" without a description. Its name part decides; the rest only when that says nothing. others: what the
+    item's file says in its other columns that name it (asset_imports.names_in): Brand, Model, Item, Type, Category."""
+    text, others = (description or "").lower(), (others or "").lower()
     if not text.strip():
         return ""
     head = _head(text)
     slot = next((slot for slot, pattern in _SLOT_WORDS if re.search(pattern, head)), None)
     if slot:
         return "PC" if slot == "system_unit" else SLOT_LABEL[slot]
-    for part in (head, text):
-        named = [(found.start(), label) for label, pattern in _TYPE_WORDS if (found := re.search(pattern, part))]
-        if named:
-            return min(named)[1]
-    return "Other"
+    kind = _named(head)
+    # A printer also scans, and has Wi-Fi.
+    if kind and kind not in ("Scanner", "Access Point"):
+        return kind
+    if printers.is_model(text) or (others and not printers.is_supply(text) and printers.is_model(f"{others} {text}")):
+        return "Printer"
+    kind = kind or _named(text) or (None if printers.is_supply(text) else _named(others))
+    if kind in (None, "Access Point") and printers.is_brand(text):
+        return "Printer"
+    return kind or "Other"
 
 
 def fits(asset, slot):

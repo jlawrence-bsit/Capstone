@@ -613,6 +613,19 @@ def test_imports_made_before_still_open(world):
     ("FLOOR MOUNTED (4.0HP) W/ LABOR AND MATERIALS", "Air Conditioner"), ("3.0TR DAIKIN FLOOR MOUNTED AIRCONDITIONING", "Air Conditioner"),
     ("Unmanage Switch BRAND: TP-LINK", "Network Switch"), ("42U DATA RACK COLOR: BLACK", "Data Rack"), ("HP LaserJet Printer", "Printer"), ("PRINTER (EPSON) L3210", "Printer"),
     ("Printer ink, black", "Other"), ("Table for printer", "Other"),
+    # printers by their brand and model
+    *((text, "Printer") for text in (
+        "EPSON L3210", "EPSON (L3250) WIFI ALL IN ONE SERIAL NO. X8JZ001", "BRAND: EPSON MODEL: L3216 COLOR: BLACK", "Epson EcoTank L5290 w/ ink bottles",
+        "Epson LQ-310 Dot Matrix", "EPSON TM-T82", "HP LaserJet Pro M404dn", "HP Smart Tank 515", "HP DESKJET 2335", "HP M141W", "CANON G3010",
+        "Canon PIXMA E470", "CANON (IMAGECLASS) MF3010", "Canon LBP6030", "BROTHER DCP-T420W", "BROTHER (HL-L2320D)", "MFC-J2330DW", "BROTHER", "KYOCERA ECOSYS M2040dn",
+        "RICOH MP 2014", "Fuji Xerox DocuPrint P115w", "PANTUM P2500", "Samsung SL-M2020", "Desktop Printer EPSON", "Print, Scan, Copy L3150", "EPSON BLACK",
+        "SCANNER/COPIER (EPSON) L3210")),
+    # the same brands, and the same words, but not printers
+    ("EPSON EB-X06", "Other"), ("EPSON EB-E01 3300 LUMENS PROJECTOR", "Projector"), ("SCANNER (EPSON) DS-530", "Scanner"), ("Canon LiDE 300", "Other"),
+    ("CANON EOS 1500D CAMERA", "Camera"), ("CANON POWERSHOT G12", "Other"), ("CANON CALCULATOR", "Other"), ("INK (EPSON 003) FOR L3210", "Other"),
+    ("EPSON 003 INK BOTTLE", "Other"), ("HP LaserJet Toner 83A", "Other"), ("USB CABLE FOR EPSON L3210", "Other"), ("HP 24 inch", "Other"),
+    ("LAPTOP (HP) MODEL M141W", "Laptop"), ("CPU (HP) MODEL P2055", "PC"), ("MONITOR (HP) P204V", "Monitor"), ("Battery (CANON)", "Other"),
+    ("CPU (ACER) SERIAL NO. L3210", "PC"), ("Chair SERIAL NO. L3210", "Other"), ("ROUTER (TP-LINK) WIFI", "Access Point"),
     ("LAPTOP (ASUS) MODEL VIVOBOOK 15", "Laptop"), ("MONITOR (ACER)", "Monitor"), ("UPS (APC)", "UPS"), ("Plastic chair", "Other"), (None, "")])
 def test_the_kind_of_an_item_is_read_from_its_description(description, kind):
     from services.lab_custodian.laboratories import item_type

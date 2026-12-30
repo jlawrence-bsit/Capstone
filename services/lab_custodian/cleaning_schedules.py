@@ -75,11 +75,19 @@ def starts(assets):
 
 def _inventory():
     """{kind: [(asset id, its schedule or None)]} of the items that get a cleaning schedule."""
+    from services.lab_custodian import asset_imports
     A, M, found = ItAsset, AssetMaintenance, {kind: [] for kind in KINDS}
-    for asset_id, description, schedule_id in db.session.query(A.asset_id, A.description, M.schedule_id).outerjoin(M, M.asset_id == A.asset_id):
-        kind = laboratories.item_type(description)
+    rows = (db.session.query(A.asset_id, A.description, A.first_import_id, A.last_import_id, M.schedule_id)
+            .outerjoin(M, M.asset_id == A.asset_id).order_by(A.asset_id).all())
+    kinds = {row.asset_id: laboratories.item_type(row.description) for row in rows}
+    # The description does not say it surely: the file may, in its Item, Type, Brand or Model column.
+    unsure = [row for row in rows if kinds[row.asset_id] in ("Other", "Scanner", "Access Point")
+              or kinds[row.asset_id] == PRINTER and not laboratories.printers.is_model(row.description)]
+    said = asset_imports.names_of(unsure)
+    for row in rows:
+        kind = laboratories.item_type(row.description, said[row.asset_id]) if row.asset_id in said else kinds[row.asset_id]
         if kind in found:
-            found[kind].append((asset_id, schedule_id))
+            found[kind].append((row.asset_id, row.schedule_id))
     return found
 
 

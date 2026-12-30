@@ -72,6 +72,19 @@ def test_an_import_schedules_its_pcs_printers_and_air_conditioners(clean):
     assert "PC Cleaning" in page and "Printer Cleaning" in page and "Air Conditioner Cleaning" in page and "without a cleaning schedule" not in page
 
 
+def test_a_printer_is_found_by_its_model_or_by_another_column_of_the_file(clean):
+    rows = [["Property No.", "Description", "Item", "Brand", "Date Acquired"],
+            ["ZZ-1", "EPSON L3210", "", "", "2023"], ["ZZ-2", "L5290 black", "", "Epson", "2023"], ["ZZ-3", "Color, A4, wireless", "Printer", "HP", "2023"],
+            ["ZZ-4", "EPSON EB-X06", "Projector", "Epson", "2023"], ["ZZ-5", "EPSON 003 ink bottle", "Printer supplies", "Epson", "2023"],
+            ["ZZ-6", "EPSON black", "Projector", "", "2023"], ["ZZ-7", "Plastic chair", "Furniture", "", "2023"]]
+    _confirm(clean, _upload(clean, _xlsx(rows)))
+    found = {n: _item(f"ZZ-{n}") for n in range(1, 8)}
+    assert [n for n, item in found.items() if item] == [1, 2, 3]
+    assert {item.schedule.name for item in found.values() if item} == {"Printer Cleaning"}
+    page = clean.get("/my/it-assets").get_data(as_text=True)
+    assert page.count('data-fact-type="Printer"') == 3 and page.count('data-fact-type="Projector"') == 2
+
+
 def test_past_dates_are_shown_but_never_saved_as_done(clean):
     from database.models import MaintenanceRecord
     _confirm(clean, _upload(clean, _xlsx(FILE)))

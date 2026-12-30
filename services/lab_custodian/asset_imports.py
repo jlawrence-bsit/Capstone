@@ -1006,9 +1006,30 @@ def add_facts(shown):
     assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
     for row in shown["rows"]:
         asset = assets.get(row["asset"])
-        row["type"] = item_type(asset.description) if asset else ""
+        row["type"] = item_type(asset.description, names_in(shown["headers"], row["cells"])) if asset else ""
         row["life"] = base.life_text(base.shelf_life(asset, on)) if asset else ""
     return shown
+
+
+_NAMING = re.compile(r"item|article|equipment|type|categor|class|kind|brand|make|model|manufactur", re.I)
+
+
+def names_in(headers, cells):
+    """What a row says in the columns that name an item beside its description: Item, Article, Type, Category, Brand, Model."""
+    return " ".join(str(cell) for header, cell in zip(headers, cells) if cell and _NAMING.search(str(header)))
+
+
+def names_of(assets):
+    """{asset id: names_in() of its rows} of the imports it is in (its first and its latest)."""
+    wanted, found = {a.asset_id for a in assets}, {}
+    came = {n for a in assets for n in (a.first_import_id, a.last_import_id) if n}
+    for record in ItAssetImport.query.filter(ItAssetImport.import_id.in_(came)) if came else ():
+        shown = display(record)
+        if shown and any(_NAMING.search(str(header)) for header in shown["headers"]):
+            for row in shown["rows"]:
+                if row["asset"] in wanted:
+                    found[row["asset"]] = f"{found.get(row['asset'], '')} {names_in(shown['headers'], row['cells'])}".strip()
+    return found
 
 
 # ------------------------------------------------------------------ one asset across the imports
