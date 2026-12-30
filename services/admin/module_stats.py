@@ -1,7 +1,7 @@
 """Read-only figures of the operational modules for the Administrator's dashboard (users/admin/dashboard.py).
 
 Procurement (events and proposals of the Procurement Officer, deliveries of the Supply and Property Officer) and the
-Laboratory Custodian's IT Equipments and Laboratories (serviceable life: only the PCs in a laboratory). Every figure uses the same rule as the module's own pages
+Laboratory Custodian's IT Equipment Management and Laboratories (serviceable life: only the PCs in a laboratory). Every figure uses the same rule as the module's own pages
 (services.property_manager.delivery, services.procurement_officer.proposals, services.lab_custodian.it_assets), so the numbers agree with what the officers see.
 """
 from datetime import timedelta

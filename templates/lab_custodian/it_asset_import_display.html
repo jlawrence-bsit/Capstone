@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}{{ reference }} · Import{% endblock %}
-{% block page_heading %}IT Equipments{% endblock %}
+{% block page_heading %}IT Equipment Management{% endblock %}
 
 {% block content %}
 <div class="schedule-page event-compact record-view">
@@ -28,7 +28,7 @@
     </header>
 
     <section class="schedule-panel import-panel" aria-labelledby="sec-rows">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-rows">Imported Equipments</h3></div></div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-rows">Imported Equipment</h3></div></div>
         <div class="panel-body">
             {% set ns = namespace(counts=[]) %}
             {% for kind in kinds %}{% set ns.counts = ns.counts + [(kind, shown.rows|selectattr('kind', 'equalto', kind)|list|length)] %}{% endfor %}

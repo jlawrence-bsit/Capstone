@@ -67,7 +67,7 @@ def reference(record):
 
 
 # ------------------------------------------------------------------ Import History
-RESULTS = {"added": "Added Equipments", "updated": "Updated Equipments", "skipped": "Skipped Rows"}
+RESULTS = {"added": "Added Equipment", "updated": "Updated Equipment", "skipped": "Skipped Rows"}
 
 
 def _day(text):

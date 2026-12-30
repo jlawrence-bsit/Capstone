@@ -1,7 +1,7 @@
 {# The stations of a laboratory: the same table on its page (laboratory.html) and its Edit page (laboratory_form.html).
    Needs users/lab_custodian/laboratories.py _stations_context. #}
 {% import "shared/macros.html" as m %}
-{#- The serviceable life of a matched IT asset (IT Equipments's rule): its classification, then what is left. -#}
+{#- The serviceable life of a matched IT asset (the rule of IT Equipment Management): its classification, then what is left. -#}
 {% macro serviceable(life) -%}
 {%- if life -%}<span>{{ life|lab_life }}</span>{%- endif -%}
 {%- endmacro %}
@@ -23,7 +23,7 @@
                     <tbody>
                         {% for station in lab.stations %}
                         {% set here = slots_of(station) %}
-                        {#- The record of an IT asset opens that asset's View and Edit pages, as in IT Equipments. -#}
+                        {#- The record of an IT asset opens that asset's View and Edit pages, as in IT Equipment Management. -#}
                         {% set asset_id = record_assets.get(station.station_id) %}
                         {% if asset_id %}
                         {% set view_url = url_for('records.it_asset_details', asset_id=asset_id, lab=lab.lab_id, station=station.station_id) %}
@@ -43,7 +43,7 @@
                             {% set asset = here.get(key) %}
                             {% if asset %}
                             {% set bad = not fits(asset, key) %}
-                            {#- The item's own condition (IT Equipments) as a dot: green Serviceable (GC, ...), amber For
+                            {#- The item's own condition (IT Equipment Management) as a dot: green Serviceable (GC, ...), amber For
                                 Repair, red Unserviceable. Pointing at the cell shows the description and condition. -#}
                             {% set state = item_state(asset.condition) %}
                             <td data-label="{{ label|heading }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}"

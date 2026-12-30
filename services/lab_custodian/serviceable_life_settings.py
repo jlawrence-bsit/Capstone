@@ -2,7 +2,7 @@
 
 One row an item: the PCs always, then the items the Laboratory Custodian added (services.lab_custodian.serviceable_life_items), each with its
 serviceable life (years from the acquisition year) and how many years before its end the Laboratory Custodian is reminded. The PCs' years are
-on the one system settings row (system_color, id = 1). IT Equipments, Laboratories and the reminders read them from
+on the one system settings row (system_color, id = 1). IT Equipment Management, Laboratories and the reminders read them from
 there, so a change applies everywhere at once; the route brings the reminders up to date (serviceable_life_reminders.refresh).
 """
 import re

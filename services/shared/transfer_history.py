@@ -39,7 +39,7 @@ _LABELS = {"status": "Status", "office": "Office", "building": "Building", "stat
 
 # Two pages were renamed. The history keeps the names it was saved with, also for new entries, so each page stays one
 # choice of the filter; page_name() is what is shown.
-SAVED_PAGES = {"IT Equipments": "IT Asset Management", "IT Maintenance": "Asset Maintenance"}
+SAVED_PAGES = {"IT Equipment Management": "IT Asset Management", "IT Maintenance": "Asset Maintenance"}
 _PAGE_NAMES = {saved: name for name, saved in SAVED_PAGES.items()}
 
 

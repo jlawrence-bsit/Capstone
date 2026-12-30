@@ -6,7 +6,7 @@ STATES = {OPEN: "Open", VIEW: "View only", CLOSED: "Closed"}
 MODULES = {
     "procurement": ("Events & Proposals", "Procurement Officer", "calendar-days"),
     "delivery": ("Delivery & Acquisition", "Supply and Property Officer", "package-check"),
-    "assets": ("IT Equipments", "Laboratory Custodian", "monitor"),
+    "assets": ("IT Equipment Management", "Laboratory Custodian", "monitor"),
     "laboratories": ("Laboratory Management", "Laboratory Custodian", "building"),
     "registration": ("Account Registration", "New users", "users"),
 }

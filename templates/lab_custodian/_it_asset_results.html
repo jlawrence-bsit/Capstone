@@ -1,9 +1,9 @@
-{# Results of the IT Equipments inventory; reloaded on its own when the search or filters change.
+{# Results of the IT Equipment Management inventory; reloaded on its own when the search or filters change.
    The standard columns only (rules.STANDARD); everything else is on the asset's View page. #}
 {% import "shared/macros.html" as m %}
 {% set back = request.query_string.decode('latin-1') or 'all' %}
 {% if pagination.items %}
-<p class="asset-total">{{ '{:,}'.format(pagination.total) }} equipment{{ 's' if pagination.total != 1 }}</p>
+<p class="asset-total">{{ '{:,}'.format(pagination.total) }} equipment item{{ 's' if pagination.total != 1 }}</p>
 <div class="table-wrap" data-hscroll-source>
     <table class="event-table schedule-table asset-table card-table" data-csrf="{{ csrf_token() }}">
         <thead>
@@ -38,9 +38,9 @@
     </table>
 </div>
 <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
-{{ m.pager(pagination, 'records.all_it_assets', 'Pages of equipments') }}
+{{ m.pager(pagination, 'records.all_it_assets', 'Pages of equipment') }}
 {% elif has_filters %}
-{{ m.no_match('equipments') }}
+{{ m.no_match('equipment') }}
 {% else %}
 {% call m.empty_state('monitor', 'No Equipment Records Found') %}{% endcall %}
 {% endif %}

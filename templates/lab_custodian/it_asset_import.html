@@ -10,12 +10,12 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}Import Preview{% endblock %}
-{% block page_heading %}IT Equipments{% endblock %}
+{% block page_heading %}IT Equipment Management{% endblock %}
 
 {% block content %}
 <div class="schedule-page event-compact">
     <header class="page-head">
-        {{ m.back_button(url_for('records.it_assets'), 'IT Equipments') }}
+        {{ m.back_button(url_for('records.it_assets'), 'IT Equipment Management') }}
         <div class="page-head-text">
             <h2 class="import-file-name"{% if data.left_out %} title="Not imported, no equipment list: {{ data.left_out|join(', ') }}"{% endif %}>{{ data.file_name }}</h2>
         </div>

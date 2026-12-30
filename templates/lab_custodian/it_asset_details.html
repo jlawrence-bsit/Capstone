@@ -56,7 +56,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}{{ asset.property_number }} · IT Equipment{% endblock %}
-{% block page_heading %}{{ 'Laboratory Management' if from_lab else 'IT Equipments' }}{% endblock %}
+{% block page_heading %}{{ 'Laboratory Management' if from_lab else 'IT Equipment Management' }}{% endblock %}
 
 {% block content %}
 {% set details_url = url_for('records.it_asset_details', asset_id=asset.asset_id, back=back_query or None, **origin) %}

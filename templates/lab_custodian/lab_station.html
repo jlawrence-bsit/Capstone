@@ -60,7 +60,7 @@
                 {% if lab.building %}{{ row('Building', lab.building|neat) }}{% endif %}
                 {{ row('PC Number', values.name) }}
                 {#- The Property Number of its IT Asset record (matched by serial number: worked out, not saved; none:
-                    Unmatched), with its page in IT Equipments (Back returns to this station). -#}
+                    Unmatched), with its page in IT Equipment Management (Back returns to this station). -#}
                 {% for key, label in slots if key in serial_keys %}
                 {% set number = matched.get(plain_serial(values[key])) %}
                 <div><dt>Property Number</dt><dd>
@@ -70,7 +70,7 @@
                 {% endfor %}
                 {#- Its file's own "Property Number" is read as its Serial Number. -#}
                 {% for key, label in slots if key in locked %}{{ row(tidy_heading(shown_heading(label, 'Serial Number') if key in serial_keys else label), (values[key] if key in serial_keys else values[key]|neat(label)) or '—') }}{% endfor %}
-                {#- The serviceable life of its matched IT asset (IT Equipments's rule). -#}
+                {#- The serviceable life of its matched IT asset (the rule of IT Equipment Management). -#}
                 {% for key, label in slots if key in serial_keys %}
                 {% set number = matched.get(plain_serial(values[key])) %}
                 {% set life = lives.get(number) if number else none %}
@@ -116,7 +116,7 @@
                 <div class="slot-card{{ ' is-wrong' if wrong }}" data-slot-card {{ 'hidden' if not chosen }}>
                     <p class="slot-card-desc" data-slot-desc title="{{ chosen.description|neat('description') if chosen else '' }}">{{ (chosen.description|neat('description') or 'No description') if chosen }}</p>
                     <div class="slot-card-foot">
-                        {#- The item's own condition, as kept in IT Equipments. -#}
+                        {#- The item's own condition, as kept in IT Equipment Management. -#}
                         <span class="slot-cond" data-slot-cond {{ 'hidden' if not (chosen and chosen.condition) }}>{{ chosen.condition|neat('condition') if chosen }}</span>
                         <span class="slot-warn" data-slot-warn {{ 'hidden' if not wrong }}>{{ m.icon('alert', 13) }} Not a {{ label }}</span>
                         <a class="slot-open" data-slot-link href="{{ url_for('records.it_asset_details', asset_id=chosen.asset_id, **origin) if chosen else '#' }}">{{ m.icon('eye', 13) }} View item</a>

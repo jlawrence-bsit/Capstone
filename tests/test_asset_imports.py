@@ -284,7 +284,7 @@ def test_importing_the_same_file_again_says_so(world):
     _asset("ZZ-T-1").condition = "Fair"  # edited on its page since: the file's own comes back
     db.session.commit()
     _confirm(world, _upload(world, body, "one.xlsx"))
-    assert note() == "File re-imported successfully. 1 equipment updated."
+    assert note() == "File re-imported successfully. 1 equipment item updated."
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition"], ["ZZ-T-1", "Fair"]]), "one.xlsx"))
     assert note() == "File imported successfully."  # the same name, another file
 

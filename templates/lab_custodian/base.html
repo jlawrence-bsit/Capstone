@@ -13,16 +13,7 @@
                 {% if nav|default('') == 'it_assets' %}aria-current="page"{% endif %}
             >
                 {{ m.icon('monitor', 18) }}
-                <span>IT Equipments</span>
-            </a>
-            <a
-                href="{{ url_for('records.maintenance') }}"
-                class="sidebar-link {{ 'active' if nav|default('') == 'maintenance' else '' }}"
-                {% if nav|default('') == 'maintenance' %}aria-current="page"{% endif %}
-            >
-                {{ m.icon('wrench', 18) }}
-                <span>IT Maintenance</span>
-                {{ m.attention_badge(maintenance_attention(), 'maintenance', 'maintenances') }}
+                <span>IT Equipment Management</span>
             </a>
             <a
                 href="{{ url_for('records.laboratories') }}"
@@ -33,6 +24,15 @@
                 {{ m.icon('building', 18) }}
                 <span>Laboratory Management</span>
                 {{ m.serviceable_life_badge(serviceable_life_attention()) }}
+            </a>
+            <a
+                href="{{ url_for('records.maintenance') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'maintenance' else '' }}"
+                {% if nav|default('') == 'maintenance' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('wrench', 18) }}
+                <span>IT Maintenance</span>
+                {{ m.attention_badge(maintenance_attention(), 'maintenance', 'maintenances') }}
             </a>
 
             {% set role_records %}

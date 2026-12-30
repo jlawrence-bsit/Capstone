@@ -1,4 +1,4 @@
-"""IT Equipments (Laboratory Custodian): the master inventory of laboratory IT equipment.
+"""IT Equipment Management (Laboratory Custodian): the master inventory of laboratory IT equipment.
 
 Every asset comes from an imported property record; there is no manual Add or Delete. This is the master record of each
 physical asset; the imports (their files, their own displays and how their rows are connected to these assets) are in

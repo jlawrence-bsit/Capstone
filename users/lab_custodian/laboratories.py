@@ -322,7 +322,7 @@ def edit_laboratory(lab_id):
                             remarks=rules.lab_remark(lab, f"{label} changed from “{old}” to “{new}”"))
             setattr(lab, key, new or None)
             changed.append(key)
-    # Renaming it changes no item's Location or Assigned To: those stay as imported in IT Equipments.
+    # Renaming it changes no item's Location or Assigned To: those stay as imported in IT Equipment Management.
     summary = ""
     if name is not None:
         # The chosen stations file (shown on the form in place of its records): imported into this laboratory, as
@@ -357,7 +357,7 @@ def edit_laboratory(lab_id):
 def delete_laboratory(lab_id):
     lab = _get_lab(lab_id, lock=True)
     kept = deleted_records.keep_laboratory(lab, current_user)  # whole, with the items at its PCs
-    # Its equipment is taken off the stations first (each one logged); the items stay in IT Equipments.
+    # Its equipment is taken off the stations first (each one logged); the items stay in IT Equipment Management.
     freed = _free_equipment([s.station_id for s in lab.stations], "laboratory")
     name, count = lab.name, len(lab.stations)
     audit.log_event(rules.LAB_DELETED, category="USER",

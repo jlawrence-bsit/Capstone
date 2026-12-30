@@ -1,4 +1,4 @@
-/* IT Equipments: the pop-up that asks whether to assign the waiting PCs to the laboratories (opened after an import, and by
+/* IT Equipment Management: the pop-up that asks whether to assign the waiting PCs to the laboratories (opened after an import, and by
    the button over the list; _pc_assignment_dialogs.html). */
 (function () {
   "use strict";

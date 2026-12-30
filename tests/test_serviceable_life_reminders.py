@@ -154,4 +154,4 @@ def test_a_laboratory_item_past_its_serviceable_life_is_beyond_serviceable_life(
     assert laboratories.life_text(life(2025)) == "Beyond Serviceable Life"  # ended in 2030
     assert laboratories.life_text(life(2026)) == "Ends this year"
     assert laboratories.life_text(life(2028)) == "2 years left"
-    assert life(2025)["remaining"] == "Ended 1 year ago"  # IT Equipments keeps its own words
+    assert life(2025)["remaining"] == "Ended 1 year ago"  # IT Equipment Management keeps its own words

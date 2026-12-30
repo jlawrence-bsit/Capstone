@@ -1,4 +1,4 @@
-"""Laboratory Custodian: IT Equipments.
+"""Laboratory Custodian: IT Equipment Management.
 
 The inventory list (live search, filters, sorting and pages), the details of one asset with its serviceable life and
 change history, editing of the operational fields, the import of Excel, PDF or CSV property records (a preview
@@ -193,10 +193,10 @@ def export_latest_it_assets():
                       width=44 if any(len(r["cells"][n]) > 60 for r in shown["rows"]) else 22)
                for n, header in enumerate(shown["headers"])]
     rows = [{str(n): cell for n, cell in enumerate(row["cells"])} for row in shown["rows"]]
-    body = sheets.workbook("IT Equipments", columns, rows)
-    audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"laboratory IT equipments (XLSX), {len(rows)} record(s)")
+    body = sheets.workbook("IT Equipment", columns, rows)
+    audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"laboratory IT equipment (XLSX), {len(rows)} record(s)")
     db.session.commit()
-    return transfer_history.exported(sheets.download(body, "it-equipments"), "IT Equipments", len(rows))
+    return transfer_history.exported(sheets.download(body, "it-equipment"), "IT Equipment Management", len(rows))
 
 
 @records_bp.route("/it-assets/export")
@@ -206,16 +206,16 @@ def export_it_assets():
     filters = rules.list_filters(request.args)
     assets = rules.assets_query(filters).limit(sheets.EXPORT_ROWS + 1).all()
     if len(assets) > sheets.EXPORT_ROWS:
-        flash(f"There are more than {sheets.EXPORT_ROWS:,} equipments. Use the search or filters to export fewer.", "warning")
+        flash(f"There are more than {sheets.EXPORT_ROWS:,} equipment items. Use the search or filters to export fewer.", "warning")
         return redirect(_back_to_list())
     names, rows = imports.every_column(assets)
     kinds = {"acquisition_cost": "money", "description": "long", "remarks": "long"}
     columns = [Column(key, name, kinds.get(key, "long" if any(len(str(row.get(key) or "")) > 60 for row in rows) else "text"),
                       width=44 if key == "description" else 32 if kinds.get(key) == "long" else 22) for key, name in names]
-    body = sheets.workbook("IT Equipments", columns, rows)
-    audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"laboratory IT equipments (XLSX), {len(rows)} record(s)")
+    body = sheets.workbook("IT Equipment", columns, rows)
+    audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"laboratory IT equipment (XLSX), {len(rows)} record(s)")
     db.session.commit()
-    return transfer_history.exported(sheets.download(body, "it-equipments"), "IT Equipments", len(rows),
+    return transfer_history.exported(sheets.download(body, "it-equipment"), "IT Equipment Management", len(rows),
                                      lambda: transfer_history.used(filters, rules.filter_options(filters)))
 
 
@@ -255,7 +255,7 @@ def _render_asset(asset, editing=False, values=None, problems=(), status=200, la
     return _no_store((render_template(
         "lab_custodian/it_asset_details.html", nav="laboratories" if origin else "it_assets", asset=asset, editing=editing,
         origin=origin[0] if origin else {}, from_lab=bool(origin),
-        back_label=origin[2] if origin else "IT Equipments",
+        back_label=origin[2] if origin else "IT Equipment Management",
         blank=blank, others=others, is_old=rules.is_old_number, detail_label=rules.detail_label,
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
         fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.serviceable_life(asset),
@@ -438,14 +438,14 @@ def confirm_it_asset_import(token):
         return import_reply.refused("Unable to import the file. Nothing was saved. Please try again.", review)
     if scheduled:
         maintenance_reminders.refresh(current_user)
-    transfer_history.imported("IT Equipments", data["file_name"], target.read_bytes() if target.is_file() else None,
+    transfer_history.imported("IT Equipment Management", data["file_name"], target.read_bytes() if target.is_file() else None,
                               len(plan.rows), plan.count("add"), plan.count("update"), plan.count("same"),
                               plan.count("check", "repeat"))
     message = "File imported successfully."
     if again:
         changed = plan.count("add") + len(located | {row["asset"] for row in plan.rows if row["kind"] == "update"})
         message = "File re-imported successfully. " + (
-            f"{changed:,} equipment{'' if changed == 1 else 's'} updated." if changed else "No changes detected.")
+            f"{changed:,} equipment item{'' if changed == 1 else 's'} updated." if changed else "No changes detected.")
     if ask:
         session[ASK_ASSIGN] = True
     flash(message, "success")

@@ -156,7 +156,7 @@ ACTION_LABELS = {
     "PROCUREMENT_DELIVERIES_IMPORTED": "Delivery records imported",
     "PROCUREMENT_PROPOSAL_ITEMS_READ": "Delivery documents read",
     "PROPERTY_CANCEL_DELIVERY": "Delivery draft cancelled",
-    # IT Equipments (Laboratory Custodian)
+    # IT Equipment Management (Laboratory Custodian)
     "IT_ASSETS_IMPORTED": "Inventory file imported",
     "IT_ASSET_CONDITION_UPDATED": "Equipment condition updated",
     "IT_ASSET_LOCATION_UPDATED": "Equipment location changed",
@@ -326,7 +326,7 @@ ACTION_FILTER = {
         "Supply distribution deleted": ("SUPPLY_DISTRIBUTION_DELETED", "SUPPLY_DISTRIBUTION_PURGED"),
         "Supply distribution restored": ("SUPPLY_DISTRIBUTION_RESTORED",),
     },
-    "IT Equipments": {
+    "IT Equipment Management": {
         "Inventory file imported": ("IT_ASSETS_IMPORTED",),
         "Condition updated": ("IT_ASSET_CONDITION_UPDATED",),
         "Location changed": ("IT_ASSET_LOCATION_UPDATED",),

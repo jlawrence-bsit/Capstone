@@ -416,22 +416,22 @@ def _assets_imported(r, _t):
                  r"(?:, ([\d,]+) removed)?", r or "", re.S)
     if not m:
         return None
-    parts = [f"{_count(m[2], 'equipment')} added", f"{m[3]} updated", f"{m[4]} unchanged"]
+    parts = [f"{_count(m[2], 'equipment item')} added", f"{m[3]} updated", f"{m[4]} unchanged"]
     if m[5] != "0":
         parts.append(f"{_count(m[5], 'row')} skipped")
     if m[6]:
-        parts.append(f"{_count(m[6], 'equipment')} not in the file removed from the inventory (kept in the import history)")
+        parts.append(f"{_count(m[6], 'equipment item')} not in the file removed from the inventory (kept in the import history)")
     return f"The inventory file {_quote(m[1])} was imported: {', '.join(parts[:-1])} and {parts[-1]}"
 
 
 def _asset_changed(r, _t):
     """Property 2019-01-001 (Desktop computer): Location changed from “Lab 1” to “Lab 2”."""
-    m = re.match(r"Location of (\d+) (?:assets?|equipments?) changed to “(.+)”; from the import of “(.+)”; before: (.+)$", r or "", re.S)
+    m = re.match(r"Location of (\d+) (?:assets?|equipments?|equipment items?) changed to “(.+)”; from the import of “(.+)”; before: (.+)$", r or "", re.S)
     if m and m[2] == "Storage Room":  # its PCs in no laboratory
         return (f"The location of {_count(m[1], 'PC')} was changed to {_quote(m[2])}, as {'it is' if m[1] == '1' else 'they are'} not assigned "
                 f"to a laboratory. Inventory file: {_quote(m[3])}. Before: {m[4]}.")
     if m:  # an import: the laboratory its assets are in
-        return (f"The location of {_count(m[1], 'equipment')} was changed to {_quote(m[2])}, the laboratory "
+        return (f"The location of {_count(m[1], 'equipment item')} was changed to {_quote(m[2])}, the laboratory "
                 f"{'it is' if m[1] == '1' else 'they are'} in. Inventory file: {_quote(m[3])}. Before: {m[4]}.")
     m = re.match(r"Property (.+?) \((.*)\): (.+?) changed from “(.*)” to “(.*)”$", r or "", re.S)
     if not m:
@@ -769,7 +769,8 @@ _FILE_KINDS = {"XLSX": "an Excel file", "CSV": "a CSV file", "PDF": "a PDF file"
 
 
 # Exported lists by the names they were logged with: their pages were called IT Asset Management and Asset Maintenance.
-_LISTS = {"laboratory IT assets": "laboratory IT equipments", "asset maintenance": "IT maintenance", "it maintenance": "IT maintenance"}
+_LISTS = {"laboratory IT assets": "laboratory IT equipment", "laboratory IT equipments": "laboratory IT equipment",
+          "asset maintenance": "IT maintenance", "it maintenance": "IT maintenance"}
 
 
 def _report(r, _t):

@@ -55,7 +55,7 @@
     <section class="panel mod-panel">
         <div class="page-header">
             <div>
-                <h2>IT Equipments &amp; Laboratories</h2>
+                <h2>IT Equipment &amp; Laboratories</h2>
                 <p class="head-sub">Laboratory Custodian</p>
             </div>
             <a class="btn-sm btn-view btn-plain" href="{{ url_for(activity_endpoint, position='Laboratory Custodian') }}">View Activity</a>
@@ -63,7 +63,7 @@
         {% if laboratory %}
             {% set lb = laboratory %}
             <div class="mod-tiles">
-                {{ tile('monitor', 'navy', 'IT Equipments', lb.assets, lb.placed ~ ' found in laboratories') }}
+                {{ tile('monitor', 'navy', 'IT Equipment', lb.assets, lb.placed ~ ' found in laboratories') }}
                 {{ tile('building', 'teal', 'Laboratories', lb.labs, lb.stations ~ (' PC' if lb.stations == 1 else ' PCs')) }}
                 {{ tile('bell', 'amber' if lb.reminded else 'teal', 'Serviceable Life Reminders', lb.reminded, 'PCs with ' ~ lb.reminder_years ~ ' years left or less') }}
             </div>
