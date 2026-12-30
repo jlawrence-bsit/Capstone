@@ -1,8 +1,8 @@
 """The equipment that is maintained automatically (IT Maintenance > Scheduling, Laboratory Custodian).
 
-A row of Scheduling is a schedule: the name of the equipment (PC, Mac, Printer, Air Conditioner, or any other word, "Projector") and its
-interval. An item goes on the schedule of its equipment as soon as it is imported; a PC or Mac only when it is assigned to a laboratory,
-and it leaves it when it is taken out (follows_laboratories). Macs are never with the other PCs. The first schedules are the usual ones
+A row of Scheduling is a schedule: the name of the equipment (Windows PC, Mac PC, Printer, Air Conditioner, or any other word, "Projector") and its
+interval. An item goes on the schedule of its equipment as soon as it is imported; a PC only when it is assigned to a laboratory,
+and it leaves it when it is taken out (follows_laboratories). Mac PCs are never with the Windows PCs. The first schedules are the usual ones
 (DEFAULTS); one that a person deletes does not come back.
 
 The files say when an item was acquired but not when it was cleaned, so its dates are counted from its own acquisition date: every
@@ -28,10 +28,11 @@ from services.lab_custodian import it_assets, laboratories, pc_distribution, ser
 from services.shared import audit, deleted_records
 from services.shared.archive import MAINTENANCE
 
-PC, MAC, PRINTER, AIRCON = "PC", "Mac", "Printer", "Air Conditioner"  # as laboratories.item_type names them; a Mac is a PC there
+PC, MAC = laboratories.WINDOWS_PC, laboratories.MAC_PC  # both are a "PC" for laboratories.item_type
+PRINTER, AIRCON = "Printer", "Air Conditioner"
 DEFAULTS = {PC: -1, MAC: -1, PRINTER: 3, AIRCON: 6}  # {name: interval} of the first schedules
 _OTHER_NAMES = ((MAC, r"(?:apple )?(?:i-?mac|mac(?:intosh)?)(?: (?:mini|studio|pro|pc|desktop|computer))?s?"),
-                (PC, r"(?:desktop )?computers?|desktops?|pcs?"))
+                (PC, r"windows|(?:windows )?(?:(?:desktop )?computers?|desktops?|pcs?)"))
 
 
 # ------------------------------------------------------------------ the dates, without the database
@@ -83,17 +84,18 @@ def _counted_from(days, interval, due):
 
 # ------------------------------------------------------------------ the schedules and what each is for
 def named(name):
-    """The name of the schedule of the equipment that a name means: Aircon -> Air Conditioner, PC Cleaning -> PC. Another word stays."""
+    """The name of the schedule of the equipment that a name means: Aircon -> Air Conditioner, PC Cleaning -> Windows PC. Another word stays."""
     name = " ".join((name or "").split())
     plain = re.sub(r"(?i)(?:\s+(?:cleaning|maintenance))+$", "", rules.kind_of(name))
     for kind, pattern in _OTHER_NAMES:
         if re.fullmatch(pattern, plain, re.I):
             return kind
-    return serviceable_life_items.canonical(plain) if plain else ""
+    kind = serviceable_life_items.canonical(plain) if plain else ""
+    return PC if kind == serviceable_life_items.PC else kind  # CPU, System Unit
 
 
 def _old(schedule):
-    """Whether it was made before Scheduling: "PC Cleaning", or another name that a person gave it."""
+    """Whether it was made before: "PC Cleaning", "PC", or another name that a person gave it."""
     return named(schedule.name) != schedule.name
 
 
@@ -109,7 +111,7 @@ def schedules():
 def _missing(found):
     """{name: interval} of the first schedules that are not saved yet: all of them before there is any, or those that the schedules
     made before ("PC Cleaning") did not have. One that a person deleted does not come back."""
-    before = any(map(_old, found.values())) and not any(s.name in DEFAULTS for s in found.values())
+    before = any(map(_old, found.values())) and not any(s.name in (*DEFAULTS, "PC", "Mac") for s in found.values())
     if not before and (found or deleted_records.ready() and DeletedRecord.query.filter_by(kind=MAINTENANCE).first()):
         return {}
     pc = found[PC].interval_months if PC in found else DEFAULTS[PC]
@@ -118,14 +120,14 @@ def _missing(found):
 
 
 def plan():
-    """[(name, interval, whether it is saved)] of the schedules, by name."""
+    """[(name, interval, whether it is saved as it is shown)] of the schedules, by name."""
     found = schedules()
-    rows = [(name, s.interval_months, True) for name, s in found.items()] + [(name, n, False) for name, n in _missing(found).items()]
+    rows = [(name, s.interval_months, not _old(s)) for name, s in found.items()] + [(name, n, False) for name, n in _missing(found).items()]
     return sorted(rows, key=lambda row: row[0].lower())
 
 
 def _members(names):
-    """{name: [(asset id, the id of the schedule it is on or None)]}: the items that each of these schedules is for. A PC or Mac only in
+    """{name: [(asset id, the id of the schedule it is on or None)]}: the items that each of these schedules is for. A PC only in
     a laboratory. An item belongs to the longest other word in its name, else to its kind."""
     from services.lab_custodian import asset_imports
     A, M, found = ItAsset, AssetMaintenance, {name: [] for name in names}
@@ -133,11 +135,11 @@ def _members(names):
             .outerjoin(M, M.asset_id == A.asset_id).order_by(A.asset_id).all())
     kinds, known = asset_imports.types_of(rows), {MAC, *(label for label, _ in serviceable_life_items.known_kinds())}
     words = [(serviceable_life_items._word(name), name) for name in sorted(names, key=len, reverse=True) if name not in known]
-    pcs = [row for row in rows if kinds[row.asset_id] == PC]
+    pcs = [row for row in rows if kinds[row.asset_id] == serviceable_life_items.PC]
     inside, macs = laboratories.asset_numbers_in_labs() if pcs else (), pc_distribution._macs(pcs)
     for row in rows:
         name = kinds[row.asset_id]
-        if name == PC:
+        if name == serviceable_life_items.PC:
             name = None if row.property_number not in inside else MAC if row.asset_id in macs else PC
         elif words:
             head = laboratories._head(row.description)
@@ -192,7 +194,7 @@ def _save(schedule, name, interval, user):
 
 def prepare(user):
     """Save the first schedules, once. Those made before for one kind of equipment ("PC Cleaning", one for each date) become its one
-    schedule: their items go on being due when they were, Macs go apart, and the PCs in no laboratory leave. Returns the names added."""
+    schedule: their items go on being due when they were, Mac PCs go apart, and the PCs in no laboratory leave. Returns the names added."""
     _lock()
     found = schedules()
     missing = _missing(found)

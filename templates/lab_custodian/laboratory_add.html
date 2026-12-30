@@ -39,7 +39,7 @@
                                 <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ pc.asset.asset_id }}"{{ ' checked' if pc.asset.asset_id in chosen }} aria-label="Select property {{ pc.asset.property_number }}"></td>
                                 <td data-label="Property Code"><strong class="asset-number">{{ pc.asset.property_number }}</strong></td>
                                 <td data-label="Description" class="mt-item"><span class="mt-clip">{{ pc.asset.description|neat('description') or '—' }}</span></td>
-                                <td data-label="Type">{{ 'Mac' if pc.mac else 'PC' }}</td>
+                                <td data-label="Type">{{ 'Mac PC' if pc.mac else 'Windows PC' }}</td>
                                 <td data-label="Acquisition Date">{{ pc.day.strftime('%m/%d/%Y') if pc.day else pc.asset.acquisition_year or '—' }}</td>
                             </tr>{% endfor %}
                         </tbody>

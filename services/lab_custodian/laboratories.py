@@ -696,6 +696,9 @@ _MAC = re.compile(r"\bi-?mac\b|\bmacintosh\b|\bmac ?(?:mini|studio|pro|pc|deskto
                   r"|\ba(?:1347|1418|1419|1993|2115|2116|2348|2438|2439|2615|2686|2816|2873|2874|2901|3137|3238|3239|3247)\b", re.I)
 
 
+WINDOWS_PC, MAC_PC = "Windows PC", "Mac PC"  # the two kinds of PC, as the pages name them
+
+
 def is_mac(words):
     """Whether what is said about a PC (its description, its Brand or Model column) names a Mac."""
     return bool(_MAC.search(words or "") or re.search(r"\bmac\b(?! address)", _head(words)))

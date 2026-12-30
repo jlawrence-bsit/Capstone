@@ -124,7 +124,7 @@ def list_filters(args):
     return {
         "q": args.get("q", "").strip()[:100],
         "status": status if status in ITEM_STATES else "",
-        "kind": args.get("kind", "").strip()[:150],
+        "kind": kind_of(args.get("kind", "").strip()[:150]),  # an old link says PC
         "schedule": args.get("schedule", type=int),  # one schedule, from a link to it
         "lab": args.get("lab", type=int),
         "condition": args.get("condition", "").strip()[:100],
@@ -165,10 +165,11 @@ def _by_laboratory():
 
 
 def kind_of(name):
-    """What a schedule is for, in plain words: "PC Cleaning – Mar 6, 2025", as they were named before -> PC.
+    """What a schedule is for, in plain words: "PC Cleaning – Mar 6, 2025" or "PC", as they were named before -> Windows PC.
     The name of any other stays (IT Maintenance > Scheduling)."""
     own = re.fullmatch(r"(PC|Mac|Printer|Air Conditioner) Cleaning(?: – .+| \d+)?", name)
-    return own[1] if own else name
+    plain = own[1] if own else name
+    return {"PC": laboratories.WINDOWS_PC, "Mac": laboratories.MAC_PC}.get(plain, plain)
 
 
 def kinds():

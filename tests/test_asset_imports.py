@@ -654,7 +654,7 @@ def test_the_list_can_be_filtered_by_type_but_not_by_serviceable_life(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "Description", "Date Acquired"],
                                           ["ZZ-T-1", "CPU (ACER)", str(year)], ["ZZ-T-2", "Projector (EPSON)", "2001"]])))
     page = world.get("/my/it-assets").get_data(as_text=True)
-    assert 'data-fact-type="PC"' in page and 'data-fact-type="Projector"' in page
+    assert 'data-fact-type="Windows PC"' in page and 'data-fact-type="Projector"' in page
     assert "data-fact-life" not in page and '"Serviceable Life"' not in page and '"Assignment"' not in page
     assert "Filter by Serviceable Life" not in world.get("/my/it-assets/all").get_data(as_text=True)
     import re as _re

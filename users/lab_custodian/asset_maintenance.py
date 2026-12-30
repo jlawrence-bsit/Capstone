@@ -166,7 +166,7 @@ def export_maintenance():
     def row(found):
         asset, item, plan, last = found
         return {"number": asset.property_number, "description": asset.description, "place": asset.location, "condition": asset.condition,
-                "name": plan.name, "every": rules.every(plan.interval_months), "last": last, "due": item.next_due,
+                "name": rules.kind_of(plan.name), "every": rules.every(plan.interval_months), "last": last, "due": item.next_due,
                 "status": rules.STATUSES[rules.status_of(item.next_due, interval=plan.interval_months)]}
     filters = rules.list_filters(request.args)
     return _export("it-maintenance", "IT Maintenance", columns, rules.items_query(filters), row, url_for("records.maintenance"),
@@ -258,7 +258,7 @@ def assign_maintenance():
             saved = rules.assign(ids, schedule, due, current_user)
             if _saved("a maintenance schedule of items"):
                 n = f"{len(saved)} item{'s' if len(saved) != 1 else ''}"
-                flash(f"{n} set to “{schedule.name}”." if schedule else f"{n} set to no schedule.", "success")
+                flash(f"{n} set to “{rules.kind_of(schedule.name)}”." if schedule else f"{n} set to no schedule.", "success")
                 return redirect(_back(ids))
             items = _items(ids)
         status = 400 if problems else 500

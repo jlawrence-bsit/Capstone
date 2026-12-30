@@ -22,7 +22,7 @@
                 <div class="field"><label for="mt-schedule">Maintenance Schedule <span class="form-required">*</span></label>
                     <select id="mt-schedule" name="schedule" required>
                         <option value="">Choose a schedule</option>
-                        {% for s in choices %}<option value="{{ s.schedule_id }}" {{ 'selected' if values.schedule == s.schedule_id|string }}>{{ s.name }} ({{ rules.every(s.interval_months)|lower }})</option>{% endfor %}
+                        {% for s in choices %}<option value="{{ s.schedule_id }}" {{ 'selected' if values.schedule == s.schedule_id|string }}>{{ rules.kind_of(s.name) }} ({{ rules.every(s.interval_months)|lower }})</option>{% endfor %}
                         {% if scheduled %}<option value="none" {{ 'selected' if values.schedule == 'none' }}>No schedule</option>{% endif %}
                     </select></div>
                 <div class="field"><label id="due-label">Next Due</label>{{ m.date_field('next_due', values.next_due, 'due-label', placeholder='Set automatically') }}

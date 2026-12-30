@@ -1008,15 +1008,19 @@ def every_column(assets):
 
 
 def add_facts(shown):
-    """What the filters of a list ask that its file has no column for: each row's kind of item and its asset's serviceable life today
+    """What the filters of a list ask that its file has no column for: each row's kind of item (a PC: Windows PC or Mac PC) and its asset's serviceable life today
     (row["type"], row["life"]), read by static/js/table_filter.js."""
-    from services.lab_custodian.laboratories import item_type
+    from services.lab_custodian import laboratories as labs, pc_distribution
     ids, on = {r["asset"] for r in shown["rows"] if r["asset"]}, base.today()
     assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
     for row in shown["rows"]:
         asset = assets.get(row["asset"])
-        row["type"] = item_type(asset.description, names_in(shown["headers"], row["cells"])) if asset else ""
+        row["type"] = labs.item_type(asset.description, names_in(shown["headers"], row["cells"])) if asset else ""
         row["life"] = base.life_text(base.serviceable_life(asset, on)) if asset else ""
+    pcs = [row for row in shown["rows"] if row["type"] == "PC"]
+    macs = pc_distribution._macs([assets[row["asset"]] for row in pcs])
+    for row in pcs:
+        row["type"] = labs.MAC_PC if row["asset"] in macs else labs.WINDOWS_PC
     return shown
 
 

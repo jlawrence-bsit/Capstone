@@ -84,7 +84,7 @@ def test_an_import_schedules_its_pcs_printers_and_air_conditioners(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     _place(clean)
     pc, aircon, today = _item("ZZ-PC-1"), _item("ZZ-AC-1"), it_assets.today()
-    assert (pc.schedule.name, asset_maintenance.every(pc.schedule.interval_months)) == ("PC", "Every week")
+    assert (pc.schedule.name, asset_maintenance.every(pc.schedule.interval_months)) == ("Windows PC", "Every week")
     assert (aircon.schedule.name, asset_maintenance.every(aircon.schedule.interval_months)) == ("Air Conditioner", "Every 6 months")
     assert pc.next_due == rules.next_due(date(2023, 5, 1), -1, today) and aircon.next_due == rules.next_due(date(2023, 2, 10), 6, today)
     printer = _item("ZZ-PR-1")
@@ -92,7 +92,7 @@ def test_an_import_schedules_its_pcs_printers_and_air_conditioners(clean):
     assert printer.next_due == rules.next_due(date(2023, 2, 10), 3, today)
     assert _item("ZZ-PJ-1") is None and _item("ZZ-PT-1") is None  # a projector, and a table for a printer
     page = clean.get("/my/maintenance").get_data(as_text=True)
-    assert all(f'value="{kind}"' in page for kind in ("PC", "Printer", "Air Conditioner")) and "without a maintenance schedule" not in page
+    assert all(f'value="{kind}"' in page for kind in ("Windows PC", "Printer", "Air Conditioner")) and "without a maintenance schedule" not in page
 
 
 def test_a_printer_is_found_by_its_model_or_by_another_column_of_the_file(clean):
@@ -130,9 +130,9 @@ def test_a_person_can_change_everything_and_an_import_keeps_it(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     _place(clean)
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
-    _set(clean, ("PC", "2", "weeks"))
+    _set(clean, ("Windows PC", "2", "weeks"))
     item = _item("ZZ-PC-1")
-    assert (item.schedule.name, item.schedule.interval_months) == ("PC", -2)
+    assert (item.schedule.name, item.schedule.interval_months) == ("Windows PC", -2)
     assert item.next_due == rules.next_due(date(2023, 5, 1), -2, it_assets.today())  # counted again
 
     more = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-2", "CPU (HP)", "2024"]]
@@ -140,7 +140,7 @@ def test_a_person_can_change_everything_and_an_import_keeps_it(clean):
     _place(clean)
     second = _item("ZZ-PC-2").schedule
     assert _item("ZZ-PC-1").schedule_id == schedule == second.schedule_id
-    assert (second.name, second.interval_months) == ("PC", -2)  # the interval that a person gave
+    assert (second.name, second.interval_months) == ("Windows PC", -2)  # the interval that a person gave
     assert _item("ZZ-PC-2").next_due == rules.next_due(date(2024, 1, 1), -2, it_assets.today())  # only the year is known
 
     _post(clean, "/my/maintenance/assign", asset=pc, schedule="none", next_due="")
@@ -330,7 +330,7 @@ def test_a_new_file_adds_records_for_new_items_and_keeps_those_of_existing_ones(
     record = MaintenanceRecord.query.filter_by(asset_id=one).one()
     assert (record.done_on, record.condition, before[0][3]) == (done, "Good", done + timedelta(weeks=1))
     new = _item("ZZ-PC-3")
-    assert new.schedule.name == "PC" and _on("ZZ-PC-4") == "PC" and new.schedule_id == before[0][0]
+    assert new.schedule.name == "Windows PC" and _on("ZZ-PC-4") == "Windows PC" and new.schedule_id == before[0][0]
     today = it_assets.today()
     assert (new.next_due, _item("ZZ-PC-4").next_due) == tuple(rules.next_due(date(2024, 6, d), -1, today) for d in (14, 17))
 
@@ -340,7 +340,7 @@ def test_a_new_file_adds_records_for_new_items_and_keeps_those_of_existing_ones(
     assert kept() == before and MaintenanceSchedule.query.count() == 4
     _confirm(clean, _upload(clean, _xlsx(more + [["ZZ-PC-5", "CPU (HP)", "01/05/2025"], ["ZZ-PC-6", "CPU (HP)", "06/14/2024"]]), "third.xlsx"))
     _place(clean)
-    assert _on("ZZ-PC-5") == "PC" and kept() == before and MaintenanceSchedule.query.count() == 4
+    assert _on("ZZ-PC-5") == "Windows PC" and kept() == before and MaintenanceSchedule.query.count() == 4
     assert _item("ZZ-PC-6").schedule_id == new.schedule_id
 
 
@@ -350,7 +350,7 @@ def test_a_date_chosen_by_a_person_stays_when_the_interval_changes(clean):
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
     chosen = rules.next_due(date(2023, 5, 1), -1, it_assets.today()) + timedelta(days=3)
     _post(clean, "/my/maintenance/assign", asset=pc, schedule=schedule, next_due=chosen.isoformat())
-    _set(clean, ("PC", "1", "months"))
+    _set(clean, ("Windows PC", "1", "months"))
     assert _item("ZZ-PC-1").next_due == chosen
 
 
@@ -363,7 +363,7 @@ def test_assets_imported_before_get_theirs_with_one_button(clean):
         db.session.query(model).delete()
     db.session.commit()
     page = clean.get("/my/maintenance").get_data(as_text=True)
-    assert "<strong>1 PC</strong>, <strong>1 printer</strong> and <strong>1 air conditioner</strong> without" in page
+    assert "<strong>1 Windows PC</strong>, <strong>1 printer</strong> and <strong>1 air conditioner</strong> without" in page
     assert _post(clean, "/my/maintenance/set-up").status_code == 302
     assert _item("ZZ-PC-1").next_due == rules.next_due(date(2023, 5, 1), -1, it_assets.today()) and _item("ZZ-AC-1") is not None and _item("ZZ-PR-1") is not None
     assert "without a maintenance schedule" not in clean.get("/my/maintenance").get_data(as_text=True)
@@ -390,7 +390,7 @@ def test_the_main_page_lists_every_item_with_its_own_filters(clean):
                          ("?status=ok", {"ZZ-PC-2"}), ("?q=floor+cpu", {"ZZ-PC-1", "ZZ-PC-2", "ZZ-AC-1"}), (f"?schedule={plan}&status=ok", {"ZZ-PC-2"})):
         assert listed(query)[1] == found, query
     names = re.findall(r'<option value="[^"]*"[^>]*>\s*([^<]*?)\s*</option>', re.search(r'<select[^>]*name="kind".*?</select>', listed()[0], re.S)[0])
-    assert [re.sub(r"\s*\(?\d+\)?$", "", name) for name in names] == ["All Equipment", "Air Conditioner", "PC", "Printer"]  # not Mac: there is none
+    assert [re.sub(r"\s*\(?\d+\)?$", "", name) for name in names] == ["All Equipment", "Air Conditioner", "Printer", "Windows PC"]  # not Mac: there is none
     assert listed("?kind=PC")[1] == {"ZZ-PC-1", "ZZ-PC-2"} and listed("?kind=None")[1] == set()
     assert clean.get("/my/maintenance/export?kind=PC").status_code == 200
     old = clean.get(f"/my/maintenance/{plan}?status=overdue")
@@ -456,8 +456,8 @@ def test_a_pc_has_maintenance_only_while_it_is_in_a_laboratory(clean):
     assert refused.status_code == 400 and "must be assigned to a laboratory" in refused.get_data(as_text=True)
 
     _place(clean)
-    assert _on("ZZ-PC-1") == _on("ZZ-PC-2") == "PC" and _on("ZZ-PC-3") == "PC"
-    assert _on("ZZ-MAC-1") == "Mac"  # never with the common PCs
+    assert _on("ZZ-PC-1") == _on("ZZ-PC-2") == "Windows PC" and _on("ZZ-PC-3") == "Windows PC"
+    assert _on("ZZ-MAC-1") == "Mac PC"  # never with the common PCs
     done = it_assets.today()
     _post(clean, "/my/maintenance/record", asset=pc, listed=pc, done_on=done.isoformat(), work_done="Cleaned", condition="Good")
 
@@ -471,7 +471,7 @@ def test_a_pc_has_maintenance_only_while_it_is_in_a_laboratory(clean):
     assert "History (1)" in page and "Set Schedule" not in page
 
     _place(clean)  # back in one: due again from its last maintenance
-    assert _on("ZZ-PC-1") == "PC" and _item("ZZ-PC-1").next_due == done + timedelta(weeks=1)
+    assert _on("ZZ-PC-1") == "Windows PC" and _item("ZZ-PC-1").next_due == done + timedelta(weeks=1)
     assert _item("ZZ-PC-2").next_due == rules.next_due(date(2023, 5, 1), -1, done)
 
 
@@ -484,7 +484,7 @@ def test_a_restored_laboratory_brings_the_maintenance_of_its_pcs_back(clean):
     assert _on("ZZ-PC-1") is None
     row = DeletedRecord.query.order_by(DeletedRecord.deleted_at.desc()).first()
     _post(clean, f"/my/archive/laboratories/{row.deleted_id}/restore")
-    assert _on("ZZ-PC-1") == "PC" and _on("ZZ-MAC-1") == "Mac"
+    assert _on("ZZ-PC-1") == "Windows PC" and _on("ZZ-MAC-1") == "Mac PC"
 
 
 def _before(rows):
@@ -511,7 +511,7 @@ def _rows(client):
                     re.findall(r'<option value="(\w+)" selected', body)))
 
 
-FIRST = [("Air Conditioner", "6", "months"), ("Mac", "1", "weeks"), ("PC", "1", "weeks"), ("Printer", "3", "months")]
+FIRST = [("Air Conditioner", "6", "months"), ("Mac PC", "1", "weeks"), ("Printer", "3", "months"), ("Windows PC", "1", "weeks")]
 
 
 def test_the_schedules_made_before_become_one_for_each_equipment(clean):
@@ -526,12 +526,12 @@ def test_the_schedules_made_before_become_one_for_each_equipment(clean):
     _post(clean, "/my/maintenance/record", asset=aircon, listed=aircon, done_on=it_assets.today().isoformat(), work_done="Cleaned", condition="Good")
     after, kept = _item("ZZ-AC-1").next_due, _item("ZZ-PC-1").schedule_id
 
-    rows = [("Air Conditioner", "6", "months"), ("Mac", "2", "weeks"), ("PC", "2", "weeks"), ("Printer", "3", "months")]
+    rows = [("Air Conditioner", "6", "months"), ("Mac PC", "2", "weeks"), ("Printer", "3", "months"), ("Windows PC", "2", "weeks")]
     assert _rows(clean) == rows and _on("ZZ-PC-1") == "PC Cleaning"  # looking changes nothing
     assert "data-dirty-now" in clean.get("/my/maintenance/scheduling").get_data(as_text=True)
     assert _set(clean, *rows).status_code == 302
     assert {s.name for s in MaintenanceSchedule.query} == set(rules.DEFAULTS) and _rows(clean) == rows
-    assert [_on(f"ZZ-{n}") for n in ("PC-1", "PC-2", "PC-3", "MAC-1", "AC-1", "PC-9", "PJ-1")] == ["PC"] * 3 + ["Mac", "Air Conditioner", None, "Air Conditioner"]
+    assert [_on(f"ZZ-{n}") for n in ("PC-1", "PC-2", "PC-3", "MAC-1", "AC-1", "PC-9", "PJ-1")] == ["Windows PC"] * 3 + ["Mac PC", "Air Conditioner", None, "Air Conditioner"]
     assert _item("ZZ-PC-1").schedule_id == kept and _item("ZZ-AC-1").next_due == after
     assert _item("ZZ-PC-1").next_due == _item("ZZ-PC-3").next_due == _item("ZZ-MAC-1").next_due == due
     assert MaintenanceRecord.query.filter_by(asset_id=aircon).count() == 1
@@ -546,13 +546,13 @@ def test_an_import_brings_the_schedules_made_before_up_to_date(clean):
     due = _before([("PC Cleaning", -1, ["ZZ-PC-1", "ZZ-MAC-1"])])
     _confirm(clean, _upload(clean, _xlsx([HEAD, ["ZZ-PR-9", "Printer (EPSON)", "02/10/2023"]]), "more.xlsx"))
     assert {s.name for s in MaintenanceSchedule.query} == set(rules.DEFAULTS)
-    assert (_on("ZZ-PC-1"), _on("ZZ-MAC-1"), _on("ZZ-PR-9"), _on("ZZ-AC-1")) == ("PC", "Mac", "Printer", "Air Conditioner") and _item("ZZ-MAC-1").next_due == due
+    assert (_on("ZZ-PC-1"), _on("ZZ-MAC-1"), _on("ZZ-PR-9"), _on("ZZ-AC-1")) == ("Windows PC", "Mac PC", "Printer", "Air Conditioner") and _item("ZZ-MAC-1").next_due == due
 
 
 # ------------------------------------------------------------------ the Scheduling page
 @pytest.mark.parametrize("typed, name", [
-    ("Aircon", "Air Conditioner"), ("aircons", "Air Conditioner"), ("printers", "Printer"), ("Computers", "PC"), ("desktop", "PC"), ("CPU", "PC"), ("iMac", "Mac"),
-    ("Macs", "Mac"), ("PC Cleaning – Mar 6, 2025", "PC"), ("Aircon Maintenance", "Air Conditioner"), ("water dispenser", "Water dispenser"), (" ", "")])
+    ("Aircon", "Air Conditioner"), ("aircons", "Air Conditioner"), ("printers", "Printer"), ("Computers", "Windows PC"), ("desktop", "Windows PC"), ("CPU", "Windows PC"), ("PC", "Windows PC"), ("Mac", "Mac PC"), ("windows computers", "Windows PC"), ("Mac PCs", "Mac PC"), ("iMac", "Mac PC"),
+    ("Macs", "Mac PC"), ("PC Cleaning – Mar 6, 2025", "Windows PC"), ("Aircon Maintenance", "Air Conditioner"), ("water dispenser", "Water dispenser"), (" ", "")])
 def test_a_name_means_its_equipment(typed, name):
     assert rules.named(typed) == name == rules.named(name)
 
@@ -604,16 +604,33 @@ def test_a_word_of_its_own_and_what_a_person_chose(clean):
 def test_scheduling_refuses_what_is_not_right_and_keeps_what_was_typed(clean):
     from database.models import MaintenanceSchedule
     _set(clean, *FIRST)
-    for rows, new, problem in (([("PC", "0", "weeks")], ("", "", "months"), "Enter 1 to 60."), ([("PC", "61", "weeks")], ("", "", "months"), "Enter 1 to 60."),
+    for rows, new, problem in (([("Windows PC", "0", "weeks")], ("", "", "months"), "Enter 1 to 60."), ([("Windows PC", "61", "weeks")], ("", "", "months"), "Enter 1 to 60."),
                                ([], ("aircon", "2", "months"), "Air Conditioner is already in the list."), ([], ("", "2", "months"), "Enter the name."),
                                ([], ("Projector", "", "months"), "Enter 1 to 60."), ([], ("<b>", "2", "months"), "Use letters and numbers")):
         sent = _set(clean, *rows, new=new)
         assert sent.status_code == 400 and problem in sent.get_data(as_text=True), problem
     assert _rows(clean) == FIRST and MaintenanceSchedule.query.count() == 4
     assert _set(clean, *FIRST, add="1").status_code == 400
-    assert _set(clean, ("PC", "2", "weeks"), add="1").status_code == 302 and _rows(clean)[2] == ("PC", "2", "weeks")
-    for name in ("PC", "Mac", "Printer", "Air Conditioner"):
+    assert _set(clean, ("Windows PC", "2", "weeks"), add="1").status_code == 302 and _rows(clean)[3] == ("Windows PC", "2", "weeks")
+    for name in ("Windows PC", "Mac PC", "Printer", "Air Conditioner"):
         _post(clean, "/my/maintenance/scheduling/delete", name=name)
-    assert _rows(clean) == [] and _post(clean, "/my/maintenance/scheduling/delete", name="PC").status_code == 302  # none is a choice too
+    assert _rows(clean) == [] and _post(clean, "/my/maintenance/scheduling/delete", name="Windows PC").status_code == 302  # none is a choice too
     for old in ("/my/maintenance/new", "/my/maintenance/5/edit"):
         assert clean.get(old).location.endswith("/my/maintenance/scheduling")
+
+
+def test_the_names_pc_and_mac_become_windows_pc_and_mac_pc(clean):
+    from database.models import MaintenanceSchedule
+    _confirm(clean, _upload(clean, _xlsx(MIXED)))
+    _place(clean)
+    due = _before([("PC", -2, ["ZZ-PC-1", "ZZ-PC-2"]), ("Mac", -1, ["ZZ-MAC-1"]), ("Air Conditioner", 6, ["ZZ-AC-1"])])
+    page = clean.get("/my/maintenance").get_data(as_text=True)
+    assert 'value="Windows PC"' in page and 'value="Mac PC"' in page and 'value="PC"' not in page  # named so at once
+    assert f"<dd><a href=\"/my/maintenance?schedule={_item('ZZ-PC-1').schedule_id}\">Windows PC</a>" in clean.get(f"/my/it-assets/{_asset('ZZ-PC-1').asset_id}").get_data(as_text=True)
+    rows = [("Air Conditioner", "6", "months"), ("Mac PC", "1", "weeks"), ("Windows PC", "2", "weeks")]  # a deleted Printer stays deleted
+    assert _rows(clean) == rows and "data-dirty-now" in clean.get("/my/maintenance/scheduling").get_data(as_text=True)
+    _set(clean, *rows)
+    assert {s.name for s in MaintenanceSchedule.query} == {name for name, _, _ in rows} and _rows(clean) == rows
+    assert (_on("ZZ-PC-1"), _on("ZZ-MAC-1")) == ("Windows PC", "Mac PC") and _item("ZZ-PC-1").next_due == _item("ZZ-MAC-1").next_due == due
+    listed = clean.get("/my/it-assets").get_data(as_text=True)
+    assert listed.count('data-fact-type="Windows PC"') == 3 and listed.count('data-fact-type="Mac PC"') == 1 and 'data-fact-type="PC"' not in listed

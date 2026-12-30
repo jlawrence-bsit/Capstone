@@ -58,6 +58,6 @@ def page_context(form=None, errors=None):
     kinds = set(asset_imports.types_of(db.session.query(A.asset_id, A.description, A.first_import_id, A.last_import_id).all()).values())
     return {"rows": rows, "errors": errors or {}, "name_longest": NAME_LONGEST, "today": it_assets.today().isoformat(),
             "units": {unit: label for unit, label in rules.UNITS.items() if unit == "months" or rules.weeks_ready()},
-            "suggestions": sorted((kinds | set(cleaning_schedules.DEFAULTS)) - {row["name"] for row in rows} - {"", "Other"}),
+            "suggestions": sorted((kinds | set(cleaning_schedules.DEFAULTS)) - {row["name"] for row in rows} - {"", "Other", "PC"}),
             "new": {"name": form.get("new_name", "") if form else "", "length": form.get("new_length", "") if form else "",
                     "unit": form.get("new_unit", "months") if form else "months"}}

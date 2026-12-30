@@ -295,7 +295,7 @@ def test_a_laboratory_is_added_with_the_chosen_unassigned_pcs(empty, monkeypatch
     ticked = lambda page: re.findall(r'name="asset" value="(\d+)" checked', page)
     page = empty.get("/my/laboratories/new").get_data(as_text=True)
     assert "ZZ-PC-45" in page and "ZZ-PRN-1" not in page and "0 of 40 selected" in page and not ticked(page)
-    assert page.count('data-label="Type">Mac<') == 2 and page.count('data-label="Type">PC<') >= 45
+    assert page.count('data-label="Type">Mac PC<') == 2 and page.count('data-label="Type">Windows PC<') >= 45
     # Too many, or a name in use: nothing is saved, and the ticks stay.
     numbers = [f"ZZ-PC-{n}" for n in range(1, 42)]
     sent = _add(empty, "Design Studio", numbers)
