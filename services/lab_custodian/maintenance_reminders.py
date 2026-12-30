@@ -60,7 +60,8 @@ def how_done(schedule_id, due):
             .order_by(MaintenanceRecord.done_on.desc(), MaintenanceRecord.record_id.desc()).first())
     if last is None:
         return "The items were given another due date or schedule."
-    return f"Maintenance done on {rules.day_text(last.done_on)} by {last.performed_by}, recorded by {last.recorded_by_name}."
+    recorded = f", recorded by {last.recorded_by_name}" if last.recorded_by_name and last.recorded_by_name != last.performed_by else ""
+    return f"Maintenance done on {rules.day_text(last.done_on)} by {last.performed_by}{recorded}."
 
 
 def text(trigger, name, months, due, count, on=None):

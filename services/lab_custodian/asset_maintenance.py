@@ -353,7 +353,7 @@ def record_values(form, only=None):
     """only: the id of an item in a list of items; its row has its own condition and remarks."""
     row = f"_{only}" if only else ""
     clean, lines = it_assets.clean_text, it_assets.clean_long
-    return {"done_on": form.get("done_on", "").strip(), "performed_by": clean(form.get("performed_by")),
+    return {"done_on": form.get("done_on", "").strip(),
             "work_done": lines(form.get("work_done")), "condition": clean(form.get(f"condition{row}")),
             "remarks": lines(form.get(f"remarks{row}"))}
 
@@ -366,11 +366,9 @@ def record_problems(values):
         problems.append("The maintenance date cannot be in the future.")
     elif done.year < 1990:
         problems.append("Check the year of the maintenance date.")
-    if not values["performed_by"]:
-        problems.append("Enter who performed the maintenance.")
     if not values["work_done"]:
         problems.append("Enter the work done.")
-    for key, label, longest in (("performed_by", "Performed By", 255), ("condition", "Condition", 100),
+    for key, label, longest in (("condition", "Condition", 100),
                                 ("work_done", "Work Done", LONGEST), ("remarks", "Remarks", LONGEST)):
         if len(values[key]) > longest:
             problems.append(f"{label} can have at most {longest:,} characters.")
@@ -378,7 +376,8 @@ def record_problems(values):
 
 
 def save_records(ids, values, user):
-    """One record for each item, its next due date and, when given, its condition. The caller commits."""
+    """One record for each item, its next due date and, when given, its condition. Performed By is the user who records it.
+    The caller commits."""
     assets, items = lock(ids)
     done = date.fromisoformat(values["done_on"])
     before = _latest(ids)
@@ -387,7 +386,7 @@ def save_records(ids, values, user):
         db.session.add(MaintenanceRecord(
             asset_id=asset.asset_id, done_on=done, due_on=item.next_due if item else None,
             schedule_name=item.schedule.name if item else None, work_done=values["work_done"],
-            condition=values["condition"] or asset.condition, performed_by=values["performed_by"],
+            condition=values["condition"] or asset.condition, performed_by=user.full_name,
             remarks=values["remarks"] or None, recorded_by=user.id, recorded_by_name=user.full_name))
         if item:  # an older maintenance added later does not move the date back
             item.next_due = next_date(max(done, before.get(asset.asset_id) or done), item.schedule.interval_months)
@@ -396,7 +395,7 @@ def save_records(ids, values, user):
             _set_condition(asset, values["condition"], user)
     if assets:
         audit.log_event("ASSET_MAINTENANCE_RECORDED", category="USER", remarks=
-                        f"Maintenance done on {day_text(done)} by {values['performed_by']} was recorded for {_items_text(assets)}")
+                        f"Maintenance done on {day_text(done)} by {user.full_name} was recorded for {_items_text(assets)}")
     return assets
 
 

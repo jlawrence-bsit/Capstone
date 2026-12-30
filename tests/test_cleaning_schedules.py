@@ -78,7 +78,7 @@ def test_past_dates_are_shown_but_never_saved_as_done(clean):
     assert clean.get(url).get_data(as_text=True).count("No Record") == len(past)
     assert f"{len(past)} without a record" in clean.get(f"/my/it-assets/{aircon.asset_id}").get_data(as_text=True)
     done = it_assets.today()
-    sent = _post(clean, "/my/maintenance/record", asset=aircon.asset_id, listed=aircon.asset_id, done_on=done.isoformat(), performed_by="ANA", work_done="Cleaned")
+    sent = _post(clean, "/my/maintenance/record", asset=aircon.asset_id, listed=aircon.asset_id, done_on=done.isoformat(), work_done="Cleaned")
     assert sent.status_code == 302 and _item("ZZ-AC-1").next_due == asset_maintenance.add_months(done, 6)
     page = clean.get(url).get_data(as_text=True)
     assert page.count("No Record") == len(past) and page.count(">Done<") == 1
@@ -149,7 +149,7 @@ def test_items_are_recorded_one_at_a_time_each_with_its_condition(clean):
     url = f"/my/maintenance/record?plan={plan}&whole=1"
     page = clean.get(url).get_data(as_text=True)
     assert page.count(">Mark as Done<") == 3 and 'type="checkbox" name="asset"' not in page and "Save Record" not in page
-    sent = {"listed": f"{one},{two},{three}", "plan": plan, "done_on": today.isoformat(), "performed_by": "ANA", "work_done": "Cleaned",
+    sent = {"listed": f"{one},{two},{three}", "plan": plan, "done_on": today.isoformat(), "work_done": "Cleaned",
             f"condition_{one}": "Good", f"condition_{two}": "For Repair", f"remarks_{two}": "Broken fan"}
 
     # Several at once: refused, nothing is saved.
@@ -162,12 +162,13 @@ def test_items_are_recorded_one_at_a_time_each_with_its_condition(clean):
     assert saved.status_code == 200 and asset_maintenance.day_text(due) in saved.get_json()["next_due"]
     record = MaintenanceRecord.query.filter(MaintenanceRecord.asset_id.in_([one, two, three])).one()
     assert (record.asset_id, record.condition, record.remarks) == (two, "For Repair", "Broken fan")
+    assert 'name="performed_by"' not in page and record.performed_by == record.recorded_by_name  # the user who records it
     assert _asset("ZZ-PC-2").condition == "For Repair" and _asset("ZZ-PC-1").condition != "Good" and _item("ZZ-PC-2").next_due == due
     page = clean.get(url).get_data(as_text=True)
     assert page.count(">Mark as Done<") == 2 and page.count(">Done<") == 1
 
-    wrong = clean.post("/my/maintenance/record", data={"csrf_token": token, "only": one, **sent, "performed_by": ""}, headers={"X-Requested-With": "fetch"})
-    assert wrong.status_code == 422 and "who performed" in wrong.get_json()["error"]
+    wrong = clean.post("/my/maintenance/record", data={"csrf_token": token, "only": one, **sent, "work_done": ""}, headers={"X-Requested-With": "fetch"})
+    assert wrong.status_code == 422 and "Enter the work done" in wrong.get_json()["error"]
     assert _post(clean, "/my/maintenance/record", only=one, **sent).status_code == 302  # without JavaScript
     assert _asset("ZZ-PC-1").condition == "Good"
 

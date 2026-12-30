@@ -3,7 +3,7 @@
 {% from "lab_custodian/_maintenance.html" import chosen_items, items_one_by_one, problems_notice %}
 
 {# Record a maintenance that was done. One item: a plain form. More: they are recorded one at a time, because each may have another
-   condition after it; the date, the person and the work stay filled in from one item to the next. #}
+   condition after it; the date and the work stay filled in from one item to the next. #}
 {% block content %}
 {% set plans = items|map(attribute=2)|unique|list %}
 {% set plan = plans[0] if plans|length == 1 %}{# the one maintenance all the items belong to #}
@@ -14,7 +14,7 @@
         <div class="page-head-text"><h2>Record Maintenance</h2>{% if plan %}<p>{{ plan.name }} · {{ rules.every(plan.interval_months) }}</p>{% endif %}</div>
     </header>
     {{ problems_notice(problems) }}
-    <form method="post" action="{{ url_for('records.record_maintenance', notice=notice) }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if problems and one }}{% if not one %} data-record-each data-guard-ignore="done_on performed_by work_done"{% endif %} aria-label="Record maintenance">
+    <form method="post" action="{{ url_for('records.record_maintenance', notice=notice) }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if problems and one }}{% if not one %} data-record-each data-guard-ignore="done_on work_done"{% endif %} aria-label="Record maintenance">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         {% if not one %}<button type="submit" hidden></button>{# Enter in a field uses the first button: without this one it would save the first item #}{% endif %}
         <input type="hidden" name="back" value="{{ back_query }}">
@@ -22,12 +22,11 @@
         <input type="hidden" name="plan" value="{{ plan_id or '' }}">
         <section class="schedule-panel" aria-labelledby="sec-done">
             <div class="panel-header"><div class="panel-heading"><h3 id="sec-done">Maintenance Details</h3></div></div>
-            <div class="panel-body mt-form{{ '' if one else ' is-pair' }}">
+            <div class="panel-body mt-form mt-done{{ ' is-one' if one }}">
                 <div class="field"><label id="done-label">Date Done <span class="form-required">*</span></label>{{ m.date_field('done_on', values.done_on, 'done-label', max=today, required=True) }}</div>
-                <div class="field"><label for="mt-by">Performed By <span class="form-required">*</span></label><input type="text" id="mt-by" name="performed_by" value="{{ values.performed_by }}" maxlength="255" required autocomplete="off"></div>
-                {% if one %}<div class="field"><label for="mt-condition">Condition After</label><input type="text" id="mt-condition" name="condition" value="{{ values.condition }}" maxlength="100" autocomplete="off" placeholder="Leave blank if unchanged"></div>{% endif %}
-                <div class="field {{ 'is-two' if one else 'is-wide' }}"><label for="mt-work">Work Done <span class="form-required">*</span></label><textarea id="mt-work" name="work_done" rows="4" maxlength="4000" required placeholder="One task per line">{{ values.work_done }}</textarea></div>
-                {% if one %}<div class="field"><label for="mt-remarks">Remarks</label><textarea id="mt-remarks" name="remarks" rows="4" maxlength="4000" placeholder="Findings or parts replaced">{{ values.remarks }}</textarea></div>{% endif %}
+                {% if one %}<div class="field"><label for="mt-condition">Condition After</label><input type="text" id="mt-condition" name="condition" value="{{ values.condition }}" maxlength="100" autocomplete="off" placeholder="{{ items[0][0].condition or 'Condition' }}" title="Leave blank if unchanged"></div>{% endif %}
+                <div class="field is-text"><label for="mt-work">Work Done <span class="form-required">*</span></label><textarea id="mt-work" name="work_done" rows="2" maxlength="4000" required placeholder="One task per line">{{ values.work_done }}</textarea></div>
+                {% if one %}<div class="field is-text"><label for="mt-remarks">Remarks</label><textarea id="mt-remarks" name="remarks" rows="2" maxlength="4000" placeholder="Findings or parts replaced">{{ values.remarks }}</textarea></div>{% endif %}
             </div>
         </section>
         {% if one %}

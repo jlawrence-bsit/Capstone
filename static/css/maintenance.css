@@ -27,7 +27,12 @@
 .schedule-page .mt-record.mt-record td input[type="text"] { box-sizing: border-box; width: 100%; min-width: 110px; height: 36px; padding: 0 10px; border: 1px solid #d5dde8; border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 13px; }
 .schedule-page .mt-record.mt-record td input[type="text"]:disabled { border-color: transparent; background: transparent; }
 .mt-record td input:disabled::placeholder { color: transparent; }
-.mt-form.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Record Maintenance: the short fields at the left, the texts beside them */
+.mt-form.mt-done { grid-template-columns: 260px minmax(0, 1fr); align-items: stretch; }
+.mt-form.mt-done.is-one { grid-template: auto auto / 260px minmax(0, 3fr) minmax(0, 2fr); grid-auto-flow: column; }
+.mt-form.mt-done.is-one .is-text { grid-row: span 2; }
+.mt-form.mt-done .is-text { display: flex; flex-direction: column; }
+.mt-form.mt-done textarea { flex: 1 1 auto; min-height: 64px; field-sizing: content; }
 @media (min-width: 761px) { .mt-table .mt-item { width: 30%; min-width: 220px; } .mt-table .mt-work { width: 30%; }
     .mt-items.mt-items.mt-items th { white-space: normal; }
     .mt-items.mt-items .mt-item { width: 26%; min-width: 190px; }
@@ -43,7 +48,6 @@
 /* Forms: a label above each field, three to a row; long texts take the whole row */
 .mt-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 16px 18px; }
 .mt-form .is-wide { grid-column: 1 / -1; }
-.mt-form .is-two { grid-column: span 2; }
 .schedule-page .mt-form.mt-form.mt-form .field :is(input[type="text"], input[type="number"], textarea, .range-trigger, .smenu-trigger) { background-color: #fff; }
 .schedule-page .mt-form.mt-form.mt-form .field :is(input[type="text"], input[type="number"], textarea, .range-trigger, .smenu-trigger):not(:focus, [aria-expanded="true"], .is-invalid, [aria-invalid="true"]) { border-color: #d5dde8; }
 .schedule-page > .notice { margin: 0; }
@@ -59,6 +63,7 @@
 .mt-none { margin: 0; font-size: 13.5px; }
 .mt-none a { color: var(--ink); font-weight: 600; }
 
-@media (max-width: 1000px) { .mt-form, .mt-form.is-four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .mt-form, .mt-form.is-four, .mt-form.mt-done.is-one { grid-template: none / repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
+    .mt-form.mt-done.is-one .is-text { grid-row: auto; } }
 @media (max-width: 760px) { .mt-table :is(th, td).pick-cell { width: auto; min-width: 0; text-align: left; } :is(.mt-chosen, .mt-pick) { max-height: none; } .mt-hint { display: none; } }
-@media (max-width: 560px) { .mt-form, .mt-form.is-four, .mt-form.is-pair { grid-template-columns: minmax(0, 1fr); } .mt-form .is-two { grid-column: 1 / -1; } }
+@media (max-width: 560px) { .mt-form, .mt-form.is-four, .mt-form.mt-done, .mt-form.mt-done.is-one { grid-template-columns: minmax(0, 1fr); } }
