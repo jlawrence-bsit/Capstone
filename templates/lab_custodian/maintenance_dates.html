@@ -1,7 +1,7 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row %}
-{% from "lab_custodian/_maintenance.html" import due_line %}
+{% from "lab_custodian/_maintenance.html" import due_rows %}
 
 {# Every maintenance date of one item: its records, then the dates counted from its acquisition date that have no record
    (services/lab_custodian/cleaning_schedules.py). #}
@@ -24,7 +24,7 @@
             <dl class="ad-rows">
                 {{ row('Acquired', (counted[0].year if counted[1] else rules.day_text(counted[0])) if counted else '—') }}
                 {{ row('Recorded', '{:,}'.format(upkeep.total)) }}
-                <div><dt>Next Due</dt><dd>{{ due_line(rules, upkeep.next_due) }}</dd></div>
+                {{ due_rows(rules, upkeep.next_due) }}
             </dl>
         </div></div></div>
     </section>

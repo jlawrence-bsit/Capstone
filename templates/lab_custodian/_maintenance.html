@@ -9,9 +9,10 @@
 {% if day %}<span class="nowrap">{{ rules.day_text(day) }}</span>{% set wait = rules.due_text(day) %}{% if wait and rules.mark_class(day) == 'is-due-today' %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ wait }}</span>{% elif wait %}<span class="cell-time mt-wait">{{ wait }}</span>{% endif %}{% else %}—{% endif %}
 {%- endmacro %}
 
-{# The same in one line, for the rows of a panel. #}
-{% macro due_line(rules, day) -%}
-{{ rules.day_text(day) or '—' }}{% set wait = rules.due_text(day) %}{% if wait and rules.mark_class(day) == 'is-due-today' %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ wait }}</span>{% elif wait %} ({{ wait|lower }}){% endif %}
+{# The same as two rows of a panel: the date, and the days that remain. #}
+{% macro due_rows(rules, day) -%}
+<div><dt>Next Due</dt><dd>{{ rules.day_text(day) or '—' }}</dd></div>
+{% if day %}<div><dt>Days Remaining</dt><dd>{% if rules.mark_class(day) == 'is-due-today' %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ rules.due_text(day) }}</span>{% else %}{{ rules.days_left(day) }}{% endif %}</dd></div>{% endif %}
 {%- endmacro %}
 
 {# Delete a maintenance (its row in the list, and its page). #}

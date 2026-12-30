@@ -117,6 +117,29 @@ def test_items_of_another_schedule_are_not_listed_to_choose_from(clean):
     assert _item("ZZ-AC-1").schedule_id == aircons
 
 
+def test_the_remaining_days_have_their_own_row(clean):
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    pc, schedule, today = _asset("ZZ-PC-1").asset_id, _item("ZZ-PC-1").schedule_id, it_assets.today()
+    for days, text in ((1, "1 day"), (200, "200 days"), (0, "Due today"), (-5, "5 days overdue")):
+        due = today + timedelta(days=days)
+        _post(clean, "/my/maintenance/assign", asset=pc, schedule=schedule, next_due=due.isoformat())
+        for url in (f"/my/it-assets/{pc}", f"/my/maintenance/items/{pc}/dates", f"/my/maintenance/{schedule}"):
+            page = clean.get(url).get_data(as_text=True)
+            assert f"<dt>Next Due</dt><dd>{asset_maintenance.day_text(due)}</dd>" in page, (url, days)
+            left = re.search(r"<dt>Days Remaining</dt><dd>(.*?)</dd>", page)[1]
+            assert re.sub(r"<[^>]+>", "", left) == text, (url, days)
+
+
+def test_an_unreadable_import_report_never_breaks_the_asset_page(clean):
+    from database.connection import db
+    from database.models import ItAssetImport
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    db.session.query(ItAssetImport).update({"report": "not readable"})
+    db.session.commit()
+    page = clean.get(f"/my/it-assets/{_asset('ZZ-PC-1').asset_id}")
+    assert page.status_code == 200 and "without a record" in page.get_data(as_text=True)
+
+
 def test_a_date_chosen_by_a_person_stays_when_the_interval_changes(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id

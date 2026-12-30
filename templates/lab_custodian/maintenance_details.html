@@ -1,7 +1,7 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row %}
-{% from "lab_custodian/_maintenance.html" import delete_plan, due_line, status_pill %}
+{% from "lab_custodian/_maintenance.html" import delete_plan, due_rows, status_pill %}
 
 {# One maintenance: its schedule, then all its items. Ticked items, or all of them, are recorded together. #}
 {% block title %}{{ plan.name }} · Asset Maintenance{% endblock %}
@@ -22,7 +22,7 @@
         <div class="panel-body"><div class="ad-split"><div class="ad-side">
             <dl class="ad-rows">
                 {{ row('Interval', rules.every(plan.interval_months)) }}
-                <div><dt>Next Due</dt><dd>{{ due_line(rules, next_due) }}</dd></div>
+                {{ due_rows(rules, next_due) }}
                 {{ row('Last Maintenance', rules.day_text(last) or '—') }}
             </dl>
         </div><div class="ad-side">

@@ -148,7 +148,10 @@ def distribute(found, user, dates=None, source=None):
 
 def import_dates(record):
     """{asset id: the full acquisition date its row has} of a saved import."""
-    report, name = json.loads(record.report or "{}"), json.loads(record.column_map or "{}").get("acquisition_year")
+    try:
+        report, name = json.loads(record.report or "{}"), json.loads(record.column_map or "{}").get("acquisition_year")
+    except ValueError:  # not readable: the acquisition year of the asset is used
+        return {}
     if not name or name not in report.get("headers", ()):
         return {}
     at = report["headers"].index(name)
