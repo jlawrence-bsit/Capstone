@@ -119,7 +119,7 @@ def test_nothing_is_assigned_until_the_custodian_says_so(empty):
     assert _asset("ZZ-PRN-1").location == "Registrar" and "COM LAB 4" not in page and "<strong>3 PCs</strong> awaiting laboratory assignment" in page
     ours = lambda html: html.count('class="is-waiting"')
     others = ours(page) - 3
-    assert others == 0 and page.count('data-fact-assigned="Pending"') == 3  # the PCs, not the printer
+    assert others == 0 and "data-fact-assigned" not in page  # the PCs, not the printer; no Assignment filter
     # Not yet: they stay pending, and are not asked about at every visit
     page = empty.get("/my/it-assets").get_data(as_text=True)
     assert ' data-ask' not in page and "data-assign-open" in page and ours(page) == 3

@@ -51,8 +51,7 @@
 
     // ---- What a column can be filtered by. Each filter has read(row), the choices a row belongs to, and its options.
     var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-    var RANGES = [[1000, "Below 1,000"], [10000, "1,000 to 9,999"], [50000, "10,000 to 49,999"],
-        [100000, "50,000 to 99,999"], [500000, "100,000 to 499,999"], [Infinity, "500,000 and above"]];
+    var MOST_RANGES = 6;
 
     function iso(y, m, d) { return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); }
     // The first and the last day meant by 05/01/2025, 2025-05-01, May 1, 2025, May 2025 or 2025, or null.
@@ -81,15 +80,37 @@
     }
 
     function amountOf(text) { return /^(?:₱|\$|php|p)?\s*[\d,]+(?:\.\d+)?$/i.test(text) ? parseFloat(text.replace(/[^\d.]/g, "")) : NaN; }
+    /* The ranges of these amounts, [[from, below, words]]: they start and end where the amounts do, rounded (51,450 to 298,283 is
+       50,000 to 300,000), and break at round amounts between. Ranges without any amount are left out; when there are too many,
+       there are fewer breaks. */
+    function rangesOf(amounts) {
+        function unit(n) { return n < 1 ? 1 : Math.pow(10, Math.floor(Math.log10(n))); }
+        function says(n) { return n.toLocaleString("en-US"); }
+        var least = Math.min.apply(null, amounts), most = Math.max.apply(null, amounts), fine = Math.max(1, unit(most) / 10);
+        var top = Math.ceil(most / fine) * fine, bottom = Math.floor(least / unit(least)) * unit(least), ranges = [];
+        [[1, 2, 5], [1, 5], [1]].some(function (steps, last) {
+            var breaks = [bottom];
+            for (var ten = unit(bottom); ten < top; ten *= 10) {
+                steps.forEach(function (step) { if (step * ten > bottom && step * ten < most) breaks.push(step * ten); });
+            }
+            ranges = breaks.map(function (from, i) {
+                var end = i === breaks.length - 1, below = end ? Infinity : breaks[i + 1], to = end ? top : below - 1;
+                return [from, below, to > from ? says(from) + " to " + says(to) : says(from)];
+            }).filter(function (range) { return amounts.some(function (n) { return n >= range[0] && n < range[1]; }); });
+            return ranges.length <= MOST_RANGES || last === 2;
+        });
+        return ranges;
+    }
     function byRange(column, filled) {
+        var amounts = filled.map(amountOf).filter(function (n) { return !isNaN(n); });
+        if (!amounts.length || amounts.length < filled.length * .8) return null;
+        var ranges = rangesOf(amounts);
         function rangeOf(text) {
-            var amount = amountOf(text);
-            return isNaN(amount) ? "" : RANGES.filter(function (range) { return amount < range[0]; })[0][1];
+            var amount = amountOf(text), found = ranges.filter(function (range) { return amount >= range[0] && amount < range[1]; })[0];
+            return found ? found[2] : "";
         }
-        var used = filled.map(rangeOf).filter(Boolean);
-        if (used.length < filled.length * .8) return null;
-        column.options = RANGES.filter(function (range) { return used.indexOf(range[1]) !== -1; }).map(function (range) {
-            return { value: range[1], text: range[1] };
+        column.options = ranges.map(function (range) {
+            return { value: range[2], text: range[2] };
         });
         column.read = function (row) { var range = rangeOf(valueOf(row, column.at)); return range ? [range] : []; };
         return column.options.length > 1 ? column : null;

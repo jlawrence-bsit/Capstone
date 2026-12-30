@@ -27,7 +27,6 @@
             {{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}
             {{ m.select_filter('accountable', options.accountable, filters.accountable, 'Filter by Accountable Person') }}
             {{ m.select_filter('condition', options.condition, filters.condition, 'Filter by Condition') }}
-            {{ m.select_filter('serviceable', options.serviceable, filters.serviceable, 'Filter by Serviceable Life') }}
             {#- One acquisition year: a serviceable life reminder's "View items" opens the list with it chosen. -#}
             {{ m.select_filter('acquired', options.acquired, filters.acquired, 'Filter by Acquisition Year') }}
         {% endcall %}

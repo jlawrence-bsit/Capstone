@@ -634,13 +634,14 @@ def test_the_kind_of_an_item_is_read_from_its_description(description, kind):
     assert item_type(description) == kind
 
 
-def test_the_list_can_be_filtered_by_type_and_serviceable_life(world):
+def test_the_list_can_be_filtered_by_type_but_not_by_serviceable_life(world):
     year = date.today().year
     _confirm(world, _upload(world, _xlsx([["Property No.", "Description", "Date Acquired"],
                                           ["ZZ-T-1", "CPU (ACER)", str(year)], ["ZZ-T-2", "Projector (EPSON)", "2001"]])))
     page = world.get("/my/it-assets").get_data(as_text=True)
-    assert f'data-fact-type="PC" data-fact-life="{rules.serviceable_life_years()} years left"' in page
-    assert 'data-fact-type="Projector" data-fact-life=""' in page  # serviceable life is for PCs only
+    assert 'data-fact-type="PC"' in page and 'data-fact-type="Projector"' in page
+    assert "data-fact-life" not in page and '"Serviceable Life"' not in page and '"Assignment"' not in page
+    assert "Filter by Serviceable Life" not in world.get("/my/it-assets/all").get_data(as_text=True)
     import re as _re
     projector = world.get(f"/my/it-assets/{_asset('ZZ-T-2').asset_id}").get_data(as_text=True)
     assert "Serviceable Life" not in _re.sub(r"<(nav|aside).*?</\1>", "", projector, flags=_re.S)
