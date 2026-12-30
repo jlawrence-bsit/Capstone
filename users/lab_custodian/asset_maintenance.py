@@ -1,6 +1,6 @@
 """Laboratory Custodian: IT Maintenance.
 
-The list (one row a maintenance), one maintenance (its schedule, every how many months, and all its items), recording it as
+The list of every item on a schedule, the schedules (name, interval and items), recording a maintenance as
 done one item at a time, and the history of what was done. The rules are in
 services/lab_custodian/asset_maintenance.py.
 """
@@ -54,15 +54,13 @@ def _chosen():
 
 
 def _back(ids=()):
-    """Where the form was opened from: the asset's page, the maintenance they belong to (with its search and filters),
-    or the list."""
+    """Where the form was opened from: the asset's page, or the list with its search and filters."""
     if request.values.get("origin") == "asset" and len(ids) == 1:
         return url_for("records.it_asset_details", asset_id=ids[0])
     back = request.values.get("back", "")
-    plan = db.session.get(MaintenanceSchedule, request.values.get("plan", type=int) or 0)
-    if plan is None:
-        return url_for("records.maintenance")
-    return url_for("records.maintenance_details", schedule_id=plan.schedule_id) + (f"?{back}" if back and not back.startswith(("/", "http")) else "")
+    if back and not back.startswith(("/", "http")):
+        return url_for("records.maintenance") + f"?{back}"
+    return url_for("records.maintenance", schedule=request.values.get("plan", type=int) or None)
 
 
 def _solved(ids):
@@ -71,7 +69,7 @@ def _solved(ids):
     return url + (("&" if "?" in url else "?") + urlencode({"notice": notice}) if notice else "")
 
 
-# ------------------------------------------------------------------ the list: one row a maintenance
+# ------------------------------------------------------------------ the list: every item on a schedule
 def _live(page, results, **values):
     """A page with live filters, or only its results when they change (static/js/live_filters.js)."""
     response = _render(results if request.headers.get("X-Requested-With") == "fetch" else page, **values)
@@ -82,11 +80,19 @@ def _live(page, results, **values):
 @records_bp.route("/maintenance")
 @lab_custodian_required
 def maintenance():
-    filters = rules.plan_filters(request.args)
-    pagination = listing.page_of(rules.plans_query(filters))
-    return _live("maintenance", "_maintenance_results", pagination=pagination, filters=filters,
-                 without=cleaning_schedules.waiting(),
-                 has_filters=any(filters[k] for k in ("q", "status", "unit", "every")), options=rules.plan_options(filters))
+    filters = rules.list_filters(request.args)
+    pagination = listing.page_of(rules.items_query(filters))
+    plan = db.session.get(MaintenanceSchedule, filters["schedule"]) if filters["schedule"] else None
+    return _live("maintenance", "_maintenance_items", pagination=pagination, filters=filters, has_filters=any(filters.values()),
+                 plan=plan, plan_items=rules.items_on(plan.schedule_id) if plan else 0,
+                 without=cleaning_schedules.waiting(), located=rules.any_location(), options=rules.item_options(filters))
+
+
+@records_bp.route("/maintenance/<int:schedule_id>")
+@lab_custodian_required
+def maintenance_details(schedule_id):
+    """An old address: the items of one schedule are the list with that filter."""
+    return redirect(url_for("records.maintenance", **{**request.args.to_dict(), "schedule": schedule_id}))
 
 
 @records_bp.route("/maintenance/set-up", methods=["POST"])
@@ -129,51 +135,20 @@ def _export(name, title, columns, query, row, back, used, page="IT Maintenance")
 @records_bp.route("/maintenance/export")
 @lab_custodian_required
 def export_maintenance():
-    columns = [Column("name", "Maintenance", width=30), Column("every", "Interval", width=18),
-               Column("items", "Items", "number", width=10),
-               Column("late", "Overdue", "number", width=10), Column("last", "Last Maintenance", "date", width=18),
-               Column("due", "Next Due", "date", width=16), Column("status", "Status", width=14)]
-
-    def row(found):
-        plan, items, late, due, last = found
-        return {"name": plan.name, "every": rules.every(plan.interval_months), "items": items,
-                "late": int(late), "last": last, "due": due, "status": rules.STATUSES[rules.status_of(due, interval=plan.interval_months)] if items else "No Items"}
-    filters = rules.plan_filters(request.args)
-    return _export("it-maintenance", "IT Maintenance", columns, rules.plans_query(filters), row, url_for("records.maintenance"),
-                   lambda: transfer_history.used(filters, rules.plan_options(filters)))
-
-
-# ------------------------------------------------------------------ one maintenance: its schedule and all its items
-@records_bp.route("/maintenance/<int:schedule_id>")
-@lab_custodian_required
-def maintenance_details(schedule_id):
-    plan, total, late, next_due, last = rules.plans_query(schedule_id=schedule_id).first() or abort(404)
-    filters = rules.list_filters(request.args, schedule_id)
-    pagination = listing.page_of(rules.items_query(filters))
-    return _live("maintenance_details", "_maintenance_items", plan=plan, total=total, late=int(late), next_due=next_due, last=last,
-                 pagination=pagination, filters=filters, has_filters=any(filters[k] for k in ("q", "status", "condition", "location", "lab")),
-                 located=rules.any_location(schedule_id), options=rules.item_options(filters), here=url_for("records.maintenance_details", schedule_id=schedule_id))
-
-
-@records_bp.route("/maintenance/<int:schedule_id>/export")
-@lab_custodian_required
-def export_maintenance_items(schedule_id):
-    plan = _get_schedule(schedule_id)
     columns = [Column("number", "Property Number", width=22), Column("description", "Description", "long", width=44),
-               Column("condition", "Condition", width=18), Column("last", "Last Maintenance", "date", width=18),
-               Column("due", "Next Due", "date", width=16), Column("status", "Status", width=14)]
-
-    filters = rules.list_filters(request.args, schedule_id)
-    if rules.any_location(schedule_id):
+               Column("condition", "Condition", width=18), Column("name", "Maintenance", width=36), Column("every", "Interval", width=18),
+               Column("last", "Last Maintenance", "date", width=18), Column("due", "Next Due", "date", width=16), Column("status", "Status", width=14)]
+    if rules.any_location():
         columns.insert(2, Column("place", "Location", width=22))
 
     def row(found):
-        asset, item, _, last = found
-        return {"number": asset.property_number, "description": asset.description, "place": asset.location,
-                "condition": asset.condition, "last": last, "due": item.next_due, "status": rules.STATUSES[rules.status_of(item.next_due, interval=plan.interval_months)]}
-    return _export("maintenance-items", f"{plan.name} ({rules.every(plan.interval_months).lower()})", columns,
-                   rules.items_query(filters), row, url_for("records.maintenance_details", schedule_id=schedule_id),
-                   lambda: [("Maintenance", plan.name), *transfer_history.used(filters, rules.item_options(filters))])
+        asset, item, plan, last = found
+        return {"number": asset.property_number, "description": asset.description, "place": asset.location, "condition": asset.condition,
+                "name": plan.name, "every": rules.every(plan.interval_months), "last": last, "due": item.next_due,
+                "status": rules.STATUSES[rules.status_of(item.next_due, interval=plan.interval_months)]}
+    filters = rules.list_filters(request.args)
+    return _export("it-maintenance", "IT Maintenance", columns, rules.items_query(filters), row, url_for("records.maintenance"),
+                   lambda: transfer_history.used(filters, rules.item_options(filters)))
 
 
 # ------------------------------------------------------------------ recording, and setting the schedule
@@ -293,7 +268,7 @@ def edit_maintenance_schedule(schedule_id=None):
                 db.session.commit()
                 flash(f"Maintenance “{name}” {'updated' if schedule_id else 'added'} with {count} item{'s' if count != 1 else ''}." if changed else "No changes to save.",
                       "success" if changed else "info")
-                return redirect(url_for("records.maintenance_details", schedule_id=saved_id))
+                return redirect(url_for("records.maintenance", schedule=saved_id))
             except IntegrityError:  # the same name, added by someone else at the same moment
                 db.session.rollback()
                 problems = [f"There is already a maintenance named “{values['name']}”."]

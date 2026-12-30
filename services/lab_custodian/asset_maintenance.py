@@ -29,7 +29,6 @@ LONGEST = 4000
 MONITORED = {"overdue": "Overdue", "soon": "Due Soon", "ok": "Up to Date"}  # the items on a schedule
 STATUSES = {**MONITORED, "none": "No Schedule"}
 ITEM_STATES = {"overdue": "Overdue", "today": "Due Today", "soon": "Due Soon", "ok": "Up to Date"}  # the Status filter
-PLAN_STATES = {**ITEM_STATES, "empty": "No Items"}
 RECORD_SORTS = {"newest": "Newest first", "oldest": "Oldest first"}
 
 
@@ -113,22 +112,22 @@ def _lab_items():
     return result
 
 
-def any_location(schedule_id):
-    """Whether an item of the maintenance has a Location (from its imported file). Without one, Location is not shown."""
+def any_location():
+    """Whether an item on a schedule has a Location (from its imported file). Without one, Location is not shown."""
     return db.session.query(ItAsset.asset_id).join(AssetMaintenance, AssetMaintenance.asset_id == ItAsset.asset_id).filter(
-        AssetMaintenance.schedule_id == schedule_id, func.btrim(ItAsset.location) != "").first() is not None
+        func.btrim(ItAsset.location) != "").first() is not None
 
 
-# ------------------------------------------------------------------ the maintenances and their items
-def list_filters(args, schedule_id):
+# ------------------------------------------------------------------ the items: every item on a schedule, in one list
+def list_filters(args):
     status = args.get("status", "")
     return {
         "q": args.get("q", "").strip()[:100],
         "status": status if status in ITEM_STATES else "",
+        "schedule": args.get("schedule", type=int),
+        "lab": args.get("lab", type=int),
         "condition": args.get("condition", "").strip()[:100],
         "location": args.get("location", "").strip()[:255],
-        "schedule": schedule_id,
-        "lab": args.get("lab", type=int),
     }
 
 
@@ -141,9 +140,11 @@ def _soon_days_of(schedule_id):
     return soon_days(db.session.query(MaintenanceSchedule.interval_months).filter_by(schedule_id=schedule_id).scalar())
 
 
-def _status_conditions(on, due, days):
-    """days: how long before its date an item is due soon, as a number or as an SQL expression."""
-    soon = on + timedelta(days=days) if isinstance(days, int) else cast(on, Date) + days
+def _status_conditions(on):
+    """{state: query condition} of the items, each by the interval of its schedule (soon_days)."""
+    due, interval = AssetMaintenance.next_due, MaintenanceSchedule.interval_months
+    days = case((interval < 0, func.least(SOON_DAYS, func.div(-interval * 7, 3).cast(db.Integer))), else_=SOON_DAYS)
+    soon = cast(on, Date) + days
     return {"overdue": due < on, "today": due == on, "soon": (due > on) & (due <= soon), "ok": due > soon}
 
 
@@ -163,19 +164,21 @@ def _by_laboratory():
     return [*place, laboratories._natural(outside).asc().nulls_last(), AssetMaintenance.next_due.asc().nulls_last(), func.lower(A.property_number)]
 
 
-def _items_of(filters):
-    A, M = ItAsset, AssetMaintenance
-    return db.session.query(A).select_from(M).join(A, A.asset_id == M.asset_id).filter(M.schedule_id == filters["schedule"])
+def _items():
+    A, M, S = ItAsset, AssetMaintenance, MaintenanceSchedule
+    return db.session.query(A).select_from(M).join(A, A.asset_id == M.asset_id).join(S, S.schedule_id == M.schedule_id)
 
 
 def _item_conditions(filters, on):
-    """The filters in use on the items of a maintenance: {name: query condition}."""
+    """The filters in use on the items: {name: query condition}."""
     A, used = ItAsset, {}
     if filters["q"]:
         used["q"] = matches_any(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
-                                A.location, A.accountable_person, among=_items_of(filters))
+                                A.location, A.accountable_person, MaintenanceSchedule.name, among=_items())
     if filters["status"]:
-        used["status"] = _status_conditions(on, AssetMaintenance.next_due, _soon_days_of(filters["schedule"]))[filters["status"]]
+        used["status"] = _status_conditions(on)[filters["status"]]
+    if filters["schedule"]:
+        used["schedule"] = AssetMaintenance.schedule_id == filters["schedule"]
     for key in ("condition", "location"):
         if filters[key]:
             used[key] = equals(getattr(A, key), filters[key])
@@ -185,28 +188,29 @@ def _item_conditions(filters, on):
 
 
 def item_options(filters):
-    """The choices of the dropdowns of a maintenance's items, with the items each one has. A laboratory without any of
-    the items is left out."""
-    A, M, on = ItAsset, AssetMaintenance, it_assets.today()
-    n = count(_items_of(filters), _item_conditions(filters, on), {"status": _status_conditions(on, M.next_due, _soon_days_of(filters["schedule"])), "condition": A.condition,
-                                                    "location": A.location, "lab": _item_labs()})
+    """The choices of the dropdowns of the list, with the items each one has. A laboratory without any item is left out."""
+    A, M, S, on = ItAsset, AssetMaintenance, MaintenanceSchedule, it_assets.today()
+    n = count(_items(), _item_conditions(filters, on), {"status": _status_conditions(on), "schedule": M.schedule_id, "condition": A.condition,
+                                                        "location": A.location, "lab": _item_labs()})
+    plans = {str(id_): name for id_, name in db.session.query(S.schedule_id, S.name).order_by(laboratories._natural(S.name), S.schedule_id)}
     labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or lab_id == filters["lab"]}
     return {"status": listed("All Statuses", ITEM_STATES, n["status"]),
+            "schedule": listed("All Maintenance", plans, n["schedule"]),
             "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
             "location": found("All Locations", n["location"], filters["location"], "No Location", text=neat),
             "lab": listed("All Laboratories", labs, n["lab"])}
 
 
 def items_query(filters=None, on=None, ids=None):
-    """(IT asset, its AssetMaintenance or None, its schedule or None, last maintenance date or None): of the items of a
-    maintenance that match the filters, or of the chosen ids whether they have a schedule or not."""
+    """(IT asset, its AssetMaintenance or None, its schedule or None, last maintenance date or None): of the items
+    on a schedule that match the filters, or of the chosen ids whether they have a schedule or not."""
     A, M, S, last = ItAsset, AssetMaintenance, MaintenanceSchedule, _last_done()
     query = (db.session.query(A, M, S, last.c.last).outerjoin(M, M.asset_id == A.asset_id)
              .outerjoin(S, S.schedule_id == M.schedule_id).outerjoin(last, last.c.asset_id == A.asset_id))
     if ids is not None:
         return query.filter(A.asset_id.in_(ids)).order_by(*_by_laboratory())
     used = _item_conditions(filters, on or it_assets.today())
-    return query.filter(M.schedule_id == filters["schedule"], *used.values()).order_by(*best_first(used), *_by_laboratory())
+    return query.filter(M.schedule_id.isnot(None), *used.values()).order_by(*best_first(used), *_by_laboratory())
 
 
 def pick_list(schedule=None):
@@ -249,88 +253,17 @@ def items_on(schedule_id):
     return AssetMaintenance.query.filter_by(schedule_id=schedule_id).count()
 
 
-def plan_filters(args):
-    status, unit = args.get("status", ""), args.get("unit", "")
-    return {"q": args.get("q", "").strip()[:100], "status": status if status in PLAN_STATES else "",
-            "unit": unit if unit in UNITS else "", "every": args.get("every", type=int)}
-
-
-def _all_plans():
-    """(every maintenance as plans_query gives it, its number of items, its earliest due date)."""
-    M, S, last, today = AssetMaintenance, MaintenanceSchedule, _last_done(), it_assets.today()
-    sums = (db.session.query(M.schedule_id.label("id"), func.count(M.asset_id).label("items"),
-                             func.sum(case((M.next_due < today, 1), else_=0)).label("late"),
-                             func.min(M.next_due).label("due"), func.max(last.c.last).label("last"))
-            .outerjoin(last, last.c.asset_id == M.asset_id).group_by(M.schedule_id).subquery())
-    items = func.coalesce(sums.c["items"], 0)
-    return (db.session.query(S, items, func.coalesce(sums.c.late, 0), sums.c.due, sums.c.last).select_from(S)
-            .outerjoin(sums, sums.c.id == S.schedule_id)), items, sums.c.due
-
-
-def _with_item(like, _word):
-    """The maintenance has an item with this in its Property Number or description."""
-    A, M = ItAsset, AssetMaintenance
-    return MaintenanceSchedule.schedule_id.in_(db.session.query(M.schedule_id).join(A, A.asset_id == M.asset_id).filter(
-        A.property_number.ilike(like) | A.description.ilike(like)))
-
-
-def _plan_states(items, due):
-    interval = MaintenanceSchedule.interval_months
-    days = case((interval < 0, func.least(SOON_DAYS, func.div(-interval * 7, 3).cast(db.Integer))), else_=SOON_DAYS)  # soon_days
-    return {**_status_conditions(it_assets.today(), due, days), "empty": items == 0}
-
-
-def _plan_units():
-    return {"weeks": MaintenanceSchedule.interval_months < 0, "months": MaintenanceSchedule.interval_months > 0}
-
-
-def _plan_conditions(filters, items, due):
-    """The filters in use on the maintenances: {name: query condition}."""
-    S, used = MaintenanceSchedule, {}
-    if filters["q"]:
-        used["q"] = matches_any(filters["q"], S.name, _with_item, among=MaintenanceSchedule.query)
-    if filters["status"]:
-        used["status"] = _plan_states(items, due)[filters["status"]]
-    if filters["unit"]:
-        used["unit"] = _plan_units()[filters["unit"]]
-    if filters["every"]:
-        used["every"] = S.interval_months == filters["every"]
-    return used
-
-
-def plan_options(filters):
-    """The choices of the list's dropdowns, with the maintenances each one has."""
-    base, items, due = _all_plans()
-    n = count(base, _plan_conditions(filters, items, due),
-              {"status": _plan_states(items, due), "unit": _plan_units(), "every": MaintenanceSchedule.interval_months})
-    return {"status": listed("All Statuses", PLAN_STATES, n["status"]),
-            "unit": listed("Weeks/Months", UNITS, n["unit"]),
-            "every": found("All Intervals", n["every"], filters["every"] or "", key=lambda n: next_date(date(2000, 1, 1), int(n)), text=lambda n: every(int(n)))}
-
-
-def plans_query(filters=None, schedule_id=None):
-    """(schedule, items, overdue items, earliest due date or None, latest maintenance date of its items or None): one
-    row a maintenance, or just the one asked for. Its status is that of the item due first."""
-    S, (query, items, due) = MaintenanceSchedule, _all_plans()
-    if schedule_id is not None:
-        return query.filter(S.schedule_id == schedule_id)
-    used = _plan_conditions(filters, items, due)
-    name = func.lower(S.name)
-    return query.filter(*used.values()).order_by(*best_first(used), due.asc().nulls_last(), name)
-
-
 def attention():
-    """The maintenances with items due today or overdue: {"today", "overdue", "total"}, for the sidebar and the list's
-    title. A problem here must never stop a page from loading."""
+    """The items due today or overdue: {"today", "overdue", "total"}, for the sidebar and the list's title. A problem here
+    must never stop a page from loading."""
     try:
         today = it_assets.today()
-        first = [due for (due,) in db.session.query(func.min(AssetMaintenance.next_due)).filter(
-            AssetMaintenance.next_due <= today).group_by(AssetMaintenance.schedule_id)]
-        late = sum(due < today for due in first)
-        return {"today": len(first) - late, "overdue": late, "total": len(first)}
+        due = [day for (day,) in db.session.query(AssetMaintenance.next_due).filter(AssetMaintenance.next_due <= today)]
+        late = sum(day < today for day in due)
+        return {"today": len(due) - late, "overdue": late, "total": len(due)}
     except Exception:  # noqa: BLE001
         db.session.rollback()
-        current_app.logger.exception("The maintenances that are due could not be counted")
+        current_app.logger.exception("The items that are due could not be counted")
         return {"today": 0, "overdue": 0, "total": 0}
 
 

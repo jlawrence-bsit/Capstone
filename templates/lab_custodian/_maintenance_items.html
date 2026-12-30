@@ -1,11 +1,17 @@
-{# The items of one maintenance (maintenance_details.html); reloaded on its own when the search or filters change. #}
+{# The items of the list (maintenance.html); reloaded on its own when the search or filters change. #}
 {% import "shared/macros.html" as m %}
-{% from "lab_custodian/_maintenance.html" import status_pill, due %}
+{% from "lab_custodian/_maintenance.html" import status_pill, due, delete_plan %}
 {% set back = request.query_string.decode('latin-1') %}
+{% if plan %}{# the schedule chosen in the filter #}
+<div class="mt-plan">
+    <p><strong>{{ plan.name }}</strong><span>{{ rules.every(plan.interval_months) }}</span></p>
+    <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_maintenance_schedule', schedule_id=plan.schedule_id) }}" title="Edit" aria-label="Edit {{ plan.name }}">{{ m.icon('edit', 15) }}</a>
+    {{ delete_plan(plan, plan_items, csrf_token(), keeps_deleted()) }}
+</div>
+{% endif %}
 {% if pagination.items %}
 {% set total = '{:,}'.format(pagination.total) ~ ' item' ~ ('s' if pagination.total != 1) %}
 <form method="get" action="{{ url_for('records.record_maintenance') }}" id="maintenance-bulk" class="bulk-bar" data-bulk-form aria-label="Actions for the selected items">
-    <input type="hidden" name="plan" value="{{ plan.schedule_id }}">
     <input type="hidden" name="back" value="{{ back }}">
     <p class="bulk-count" data-bulk-count data-bulk-idle-text="{{ total }}" role="status">{{ total }}</p>
     <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
@@ -15,7 +21,7 @@
     </div>
 </form>
 <div class="table-wrap">
-    <table class="event-table schedule-table mt-table mt-items card-table">
+    <table class="event-table schedule-table mt-table mt-items card-table" data-fit>
         <thead>
             <tr>
                 <th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every item on this page"></th>
@@ -41,19 +47,19 @@
                 <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
                 <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>
                 <td data-label="Next Due"><div>{{ due(rules, next_due, with_status=true) }}</div></td>
-                <td data-label="Status">{{ status_pill(rules, next_due, interval=plan.interval_months) }}</td>
+                <td data-label="Status">{{ status_pill(rules, next_due, interval=schedule.interval_months) }}</td>
                 <td class="col-actions"><div class="row-actions">
-                    <a class="schedule-btn mt-one{{ ' schedule-btn-primary' if rules.mark_class(next_due, interval=plan.interval_months) }}" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, plan=plan.schedule_id, back=back or None, notice=request.args.get('notice')) }}" title="Record maintenance of this item" aria-label="Record maintenance of property {{ asset.property_number }}">{{ m.icon('wrench', 15) }} Record</a>
+                    <a class="schedule-btn mt-one{{ ' schedule-btn-primary' if rules.mark_class(next_due, interval=schedule.interval_months) }}" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, back=back or None, notice=request.args.get('notice')) }}" title="Record maintenance of this item" aria-label="Record maintenance of property {{ asset.property_number }}">{{ m.icon('wrench', 15) }} Record</a>
                 </div></td>
             </tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
-{{ m.pager(pagination, 'records.maintenance_details', 'Pages of items', within={'schedule_id': plan.schedule_id}) }}
+{{ m.pager(pagination, 'records.maintenance', 'Pages of items') }}
 {% elif has_filters %}
 {{ m.no_match('items') }}
 {% else %}
-{% call m.empty_state('monitor', 'No Items Found') %}{% endcall %}
+{% call m.empty_state('wrench', 'No Maintenance Records Found') %}{% endcall %}
 {% endif %}
 {{ m.filter_counts(options) }}

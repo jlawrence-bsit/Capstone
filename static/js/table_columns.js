@@ -5,6 +5,7 @@
    - Columns of one kind (dates, statuses, numbers, names) have the same least width in every table (KINDS), also when their
      cells are empty, and there is always the same space between two of them (GAP).
    - Long texts give way first when the page is narrow; what does not fit ends in "..." (table_rows.js).
+     A table with data-fit first brings its columns closer together (.is-close).
      A table whose columns do not fit with these widths slides sideways, and its actions stay in view (.is-sliding).
    - The widths stay the same on every page of a list and while it is searched or filtered.
    The widths in css/tables.css and css/table_rows.css only stand until this has run. Phones show rows as cards: no widths.
@@ -20,7 +21,7 @@
     [/\b(status|condition|severity|type|state|progress|interval)\b/i, 130],
     [/\bid$|^(no\.?|qty|quantity|items?|rows|pcs|pc (#|no\.?)|size|unit|times|total|count|order|added|skipped|removed|active|pending|records|average|slowest|opened|failed)$/i, 100]
   ];
-  var LEAST = 120, CLOSE = 100, GAP = 32, TEXT = 260, TEXT_LEAST = 220, TEXT_SHORT = 170, TEXT_MOST = 420, EXTRA_ACTIONS = 36;
+  var LEAST = 120, CLOSE = 100, GAP = 32, TEXT = 260, TEXT_LEAST = 220, TEXT_SHORT = 170, TEXT_MOST = 420, EXTRA_ACTIONS = 36, CLOSER = 18;
   var wide = window.matchMedia("(min-width: 761px)");
   var known = {};  // list -> what its columns need
 
@@ -51,7 +52,7 @@
     var copy = table.cloneNode(false), head = table.tHead.cloneNode(true), body = table.tBodies[0] ? table.tBodies[0].cloneNode(false) : null;
     copy.removeAttribute("id");
     copy.removeAttribute("style");
-    copy.classList.remove("is-balanced", "is-sliding");
+    copy.classList.remove("is-balanced", "is-sliding", "is-close");
     copy.classList.add("is-measuring");
     copy.setAttribute("aria-hidden", "true");
     copy.append(head);
@@ -142,7 +143,7 @@
     var group = table.querySelector(":scope > colgroup[data-balanced]");
     if (!group) return;
     group.remove();
-    table.classList.remove("is-balanced", "is-sliding");
+    table.classList.remove("is-balanced", "is-sliding", "is-close");
     ["table-layout", "width", "min-width"].forEach(function (name) { table.style.removeProperty(name); });
     Array.from(table.tHead.rows[0].cells).forEach(function (cell) { cell.style.removeProperty("width"); });
   }
@@ -156,8 +157,16 @@
     if (room < 200 || !table.getClientRects().length) return;  // not shown now: when it is, its size changes
     var needs = needsOf(table, heads), columns = needs.filter(function (c) { return !c.hidden; });
     heads = heads.filter(function (_, i) { return !needs[i].hidden; });
-    var widths = share(columns, room), total = Math.max(room, widths.reduce(function (a, b) { return a + b; }, 0));
-    var shares = widths.map(function (w) { return (w / total * 100).toFixed(3) + "%"; }), key = Math.round(total) + ":" + shares.join();
+    function sum(list) { return list.reduce(function (a, b) { return a + b; }, 0); }
+    var widths = share(columns, room), near = false;
+    if (table.matches("[data-fit]") && sum(widths) > room + 1) {
+      var closer = share(columns.map(function (c) {
+        return c.pick ? c : Object.assign({}, c, { heading: c.heading - CLOSER, word: c.word - CLOSER, value: c.value - CLOSER, least: 84 });
+      }), room);
+      if (sum(closer) <= room + 1) { widths = closer; near = true; }
+    }
+    var total = Math.max(room, sum(widths));
+    var shares = widths.map(function (w) { return (w / total * 100).toFixed(3) + "%"; }), key = Math.round(total) + (near ? "c" : "") + ":" + shares.join();
     var group = table.querySelector(":scope > colgroup[data-balanced]");
     if (group && group.dataset.balanced === key && table.style.minWidth && heads[0].style.width) return;
     table.querySelectorAll(":scope > colgroup").forEach(function (one) { one.remove(); });
@@ -175,6 +184,7 @@
     var slides = total > room + 1;
     table.classList.add("is-balanced");
     table.classList.toggle("is-sliding", slides);
+    table.classList.toggle("is-close", near);
     if (slides && getComputedStyle(table.parentNode).overflowX === "visible") table.parentNode.style.overflowX = "auto";
     table.style.setProperty("min-width", total > room + 1 ? Math.round(total) + "px" : "0px", "important");
   }

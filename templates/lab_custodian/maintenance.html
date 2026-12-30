@@ -1,7 +1,7 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# The maintenances: one row each. Its schedule and all its items are inside (maintenance_details.html). #}
+{# Every item on a maintenance schedule, in one list. The Maintenance filter shows those of one schedule, with its Edit and Delete. #}
 {% block content %}
 <div class="schedule-page">
 <section class="schedule-panel asset-panel">
@@ -22,13 +22,15 @@
             <button type="submit" class="schedule-btn" data-loading-text="Saving...">Set Cleaning Schedules</button>
         </form>
         {% endif %}
-        {% call m.filter_bar(url_for('records.maintenance'), 'Filter maintenance', has_filters, q=filters.q, search='maintenance name, or the property number or description of an item', results='maintenance-results', empty=not pagination.items) %}
+        {% call m.filter_bar(url_for('records.maintenance'), 'Filter items', has_filters, q=filters.q, search='property number, property codes, description, location, accountable person or maintenance', results='maintenance-results', empty=not pagination.items) %}
             {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
-            {{ m.select_filter('unit', options.unit, filters.unit, 'Filter by Weeks or Months') }}
-            {% if options.every|length > 2 or filters.every %}{{ m.select_filter('every', options.every, filters.every, 'Filter by Interval') }}{% endif %}
+            {{ m.select_filter('schedule', options.schedule, filters.schedule or '', 'Filter by Maintenance') }}
+            {{ m.select_filter('lab', options.lab, filters.lab, 'Filter by Laboratory') }}
+            {{ m.select_filter('condition', options.condition, filters.condition, 'Filter by Condition') }}
+            {% if located %}{{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}{% endif %}
         {% endcall %}
         <div id="maintenance-results" class="live-results" aria-live="polite">
-            {% include "lab_custodian/_maintenance_results.html" %}
+            {% include "lab_custodian/_maintenance_items.html" %}
         </div>
     </div>
 </section>
@@ -36,4 +38,5 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='js/bulk_select.js') }}"></script>
 <script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

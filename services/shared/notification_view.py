@@ -142,7 +142,7 @@ def _maintenance(schedule_id):
     if schedule is None or (getattr(current_user, "position", None) or "").strip() != "Laboratory Custodian":
         return None
     return {**_concern(None, None, "Schedule", schedule.name),
-            "url": url_for("records.maintenance_details", schedule_id=schedule_id), "action": "View maintenance", "icon": "wrench"}
+            "url": url_for("records.maintenance", schedule=schedule_id), "action": "View maintenance", "icon": "wrench"}
 
 
 # panel -> reference_type -> resolver(reference_id). The scopes repeat the guards of the target pages

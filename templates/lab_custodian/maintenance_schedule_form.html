@@ -5,10 +5,10 @@
 {# A schedule and the items that need it, saved together. Items of another schedule are not listed; the search and filters work on the page. #}
 {% block content %}
 {% set heading = 'Edit Maintenance' if schedule_id else 'Add Maintenance' %}
-{% set back_url = url_for('records.maintenance_details', schedule_id=schedule_id) if schedule_id else url_for('records.maintenance') %}
+{% set back_url = url_for('records.maintenance', schedule=schedule_id) %}
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
-        {{ m.back_button(back_url, 'Maintenance' if schedule_id else 'IT Maintenance') }}
+        {{ m.back_button(back_url, 'IT Maintenance') }}
         <div class="page-head-text"><h2>{{ heading }}</h2></div>
     </header>
     {{ problems_notice(problems) }}

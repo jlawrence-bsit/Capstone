@@ -129,16 +129,9 @@
   [data-filter-table] > tbody > tr[hidden] { display: table-row !important; visibility: collapse; }
 
   /* Lists with the same columns always */
-  :is(.event-list-table, .security-log-table, .backups-table, .mt-plans, .mt-records, .mt-items, .lab-table) { table-layout: fixed; width: 100%; }
-  .table-wrap > :is(.mt-plans, .mt-records, .lab-table) { min-width: 860px; }
+  :is(.event-list-table, .security-log-table, .backups-table, .mt-records, .mt-items, .lab-table) { table-layout: fixed; width: 100%; }
+  .table-wrap > :is(.mt-records, .lab-table) { min-width: 860px; }
   .table-wrap > .mt-records { min-width: 970px; }
-  .mt-plans th:nth-child(1) { width: 27% !important; }
-  .mt-plans th:nth-child(2) { width: 12% !important; }
-  .mt-plans th:nth-child(3) { width: 11% !important; }
-  .mt-plans th:nth-child(4) { width: 13% !important; }
-  .mt-plans th:nth-child(5) { width: 14% !important; }
-  .mt-plans th:nth-child(6) { width: 9.5% !important; }
-  .mt-plans th:nth-child(7) { width: 13.5% !important; }
   .mt-records th:nth-child(1) { width: 12% !important; }
   .mt-records th:nth-child(2) { width: 18% !important; }
   .mt-records th:nth-child(3) { width: 28% !important; }
@@ -176,6 +169,7 @@
 
   /* Every table whose widths js/table_columns.js sets: the same space between its columns (half of its GAP on each side) */
   table.is-balanced.is-balanced.is-balanced.is-balanced.is-balanced > * > tr > :is(th, td):not(.pick-cell, [colspan]) { min-width: 0 !important; padding-inline: 16px !important; }
+  table.is-balanced.is-balanced.is-balanced.is-balanced.is-balanced.is-close > * > tr > :is(th, td):not(.pick-cell, [colspan]) { padding-inline: 7px !important; }
   table.is-balanced.is-balanced.is-balanced.is-balanced.is-balanced > * > tr > .pick-cell { padding-inline: 0 !important; }
 
   /* Wider than the page: the actions of each record stay in view while the other columns slide under them. */

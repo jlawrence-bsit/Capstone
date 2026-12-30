@@ -1,9 +1,9 @@
 {# Shared by the pages of IT Maintenance. rules: services/lab_custodian/asset_maintenance.py. #}
 {% import "shared/macros.html" as m %}
 
-{# Status of a maintenance or an item. Due and overdue say how long, so the date beside it does not repeat it. #}
-{% macro status_pill(rules, next_due, no_items='', interval=none) -%}
-{% set status = rules.status_of(next_due, interval=interval) %}{% set late = rules.mark_class(next_due) == 'is-due-today' %}<span class="pill mt-pill is-{{ 'overdue' if late else status }}">{% if late %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ rules.due_text(next_due) if late else no_items if no_items and status == 'none' else rules.STATUSES[status] }}</span>
+{# Status of an item. Due and overdue say how long, so the date beside it does not repeat it. #}
+{% macro status_pill(rules, next_due, interval=none) -%}
+{% set status = rules.status_of(next_due, interval=interval) %}{% set late = rules.mark_class(next_due) == 'is-due-today' %}<span class="pill mt-pill is-{{ 'overdue' if late else status }}">{% if late %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ rules.due_text(next_due) if late else rules.STATUSES[status] }}</span>
 {%- endmacro %}
 
 {# A due date and the days that remain. with_status: a status_pill stands beside it, which already says due or overdue. #}
@@ -17,7 +17,7 @@
 {% if day and not (with_status and rules.mark_class(day) == 'is-due-today') %}<div><dt>Days Remaining</dt><dd>{% if rules.mark_class(day) == 'is-due-today' %}<span class="due-today-tag is-alone"><span class="due-today-dot" aria-hidden="true"></span>{{ rules.due_text(day) }}</span>{% else %}{{ rules.days_left(day) }}{% endif %}</dd></div>{% endif %}
 {%- endmacro %}
 
-{# Delete a maintenance (its row in the list, and its page). #}
+{# Delete a maintenance schedule. #}
 {% macro delete_plan(plan, items, token, keeps=false) -%}
 <form method="post" action="{{ url_for('records.delete_maintenance_schedule', schedule_id=plan.schedule_id) }}" data-confirm="{{ (items ~ (' item' if items == 1 else ' items') ~ ' will have no maintenance schedule. ') if items }}Its maintenance history is retained.{{ ' It can be restored from the Archive.' if keeps }}" data-confirm-title="Delete “{{ plan.name }}”?" data-confirm-label="Delete">
     <input type="hidden" name="csrf_token" value="{{ token }}">{{ m.delete_button('Delete ' ~ plan.name) }}</form>

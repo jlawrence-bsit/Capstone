@@ -166,7 +166,7 @@ def test_the_remaining_days_have_their_own_row(clean):
     for days, text in ((1, "1 day"), (200, "200 days"), (0, "Due today"), (-5, "5 days overdue")):
         due = today + timedelta(days=days)
         _post(clean, "/my/maintenance/assign", asset=pc, schedule=schedule, next_due=due.isoformat())
-        for url in (f"/my/it-assets/{pc}", f"/my/maintenance/items/{pc}/dates", f"/my/maintenance/{schedule}"):
+        for url in (f"/my/it-assets/{pc}", f"/my/maintenance/items/{pc}/dates"):
             page = clean.get(url).get_data(as_text=True)
             assert f"<dt>Next Due</dt><dd>{asset_maintenance.day_text(due)}</dd>" in page, (url, days)
             left = re.search(r"<dt>Days Remaining</dt><dd>(.*?)</dd>", page)
@@ -270,7 +270,7 @@ def test_items_are_always_listed_laboratory_by_laboratory(clean):
         item.next_due = it_assets.today()
     db.session.commit()
     everything = "&".join(f"asset={a.asset_id}" for a in ItAsset.query)
-    for url in (f"/my/maintenance/{plan}", f"/my/maintenance/record?plan={plan}&whole=1", f"/my/maintenance/record?{everything}",
+    for url in ("/my/maintenance", f"/my/maintenance?schedule={plan}", f"/my/maintenance/record?plan={plan}&whole=1", f"/my/maintenance/record?{everything}",
                 f"/my/maintenance/{plan}/edit"):
         found = re.findall(r'class="asset-number">ZZ-PC-(\d)<', clean.get(url).get_data(as_text=True))
         assert found == ["4", "2", "3", "1", "6", "5"], url
@@ -281,7 +281,7 @@ def test_work_to_do_is_shown_nowhere_and_work_done_is_left_to_the_user(clean):
     _place(clean)
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
     _post(clean, f"/my/maintenance/{schedule}/edit", name="Computers", length="1", unit="weeks", next_due="", had=pc, asset=pc)
-    for url in ("/my/maintenance", "/my/maintenance/new", f"/my/maintenance/{schedule}", f"/my/maintenance/{schedule}/edit"):
+    for url in ("/my/maintenance", "/my/maintenance/new", f"/my/maintenance?schedule={schedule}", f"/my/maintenance/{schedule}/edit"):
         assert "work to do" not in clean.get(url).get_data(as_text=True).lower(), url
     _item("ZZ-PC-1").schedule.tasks = "Clean the system unit"  # saved with the schedules made before
     for url in (f"/my/maintenance/record?asset={pc}", f"/my/maintenance/record?plan={schedule}&whole=1"):
@@ -347,6 +347,36 @@ def test_assets_imported_before_get_theirs_with_one_button(clean):
     assert _post(clean, "/my/maintenance/set-up").status_code == 302
     assert _item("ZZ-PC-1").next_due == rules.next_due(date(2023, 5, 1), -1, it_assets.today()) and _item("ZZ-AC-1") is not None and _item("ZZ-PR-1") is not None
     assert "without a cleaning schedule" not in clean.get("/my/maintenance").get_data(as_text=True)
+
+
+def test_the_main_page_lists_every_item_with_its_own_filters(clean):
+    from database.connection import db
+    _confirm(clean, _upload(clean, _xlsx([*FILE, ["ZZ-PC-2", "CPU (HP)", "2024"]])))
+    _place(clean)
+
+    def listed(query=""):
+        page = clean.get(f"/my/maintenance{query}").get_data(as_text=True)
+        return page, set(re.findall(r'class="asset-number">([^<]+)<', page))
+    pc, aircon, today = _item("ZZ-PC-1"), _item("ZZ-AC-1"), it_assets.today()
+    aircon.next_due, pc.next_due = today, today - timedelta(days=1)
+    _item("ZZ-PC-2").next_due = today + timedelta(days=5)  # not soon: PCs are cleaned every week
+    _item("ZZ-PR-1").next_due = today + timedelta(days=5)
+    db.session.commit()
+    plan, aircon_id = pc.schedule_id, aircon.asset_id
+    page, numbers = listed()
+    assert numbers == {"ZZ-PC-1", "ZZ-PC-2", "ZZ-AC-1", "ZZ-PR-1"} and "1 due today" in page and "1 overdue" in page
+    assert page.count("> Record</a>") == 4 and "Add Maintenance" in page and "Maintenance History" in page
+    for query, found in ((f"?schedule={plan}", {"ZZ-PC-1"}), ("?status=overdue", {"ZZ-PC-1"}), ("?status=today", {"ZZ-AC-1"}), ("?status=soon", {"ZZ-PR-1"}),
+                         ("?status=ok", {"ZZ-PC-2"}), ("?q=floor+cpu", {"ZZ-PC-1", "ZZ-PC-2", "ZZ-AC-1"}), (f"?schedule={plan}&status=ok", set())):
+        assert listed(query)[1] == found, query
+    page = listed(f"?schedule={plan}")[0]
+    assert f"/my/maintenance/{plan}/edit" in page and f"/my/maintenance/{plan}/delete" in page  # the schedule that was chosen
+    assert "/delete" not in listed()[0].split('id="maintenance-results"')[1]
+    old = clean.get(f"/my/maintenance/{plan}?status=overdue")
+    assert old.status_code == 302 and old.location.endswith(f"/my/maintenance?status=overdue&schedule={plan}")
+    sent = _post(clean, "/my/maintenance/record", asset=aircon_id, listed=aircon_id, back="status=today", done_on=today.isoformat(), work_done="Cleaned", condition="Good")
+    assert sent.location.endswith("/my/maintenance?status=today")  # back to the list as it was filtered
+    assert clean.get("/my/maintenance/export?status=overdue").status_code == 200
 
 
 # ------------------------------------------------------------------ only assigned PCs, by acquisition date, Macs apart
