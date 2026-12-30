@@ -7,7 +7,10 @@ a page shows them (dates_of) and are never saved as maintenance done: nobody rec
 next date follows the records (asset_maintenance.save_records).
 
 They are ordinary schedules: their name, interval, work and items can be changed, or they can be deleted. Once a kind has its
-schedule, an import adds only the items that are new with it, so an item taken off by a person stays off.
+schedule, the items that are new with an import get a schedule of their own ("PC Cleaning 2"), with the same interval: they were
+acquired at another time, and the schedules that are followed already stay as they are. An item that the inventory has already (matched
+by its Property Number, asset_imports.Index) keeps its schedule, its next date and its records, whatever its new file says; one taken
+off by a person stays off.
 """
 import re
 from collections import Counter
@@ -55,22 +58,26 @@ def dates_before(start, interval, day):
 
 
 # ------------------------------------------------------------------ the items
-def starts(assets):
-    """{asset id: the acquisition date its dates are counted from}: the full date of its file, or January 1 of its year when only the
-    year is known. An item without either is left out."""
+def _acquired(assets):
+    """{asset id: its possible acquisition dates}: the full dates of its files, the first file's first, then January 1 of its year for
+    when only the year is known."""
     came = {n for a in assets for n in (a.first_import_id, a.last_import_id) if n}
-    dates = {}
+    found = {a.asset_id: [] for a in assets}
     for record in ItAssetImport.query.filter(ItAssetImport.import_id.in_(came)).order_by(
             ItAssetImport.imported_at, ItAssetImport.import_id) if came else ():
-        dates.update(pc_distribution.import_dates(record))
-    found = {}
+        for asset_id, day in pc_distribution.import_dates(record).items():
+            if asset_id in found:
+                found[asset_id].append(day)
     for asset in assets:
-        day, year = dates.get(asset.asset_id), asset.acquisition_year
-        if day and year in (None, day.year):
-            found[asset.asset_id] = day
-        elif year:
-            found[asset.asset_id] = date(year, 1, 1)
+        year = asset.acquisition_year
+        found[asset.asset_id] = [day for day in found[asset.asset_id] if year in (None, day.year)] + ([date(year, 1, 1)] if year else [])
     return found
+
+
+def _counted_from(days, interval, due):
+    """The one of its possible acquisition dates that an item's due date was counted from: a later file may give it another date, which
+    changes nothing for it. None when the due date was counted from none of them (a record, or a date a person chose)."""
+    return next((day for day in days if next_due(day, interval, due) == due), None)
 
 
 def _inventory():
@@ -112,6 +119,14 @@ def _renamed(name):
     return name
 
 
+def _next_name(name, names):
+    """"PC Cleaning 2", "PC Cleaning 3": the first one that no schedule has."""
+    n = 2
+    while f"{name[:140]} {n}".lower() in names:
+        n += 1
+    return f"{name[:140]} {n}"
+
+
 def _names():
     return {name.lower(): id_ for id_, name in db.session.query(MaintenanceSchedule.schedule_id, MaintenanceSchedule.name)}
 
@@ -127,8 +142,9 @@ def waiting():
 
 
 def set_up(user, new=None):
-    """Give the PCs, printers and air conditioners their cleaning schedules. new: the ids an import added; a kind that already has its schedule
-    gets only those (None: a person asked, for every item without one). Returns {name of the schedule: items added}. The caller commits."""
+    """Give the PCs, printers and air conditioners their cleaning schedules. new: the ids an import added; when their kind already has a
+    schedule, only those get one, of their own (None: a person asked, for every item without one). Returns
+    {name of the schedule: items added}. The caller commits."""
     db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext('cleaning_schedules'))"))
     names, today, done = _names(), it_assets.today(), {}
     for kind, items in _inventory().items():
@@ -139,6 +155,9 @@ def set_up(user, new=None):
         ids = [asset for asset, schedule in items if schedule is None and (schedule_id is None or new is None or asset in new)]
         if not ids:
             continue
+        if schedule_id is not None and new is not None:  # the followed schedule is not touched: only its interval and work are taken over
+            followed = db.session.get(MaintenanceSchedule, schedule_id)
+            name, interval, tasks, schedule_id = _next_name(followed.name, names), followed.interval_months, followed.tasks, None
         if schedule_id is None:
             schedule = MaintenanceSchedule(name=name, interval_months=interval, tasks=tasks, updated_by=user.id)
             db.session.add(schedule)
@@ -149,9 +168,9 @@ def set_up(user, new=None):
             schedule = db.session.get(MaintenanceSchedule, schedule_id)
         assets, have = rules.lock(ids)
         assets = [asset for asset in assets if asset.asset_id not in have]
-        since = starts(assets)
+        since = _acquired(assets)
         for asset in assets:
-            start = since.get(asset.asset_id)
+            start = next(iter(since[asset.asset_id]), None)
             db.session.add(AssetMaintenance(
                 asset_id=asset.asset_id, schedule_id=schedule.schedule_id, updated_at=utcnow(), updated_by=user.id,
                 next_due=next_due(start or today, schedule.interval_months, today)))
@@ -178,10 +197,10 @@ def recount(items, old, new):
     """The interval of a schedule was changed: its items never maintained whose date was counted from their acquisition date are counted
     again with the new one. A date that a person chose stays. items: AssetMaintenance rows."""
     assets = ItAsset.query.filter(ItAsset.asset_id.in_([item.asset_id for item in items])).all() if items else []
-    since, today = starts(assets), it_assets.today()
+    since, today = _acquired(assets), it_assets.today()
     for item in items:
-        start = since.get(item.asset_id)
-        if start and next_due(start, old, item.next_due) == item.next_due:
+        start = _counted_from(since.get(item.asset_id, ())[:1], old, item.next_due)  # not a date that only looks counted
+        if start:
             item.next_due = next_due(start, new, today)
 
 
@@ -190,9 +209,10 @@ def dates_of(asset):
     """(the acquisition date, whether only its year is known, the dates that passed without a record, newest first) of an item on a
     schedule; None when it has no schedule or acquisition date. They end where its records begin."""
     item = db.session.get(AssetMaintenance, asset.asset_id)
-    start = starts([asset]).get(asset.asset_id) if item else None
-    if start is None:
+    days = _acquired([asset])[asset.asset_id] if item else []
+    if not days:
         return None
+    start = _counted_from(days, item.schedule.interval_months, item.next_due) or days[0]
     first = (MaintenanceRecord.query.filter_by(asset_id=asset.asset_id)
              .order_by(MaintenanceRecord.done_on, MaintenanceRecord.record_id).first())
     until = min([item.next_due] + ([first.done_on, first.due_on or first.done_on] if first else []))

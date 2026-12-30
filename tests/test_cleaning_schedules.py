@@ -111,7 +111,9 @@ def test_a_person_can_change_everything_and_an_import_keeps_it(clean):
 
     more = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-2", "CPU (HP)", "2024"]]
     _confirm(clean, _upload(clean, _xlsx(more)))
-    assert _item("ZZ-PC-2").schedule_id == schedule  # the renamed one, not a second one
+    second = _item("ZZ-PC-2").schedule
+    assert _item("ZZ-PC-1").schedule_id == schedule and second.schedule_id != schedule  # the new PC has a record of its own,
+    assert (second.name, second.interval_months) == ("Computers 2", -2)  # with the name and the interval that a person gave the first
     assert _item("ZZ-PC-2").next_due == rules.next_due(date(2024, 1, 1), -2, it_assets.today())  # only the year is known
 
     _post(clean, "/my/maintenance/assign", asset=pc, schedule="none", next_due="")
@@ -224,6 +226,36 @@ def test_work_to_do_is_shown_nowhere_and_work_done_stays_filled_in(clean):
     for url in ("/my/maintenance", "/my/maintenance/new", f"/my/maintenance/{schedule}", f"/my/maintenance/{schedule}/edit"):
         assert "work to do" not in clean.get(url).get_data(as_text=True).lower(), url
     assert ">Clean the system unit" in clean.get(f"/my/maintenance/record?asset={pc}").get_data(as_text=True)
+
+
+def test_a_new_file_adds_records_for_new_items_and_keeps_those_of_existing_ones(clean):
+    from database.models import MaintenanceRecord, MaintenanceSchedule
+    _confirm(clean, _upload(clean, _xlsx([HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-2", "CPU (ACER)", "05/01/2023"]])))
+    done, one = it_assets.today() - timedelta(days=2), _asset("ZZ-PC-1").asset_id
+    _post(clean, "/my/maintenance/record", asset=one, listed=one, done_on=done.isoformat(), work_done="Cleaned", condition="Good")
+
+    def kept():
+        return [(i.schedule_id, i.schedule.name, i.schedule.interval_months, i.next_due) for i in (_item("ZZ-PC-1"), _item("ZZ-PC-2"))]
+
+    def past():
+        return [d["due"] for d in rules.timeline(_asset("ZZ-PC-2"))]
+    before, dates = kept(), past()
+    # The next file has the same PCs with other dates (one with its number written another way), and two new ones.
+    more = [HEAD, ["zz-pc-1", "CPU (ACER)", "06/14/2024"], [" ZZ-PC-2 ", "CPU (ACER)", "06/14/2023"], ["ZZ-PC-3", "CPU (HP)", "06/14/2024"], ["ZZ-PC-4", "CPU (HP)", "06/17/2024"]]
+    _confirm(clean, _upload(clean, _xlsx(more), "second.xlsx"))
+    assert kept() == before and past() == dates
+    record = MaintenanceRecord.query.filter_by(asset_id=one).one()
+    assert (record.done_on, record.condition, before[0][3]) == (done, "Good", done + timedelta(weeks=1))
+    new = _item("ZZ-PC-3")
+    assert new.schedule.name == "PC Cleaning 2" and _item("ZZ-PC-4").schedule_id == new.schedule_id != before[0][0]
+    today = it_assets.today()
+    assert (new.next_due, _item("ZZ-PC-4").next_due) == tuple(rules.next_due(date(2024, 6, d), -1, today) for d in (14, 17))
+
+    # The same file again: nothing is new. A third one with a new PC: a third record.
+    _confirm(clean, _upload(clean, _xlsx(more), "second-again.xlsx"))
+    assert kept() == before and MaintenanceSchedule.query.count() == 2
+    _confirm(clean, _upload(clean, _xlsx(more + [["ZZ-PC-5", "CPU (HP)", "01/05/2025"]]), "third.xlsx"))
+    assert _item("ZZ-PC-5").schedule.name == "PC Cleaning 3" and kept() == before and MaintenanceSchedule.query.count() == 3
 
 
 def test_a_date_chosen_by_a_person_stays_when_the_interval_changes(clean):
