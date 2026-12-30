@@ -19,7 +19,8 @@ def test_a_cell_with_a_mark_has_room_for_more_than_two_lines():
     assert re.search(r":has\(:is\([^)]*\)\)\) \{ max-height: var\(--row-fits, var\(--row-most\)\)", CSS)
 
 
-def test_a_click_on_a_row_that_opens_its_record_never_shows_the_full_text_instead():
+def test_a_click_on_cut_off_text_shows_it_and_does_not_open_the_record():
+    opens = (STATIC / "js" / "open_row.js").read_text(encoding="utf-8")
+    assert re.search(r'event\.target\.closest\("[^"]*td\.is-cut"\)', opens)  # left to table_rows.js
     cell_of = JS[JS.index("function cellOf"):JS.index('document.addEventListener("click"')]
-    assert "tr[data-open]" in cell_of  # the row opens its record; its full text is shown when the mouse rests on it
-    assert "pointer-events: none" in CSS[CSS.index(".desc-tip {"):]  # a click goes through it, to the row under it
+    assert "data-open" not in cell_of

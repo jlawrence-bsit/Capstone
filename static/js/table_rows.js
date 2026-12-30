@@ -1,6 +1,6 @@
 /* Table rows of one height (css/table_rows.css): finds the cells whose text is cut off, in every table and also after a
    search, a filter or another page has loaded. A click on one (or Enter) opens its row in place, another closes it.
-   In a row that opens its record (js/open_row.js) a click always does that: resting the mouse on the text shows it in full. */
+   So it is too in a row that opens its record: only the cut-off text does this, any other place opens the record (js/open_row.js). */
 (function () {
   "use strict";
   var CELLS = "tbody > tr > td:not(.empty, [colspan], .col-actions, .pick-cell)";
@@ -91,9 +91,9 @@
       var cut = cuts[i], was = cell.classList.contains("is-cut");
       cell.classList.toggle("is-cut", !!cut);
       cell.classList.toggle("is-cut-below", cut === "below");
-      if (cut && !was && !cell.closest("tr[data-open]")) {
+      if (cut && !was) {
         cell.tabIndex = 0;
-        if (!cell.title && !cell.querySelector("[title], [data-desc-tip]") && !cell.matches("[data-desc-tip]")) { cell.title = MORE; cell.dataset.cutTitle = ""; }
+        if (!cell.title && !cell.querySelector("[title]") && !cell.matches("[data-tip]")) { cell.title = MORE; cell.dataset.cutTitle = ""; }
       } else if (!cut && was) {
         cell.removeAttribute("tabindex");
         if ("cutTitle" in cell.dataset) { cell.removeAttribute("title"); delete cell.dataset.cutTitle; }
@@ -133,17 +133,23 @@
     later(row.closest("table"));
   }
 
-  /* Links, buttons and boxes in a cell keep doing what they do; so does a row that opens its record (the Archive). */
+  /* Links, buttons and boxes in a cell keep doing what they do. The name that opens the record (.row-link) does it from the
+     keyboard, or with Ctrl held down; a plain click on it shows it in full, like any other cut-off text. */
+  var NAMES = "tr:is([data-open], [data-expand]) :is(.row-link, .archive-name)";
   function cellOf(event) {
     var cell = event.target.closest && event.target.closest("td.is-cut");
-    if (!cell || event.defaultPrevented || cell.closest("tr[data-open]")) return null;
+    if (!cell || event.defaultPrevented) return null;
     var control = event.target.closest("a, button, input, select, textarea, label, summary");
-    return control && cell.contains(control) ? null : cell;
+    if (!control || !cell.contains(control)) return cell;
+    var plain = event.type === "click" && event.detail > 0 && !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey);
+    return control.matches(NAMES) && plain ? cell : null;
   }
   document.addEventListener("click", function (event) {
     var cell = cellOf(event);
-    if (cell && !String(window.getSelection())) toggle(cell);
-  });
+    if (!cell) return;
+    if (event.target.closest(NAMES)) event.preventDefault();
+    if (!String(window.getSelection())) toggle(cell);
+  }, true);  // before the name's own link is followed
   document.addEventListener("keydown", function (event) {
     if ((event.key === "Enter" || event.key === " ") && event.target.matches && event.target.matches("td.is-cut") && cellOf(event)) {
       event.preventDefault();
@@ -151,23 +157,17 @@
     }
   });
 
-  /* ---- The full text beside a cell, when the mouse rests on it ----
-     For the cells of a row that opens its record, and for [data-desc-tip] (its data-tip, or its own text when it is cut off).
+  /* ---- What a cell has to tell beside its text ([data-tip]: the equipment of a laboratory's PC), when the mouse rests on it ----
      It waits a moment, takes no clicks, and is gone as soon as the mouse is pressed or leaves. */
   var REST = 350, hovers = window.matchMedia("(hover: hover)");
   var tip = null, shownFor = null, timer = null;
 
   function tipCell(target) {
     if (!target.closest || !hovers.matches) return null;
-    var cell = target.closest("[data-desc-tip], tr:is([data-open], [data-expand]) > td.is-cut");
-    if (!cell || target.closest(".col-actions")) return null;
-    if (cell.hasAttribute("data-tip")) return cell;
-    var titled = target.closest("[title]");
-    if (titled && cell.contains(titled)) return null;  // the browser shows that one
-    return cell.closest("td.is-cut") || cell.scrollWidth > cell.clientWidth + 1 ? cell : null;
+    return target.closest("[data-tip]");
   }
   function showTip(cell) {
-    var text = (cell.getAttribute("data-tip") || cell.innerText || "").trim().replace(/\n{2,}/g, "\n");
+    var text = cell.getAttribute("data-tip").trim();
     if (!text || !cell.isConnected) return;
     if (!tip) {
       tip = document.createElement("div");

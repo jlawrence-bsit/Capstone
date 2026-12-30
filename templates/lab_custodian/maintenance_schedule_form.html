@@ -44,7 +44,7 @@
                             <tr>
                                 <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}"{{ ' checked' if asset.asset_id in chosen }} aria-label="Select property {{ asset.property_number }}"></td>
                                 <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
-                                <td data-label="Description" class="mt-item"><span class="mt-clip" data-desc-tip>{{ asset.description or '—' }}</span></td>
+                                <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description or '—' }}</span></td>
                                 {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
                                 <td data-label="Condition">{{ asset.condition or '—' }}</td>
                                 <td data-label="Current Schedule">{{ current.name if current else '—' }}</td>

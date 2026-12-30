@@ -10,8 +10,8 @@
             <tr data-open="{{ open_url }}">
                 <td data-label="Date Done"><a class="nowrap row-link" href="{{ open_url }}">{{ rules.day_text(r.done_on) }}</a></td>
                 <td data-label="Property Number"><strong class="asset-number">{{ r.asset.property_number }}</strong></td>
-                <td data-label="Description" class="mt-item"><span class="mt-clip" data-desc-tip>{{ r.asset.description or '—' }}</span></td>
-                <td data-label="Work Done" class="mt-work"><span class="mt-clip" data-desc-tip>{{ r.work_done }}</span></td>
+                <td data-label="Description" class="mt-item"><span class="mt-clip">{{ r.asset.description or '—' }}</span></td>
+                <td data-label="Work Done" class="mt-work"><span class="mt-clip">{{ r.work_done }}</span></td>
                 <td data-label="Condition After">{{ r.condition or '—' }}</td>
                 <td data-label="Performed By">{{ r.performed_by }}</td>
             </tr>{% endfor %}

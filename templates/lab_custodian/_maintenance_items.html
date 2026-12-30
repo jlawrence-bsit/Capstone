@@ -36,7 +36,7 @@
             <tr data-open="{{ open_url }}">
                 <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}" form="maintenance-bulk" data-bulk-item aria-label="Select property {{ asset.property_number }}"></td>
                 <td data-label="Property Number"><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ asset.property_number }}</strong></a></td>
-                <td data-label="Description" class="mt-item"><span class="mt-clip" data-desc-tip>{{ asset.description or '—' }}</span></td>
+                <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description or '—' }}</span></td>
                 {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
                 <td data-label="Condition">{{ asset.condition or '—' }}</td>
                 <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>

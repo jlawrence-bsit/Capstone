@@ -47,7 +47,7 @@
                         {% set open_url = url_for('records.it_asset_details', asset_id=asset.asset_id) %}
                         <tr data-open="{{ open_url }}">
                             <td data-label="Property Number"><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ asset.property_number }}</strong></a></td>
-                            <td data-label="Description" class="mt-item"><span class="mt-clip" data-desc-tip>{{ asset.description or '—' }}</span></td>
+                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description or '—' }}</span></td>
                             <td data-label="Laboratory">{{ lab.name if lab else '—' }}</td>
                             <td data-label="PC">{{ station.name if station else '—' }}</td>
                             <td data-label="Condition">{{ asset.condition or '—' }}</td>

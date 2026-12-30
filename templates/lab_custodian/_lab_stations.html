@@ -46,7 +46,7 @@
                             {#- The item's own condition (IT Asset Management) as a dot: green Serviceable (GC, ...), amber For
                                 Repair, red Unserviceable. Pointing at the cell shows the description and condition. -#}
                             {% set state = item_state(asset.condition) %}
-                            <td data-label="{{ label }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}" data-desc-tip
+                            <td data-label="{{ label }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}"
                                 data-tip="{{ ('Not a ' ~ label ~ ' · ') if bad }}{{ asset.description or 'No description' }}{{ (' · Condition: ' ~ asset.condition) if asset.condition }}">
                                 <a class="station-asset" href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id) }}">
                                     {%- if bad %}{{ m.icon('alert', 13) }}<span class="visually-hidden">Not a {{ label }}: </span>{% endif -%}
