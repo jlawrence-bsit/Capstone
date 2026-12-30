@@ -47,21 +47,28 @@
         var bar = wrap.nextElementSibling;
         if (!bar || !bar.hasAttribute("data-hscroll")) return;
         var track = bar.firstElementChild;
+        // Each follows the other; a move that came from the other is not sent back, which would pull against the hand.
+        var follow = function (to, from) {
+            if (Math.abs(to.scrollLeft - from.scrollLeft) < 1) return;
+            to.scrollLeft = from.scrollLeft;
+            to.followed = to.scrollLeft;
+        };
+        var moved = function (from, to) {
+            var sent = from.followed;
+            from.followed = null;
+            if (sent == null || Math.abs(sent - from.scrollLeft) >= 1) follow(to, from);
+        };
         var fit = function () {
             var overflowing = wrap.scrollWidth > wrap.clientWidth + 1;
             bar.hidden = !overflowing;
             wrap.classList.toggle("has-hscroll", overflowing);
             track.style.width = wrap.scrollWidth + "px";
-            if (bar.scrollLeft !== wrap.scrollLeft) bar.scrollLeft = wrap.scrollLeft;
+            follow(bar, wrap);
         };
         if (wrap.dataset.hscrollBound !== "1") {
             wrap.dataset.hscrollBound = "1";
-            wrap.addEventListener("scroll", function () {
-                if (bar.scrollLeft !== wrap.scrollLeft) bar.scrollLeft = wrap.scrollLeft;
-            }, { passive: true });
-            bar.addEventListener("scroll", function () {
-                if (wrap.scrollLeft !== bar.scrollLeft) wrap.scrollLeft = bar.scrollLeft;
-            }, { passive: true });
+            wrap.addEventListener("scroll", function () { moved(wrap, bar); }, { passive: true });
+            bar.addEventListener("scroll", function () { moved(bar, wrap); }, { passive: true });
             if (window.ResizeObserver) {
                 var watcher = new ResizeObserver(fit);
                 watcher.observe(wrap);

@@ -326,7 +326,8 @@ body:has(.content.is-updating) .topbar::after {
 ::-webkit-scrollbar-corner { background: transparent; }
 ::-webkit-scrollbar-button { display: none; }
 ::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 10px; background: var(--scroll-thumb) padding-box; }
-::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); }
+::-webkit-scrollbar-thumb:hover,
+.is-sliding::-webkit-scrollbar-thumb { background-color: var(--scroll-thumb-hover); }
 
 /* Browsers without the rules above (Firefox) */
 @supports not selector(::-webkit-scrollbar) {
