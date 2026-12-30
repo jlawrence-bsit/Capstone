@@ -248,8 +248,8 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
       .logout-confirm, .is-edge, .in-range, .active, .is-danger, [aria-pressed="true"], [aria-selected="true"], :disabled, table *):hover { background-color: var(--hover) !important; }
   /* The back buttons fill with the colour of the position. */
   :is(.appearance-back-button, .acct-back) { transition: background-color .15s ease, color .15s ease; }
-  :is(.appearance-back-button, .acct-back):is(a, button):hover { border-color: transparent !important; background: var(--fill) !important; color: var(--on-fill) !important; }
-  .appearance-back-button:hover .appearance-back-chevron { border-color: var(--on-fill); }
+  :is(.appearance-back-button, .acct-back):is(a, button):hover { border-color: transparent !important; background: #8b0000 !important; color: #fff !important; }  /* the same red for every position */
+  .appearance-back-button:hover .appearance-back-chevron { border-color: #fff; }
   .topbar-account.is-link:hover { background: color-mix(in srgb, var(--brand) 6%, transparent); }
   :is(.btn-red, .logout-confirm):not(:disabled, .confirm-dialog:not(.is-danger) *):hover { border-color: transparent !important; background: color-mix(in srgb, var(--danger) 91%, #fff) !important; }
 
