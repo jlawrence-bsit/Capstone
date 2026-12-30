@@ -129,7 +129,7 @@ def _assignment():
     """For the inventory pages: the PCs that wait for a laboratory (highlighted), whether to ask about them now (once, after
     an import), where they would go, and where the PCs just assigned were put (once)."""
     waiting = pc_distribution.waiting()
-    return {"waiting": waiting, "expected": pc_distribution.expected(len(waiting)) if waiting else None, "capacity": pc_distribution.CAPACITY, "ask_assign": session.pop(ASK_ASSIGN, False), "placed": session.pop(PLACED, None)}
+    return {"waiting": waiting, "expected": pc_distribution.expected(len(waiting)) if waiting else None, "enough": pc_distribution.ENOUGH, "ask_assign": session.pop(ASK_ASSIGN, False), "placed": session.pop(PLACED, None)}
 
 
 @records_bp.route("/it-assets/assign-laboratories", methods=["POST"])
@@ -150,7 +150,7 @@ def assign_laboratories():
         session[PLACED] = in_labs  # shown once, in a pop-up of the page that opens next
         shelf_life_reminders.refresh(current_user)  # those of the assets in a laboratory
     elif left:
-        flash(f"Nothing was assigned: no laboratory has room, and a new one needs {pc_distribution.CAPACITY} PCs.", "info")
+        flash(f"Nothing was assigned: no laboratory has room, and a new one needs at least {pc_distribution.ENOUGH} PCs.", "info")
     else:
         flash("All PCs are already in a laboratory.", "info")
     return redirect(url_for("records.it_assets"))

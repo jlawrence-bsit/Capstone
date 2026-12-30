@@ -20,7 +20,7 @@
         {% endfor %}
         {% if expected.more %}<li class="placed-pcs-row"><span class="placed-pcs-lab">and {{ expected.more }} more</span></li>{% endif %}
         {% if expected.left %}<li><details name="assign-pcs-lab" data-lab="">
-            <summary class="placed-pcs-row" title="A new laboratory is created when there are {{ capacity }}"><span class="placed-pcs-lab">Not assigned yet</span><span>{{ expected.left }} PC{{ 's' if expected.left != 1 }}</span>{{ m.icon('chevron', 16) }}</summary>
+            <summary class="placed-pcs-row" title="A new laboratory is created when there are at least {{ enough }}"><span class="placed-pcs-lab">Not assigned yet</span><span>{{ expected.left }} PC{{ 's' if expected.left != 1 }}</span>{{ m.icon('chevron', 16) }}</summary>
             <ol class="assign-pcs-items"><li>Loading…</li></ol>
         </details></li>{% endif %}
     </ul>

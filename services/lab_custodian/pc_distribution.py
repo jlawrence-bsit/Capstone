@@ -3,7 +3,7 @@
 An import places nothing: its PCs that are in no laboratory wait (waiting), are highlighted in the inventory, and a pop-up
 asks whether to assign them now or later. Only on Yes (assign) do the waiting PCs get a place, oldest acquisition date first:
 the laboratories with fewer than CAPACITY PCs are filled first (Laboratory 1, 2, ...), then new ones are added
-(Laboratory 5, 6, ...), each only when there are CAPACITY PCs for it. The PCs left over, the newest, go on waiting. A PC that already is in a laboratory never moves, and a laboratory that already has more than
+(Laboratory 5, 6, ...), each only when there are at least ENOUGH PCs for it. The PCs left over, the newest, go on waiting. A PC that already is in a laboratory never moves, and a laboratory that already has more than
 CAPACITY keeps all of them. A PC is an asset whose description starts as a system unit's (laboratories.slot_for).
 
 A station filled here remembers its PC in details[MARK]. When a laboratory's own file later says where that PC really
@@ -26,6 +26,7 @@ from services.lab_custodian import laboratories as labs
 from services.shared import audit
 
 CAPACITY = 40
+ENOUGH = 37  # PCs for a new laboratory: it is not made for fewer
 SHOWN = 25  # laboratories listed in the pop-up after PCs were assigned
 MARK = "_placed"  # not a column's key: those start with a letter
 SYSTEM_UNIT = "system_unit"
@@ -35,14 +36,15 @@ _NUMBERED = re.compile(r"(?:computer\s+)?lab(?:oratory)?\.?\s*(?:no\.?\s*)?#?\s*
 
 
 # ------------------------------------------------------------------ the rules, without the database
-def share_out(count, taken, capacity=CAPACITY):
+def share_out(count, taken, capacity=CAPACITY, enough=ENOUGH):
     """How many of `count` PCs each laboratory gets: ([for each of `taken`, the PCs a laboratory has now], [for each new one]).
-    A new laboratory is only for a full `capacity`: the PCs that are not enough for one get no place."""
+    A new laboratory has `enough` to `capacity` PCs: those left over that are fewer get no place."""
     given = []
     for have in taken:
         given.append(min(count, max(capacity - have, 0)))
         count -= given[-1]
-    return given, [capacity] * (count // capacity)
+    rest = count % capacity
+    return given, [capacity] * (count // capacity) + ([rest] if rest >= enough else [])
 
 
 def new_lab_names(taken, count):

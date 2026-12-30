@@ -1,5 +1,5 @@
 """The PCs of an imported IT asset file go into the laboratories once the custodian says so (services/lab_custodian/pc_distribution.py):
-oldest first, at most 40 a laboratory, the ones with room first, then new ones, each only for a full 40.
+oldest first, at most 40 a laboratory, the ones with room first, then new ones, each only for 37 to 40 PCs.
 
 The page tests leave nothing in the database (see test_asset_imports.world)."""
 
@@ -19,7 +19,8 @@ from test_asset_imports import _asset, _confirm, _upload, _xlsx, world  # noqa: 
 # ------------------------------------------------------------------ the rules
 def test_laboratories_with_room_are_filled_before_a_new_one_is_added():
     assert rules.share_out(45, [35]) == ([5], [40])  # the example of the request
-    assert rules.share_out(39, []) == ([], [])  # fewer than 40: no laboratory for them
+    assert rules.share_out(36, []) == ([], []) and rules.share_out(76, [])[1] == [40]  # fewer than 37: no laboratory for them
+    assert rules.share_out(37, []) == ([], [37]) and rules.share_out(79, []) == ([], [40, 39])
     assert rules.share_out(165, []) == ([], [40, 40, 40, 40])  # nor for the 5 left over
     assert rules.share_out(95, [40, 38, 55, 30]) == ([0, 2, 0, 10], [40, 40])  # over 40: left alone
     assert rules.share_out(3, [38, 10]) == ([2, 1], [])
@@ -32,7 +33,7 @@ def test_the_example_of_the_request_from_2023_to_2026():
         given, new = rules.share_out(waiting + delivery, have)
         waiting += delivery - sum(given) - sum(new)
         have = [a + b for a, b in zip(have, given)] + new
-        assert all(n == 40 for n in have)  # only full ones are made
+        assert all(n == 40 for n in have)  # none is made for a few
         after.append((len(have), waiting))
     assert after == [(0, 35), (1, 35), (3, 30), (4, 25)]  # those left over count with the next delivery
 
@@ -160,7 +161,7 @@ def test_the_pop_ups_say_which_laboratories_will_be_and_were_created(empty):
     _confirm(empty, _upload(empty, _xlsx([head, *_pcs(201, 3, "2025")]), "three.xlsx"))
     page = empty.get("/my/it-assets").get_data(as_text=True)
     assert 'id="assign-pcs"' not in page and "data-assign-open" not in page and page.count('class="is-waiting"') == 3
-    assert "<strong>8 PCs</strong> not assigned" in page and "A new laboratory is created when there are 40." in page
+    assert "<strong>8 PCs</strong> not assigned" in page and "A new laboratory is created when there are at least 37." in page
     token = {"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]}
     empty.post("/my/it-assets/assign-laboratories", data=token)  # pressed on a page that was open before
     assert "Nothing was assigned" in empty.get("/my/it-assets").get_data(as_text=True) and len(_labs()) == 2
@@ -211,6 +212,14 @@ def test_deliveries_fill_the_laboratories_one_after_the_other(empty):
         html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
         assert html.count('class="station-asset"') == 40 and "PC #" in html
         assert empty.get(f"/my/laboratories/{lab.lab_id}/export").status_code == 200
+
+
+def test_37_pcs_are_enough_for_a_new_laboratory_and_the_next_fill_it(empty):
+    page = _import(empty, _pcs(1, 36, "2023"))
+    assert _popup(page) is None and 'id="assign-pcs"' not in page and _labs() == {}
+    assert _popup(_import(empty, _pcs(50, 1, "2024"))) == ("37 PCs assigned", [("Laboratory 1", "37")])
+    assert _popup(_import(empty, _pcs(60, 3, "2025"))) == ("3 PCs assigned", [("Laboratory 1", "3")])
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40}
 
 
 def test_a_place_left_empty_is_used_again(empty):
