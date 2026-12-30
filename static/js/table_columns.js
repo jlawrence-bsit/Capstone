@@ -20,7 +20,7 @@
     [/\b(status|condition|severity|type|state|progress|interval)\b/i, 130],
     [/\bid$|^(no\.?|qty|quantity|items?|rows|pcs|pc (#|no\.?)|size|unit|times|total|count|order|added|skipped|removed|active|pending|records|average|slowest|opened|failed)$/i, 100]
   ];
-  var LEAST = 120, CLOSE = 100, GAP = 32, TEXT = 260, TEXT_LEAST = 220, TEXT_MOST = 420, EXTRA_ACTIONS = 36;
+  var LEAST = 120, CLOSE = 100, GAP = 32, TEXT = 260, TEXT_LEAST = 220, TEXT_SHORT = 170, TEXT_MOST = 420, EXTRA_ACTIONS = 36;
   var wide = window.matchMedia("(min-width: 761px)");
   var known = {};  // list -> what its columns need
 
@@ -37,7 +37,7 @@
   // Every row of the list is on the page (or its widest values are: .col-sizer), so nothing has to be remembered.
   function complete(table) { return table.matches("[data-filter-table], [data-import-rows]") || !!table.querySelector(".col-sizer"); }
   function nameOf(table, heads) {
-    return "columns-2:" + location.pathname + "|" + heads.map(function (head) { return head.textContent.trim(); }).join("|");
+    return "columns-3:" + location.pathname + "|" + heads.map(function (head) { return head.textContent.trim(); }).join("|");
   }
 
   /* What each column needs, measured on a copy that is never seen: the headings and, for each column, its longest values. */
@@ -116,7 +116,9 @@
     // Columns with short values give their spare room, down to CLOSE, before the table slides for a few pixels.
     // (A small table in a narrow panel: down to what its texts need.)
     var floor = columns.length <= 5 ? 0 : CLOSE;
-    var close = columns.map(function (c, i) { return fixed(c) ? wrapped[i] : Math.max(Math.min(c.least, floor), Math.min(c.value, TEXT_LEAST), c.word); });
+    function closest(text) { return columns.map(function (c, i) { return fixed(c) ? wrapped[i] : Math.max(Math.min(c.least, floor), Math.min(c.value, text), c.word); }); }
+    var close = closest(TEXT_LEAST), short = closest(TEXT_SHORT);
+    if (sum(close) > room && sum(short) <= room) close = short;  // long texts give a little more, so nothing is hidden behind the actions
     // It slides: a little, with headings on two lines and long texts cut, when that nearly fits; else with full widths.
     if (sum(close) > room && sum(tight) <= room * 1.2) return tight;
     if (sum(close) > room) return columns.map(function (c, i) { return fixed(c) ? full[i] : Math.max(full[i], Math.min(c.value, 340)); });

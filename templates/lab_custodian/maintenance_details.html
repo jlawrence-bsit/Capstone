@@ -22,12 +22,12 @@
         <div class="panel-body"><div class="ad-split"><div class="ad-side">
             <dl class="ad-rows">
                 {{ row('Interval', rules.every(plan.interval_months)) }}
-                {{ due_rows(rules, next_due) }}
+                {{ due_rows(rules, next_due, with_status=true) }}
             </dl>
         </div><div class="ad-side">
             <dl class="ad-rows">
                 <div><dt>Status</dt><dd>{{ status_pill(rules, next_due, 'No Items', plan.interval_months) }}</dd></div>
-                <div><dt>Items</dt><dd>{{ '{:,}'.format(total) }}{% if late %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ '{:,}'.format(late) }} overdue</span>{% endif %}</dd></div>
+                <div><dt>Items</dt><dd>{{ '{:,}'.format(total) }}{% if late and late < total %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ '{:,}'.format(late) }} overdue</span>{% endif %}</dd></div>
                 {{ row('Last Maintenance', rules.day_text(last) or '—') }}
             </dl>
         </div></div></div>

@@ -408,10 +408,6 @@
 {%- endif -%}
 {%- endmacro %}
 
-{% macro follow_up_tag(waiting) -%}
-{%- if waiting %}<span class="due-today-tag" title="No office update for {{ waiting }} working days"><span class="due-today-dot" aria-hidden="true"></span>Needs follow-up</span>{% endif -%}
-{%- endmacro %}
-
 {# Status of a proposal: Completed, Needs Follow-Up (red mark) or In Progress, the same words as the Status filter. #}
 {% macro proposal_status(completed, waiting) -%}
 {%- if completed %}<span class="pill proposal-status is-completed">Completed</span>
@@ -419,9 +415,10 @@
 {%- else %}<span class="pill proposal-status is-in-progress">In Progress</span>{% endif -%}
 {%- endmacro %}
 
-{# Status of an event: Pending (grey), Due Soon (amber mark), Due and Overdue (red mark) or Submitted (row from users/procurement_officer/event_schedule.py _row). #}
+{# Status of an event: Pending (grey), Due Soon (amber mark), "Due today" and "8 days overdue" (red mark; the date beside it
+   does not repeat it) or Submitted (row from users/procurement_officer/event_schedule.py _row). #}
 {% macro event_status(row) -%}
-<span class="pill {{ {'submitted': 'pill-approved', 'due': 'pill-due', 'overdue': 'pill-due', 'due_soon': 'pill-due-soon'}.get(row.status, 'pill-event-pending') }}">{% if row.status in ('due', 'overdue', 'due_soon') %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ row.status_label }}</span>
+<span class="pill {{ {'submitted': 'pill-approved', 'due': 'pill-due', 'overdue': 'pill-due', 'due_soon': 'pill-due-soon'}.get(row.status, 'pill-event-pending') }}">{% if row.status in ('due', 'overdue', 'due_soon') %}<span class="due-today-dot" aria-hidden="true"></span>{% endif %}{{ row.state_text|capitalize if row.status in ('due', 'overdue') else row.status_label }}</span>
 {%- endmacro %}
 
 {# Urgency of a notification (services/shared/notification_urgency.py): red = needs action now, orange = soon.

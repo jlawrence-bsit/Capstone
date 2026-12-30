@@ -54,8 +54,6 @@
                             <td data-label="Deadline"><div>
                                 {% if r.deadline %}
                                     {{ r.deadline.strftime('%b %d, %Y') }}
-                                    {% if r.due_today %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>Due today</span>
-                                    {% elif r.overdue %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ r.state_text|capitalize }}</span>{% endif %}
                                 {% else %}<span class="muted">Not set</span>{% endif %}</div>
                             </td>
                             <td data-label="Status">{{ m.event_status(r) }}</td>

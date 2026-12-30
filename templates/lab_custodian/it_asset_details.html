@@ -155,7 +155,7 @@
                 <div><dt>Status</dt><dd>{{ status_pill(maint, upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}</dd></div>
                 <div><dt>Maintenance</dt><dd>{% if upkeep.schedule %}<a href="{{ url_for('records.maintenance_details', schedule_id=upkeep.schedule.schedule_id) }}">{{ upkeep.schedule.name }}</a>{% else %}—{% endif %}</dd></div>
                 {{ row('Interval', maint.every(upkeep.schedule.interval_months) if upkeep.schedule else '—') }}
-                {{ due_rows(maint, upkeep.next_due) }}
+                {{ due_rows(maint, upkeep.next_due, with_status=true) }}
                 {% if counted and counted[2] %}<div><dt>Past Dates</dt><dd><a href="{{ url_for('records.maintenance_dates', asset_id=asset.asset_id) }}">{{ '{:,}'.format(counted[2]|length) }} without a record</a>, last on {{ maint.day_text(counted[2][0]) }}</dd></div>{% endif %}
             </dl>
             </div><div class="ad-side">

@@ -40,7 +40,7 @@
                 {% if located %}<td data-label="Location">{{ asset.location|neat('location') or '—' }}</td>{% endif %}
                 <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
                 <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>
-                <td data-label="Next Due"><div>{{ due(rules, next_due) }}</div></td>
+                <td data-label="Next Due"><div>{{ due(rules, next_due, with_status=true) }}</div></td>
                 <td data-label="Status">{{ status_pill(rules, next_due, interval=plan.interval_months) }}</td>
                 <td class="col-actions"><div class="row-actions">
                     <a class="schedule-btn mt-one{{ ' schedule-btn-primary' if rules.mark_class(next_due, interval=plan.interval_months) }}" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, plan=plan.schedule_id, back=back or None, notice=request.args.get('notice')) }}" title="Record maintenance of this item" aria-label="Record maintenance of property {{ asset.property_number }}">{{ m.icon('wrench', 15) }} Record</a>

@@ -9,12 +9,6 @@
 {% block title %}Event {{ event.event_code }}{% endblock %}
 {% block page_heading %}{{ 'Archive' if archived else 'Program & Activity Schedule' }}{% endblock %}
 
-{# "Due today" or "8 days overdue" stands in place of "Due" or "Overdue". #}
-{% macro status(row) -%}
-    {% if row.deadline and (row.due_today or row.overdue) %}<span class="pill pill-due"><span class="due-today-dot" aria-hidden="true"></span>{{ 'Due today' if row.due_today else row.state_text|capitalize }}</span>
-    {%- else %}{{ m.event_status(row) }}{% endif %}
-{%- endmacro %}
-
 {% block content %}
 <div class="schedule-page event-compact record-view">
 
@@ -26,7 +20,7 @@
         {% else %}{{ m.back_button(url_for('procurement.program_activity_schedule'), 'Program & Activity Schedule') }}{% endif %}
         <div class="page-head-text">
             <h2>{{ event.event_title }}</h2>
-            <p>Event ID {{ event.event_code }} {{ status(row) }}</p>
+            <p>Event ID {{ event.event_code }}</p>
         </div>
         {% if can_edit %}
         <div class="page-head-actions" data-view-actions {{ 'hidden' if editing }}>
@@ -67,7 +61,7 @@
             </div><div class="ad-side">
             <h4 class="ad-group">Submission</h4>
             <dl class="ad-rows">
-                <div><dt>Status</dt><dd>{{ status(row) }}</dd></div>
+                <div><dt>Status</dt><dd>{{ m.event_status(row) }}</dd></div>
                 {% if row.submitted %}<div><dt>Date Submitted</dt><dd>{{ event.submitted_at.astimezone().strftime('%b %d, %Y at %I:%M %p') }}{% if submitter %} <span class="muted">by {{ submitter.full_name }}</span>{% endif %}</dd></div>{% endif %}
                 <div>
                     <dt>Submission Deadline</dt>

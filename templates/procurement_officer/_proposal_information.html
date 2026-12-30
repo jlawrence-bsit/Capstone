@@ -16,14 +16,14 @@
         </div><div class="ad-side">
         <h4 class="ad-group">Current Status</h4>
         <dl class="ad-rows">
-            <div><dt>Status</dt><dd>{% if completed %}<span class="pill pill-approved">Completed</span>{% else %}<span class="pill pill-event-pending">In Progress</span>{% endif %}</dd></div>
+            <div><dt>Status</dt><dd>{{ m.proposal_status(completed, waiting) }}</dd></div>
             <div{% if office_update %} class="ad-with-action"{% endif %}><dt>Current Office</dt><dd>
                 <span>{{ current_office.office_name }}</span>
                 {%- if office_update %}
                 <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('procurement.edit_proposal', proposal_id=proposal.proposal_id) }}" title="Update" aria-label="Update Proposal No. {{ proposal.proposal_code }}">{{ m.icon('edit', 15) }}</a>
                 {%- endif %}
             </dd></div>
-            <div><dt>Last Update</dt><dd>{{ latest_stamp }}{{ m.follow_up_tag(waiting) }}</dd></div>
+            <div><dt>Last Update</dt><dd>{{ latest_stamp }}</dd></div>
             {% if archived %}<div><dt>Deleted</dt><dd>{{ archived.deleted }}{% if archived.deleted_by %} <span class="muted">by {{ archived.deleted_by }}</span>{% endif %}</dd></div>{% endif %}
         </dl>
         </div></div>

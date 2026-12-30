@@ -23,7 +23,7 @@
                 <td data-label="Interval">{{ rules.every(plan.interval_months) }}</td>
                 <td data-label="Items"><div>{{ '{:,}'.format(items) }}{% if late and late < items %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ '{:,}'.format(late) }} overdue</span>{% endif %}</div></td>
                 <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>
-                <td data-label="Next Due"><div>{{ due(rules, next_due) }}</div></td>
+                <td data-label="Next Due"><div>{{ due(rules, next_due, with_status=true) }}</div></td>
                 <td data-label="Status">{{ status_pill(rules, next_due, 'No Items', plan.interval_months) }}</td>
                 <td class="col-actions"><div class="row-actions">
                     <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_maintenance_schedule', schedule_id=plan.schedule_id) }}" title="Edit" aria-label="Edit {{ plan.name }}">{{ m.icon('edit', 15) }}</a>

@@ -145,8 +145,12 @@ def test_the_remaining_days_have_their_own_row(clean):
         for url in (f"/my/it-assets/{pc}", f"/my/maintenance/items/{pc}/dates", f"/my/maintenance/{schedule}"):
             page = clean.get(url).get_data(as_text=True)
             assert f"<dt>Next Due</dt><dd>{asset_maintenance.day_text(due)}</dd>" in page, (url, days)
-            left = re.search(r"<dt>Days Remaining</dt><dd>(.*?)</dd>", page)[1]
-            assert re.sub(r"<[^>]+>", "", left) == text, (url, days)
+            left = re.search(r"<dt>Days Remaining</dt><dd>(.*?)</dd>", page)
+            if days > 0 or url.endswith("/dates"):
+                assert re.sub(r"<[^>]+>", "", left[1]) == text, (url, days)
+            else:  # the Status of the page says it: not said again beside the date
+                status = re.search(r"<dt>Status</dt><dd>(.*?)</dd>", page)[1]
+                assert left is None and re.sub(r"<[^>]+>", "", status) == text, (url, days)
 
 
 def test_an_unreadable_import_report_never_breaks_the_asset_page(clean):
