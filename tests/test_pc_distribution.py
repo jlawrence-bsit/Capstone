@@ -226,3 +226,42 @@ def test_a_restored_laboratory_takes_its_pcs_back(empty, kept_files):
     deleted_records.restore(DeletedRecord.query.order_by(DeletedRecord.deleted_id.desc()).first(), someone)
     assert _where("ZZ-PC-1") == [("Laboratory 9", "1")]
     _everyone_once([f"ZZ-PC-{n}" for n in range(1, 46)])
+
+
+def test_the_location_of_a_file_becomes_the_laboratory(empty, monkeypatch):
+    from services.shared import audit
+    logged = []
+    monkeypatch.setattr(audit, "log_event", lambda action, *args, **kw: logged.append((action, kw.get("remarks"))))
+    head = ["Property No.", "Description", "Serial No.", "Acquisition Date", "Location"]
+    rows = [row + ["COM LAB 4 NEW WEST BUILDING" if n else ""] for n, row in enumerate(_pcs(1, 42, "2023"))]
+    rows.append(["ZZ-PRN-1", "Printer (EPSON)", "ZZSNPRN1", "2023", "Registrar"])
+    body = _xlsx([head, *rows])
+
+    def send():
+        _confirm(empty, _upload(empty, body))
+        return empty.get("/my/it-assets").get_data(as_text=True)
+
+    page = send()
+    assert _asset("ZZ-PC-1").location == _asset("ZZ-PC-40").location == "Laboratory 1" and _asset("ZZ-PC-42").location == "Laboratory 2"
+    assert _asset("ZZ-PRN-1").location == "Registrar"  # in no laboratory
+    assert "COM LAB 4" not in page and "Registrar" in page and page.count("<div>Laboratory 1</div>") == 40
+    moved = [remarks for action, remarks in logged if action == "IT_ASSET_LOCATION_UPDATED"]
+    assert moved == [
+        "Location of 40 assets changed to “Laboratory 1”; from the import of “zz.xlsx”; before: COM LAB 4 NEW WEST BUILDING (39), blank (1)",
+        "Location of 2 assets changed to “Laboratory 2”; from the import of “zz.xlsx”; before: COM LAB 4 NEW WEST BUILDING (2)"]
+    assert activity_text._asset_changed(moved[1], None) == (
+        "The location of 2 assets was changed to “Laboratory 2”, the laboratory they are in. Inventory file: “zz.xlsx”. "
+        "Before: COM LAB 4 NEW WEST BUILDING (2).")
+    logged.clear()  # the same file again changes nothing, and does not bring the old Location back
+    assert "No changes detected." in send() and _asset("ZZ-PC-1").location == "Laboratory 1"
+    assert not [1 for action, _ in logged if action == "IT_ASSET_LOCATION_UPDATED"]
+    # PCs placed before this was there: the same file again sets it, and says so
+    from database.connection import db
+    _asset("ZZ-PC-3").location = "COM LAB 4 NEW WEST BUILDING"
+    db.session.flush()
+    assert "1 asset updated." in send() and _asset("ZZ-PC-3").location == "Laboratory 1"
+    # without a Location column nothing is changed
+    _asset("ZZ-PC-3").location = "Elsewhere"
+    db.session.flush()
+    _import(empty, _pcs(1, 5, "2023"))
+    assert _asset("ZZ-PC-3").location == "Elsewhere"

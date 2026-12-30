@@ -641,10 +641,14 @@ def build_plan(data, lock=False, edits=None):
     if lock:
         query = query.with_for_update().populate_existing()
     saved = {a.asset_id: a for a in (query.all() if ids else [])}
+    # An asset in a laboratory has the laboratory as its Location (pc_distribution.locate), whatever the file says.
+    inside = _numbers_in_labs() if "location" in mapping else ()
     after = {}  # {asset: what it has after its row}, for the rows that repeat it
     for position, row in enumerate(plan.rows):
         asset = saved.get(row["asset"])
         values = row.pop("values")
+        if asset is not None and asset.property_number in inside:
+            values.pop("location", None)
         own = row["kind"] in ("add", "update")  # the row its asset takes its details from
         key = row["asset"] or number_key(row["number"])
         known = after.get(key, {}) if row["kind"] == "repeat" else {k: getattr(asset, k, None) or "" for k in KEPT}
@@ -655,6 +659,11 @@ def build_plan(data, lock=False, edits=None):
             if asset is not None and not row["changes"]:
                 row["kind"] = "same"
     return plan
+
+
+def _numbers_in_labs():
+    from services.lab_custodian import laboratories
+    return laboratories.asset_numbers_in_labs()
 
 
 def _kept_values(row, places, known, typed):
@@ -865,10 +874,13 @@ def with_edits(record, shown):
         if keys[action] in places and (remarks or "").startswith("Property "):
             edited.setdefault(remarks[len("Property "):].split(" (")[0], set()).add(keys[action])
     assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_({r["asset"] for r in shown["rows"] if r["asset"]}))}
+    inside = _numbers_in_labs() if "location" in places else ()  # their Location is their laboratory
     for row in shown["rows"]:
         asset = assets.get(row["asset"])
         if asset is None:
             continue
+        if asset.property_number in inside:
+            row["cells"][places["location"]] = asset.location or ""
         for key in edited.get(asset.property_number, ()):
             row["cells"][places[key]] = getattr(asset, key) or ""
         for key in KEPT:

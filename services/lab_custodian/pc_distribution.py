@@ -11,6 +11,7 @@ gets another one. Places given by a person or a file are never touched.
 """
 import json
 import re
+from collections import Counter
 
 from sqlalchemy import text
 from sqlalchemy.orm import selectinload
@@ -163,6 +164,32 @@ def after_import(record, user):
     dates = {a.asset_id: dates[a.asset_id] for a in found
              if a.asset_id in dates and a.acquisition_year in (None, dates[a.asset_id].year)}
     return distribute(found, user, dates, record.file_name)
+
+
+def locate(record, user):
+    """An import with a Location column: the Location of each of its assets that is in a laboratory becomes that laboratory's
+    name (one Activity Log entry a laboratory, with what it was). Returns the ids of the assets changed. Call it after
+    after_import; an asset in two laboratories (two files name it) keeps its own."""
+    if "location" not in json.loads(record.column_map or "{}"):
+        return set()
+    ids = {row["asset"] for row in json.loads(record.report or "{}").get("rows", ()) if row["asset"]}
+    found = {a.property_number: a for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
+    changed = {}
+    for number, where in (labs.places(found) if found else {}).items():
+        names = {lab.name for lab, *_ in where}
+        if len(names) == 1 and found[number].location != (name := names.pop()):
+            changed.setdefault(name, []).append(found[number])
+    for name in sorted(changed):
+        was = Counter(asset.location or "blank" for asset in changed[name]).most_common()
+        before = ", ".join(f"{old} ({count})" for old, count in was[:5]) + (f" and {len(was) - 5} more" if len(was) > 5 else "")
+        for asset in changed[name]:
+            asset.location, asset.updated_at, asset.updated_by = name, labs.now(), user.id
+        count = len(changed[name])
+        audit.log_event(assets.EDIT_ACTIONS["location"], category="USER", remarks=(
+            f"Location of {count} asset{'s' if count != 1 else ''} changed to “{name}”; "
+            f"from the import of “{record.file_name}”; before: {before}"))
+    db.session.flush()
+    return {asset.asset_id for group in changed.values() for asset in group}
 
 
 def for_popup(places):

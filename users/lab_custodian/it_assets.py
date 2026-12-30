@@ -401,6 +401,7 @@ def confirm_it_asset_import(token):
         audit.log_event(rules.IMPORT_ACTION, category="USER",
                         remarks=f"Imported “{data['file_name']}”: {rules.import_summary(record)} ({reference})")
         placed = pc_distribution.after_import(record, current_user)  # its PCs, into the laboratories
+        located = pc_distribution.locate(record, current_user)  # Location: the laboratory each asset is in
         in_labs = pc_distribution.for_popup(placed)
         db.session.commit()
     except IntegrityError:
@@ -418,7 +419,7 @@ def confirm_it_asset_import(token):
                               plan.count("check", "repeat"))
     message = "File imported successfully."
     if again:
-        changed = plan.count("add", "update")
+        changed = plan.count("add") + len(located | {row["asset"] for row in plan.rows if row["kind"] == "update"})
         message = "File re-imported successfully. " + (
             f"{changed:,} asset{'' if changed == 1 else 's'} updated." if changed else "No changes detected.")
     if placed:
