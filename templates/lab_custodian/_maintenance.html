@@ -24,8 +24,8 @@
     <input type="hidden" name="csrf_token" value="{{ token }}">{{ m.delete_button('Delete ' ~ plan.name) }}</form>
 {%- endmacro %}
 
-{# The maintenance of one item: its schedule and its latest maintenance. Alone on its page in IT Maintenance (maintenance_item.html),
-   and a panel of the item's page in IT Equipment Management. origin, back: where its buttons return to. #}
+{# The maintenance of one item: its schedule and its latest maintenance. A panel of the item's page (it_asset_details.html), in IT Equipment
+   Management and in IT Maintenance. origin, back: where its buttons return to. #}
 {% macro upkeep_panel(rules, asset, upkeep, counted, editing=false, origin='asset', back=none) %}
     <section class="schedule-panel {{ rules.mark_class(upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}" aria-labelledby="sec-maintenance">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-maintenance">Maintenance</h3></div>

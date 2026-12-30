@@ -18,7 +18,7 @@ from services.lab_custodian import cleaning_schedules, it_assets, maintenance_re
 from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
-from .it_assets import _no_store, lab_custodian_required
+from .it_assets import _get_asset, _no_store, lab_custodian_required, maintenance_list, render_asset
 
 NAV = "maintenance"
 HISTORY = "maintenance_history"
@@ -62,14 +62,17 @@ def _back(ids=()):
         return url_for("records.it_asset_details", asset_id=ids[0])
     if origin == "maintenance" and len(ids) == 1:
         return url_for("records.maintenance_item", asset_id=ids[0], back=back or None)
-    if back and not back.startswith(("/", "http")):
-        return url_for("records.maintenance") + f"?{back}"
-    return url_for("records.maintenance", schedule=request.values.get("plan", type=int) or None)
+    return maintenance_list() if back else url_for("records.maintenance", schedule=request.values.get("plan", type=int) or None)
+
+
+def _from_item():
+    """Whether a page was opened from an item in IT Maintenance: it stays in that panel."""
+    return request.values.get("origin") == "maintenance"
 
 
 def _item_page(asset):
     """The Back of a page about one item: {back_url, back_label}."""
-    if request.args.get("origin") == "maintenance":
+    if _from_item():
         return {"back_url": _back([asset.asset_id]), "back_label": "IT Maintenance"}
     return {"back_url": url_for("records.it_asset_details", asset_id=asset.asset_id), "back_label": "Equipment Details"}
 
@@ -129,10 +132,8 @@ def set_up_cleaning():
 @records_bp.route("/maintenance/items/<int:asset_id>")
 @lab_custodian_required
 def maintenance_item(asset_id):
-    """An item opened from the list: only its maintenance."""
-    asset = db.session.get(ItAsset, asset_id) or abort(404)
-    return _render("maintenance_item", asset=asset, upkeep=rules.of(asset), counted=cleaning_schedules.dates_of(asset),
-                   back_url=_back(), back_query=request.args.get("back", ""))
+    """An item opened from the list: the same page as in IT Equipment Management, inside this panel."""
+    return render_asset(_get_asset(asset_id))
 
 
 @records_bp.route("/maintenance/items/<int:asset_id>/dates")
@@ -328,7 +329,7 @@ def maintenance_records():
     response = _render("_maintenance_records_results" if partial else "maintenance_records", pagination=pagination, filters=filters,
                        has_filters=any(filters[k] for k in ("q", "schedule", "by", "from", "to", "asset")),
                        options=rules.record_options(filters),
-                       nav=HISTORY, asset=asset, **(_item_page(asset) if asset else {}))
+                       nav=NAV if _from_item() else HISTORY, from_item=_from_item(), asset=asset, **(_item_page(asset) if asset else {}))
     response.headers["Vary"] = "X-Requested-With"
     return response
 
@@ -357,13 +358,17 @@ def _get_record(record_id):
 @records_bp.route("/maintenance/records/<int:record_id>")
 @lab_custodian_required
 def maintenance_record(record_id):
-    return _render("maintenance_record", nav=HISTORY, record=_get_record(record_id))
+    record, from_item = _get_record(record_id), _from_item()
+    back = _item_page(record.asset) if from_item else {"back_url": url_for("records.maintenance_records"), "back_label": "Maintenance History"}
+    return _render("maintenance_record", nav=NAV if from_item else HISTORY, from_item=from_item, record=record, **back)
 
 
 @records_bp.route("/maintenance/records/<int:record_id>/delete", methods=["POST"])
 @lab_custodian_required
 def delete_maintenance_record(record_id):
-    kept = rules.delete_record(_get_record(record_id), current_user)
+    record = _get_record(record_id)
+    back = _back([record.asset_id]) if _from_item() else url_for("records.maintenance_records")
+    kept = rules.delete_record(record, current_user)
     if _saved("the deletion of a maintenance record"):
         flash("Maintenance record moved to the Archive." if kept else "Maintenance record deleted.", "success")
-    return redirect(url_for("records.maintenance_records"))
+    return redirect(back)

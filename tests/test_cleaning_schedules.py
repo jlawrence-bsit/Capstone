@@ -385,22 +385,41 @@ def test_the_main_page_lists_every_item_with_its_own_filters(clean):
     assert clean.get("/my/maintenance/export?status=overdue").status_code == 200
 
 
-def test_an_item_opened_from_it_maintenance_shows_only_its_maintenance(clean):
+def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_panel(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     aircon = _asset("ZZ-AC-1").asset_id
     listed = clean.get("/my/maintenance?q=floor").get_data(as_text=True)
     assert f'data-open="/my/maintenance/items/{aircon}?back=q%3Dfloor"' in listed
     url = f"/my/maintenance/items/{aircon}?back=q%3Dfloor"
     page = clean.get(url).get_data(as_text=True)
-    assert re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', page) == ["Maintenance"] and "Property Information" not in page
+    panels = lambda html: re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', html)
+    in_panel = lambda html: re.search(r'href="/my/maintenance"\s+class="sidebar-link active"', html) and html.count('aria-current="page"') == 1
+    assert panels(page) == panels(clean.get(f"/my/it-assets/{aircon}").get_data(as_text=True)) == ["Property Information", "Maintenance"]
+    assert in_panel(page)
     assert "Latest Maintenance" in page and "Past Dates" in page and 'href="/my/maintenance?q=floor"' in page
     # Its buttons come back to it.
     sent = {"asset": aircon, "origin": "maintenance", "back": "q=floor"}
     for path in ("/my/maintenance/record", "/my/maintenance/assign", f"/my/maintenance/items/{aircon}/dates", "/my/maintenance/records"):
         assert f'href="{url}"' in clean.get(path, query_string=sent).get_data(as_text=True), path
+        assert in_panel(clean.get(path, query_string=sent).get_data(as_text=True)), path
+    edit = f"/my/it-assets/{aircon}/edit?back=q%3Dfloor&origin=maintenance"
+    assert edit.replace("&", "&amp;") in page
+    form = clean.get(edit).get_data(as_text=True)
+    assert in_panel(form) and f'href="{url}"' in form
+    fields = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)">', form.split("asset-edit-form")[1]))
+    edited = clean.post(f"/my/it-assets/{aircon}/edit", data={**fields, "condition": "GC"})
+    assert edited.location.endswith(url) and _asset("ZZ-AC-1").condition == "GC"
     saved = _post(clean, "/my/maintenance/record", listed=aircon, done_on=it_assets.today().isoformat(), work_done="Cleaned", condition="Good", **sent)
     assert saved.location.endswith(url)
     assert "History (1)" in clean.get(url).get_data(as_text=True)
+    kept = "?origin=maintenance&back=q%3Dfloor"
+    for path in ("/my/maintenance/records", f"/my/maintenance/items/{aircon}/dates"):  # a record opened from there stays in the panel
+        link = re.search(r'data-open="(/my/maintenance/records/\d+)([^"]*)"', clean.get(path, query_string=sent).get_data(as_text=True))
+        assert link[2].replace("&amp;", "&") == kept
+    record = clean.get(link[1] + kept).get_data(as_text=True)
+    assert in_panel(record) and f'href="{url}"' in record
+    assert not in_panel(clean.get(link[1]).get_data(as_text=True))  # from Maintenance History: in that panel
+    assert _post(clean, link[1] + "/delete", origin="maintenance", back="q=floor").location.endswith(url)
     full = clean.get(f"/my/it-assets/{aircon}").get_data(as_text=True)  # in IT Equipment Management: everything
     assert "Property Information" in full and "Latest Maintenance" in full
     assert clean.get("/my/maintenance/items/999999999").status_code == 404

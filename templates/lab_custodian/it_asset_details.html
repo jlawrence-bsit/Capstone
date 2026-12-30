@@ -56,10 +56,10 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 {% endblock %}
 {% block title %}{{ asset.property_number }} · IT Equipment{% endblock %}
-{% block page_heading %}{{ 'Laboratory Management' if from_lab else 'IT Equipment Management' }}{% endblock %}
+{% block page_heading %}{{ panel }}{% endblock %}
 
 {% block content %}
-{% set details_url = url_for('records.it_asset_details', asset_id=asset.asset_id, back=back_query or None, **origin) %}
+{% set details_url = url_for('records.maintenance_item', asset_id=asset.asset_id, back=back_query or None) if in_maintenance else url_for('records.it_asset_details', asset_id=asset.asset_id, back=back_query or None, **origin) %}
 {# Leaving Edit returns to where it was opened: the list or this asset's page. #}
 {% set leave_url = back_url if from_list else details_url %}
 <div class="schedule-page event-compact record-view asset-detail">
@@ -140,7 +140,7 @@
     {#- Its maintenance (IT Maintenance): the same on View and Edit; kept there, not on this form. Not shown
         for an asset that has no schedule and was never maintained. -#}
     {% if upkeep.schedule or upkeep.total %}
-    {{ upkeep_panel(maint, asset, upkeep, counted, editing) }}
+    {{ upkeep_panel(maint, asset, upkeep, counted, editing, 'maintenance' if in_maintenance else 'asset', back_query or none if in_maintenance else none) }}
     {% endif %}
     {% if editing %}
         <div class="form-actions">

@@ -229,10 +229,23 @@ def _back_to_list():
     return url_for("records.all_it_assets") + ("" if back == "all" else "?" + back)
 
 
+def maintenance_list():
+    """The list of IT Maintenance with the search and filters it was left with (?back=)."""
+    back = request.values.get("back", "")
+    return url_for("records.maintenance") + (f"?{back}" if back and not back.startswith(("/", "http")) else "")
+
+
+def _in_maintenance():
+    """Whether the asset is shown inside IT Maintenance: its own page there, and Edit opened from it (?origin=maintenance)."""
+    return request.endpoint == "records.maintenance_item" or request.values.get("origin") == "maintenance"
+
+
 def _origin():
     """The laboratory or station page the asset was opened from (kept in ?lab= or ?station=), so Back returns there:
     ({"lab": id} or {"station": id} or both, back url, back label), or None when it was opened from the inventory. Both:
-    opened from the laboratory's page at that station, so Back returns to the laboratory."""
+    opened from the laboratory's page at that station, so Back returns to the laboratory. IT Maintenance: {"origin": "maintenance"}."""
+    if _in_maintenance():
+        return {"origin": "maintenance"}, maintenance_list(), "IT Maintenance"
     station_id = request.values.get("station", type=int)
     station = db.session.get(LabStation, station_id) if station_id else None
     if station is not None and request.values.get("lab", type=int) == station.lab_id:
@@ -248,14 +261,15 @@ def _origin():
     return None
 
 
-def _render_asset(asset, editing=False, values=None, problems=(), status=200, lab_values=None):
+def render_asset(asset, editing=False, values=None, problems=(), status=200, lab_values=None):
     origin = _origin()
     lab_record = lab_rules.station_record(asset, request.form.get("station_id", type=int) or request.values.get("station", type=int),
                                           request.values.get("lab", type=int))
     columns, blank, others = imports.listing(asset)  # Edit has the columns of the asset's newest import; blank there: blank here
     return _no_store((render_template(
-        "lab_custodian/it_asset_details.html", nav="laboratories" if origin else "it_assets", asset=asset, editing=editing,
-        origin=origin[0] if origin else {}, from_lab=bool(origin),
+        "lab_custodian/it_asset_details.html", nav="maintenance" if _in_maintenance() else "laboratories" if origin else "it_assets", asset=asset, editing=editing,
+        origin=origin[0] if origin else {}, in_maintenance=_in_maintenance(),
+        panel="IT Maintenance" if _in_maintenance() else "Laboratory Management" if origin else "IT Equipment Management",
         back_label=origin[2] if origin else "IT Equipment Management",
         blank=blank, others=others, is_old=rules.is_old_number, detail_label=rules.detail_label,
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
@@ -273,7 +287,7 @@ def _render_asset(asset, editing=False, values=None, problems=(), status=200, la
 @records_bp.route("/it-assets/<int:asset_id>")
 @lab_custodian_required
 def it_asset_details(asset_id):
-    return _render_asset(_get_asset(asset_id))
+    return render_asset(_get_asset(asset_id))
 
 
 @records_bp.route("/it-assets/<int:asset_id>/edit", methods=["GET", "POST"])
@@ -283,7 +297,7 @@ def edit_it_asset(asset_id):
     """Edit an asset and, with the same Save, the values of its laboratory record: both are saved, or neither."""
     asset = _get_asset(asset_id)
     if request.method == "GET":
-        return _render_asset(asset, editing=True)
+        return render_asset(asset, editing=True)
 
     values = rules.edit_values(request.form)
     record = lab_rules.station_record(asset, request.form.get("station_id", type=int)) if request.form.get("station_id") else None
@@ -295,7 +309,7 @@ def edit_it_asset(asset_id):
         problems += [f"{heading} can have at most {lab_rules.VALUE_LONGEST} characters." for key, heading, _ in fields
                              if len(lab_values.get(key, "")) > lab_rules.VALUE_LONGEST]
     if problems:
-        return _render_asset(asset, True, values, problems, 400, lab_values)
+        return render_asset(asset, True, values, problems, 400, lab_values)
 
     asset = db.session.query(ItAsset).filter_by(asset_id=asset_id).with_for_update().one()
     station = None
@@ -309,7 +323,7 @@ def edit_it_asset(asset_id):
     if request.form.get("version") != rules.version(asset) or moved:
         db.session.rollback()
         flash("This equipment was changed by someone else while you were editing. Check the values below and save again.", "warning")
-        return _render_asset(_get_asset(asset_id), True, values, (), 409, lab_values)
+        return render_asset(_get_asset(asset_id), True, values, (), 409, lab_values)
     try:
         changed = rules.apply_edit(asset, values, current_user, imports.as_listed(asset)[1])
         for f, old, new in changed:
@@ -324,11 +338,13 @@ def edit_it_asset(asset_id):
         db.session.rollback()
         current_app.logger.exception("Unable to update IT asset %s.", asset_id)
         flash("Unable to save the changes. Nothing was changed. Please try again.", "error")
-        return _render_asset(_get_asset(asset_id), True, values, (), 500, lab_values)
+        return render_asset(_get_asset(asset_id), True, values, (), 500, lab_values)
     if not changed:
         flash("No changes to save.", "info")
     else:
         flash(f"Property {asset.property_number} updated.", "success")
+    if _in_maintenance():
+        return redirect(url_for("records.maintenance_item", asset_id=asset_id, back=request.form.get("back") or None))
     return redirect(url_for("records.it_asset_details", asset_id=asset_id, back=request.form.get("back") or None,
                             lab=request.form.get("lab", type=int) or None,
                             station=request.form.get("station", type=int) or None))

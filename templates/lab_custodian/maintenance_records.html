@@ -2,7 +2,7 @@
 {% import "shared/macros.html" as m %}
 
 {# Every maintenance done, a panel of its own in the sidebar; with ?asset=, those of one item. #}
-{% block page_heading %}Maintenance History{% endblock %}
+{% block page_heading %}{{ 'IT Maintenance' if from_item else 'Maintenance History' }}{% endblock %}
 {% block title %}Maintenance History{% endblock %}
 {% block content %}
 <div class="schedule-page">

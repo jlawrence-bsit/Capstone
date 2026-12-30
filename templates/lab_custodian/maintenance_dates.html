@@ -31,13 +31,14 @@
     <section class="schedule-panel asset-panel" aria-labelledby="sec-dates">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-dates">Dates</h3></div></div>
         <div class="panel-body">
+            {% set kept = {'origin': 'maintenance', 'back': request.values.get('back') or none} if request.values.get('origin') == 'maintenance' else {} %}{# opened from an item: stays in IT Maintenance #}
             {% if pagination.items %}
             <p class="asset-total">{{ '{:,}'.format(pagination.total) }} date{{ 's' if pagination.total != 1 }}</p>
             <div class="table-wrap">
                 <table class="event-table schedule-table mt-table card-table">
                     <thead><tr><th>Scheduled Date</th><th>Date Done</th><th>Performed By</th><th>Status</th></tr></thead>
                     <tbody>{% for date in pagination.items %}{% set r = date.record %}
-                        {% set open_url = url_for('records.maintenance_record', record_id=r.record_id) if r else none %}
+                        {% set open_url = url_for('records.maintenance_record', record_id=r.record_id, **kept) if r else none %}
                         <tr{% if open_url %} data-open="{{ open_url }}"{% endif %}>
                             <td data-label="Scheduled Date" class="nowrap">{{ rules.day_text(date.due) or '—' }}</td>
                             <td data-label="Date Done">{% if r %}<a class="nowrap row-link" href="{{ open_url }}">{{ rules.day_text(r.done_on) }}</a>{% else %}—{% endif %}</td>

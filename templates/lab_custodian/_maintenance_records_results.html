@@ -1,12 +1,13 @@
 {# Results of Maintenance Records; reloaded on its own when the search or dates change. #}
 {% import "shared/macros.html" as m %}
+{% set kept = {'origin': 'maintenance', 'back': request.values.get('back') or none} if request.values.get('origin') == 'maintenance' else {} %}{# opened from an item: stays in IT Maintenance #}
 {% if pagination.items %}
 <p class="asset-total">{{ '{:,}'.format(pagination.total) }} record{{ 's' if pagination.total != 1 }}</p>
 <div class="table-wrap">
     <table class="event-table schedule-table mt-table mt-records card-table">
         <thead><tr><th>Date Done</th><th>Property Number</th><th class="mt-item">Description</th><th class="mt-work">Work Done</th><th>Condition After</th><th>Performed By</th></tr></thead>
         <tbody>{% for r in pagination.items %}
-            {% set open_url = url_for('records.maintenance_record', record_id=r.record_id) %}
+            {% set open_url = url_for('records.maintenance_record', record_id=r.record_id, **kept) %}
             <tr data-open="{{ open_url }}">
                 <td data-label="Date Done"><a class="nowrap row-link" href="{{ open_url }}">{{ rules.day_text(r.done_on) }}</a></td>
                 <td data-label="Property Number"><strong class="asset-number">{{ r.asset.property_number }}</strong></td>
