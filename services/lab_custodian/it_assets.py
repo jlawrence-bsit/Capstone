@@ -35,7 +35,7 @@ from database.models import ItAsset, ItAssetImport, SystemColor
 from services.shared import tables
 from services.shared.filtering import count, equals, found, listed
 from services.shared.neat_text import neat, of_column
-from services.shared.search import matches
+from services.shared.search import best_first, matches_any
 
 MANILA = ZoneInfo("Asia/Manila")
 # Serviceable life settings (system_color row): the values used until the Laboratory Custodian changes them, and the limits.
@@ -322,8 +322,8 @@ def _conditions(filters, on):
     A = ItAsset
     used = {key: equals(column, filters[key]) for key, column in _COLUMNS.items() if filters.get(key)}
     if filters["q"]:
-        used["q"] = matches(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
-                            A.accountable_person, A.assigned_to, A.office, A.location, A.remarks)
+        used["q"] = matches_any(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
+                            A.accountable_person, A.assigned_to, A.office, A.location, A.remarks, among=A.query)
     if filters["serviceable"]:
         used["serviceable"] = _serviceable_filter(filters["serviceable"], on)
     if filters.get("acquired"):
@@ -350,9 +350,10 @@ def filter_options(filters, on=None):
 
 def assets_query(filters, on=None):
     A = ItAsset
-    query = A.query.filter(*_conditions(filters, on or today()).values())
+    used = _conditions(filters, on or today())
+    query = A.query.filter(*used.values())
     order = {
-        "property": (func.lower(A.property_number).asc(),),
+        "property": (*best_first(used), func.lower(A.property_number).asc()),
         "description": (func.lower(A.description).asc().nulls_last(), func.lower(A.property_number)),
         "acquired_new": (A.acquisition_year.desc().nulls_last(), func.lower(A.property_number)),
         "acquired_old": (A.acquisition_year.asc().nulls_last(), func.lower(A.property_number)),

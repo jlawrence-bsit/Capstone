@@ -7,7 +7,8 @@
    - data-filter-facts on the table names filters whose value is not in a column: {"type": "Type"} reads data-fact-type of
      each row. A column of the same name takes its place.
    - data-more on a row holds what the search also finds: the columns of the file that the table does not show.
-   - A search is first looked for as it is typed ("Laboratory 1"); when no row has it, each of its words is.
+   - A search is first looked for as it is typed ("Laboratory 1"); when no row has it, the rows with at least one of its words are
+     shown, those with more of them first (services/shared/search.py does the same for the other lists).
    - data-filter-skip on the table names a column that gets no filter; "all": the search box only.
    - A cell can name its value for the filter with data-filter; a field in it counts by what is typed.
    - table_pages.js shows the rows that match 25 at a time; the search, the filters and the counts are always about all
@@ -280,33 +281,51 @@
         }
         return choicesOf(row, column).indexOf(column.select.value) !== -1;
     }
-    // Whether a row has what is searched: as it is typed when a row has it so ("Laboratory 1", not "Laboratory 10"), else each word, in any order;
-    // a number of one or two digits among them is a whole number ("lab 1" is not every 1 of a property number).
+    // Whether a row has what is searched: as it is typed when a row has it so ("Laboratory 1", not "Laboratory 10"), else at least one of
+    // the words: how many of them it has, or 0. Little words, single characters and numbers of one or two digits (whole numbers) are in
+    // nearly every row: they only bring the better rows to the top.
     function whole(word) {
         return new RegExp("(^|[^a-z0-9])" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![a-z0-9]|\\.\\d)");
     }
+    var LITTLE = /^(a|an|and|at|for|in|of|on|or|the|to|with|.|\d\d)$/;
     function finder(wanted) {
         var words = wanted.split(" ");
         if (words.length > 1) {
             var exact = whole(wanted);
             if (/\d$/.test(wanted) && rows.some(function (row) { return exact.test(about(row).text); })) {
-                return function (text) { return exact.test(text); };
+                return function (text) { return exact.test(text) ? 1 : 0; };
             }
             if (rows.some(function (row) { return about(row).text.indexOf(wanted) !== -1; })) {
-                return function (text) { return text.indexOf(wanted) !== -1; };
+                return function (text) { return text.indexOf(wanted) !== -1 ? 1 : 0; };
             }
         }
+        var telling = words.map(function (word) { return !LITTLE.test(word); });
+        if (telling.indexOf(true) === -1) telling = words.map(function () { return true; });
         var tests = words.map(function (word) {
             var number = words.length > 1 && /^\d{1,2}$/.test(word) && whole(word);
             return number ? function (text) { return number.test(text); } : function (text) { return text.indexOf(word) !== -1; };
         });
-        return function (text) { return tests.every(function (test) { return test(text); }); };
+        return function (text) {
+            var has = tests.map(function (test) { return test(text); });
+            return has.some(function (yes, i) { return yes && telling[i]; }) ? has.filter(Boolean).length : 0;
+        };
+    }
+    // The rows in this order. A table with headings between its rows (a file as it is) stays as it is.
+    var body = table.tBodies[0], order = rows;
+    var fixed = rows.some(function (row) { return Array.prototype.some.call(row.cells, function (cell) { return cell.colSpan > 1; }); });
+    function arrange(wanted) {
+        if (fixed || wanted.every(function (row, i) { return row === order[i]; })) return;
+        order = wanted;
+        var all = document.createDocumentFragment();
+        order.forEach(function (row) { all.appendChild(row); });
+        body.appendChild(all);
     }
     function apply() {
         var wanted = tidy(search.value).toLowerCase(), found = finder(wanted), shown = 0;
-        var tally = columns.map(function () { return {}; });
+        var tally = columns.map(function () { return {}; }), scores = new Map();
         rows.forEach(function (row) {
-            var base = !wanted || found(about(row).text);
+            var base = wanted ? found(about(row).text) : 1;
+            scores.set(row, base);
             var misses = base ? columns.filter(function (column) { return !fits(row, column); }) : [];
             var hide = !base || misses.length > 0;
             if (!hide) shown += 1;
@@ -318,6 +337,7 @@
                 choicesOf(row, column).forEach(function (value) { tally[i][value] = (tally[i][value] || 0) + 1; });
             });
         });
+        arrange(rows.slice().sort(function (a, b) { return scores.get(b) - scores.get(a); }));
         columns.forEach(function (column, i) {
             if (column.dates) return;
             Array.prototype.forEach.call(column.select.options, function (option) {

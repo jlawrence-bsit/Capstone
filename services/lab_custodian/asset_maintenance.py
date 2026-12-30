@@ -19,7 +19,7 @@ from services.shared import audit, deleted_records, listing
 from services.lab_custodian import it_assets, laboratories
 from services.shared.filtering import count, equals, found, listed
 from services.shared.neat_text import neat
-from services.shared.search import matches
+from services.shared.search import best_first, matches_any
 
 SOON_DAYS = 30
 MAX_INTERVAL = 60  # weeks or months
@@ -163,12 +163,17 @@ def _by_laboratory():
     return [*place, laboratories._natural(outside).asc().nulls_last(), AssetMaintenance.next_due.asc().nulls_last(), func.lower(A.property_number)]
 
 
+def _items_of(filters):
+    A, M = ItAsset, AssetMaintenance
+    return db.session.query(A).select_from(M).join(A, A.asset_id == M.asset_id).filter(M.schedule_id == filters["schedule"])
+
+
 def _item_conditions(filters, on):
     """The filters in use on the items of a maintenance: {name: query condition}."""
     A, used = ItAsset, {}
     if filters["q"]:
-        used["q"] = matches(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
-                            A.location, A.accountable_person)
+        used["q"] = matches_any(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
+                                A.location, A.accountable_person, among=_items_of(filters))
     if filters["status"]:
         used["status"] = _status_conditions(on, AssetMaintenance.next_due, _soon_days_of(filters["schedule"]))[filters["status"]]
     for key in ("condition", "location"):
@@ -183,8 +188,7 @@ def item_options(filters):
     """The choices of the dropdowns of a maintenance's items, with the items each one has. A laboratory without any of
     the items is left out."""
     A, M, on = ItAsset, AssetMaintenance, it_assets.today()
-    base = db.session.query(A).select_from(M).join(A, A.asset_id == M.asset_id).filter(M.schedule_id == filters["schedule"])
-    n = count(base, _item_conditions(filters, on), {"status": _status_conditions(on, M.next_due, _soon_days_of(filters["schedule"])), "condition": A.condition,
+    n = count(_items_of(filters), _item_conditions(filters, on), {"status": _status_conditions(on, M.next_due, _soon_days_of(filters["schedule"])), "condition": A.condition,
                                                     "location": A.location, "lab": _item_labs()})
     labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or lab_id == filters["lab"]}
     return {"status": listed("All Statuses", ITEM_STATES, n["status"]),
@@ -201,8 +205,8 @@ def items_query(filters=None, on=None, ids=None):
              .outerjoin(S, S.schedule_id == M.schedule_id).outerjoin(last, last.c.asset_id == A.asset_id))
     if ids is not None:
         return query.filter(A.asset_id.in_(ids)).order_by(*_by_laboratory())
-    query = query.filter(M.schedule_id == filters["schedule"], *_item_conditions(filters, on or it_assets.today()).values())
-    return query.order_by(*_by_laboratory())
+    used = _item_conditions(filters, on or it_assets.today())
+    return query.filter(M.schedule_id == filters["schedule"], *used.values()).order_by(*best_first(used), *_by_laboratory())
 
 
 def pick_list(schedule=None):
@@ -272,7 +276,7 @@ def _plan_conditions(filters, items, due):
     """The filters in use on the maintenances: {name: query condition}."""
     S, used = MaintenanceSchedule, {}
     if filters["q"]:
-        used["q"] = matches(filters["q"], S.name, _with_item)
+        used["q"] = matches_any(filters["q"], S.name, _with_item, among=MaintenanceSchedule.query)
     if filters["status"]:
         used["status"] = _plan_states(items, due)[filters["status"]]
     if filters["unit"]:
@@ -298,9 +302,9 @@ def plans_query(filters=None, schedule_id=None):
     S, (query, items, due) = MaintenanceSchedule, _all_plans()
     if schedule_id is not None:
         return query.filter(S.schedule_id == schedule_id)
-    query = query.filter(*_plan_conditions(filters, items, due).values())
+    used = _plan_conditions(filters, items, due)
     name = func.lower(S.name)
-    return query.order_by(due.asc().nulls_last(), name)
+    return query.filter(*used.values()).order_by(*best_first(used), due.asc().nulls_last(), name)
 
 
 def attention():
@@ -591,7 +595,8 @@ def _record_conditions(filters):
     """The filters in use on the records: {name: query condition}."""
     R, A, used = MaintenanceRecord, ItAsset, {}
     if filters["q"]:
-        used["q"] = matches(filters["q"], A.property_number, A.description, R.work_done, R.performed_by, R.schedule_name, R.remarks)
+        used["q"] = matches_any(filters["q"], A.property_number, A.description, R.work_done, R.performed_by, R.schedule_name, R.remarks,
+                                among=_all_records(filters))
     if filters["schedule"]:
         used["schedule"] = equals(R.schedule_name, filters["schedule"])
     if filters["by"]:
@@ -620,7 +625,8 @@ def record_options(filters):
 
 def records_query(filters):
     R = MaintenanceRecord
-    query = _all_records(filters).options(contains_eager(R.asset)).filter(*_record_conditions(filters).values())
+    used = _record_conditions(filters)
+    query = _all_records(filters).options(contains_eager(R.asset)).filter(*used.values())
     if filters["sort"] == "oldest":
         return query.order_by(R.done_on.asc(), R.record_id.asc())
-    return query.order_by(R.done_on.desc(), R.record_id.desc())
+    return query.order_by(*best_first(used), R.done_on.desc(), R.record_id.desc())

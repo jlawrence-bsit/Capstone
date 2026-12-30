@@ -9,7 +9,7 @@ from werkzeug.exceptions import NotFound
 
 from auth.authentication import procurement_officer_required
 from services.shared.filtering import count, listed
-from services.shared.search import like_pattern, matches
+from services.shared.search import best_first, like_pattern, matches_any
 from database.connection import db
 from extensions import limiter
 from database.models import (
@@ -76,7 +76,8 @@ def _conditions(filters):
     if filters["q"]:
         # Proposal No. looks like 2026-0007 and Event ID like 2026-EVT-07; "0007" or "2026" also match. The proposal name,
         # the event title and the current office are searched too.
-        used["q"] = matches(filters["q"], P.proposal_code, E.event_code, D.file_name, E.event_title, ProcurementOffice.office_name)
+        used["q"] = matches_any(filters["q"], P.proposal_code, E.event_code, D.file_name, E.event_title, ProcurementOffice.office_name,
+                                among=_every())
     if filters["office"]:
         used["office"] = P.office_id == filters["office"]
     if filters["status"]:
@@ -113,8 +114,8 @@ def _every():
 
 
 def _query(filters):
-    P = ProcurementProposal
-    return _every().filter(*_conditions(filters).values()).order_by(P.tracked_at.desc(), P.proposal_id.desc())
+    P, used = ProcurementProposal, _conditions(filters)
+    return _every().filter(*used.values()).order_by(*best_first(used), P.tracked_at.desc(), P.proposal_id.desc())
 
 
 @procurement_bp.route("/proposals")

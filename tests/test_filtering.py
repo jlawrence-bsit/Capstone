@@ -3,7 +3,7 @@ from sqlalchemy import column
 from sqlalchemy.dialects import postgresql
 
 from services.shared import filtering
-from services.shared.search import matches
+from services.shared.search import matches, scorer, telling
 
 
 def _sql(condition):
@@ -41,3 +41,13 @@ def test_every_word_of_a_search_must_match():
     sql = _sql(matches("acer 50%", column("name"), column("code")))
     assert sql.count("ILIKE") == 4 and " AND " in sql and "acer" in sql and "acer 50" not in sql
     assert "50\\" in sql.replace("\\\\", "\\")  # % typed by the user is not a wildcard
+
+
+def test_the_words_as_typed_are_found_first_then_any_of_them():
+    score = scorer("Floor CPU", ["floor mounted (4.0hp)", "cpu (acer)", "printer"])
+    assert [score(text) for text in ("floor mounted (4.0hp)", "cpu (acer)", "printer", "cpu on the floor")] == [1, 1, 0, 2]
+    score = scorer("laboratory 1", ["laboratory 1", "laboratory 2"])
+    assert score("laboratory 1") and not score("laboratory 2")  # a record has the words as they are typed
+    score = scorer("cpu and 2", ["cpu", "printer and scanner 2"])
+    assert score("cpu") == 1 and not score("printer and scanner 2")  # "and" and "2" alone find nothing
+    assert telling(["and", "2"]) == ["and", "2"] and scorer("", [""])("") == 1

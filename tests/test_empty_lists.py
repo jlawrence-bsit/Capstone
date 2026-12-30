@@ -84,3 +84,19 @@ def test_the_laboratories_are_listed_without_room_and_building():
     for name in ("_laboratory_results.html", "laboratories.html"):
         page = (TEMPLATES / "lab_custodian" / name).read_text(encoding="utf-8")
         assert not re.search(r"<th>(Room|Building)</th>|data-label=\"(Room|Building)\"|select_filter\('building'", page)
+
+
+SEARCHED = {
+    "Laboratory Custodian": ["/my/it-assets/all", "/my/laboratories", "/my/maintenance", "/my/maintenance/records", "/my/archive"],
+    "Supply and Property Officer": ["/property-officer/delivery-acquisition", "/property-officer/property-mooe", "/property-officer/common-use-supplies",
+                                    "/property-officer/supply-distribution", "/my/archive"],
+    "Procurement Officer": ["/procurement-officer/", "/procurement-officer/proposals", "/procurement-officer/archive"],
+}
+
+
+@pytest.mark.parametrize("position", SEARCHED)
+def test_every_list_of_records_can_be_searched_by_several_words(app, position):
+    client = client_for(app, position)
+    for path in SEARCHED[position]:
+        page = client.get(path, query_string={"q": "floor cpu and 1"})
+        assert page.status_code == 200, (path, page.status_code)

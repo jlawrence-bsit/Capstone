@@ -23,7 +23,7 @@ from sqlalchemy import func, text
 from database.connection import db
 from database.models import AdminActivityLog, PropertyRecord, utcnow
 from services.lab_custodian import asset_imports, it_assets
-from services.shared import audit, filtering, listing, sheets, tables
+from services.shared import audit, filtering, listing, search, sheets, tables
 from services.shared.neat_text import neat, of_column
 from services.shared.sheets import Column
 
@@ -341,7 +341,8 @@ class View:
         self.type = args.get("type") if costs and args.get("type") in TYPES else ""
         self.has_filters = bool(self.q or self.type or any(self.chosen.values()))
 
-        words = self.q.lower().split()
+        text_of = {id(record): "\n".join(record[1].values()).lower() for record in found.records} if self.q else {}
+        score, scores = search.scorer(self.q, text_of.values()), {}
         counts = {key: Counter() for key, _ in self.columns}
         every = {key: Counter() for key, _ in self.columns}
         types, every_type = Counter(), Counter()
@@ -353,9 +354,9 @@ class View:
                 every[key].update(own)
             kind = type_of(cells, costs)
             every_type[kind] += 1
-            if words:
-                text_ = "\n".join(cells.values()).lower()
-                if not all(word in text_ for word in words):
+            if self.q:
+                scores[id(record)] = score(text_of[id(record)])
+                if not scores[id(record)]:
                     continue
             missed = [key for key, value in self.chosen.items() if value and filtering.fold(value) not in (filtering.fold(v) or filtering.BLANK for v in values[key])]
             if not missed:
@@ -367,6 +368,7 @@ class View:
             for key, own in values.items():
                 if not missed or missed == [key]:
                     counts[key].update(own)
+        self.records.sort(key=lambda record: -scores.get(id(record), 0))  # those with more of the words first
         self.options = {}
         if costs:
             labels = {key: label for key, label in TYPES.items() if key != filtering.BLANK or every_type[key] or self.type == key}

@@ -23,7 +23,7 @@ from auth.authentication import procurement_officer_required
 from extensions import limiter
 from services.shared.formatting import filesize
 from services.shared.filtering import count, listed
-from services.shared.search import like_pattern, matches
+from services.shared.search import best_first, like_pattern, matches_any
 from database.connection import db
 from database.models import (
     AdminActivityLog,
@@ -383,7 +383,7 @@ def _conditions(filters):
     """The filters in use: {name: query condition}."""
     E, used = ProgramEvent, {}
     if filters["q"]:  # Event IDs look like 2026-EVT-07; "07" or "2026" also match.
-        used["q"] = matches(filters["q"], E.event_title, E.event_code)
+        used["q"] = matches_any(filters["q"], E.event_title, E.event_code, among=E.query.filter(E.is_deleted.is_(False)))
     # An event matches when any of its days falls inside the chosen range.
     if filters["date_from"]:
         used["from"] = E.end_date >= date.fromisoformat(filters["date_from"])
@@ -404,10 +404,11 @@ def _filter_options(filters):
 
 def _list_query(filters):
     E, deadline = ProgramEvent, _deadline()
-    query = E.query.filter(E.is_deleted.is_(False), *_conditions(filters).values())
+    used = _conditions(filters)
+    query = E.query.filter(E.is_deleted.is_(False), *used.values())
 
     order = {
-        "deadline_asc": (deadline.asc().nullslast(), E.start_date.asc()),
+        "deadline_asc": (*best_first(used), deadline.asc().nullslast(), E.start_date.asc()),
         "deadline_desc": (deadline.desc().nullslast(), E.start_date.desc()),
         "period_asc": (E.start_date.asc(), E.end_date.asc()),
         "period_desc": (E.start_date.desc(), E.end_date.desc()),

@@ -23,7 +23,7 @@ from sqlalchemy import exists, func
 from sqlalchemy.orm import selectinload
 
 from services.shared.filtering import count, listed
-from services.shared.search import matches
+from services.shared.search import best_first, matches_any
 from database.connection import db
 from database.models import DeliveryItem, DeliveryPoFile, DeliveryRecord, DeliveryTransaction, utcnow
 from services.shared import audit, listing
@@ -143,8 +143,8 @@ def _conditions(filters):
     """The filters in use: {name: query condition}."""
     R, used = DeliveryRecord, {}
     if filters["q"]:
-        used["q"] = matches(filters["q"], R.delivery_code, R.po_reference_no, R.category,
-                            func.cast(R.notice_fields, db.Text), _with_item)
+        used["q"] = matches_any(filters["q"], R.delivery_code, R.po_reference_no, R.category,
+                                func.cast(R.notice_fields, db.Text), _with_item, among=R.query.filter(active()))
     if filters["status"]:
         used["status"] = _status_conditions()[filters["status"]]
     if filters["date_from"]:
@@ -162,8 +162,8 @@ def filter_options(filters):
 
 
 def records_query(filters):
-    R = DeliveryRecord
-    return R.query.filter(active(), *_conditions(filters).values()).order_by(R.updated_at.desc(), R.record_id.desc())
+    R, used = DeliveryRecord, _conditions(filters)
+    return R.query.filter(active(), *used.values()).order_by(*best_first(used), R.updated_at.desc(), R.record_id.desc())
 
 
 def date_presets(on):

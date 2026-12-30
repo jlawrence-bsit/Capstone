@@ -683,3 +683,18 @@ def test_a_serviceable_life_is_not_taken_for_a_condition():
     rows = lambda *values: [(None, value) for value in values]
     assert not imports._holds_conditions(rows("Beyond Serviceable Life", "2 years left"), 0)
     assert imports._holds_conditions(rows("Serviceable", "Unserviceable"), 0)
+
+
+def test_a_search_finds_the_items_with_any_of_its_words(world):
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Description", "Location"], ["ZZ-T-1", "FLOOR MOUNTED (4.0HP)", "ZZLAB 1"],
+                                          ["ZZ-T-2", "CPU (ACER)", "ZZLAB 2"], ["ZZ-T-3", "PRINTER (EPSON)", "ZZLAB 2"], ["ZZ-T-4", "ZZQ CPU FOR THE FLOOR", "ZZHALL"]])))
+    from database.connection import db
+    from database.models import ItAsset
+    db.session.query(ItAsset).filter(ItAsset.property_number.notlike("ZZ-T-%")).update({"description": "Other"}, synchronize_session=False)
+    db.session.commit()
+    def shown(q):
+        page = world.get("/my/it-assets/all", query_string={"q": q}).get_data(as_text=True)
+        return [n for n in re.findall(r'class="asset-number row-link"[^>]*>([^<]+)<', page) if n.startswith("ZZ-T-")]
+    assert shown("floor cpu") == ["ZZ-T-4", "ZZ-T-1", "ZZ-T-2"]  # with both words first, then with one of them
+    assert shown("floor mounted") == ["ZZ-T-1"] and shown("printer") == ["ZZ-T-3"] and shown("zzlab 1") == ["ZZ-T-1"]  # as typed
+    assert shown("nothing zzzz") == []

@@ -29,7 +29,7 @@ from services.shared import archive, audit, listing
 from services.lab_custodian import it_assets
 from services.property_manager import property_records
 from services.shared.filtering import count, equals, fold, found, listed
-from services.shared.search import matches
+from services.shared.search import best_first, matches_any
 
 SERVED = {"EMPLOYEES": "Employees", "STUDENTS": "Students"}
 SEMESTERS = {"FIRST": "1st Semester", "SECOND": "2nd Semester", "SUMMER": "Summer"}
@@ -115,11 +115,15 @@ def has_filters(filters):
     return any(filters[name] for name in ("q", "served", "year", "semester"))
 
 
+def _with_item(like, _word):
+    I = SupplyDistributionItem
+    return exists().where(I.distribution_id == SupplyDistribution.distribution_id, I.name.ilike(like))
+
+
 def _conditions(filters):
-    D, I, used = SupplyDistribution, SupplyDistributionItem, {}
+    D, used = SupplyDistribution, {}
     if filters["q"]:
-        used["q"] = matches(filters["q"], D.group_name, D.remarks, D.created_by_name) | exists().where(
-            I.distribution_id == D.distribution_id, matches(filters["q"], I.name))
+        used["q"] = matches_any(filters["q"], D.group_name, D.remarks, D.created_by_name, _with_item, among=_all())
     if filters["served"]:
         used["served"] = D.served == filters["served"]
     if filters["year"]:
@@ -134,9 +138,9 @@ def _all():
 
 
 def list_query(filters):
-    D = SupplyDistribution
-    return (_all().filter(*_conditions(filters).values()).options(selectinload(D.items))
-            .order_by(D.distributed_on.desc(), D.distribution_id.desc()))
+    D, used = SupplyDistribution, _conditions(filters)
+    return (_all().filter(*used.values()).options(selectinload(D.items))
+            .order_by(*best_first(used), D.distributed_on.desc(), D.distribution_id.desc()))
 
 
 def list_options(filters):

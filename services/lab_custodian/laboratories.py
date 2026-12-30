@@ -19,7 +19,7 @@ from services.lab_custodian import it_assets as assets
 from services.lab_custodian import printers
 from services.shared.filtering import count, listed
 from services.shared.neat_text import neat
-from services.shared.search import matches
+from services.shared.search import best_first, matches_any
 
 SLOTS = (
     ("system_unit", "System Unit"),
@@ -152,7 +152,7 @@ def _conditions(filters):
     """The filters in use: {name: query condition}."""
     used = {}
     if filters["q"]:
-        used["q"] = matches(filters["q"], Laboratory.name, Laboratory.room, Laboratory.building)
+        used["q"] = matches_any(filters["q"], Laboratory.name, Laboratory.room, Laboratory.building, among=Laboratory.query)
     if filters["state"]:
         used["state"] = Laboratory.lab_id.in_(lab_states()[filters["state"]])
     return used
@@ -174,8 +174,8 @@ def _natural(column):
 
 def labs_query(filters):
     """(Laboratory, how many PCs it has) rows of the list."""
-    query, _ = _all_labs()
-    return query.filter(*_conditions(filters).values()).order_by(_natural(Laboratory.name), Laboratory.lab_id)
+    (query, _), used = _all_labs(), _conditions(filters)
+    return query.filter(*used.values()).order_by(*best_first(used), _natural(Laboratory.name), Laboratory.lab_id)
 
 
 # ------------------------------------------------------------------ laboratories

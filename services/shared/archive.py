@@ -12,7 +12,7 @@ from flask import current_app
 from sqlalchemy import case, exists, func, literal, union_all
 
 from services.shared.filtering import listed
-from services.shared.search import matches
+from services.shared.search import best_first, matches_any
 from database.connection import db
 from database.models import (
     DeletedRecord,
@@ -290,8 +290,10 @@ def unified_query(user, filters, kinds):
            else union_all(*[q.statement for q in queries]).subquery())
     query = db.session.query(sub)
 
+    used = {}
     if filters.get("q"):
-        query = query.filter(matches(filters["q"], sub.c.title, sub.c.details, sub.c.code, sub.c.deleted_by))
+        used["q"] = matches_any(filters["q"], sub.c.title, sub.c.details, sub.c.code, sub.c.deleted_by, among=query)
+        query = query.filter(used["q"])
     if filters.get("deleted_until"):
         query = query.filter(sub.c.deleted_at <= filters["deleted_until"])
     day = func.date(func.timezone(MANILA, sub.c.deleted_at))
@@ -301,4 +303,4 @@ def unified_query(user, filters, kinds):
         query = query.filter(day <= filters["date_to"])
     if filters.get("sort") == "oldest":
         return query.order_by(sub.c.deleted_at.asc(), sub.c.record_type, sub.c.record_id)
-    return query.order_by(sub.c.deleted_at.desc(), sub.c.record_type, sub.c.record_id.desc())
+    return query.order_by(*best_first(used), sub.c.deleted_at.desc(), sub.c.record_type, sub.c.record_id.desc())
