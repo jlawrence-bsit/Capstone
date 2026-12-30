@@ -248,10 +248,10 @@ body.admin-body { font-family: var(--font); }  /* printed pages too */
       .logout-confirm, .is-edge, .in-range, .active, .is-danger, [aria-pressed="true"], [aria-selected="true"], :disabled, table *):hover { background-color: var(--hover) !important; }
   /* The back buttons fill with the colour of the position. */
   :is(.appearance-back-button, .acct-back) { transition: background-color .15s ease, color .15s ease; }
-  :is(.appearance-back-button, .acct-back):is(a, button):hover { border-color: transparent !important; background: #8b0000 !important; color: #fff !important; }  /* the same red for every position */
+  :is(.appearance-back-button, .acct-back):is(a, button):hover { border-color: transparent !important; background: var(--danger, #b91c1c) !important; color: #fff !important; }  /* the red of Log Out, for every position */
   .appearance-back-button:hover .appearance-back-chevron { border-color: #fff; }
   .topbar-account.is-link:hover { background: color-mix(in srgb, var(--brand) 6%, transparent); }
-  :is(.btn-red, .logout-confirm):not(:disabled, .confirm-dialog:not(.is-danger) *):hover { border-color: transparent !important; background: color-mix(in srgb, var(--danger) 91%, #fff) !important; }
+  :is(.btn-red, .logout-confirm):not(:disabled, .confirm-dialog:not(.is-danger) *):hover { border-color: transparent !important; background: color-mix(in srgb, var(--danger) 74%, #000) !important; }
 
   /* ---- Pop-ups ---- */
   :is(.smenu-list, .menu-list, .range-pop) { border-color: transparent !important; border-radius: 10px !important; box-shadow: 0 0 0 1px rgb(20 26 38 / 8%), 0 12px 32px rgb(20 26 38 / 16%) !important; }
