@@ -102,6 +102,21 @@ def test_a_person_can_change_everything_and_an_import_keeps_it(clean):
     assert _item("ZZ-PC-1") is None and _item("ZZ-PC-2") is not None  # taken off: stays off
 
 
+def test_items_of_another_schedule_are_not_listed_to_choose_from(clean):
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    pcs, aircons = _item("ZZ-PC-1").schedule_id, _item("ZZ-AC-1").schedule_id
+
+    def listed(url):
+        return set(re.findall(r'class="asset-number">([^<]+)<', clean.get(url).get_data(as_text=True)))
+    assert listed(f"/my/maintenance/{pcs}/edit") == {"ZZ-PC-1", "ZZ-PR-1"}
+    assert listed(f"/my/maintenance/{aircons}/edit") == {"ZZ-AC-1", "ZZ-PR-1"}
+    assert listed("/my/maintenance/new") == {"ZZ-PR-1"}
+    _post(clean, "/my/maintenance/assign", asset=_asset("ZZ-PR-1").asset_id, schedule=pcs, next_due="")
+    page = clean.get("/my/maintenance/new").get_data(as_text=True)
+    assert "Every item already has a schedule" in page and "No assets yet" not in page
+    assert _item("ZZ-AC-1").schedule_id == aircons
+
+
 def test_a_date_chosen_by_a_person_stays_when_the_interval_changes(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id

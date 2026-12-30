@@ -299,6 +299,7 @@ def edit_maintenance_schedule(schedule_id=None):
     items = rules.pick_list(schedule)
     own = {asset.asset_id for asset, item, _, _ in items if item and item.schedule_id == schedule_id}
     return _render("maintenance_schedule_form", status, schedule_id=schedule_id, values=values, problems=problems, items=items,
+                   any_assets=bool(items) or db.session.query(ItAsset.asset_id).first() is not None,
                    had=sorted(own if request.method == "GET" else had & own), chosen=own if chosen is None else chosen)
 
 

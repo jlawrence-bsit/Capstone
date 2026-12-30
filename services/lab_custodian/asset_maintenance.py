@@ -10,7 +10,7 @@ import re
 from datetime import date, timedelta
 
 from flask import current_app, g, has_app_context
-from sqlalchemy import Date, case, cast, false, func, text
+from sqlalchemy import Date, case, cast, false, func, or_, text
 from sqlalchemy.orm import contains_eager, selectinload
 
 from database.connection import db
@@ -189,12 +189,14 @@ def items_query(filters=None, on=None, ids=None):
 
 
 def pick_list(schedule=None):
-    """Every IT asset, as items_query gives it, to choose the items of a schedule from: its own first."""
+    """The IT assets to choose the items of a schedule from, as items_query gives them: its own first, then those without a
+    schedule. An item of another schedule is not listed; it is moved from its own page or from that schedule."""
     A, M, S, last = ItAsset, AssetMaintenance, MaintenanceSchedule, _last_done()
     query = (db.session.query(A, M, S, last.c.last).outerjoin(M, M.asset_id == A.asset_id)
              .outerjoin(S, S.schedule_id == M.schedule_id).outerjoin(last, last.c.asset_id == A.asset_id))
     mine = [case((M.schedule_id == schedule.schedule_id, 0), else_=1)] if schedule else []
-    return query.order_by(*mine, func.lower(A.property_number)).all()
+    free = M.schedule_id.is_(None)
+    return query.filter(or_(free, M.schedule_id == schedule.schedule_id) if schedule else free).order_by(*mine, func.lower(A.property_number)).all()
 
 
 def ids_on(schedule_id):

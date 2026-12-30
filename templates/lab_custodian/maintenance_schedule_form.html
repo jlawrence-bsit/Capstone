@@ -2,7 +2,7 @@
 {% import "shared/macros.html" as m %}
 {% from "lab_custodian/_maintenance.html" import problems_notice %}
 
-{# A schedule and the items that need it, saved together. Every IT asset is listed; the search and filters work on the page. #}
+{# A schedule and the items that need it, saved together. Items of another schedule are not listed; the search and filters work on the page. #}
 {% block content %}
 {% set heading = 'Edit Maintenance' if schedule_id else 'Add Maintenance' %}
 {% set back_url = url_for('records.maintenance_details', schedule_id=schedule_id) if schedule_id else url_for('records.maintenance') %}
@@ -38,22 +38,23 @@
                     <table class="event-table schedule-table mt-table card-table" data-filter-table data-pick-table>
                         <thead><tr>
                             <th class="pick-cell" data-no-filter><input type="checkbox" data-pick-all aria-label="Select every item shown"></th>
-                            <th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th>{% if located %}<th>Location</th>{% endif %}<th>Condition</th><th>Current Schedule</th><th data-no-filter>Last Maintenance</th>
+                            <th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th>{% if located %}<th>Location</th>{% endif %}<th>Condition</th><th data-no-filter>Last Maintenance</th>
                         </tr></thead>
-                        <tbody>{% for asset, item, current, last in items %}
+                        <tbody>{% for asset, _, _, last in items %}
                             <tr>
                                 <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}"{{ ' checked' if asset.asset_id in chosen }} aria-label="Select property {{ asset.property_number }}"></td>
                                 <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
                                 <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description or '—' }}</span></td>
                                 {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
                                 <td data-label="Condition">{{ asset.condition or '—' }}</td>
-                                <td data-label="Current Schedule">{{ current.name if current else '—' }}</td>
                                 <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>
                             </tr>{% endfor %}
                         </tbody>
                     </table>
                 </div>
                 <div data-find-none hidden>{% call m.empty_state('search', 'No matching items') %}Try another search or filter.{% endcall %}</div>
+                {% elif any_assets %}
+                {% call m.empty_state('monitor', 'Every item already has a schedule') %}{% endcall %}
                 {% else %}
                 {% call m.empty_state('monitor', 'No assets yet') %}Import the property records in IT Asset Management first.{% endcall %}
                 {% endif %}
