@@ -112,9 +112,9 @@ body.auth-body .btn-primary { --theme-primary: var(--fill); --auth-primary: var(
 body.auth-body .toggle-pw:hover { background: var(--tint); }
 body.auth-body .btn-primary.btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; filter: none; }
 
-/* ---- The photo: the logo, the system and the college in the sky, above the building; the shade is only behind them ---- */
-.auth-hero { align-items: flex-start; background-color: var(--cover); }
-.auth-hero-overlay { background: linear-gradient(180deg, color-mix(in srgb, var(--cover) 80%, transparent), color-mix(in srgb, var(--cover) 58%, transparent) 30%, color-mix(in srgb, var(--cover) 14%, transparent) 58%, color-mix(in srgb, var(--cover) 10%, transparent)); }
+/* ---- The photo: the logo, the system and the college at the foot; the shade is only behind them ---- */
+.auth-hero { align-items: flex-end; background-color: var(--cover); }
+.auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 92%, transparent), color-mix(in srgb, var(--cover) 74%, transparent) 26%, color-mix(in srgb, var(--cover) 10%, transparent) 58%, transparent); }
 .auth-hero-text { max-width: none; padding: clamp(32px, 6.2vh, 68px) clamp(32px, 3.6vw, 68px); text-shadow: 0 1px 12px color-mix(in srgb, var(--cover) 70%, transparent); }
 .auth-hero-logo { display: block; width: clamp(60px, 9vh, 92px); aspect-ratio: 1; margin-bottom: clamp(14px, 2vh, 22px); object-fit: contain; }
 .auth-hero-text h1 { max-width: none; margin-bottom: clamp(8px, 1.2vh, 14px); font-size: clamp(1.875rem, min(3vw, 5.2vh), 3rem); font-weight: 700; letter-spacing: -.028em; line-height: 1.12; }
