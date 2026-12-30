@@ -1,7 +1,7 @@
 /* ==========================================================================
    The style of the sign-in, registration, verification and message pages (loaded last by auth/base.html)
-   The photo fills the page. In the middle of it: the name of the college and, under it, the form; the copyright line is
-   at the foot. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
+   The photo fills the page. In the middle of it: the form, with the logo and the name of the college in its top band;
+   the copyright line is at the foot. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
    fields and buttons.
    ========================================================================== */
 :root {
@@ -70,7 +70,7 @@ body.auth-body .brand img { width: 46px; height: 46px; object-fit: contain; }  /
 body.auth-body .brand span { color: rgb(255 255 255 / 86%); font-size: .8125rem; }
 .auth-body :is(.subtitle, .subtitle strong, .switch, .auth-footer, .help-text, .muted) { color: #59657a; }
 body.auth-body .auth-footer.auth-footer { color: #fff; }  /* on the photo */
-body.auth-body .brand strong { color: #fff; font-size: 1.0625rem; font-weight: 700; letter-spacing: .04em; }
+body.auth-body .brand strong { color: #fff; font-size: 1.0625rem; font-weight: 700; letter-spacing: -.005em; line-height: 1.3; text-wrap: balance; }
 .switch { border-top-color: var(--hairline) !important; }
 
 /* ---- Fields and buttons ---- */
@@ -111,19 +111,11 @@ body.auth-body .btn-primary { --theme-primary: var(--fill); --auth-primary: var(
 body.auth-body .toggle-pw:hover { background: var(--tint); }
 body.auth-body .btn-primary.btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; filter: none; }
 
-/* ---- Above the form, in the middle: the college and the name of the portal. The copyright line is at the foot ---- */
+/* ---- The photo: clear, only its foot is darker, for the copyright line ---- */
 .auth-hero { background-color: var(--cover); }
 .auth-hero::after { content: none; }
-.auth-hero-overlay {
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--cover) 86%, transparent), color-mix(in srgb, var(--cover) 66%, transparent) 20%, transparent 46%),
-    linear-gradient(0deg, color-mix(in srgb, var(--cover) 80%, transparent), transparent 16%);
-}
-.auth-title { flex: none; display: grid; gap: 5px; box-sizing: border-box; width: 100%; margin: auto 0 22px; color: #fff; text-align: center; }
-.auth-title h1 { margin: 0; color: #fff; font-size: clamp(1.625rem, 2.3vw, 2.25rem); font-weight: 700; letter-spacing: -.022em; line-height: 1.2; text-wrap: balance; }
-.auth-title p { margin: 0; color: rgb(255 255 255 / 90%); font-size: .9375rem; line-height: 1.4; }
-.auth-panel .auth-title + .auth-card { margin-block: 0 auto; }
-.auth-title, .auth-footer { text-shadow: 0 1px 8px color-mix(in srgb, var(--cover) 80%, transparent); }
+.auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 80%, transparent), transparent 16%); }
+.auth-footer { text-shadow: 0 1px 8px color-mix(in srgb, var(--cover) 80%, transparent); }
 
 /* ---- Pop-ups ---- */
 body.auth-body dialog { border: 0; border-radius: 16px; box-shadow: 0 24px 70px rgb(20 26 38 / 28%); }
@@ -135,27 +127,22 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
   body.register-page .step-indicator { margin-bottom: 14px; }
   body.register-page .switch { margin-top: 12px; padding-top: 12px; }
   body.register-page .auth-panel { padding-top: 14px; }
-  body.register-page .auth-title { gap: 4px; margin-bottom: 18px; }
-  body.register-page .auth-title h1 { font-size: 1.625rem; }
 }
 @media (max-height: 760px) and (min-width: 961px) {
   body.auth-body.auth-body { --pad-y: 16px; --pad-x: 28px; }
   body.auth-body .brand.brand { margin-bottom: 16px; padding-block: 9px; }
   body.register-page.auth-body .brand.brand { margin-bottom: 10px; padding-block: 6px; }
   body.auth-body .brand img { width: 38px; height: 38px; }
-  body.auth-body.auth-body .auth-title { gap: 4px; margin-bottom: 18px; }
-  body.auth-body.auth-body .auth-title h1 { font-size: 1.5rem; }
-  .auth-title p { font-size: .875rem; }
 }
 @media (max-width: 960px) {
   body.auth-body { --pad-y: 22px; --pad-x: 20px; }
-  .auth-title { gap: 3px; margin-bottom: 16px; }
-  .auth-title h1 { font-size: 1.375rem; }
-  .auth-title p { font-size: .8125rem; }
   .auth-panel.auth-panel { padding: 20px 16px 8px; }
   body.auth-body .brand.brand { margin-bottom: 22px; padding-block: 12px; }
 }
 @media (max-width: 480px) {
+  body.auth-body .brand.brand { gap: 10px; }
+  body.auth-body .brand img { width: 42px; height: 42px; }
+  body.auth-body .brand span { font-size: clamp(.6875rem, 3.1vw, .8125rem); }  /* the name of the portal stays on one line */
   body.auth-body .step-indicator { gap: 6px; }
   body.auth-body .step-indicator span { gap: 6px; font-size: .75rem; }
   body.auth-body .step-indicator span::before { width: 24px; height: 24px; }
