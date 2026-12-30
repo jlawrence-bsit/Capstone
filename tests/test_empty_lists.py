@@ -78,3 +78,9 @@ def test_maintenance_history_is_opened_with_a_button_on_it_maintenance(app):
     history = client.get("/my/maintenance/records").get_data(as_text=True)
     assert re.search(r'class="[^"]*back[^"]*"[^>]*href="/my/maintenance"|href="/my/maintenance"[^>]*class="[^"]*back', history)
     assert re.search(r'href="/my/maintenance"\s+class="sidebar-link active"', sidebar(history))
+
+
+def test_the_laboratories_are_listed_without_room_and_building():
+    for name in ("_laboratory_results.html", "laboratories.html"):
+        page = (TEMPLATES / "lab_custodian" / name).read_text(encoding="utf-8")
+        assert not re.search(r"<th>(Room|Building)</th>|data-label=\"(Room|Building)\"|select_filter\('building'", page)

@@ -17,7 +17,7 @@ from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.lab_custodian import it_assets as assets
 from services.lab_custodian import printers
-from services.shared.filtering import count, equals, found, listed
+from services.shared.filtering import count, listed
 from services.shared.neat_text import neat
 from services.shared.search import matches
 
@@ -66,7 +66,6 @@ def list_filters(args):
     state = args.get("state", "")
     return {
         "q": args.get("q", "").strip()[:100],
-        "building": args.get("building", "").strip()[:255],
         "state": state if state in STATES else "",
     }
 
@@ -154,8 +153,6 @@ def _conditions(filters):
     used = {}
     if filters["q"]:
         used["q"] = matches(filters["q"], Laboratory.name, Laboratory.room, Laboratory.building)
-    if filters["building"]:
-        used["building"] = equals(Laboratory.building, filters["building"])
     if filters["state"]:
         used["state"] = Laboratory.lab_id.in_(lab_states()[filters["state"]])
     return used
@@ -165,9 +162,8 @@ def filter_options(filters):
     """The choices of the list's dropdowns, with the laboratories each one has. A PC condition that no laboratory has is
     not offered."""
     states = {name: Laboratory.lab_id.in_(ids) for name, ids in lab_states().items() if ids or name == filters["state"]}
-    n = count(_all_labs()[0], _conditions(filters), {"building": Laboratory.building, "state": states})
-    return {"building": found("All Buildings", n["building"], filters["building"], "No Building", text=neat),
-            "state": listed("All PC Conditions", {name: STATES[name] for name in STATES if name in states}, n["state"])}
+    n = count(_all_labs()[0], _conditions(filters), {"state": states})
+    return {"state": listed("All PC Conditions", {name: STATES[name] for name in STATES if name in states}, n["state"])}
 
 
 def _natural(column):

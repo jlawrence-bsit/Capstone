@@ -23,7 +23,6 @@
 
     <div class="panel-body">
         {% call m.filter_bar(url_for('records.laboratories'), 'Filter laboratories', has_filters, q=filters.q, search='laboratory name, room or building', results='lab-results', empty=not pagination.items) %}
-            {{ m.select_filter('building', options.building, filters.building, 'Filter by Building') }}
             {{ m.select_filter('state', options.state, filters.state, 'Filter by PC Condition') }}
         {% endcall %}
 

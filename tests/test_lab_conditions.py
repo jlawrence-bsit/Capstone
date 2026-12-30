@@ -16,7 +16,7 @@ def test_what_a_value_says_about_the_pc(label, text, state):
 
 def test_only_the_conditions_that_exist_are_offered(monkeypatch):
     monkeypatch.setattr(rules, "lab_states", lambda: {"broken": {1}, "issue": {1}, "clear": set(), "unknown": set(), "empty": set()})
-    monkeypatch.setattr(rules, "count", lambda *_: {"building": {}, "state": {"broken": 1, "issue": 1}})
+    monkeypatch.setattr(rules, "count", lambda *_: {"state": {"broken": 1, "issue": 1}})
     monkeypatch.setattr(rules, "_all_labs", lambda: (None, None))
-    options = rules.filter_options({"q": "", "building": "", "state": ""})
+    options = rules.filter_options({"q": "", "state": ""})
     assert [choice[1] for choice in options["state"]] == ["All PC Conditions", "With PCs Not Working", "With PC Issues"]
