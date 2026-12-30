@@ -671,7 +671,9 @@ def find_asset(number):
 # it takes at a station, or None for room equipment (air conditioner, printer, table, ...). A keyboard and mouse set
 # takes the Keyboard slot and covers the Mouse.
 _SLOT_WORDS = (
-    ("system_unit", r"\bcpu\b|system unit|desktop(?! (?:laser |inkjet |photo )?(?:printer|copier|scanner))|\bpc\b|computer unit|tower"),
+    ("system_unit", r"\bcpu\b|system unit|desktop(?! (?:laser |inkjet |photo )?(?:printer|copier|scanner))|\bpc\b|computer unit|tower"
+                    r"|(?<!for )(?<!for an )(?:\bi-?mac\b|\bmac ?(?:mini|studio|pro)\b|\bmacintosh\b)"
+                    r"(?!.*\b(?:keyboard|mouse|stand|cable|adapter|charger|cover|case|display)\b)"),
     ("monitor", r"monitor|\blcd\b|\bled\b display"),
     ("keyboard", r"keyboard"),
     ("mouse", r"\bmouse\b"),
@@ -700,6 +702,16 @@ def slot_for(asset):
         if re.search(pattern, head):
             return slot
     return None
+
+
+# A PC that is a Mac: named so, of the brand Apple, or with the model number of one (iMac, Mac mini, Mac Studio).
+_MAC = re.compile(r"\bi-?mac\b|\bmacintosh\b|\bmac ?(?:mini|studio|pro|pc|desktop|computer|unit|cpu)\b|\bapple\b(?! (?:green|red))"
+                  r"|\ba(?:1347|1418|1419|1993|2115|2116|2348|2438|2439|2615|2686|2816|2873|2874|2901|3137|3238|3239|3247)\b", re.I)
+
+
+def is_mac(words):
+    """Whether what is said about a PC (its description, its Brand or Model column) names a Mac."""
+    return bool(_MAC.search(words or "") or re.search(r"\bmac\b(?! address)", _head(words)))
 
 
 # The kind of any IT asset, for the Type filter of the inventory: a PC and its equipment as above, then these.

@@ -3,7 +3,9 @@
 An import places nothing: its PCs that are in no laboratory wait (waiting), are highlighted in the inventory, and a pop-up
 asks whether to assign them now or later. Only on Yes (assign) do the waiting PCs get a place, oldest acquisition date first:
 the laboratories with fewer than CAPACITY PCs are filled first (Laboratory 1, 2, ...), then new ones are added
-(Laboratory 5, 6, ...), each only when there are at least ENOUGH PCs for it. The PCs left over, the newest, go on waiting. A PC that already is in a laboratory never moves, and a laboratory that already has more than
+(Laboratory 5, 6, ...), each only when there are at least ENOUGH PCs for it. The PCs left over, the newest, go on waiting.
+Macs are apart: they only go to a Mac laboratory (Mac Laboratory, Mac Laboratory 2, ...) and the other PCs never do. The first
+one is made for any number of Macs; it is filled, and the next ones are made, as above. A PC that already is in a laboratory never moves, and a laboratory that already has more than
 CAPACITY keeps all of them. A PC is an asset whose description starts as a system unit's (laboratories.slot_for).
 
 A station filled here remembers its PC in details[MARK]. When a laboratory's own file later says where that PC really
@@ -21,6 +23,7 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import AdminActivityLog as Log
 from database.models import ItAsset, ItAssetImport, Laboratory, LabStation
+from services.lab_custodian import asset_imports
 from services.lab_custodian import it_assets as assets
 from services.lab_custodian import laboratories as labs
 from services.shared import audit
@@ -51,6 +54,23 @@ def new_lab_names(taken, count):
     """The next `count` names: Laboratory 5, 6, ... after the highest number in use (Lab 4 and Computer Laboratory 4 count)."""
     number = max([int(m[1]) for name in taken if (m := _NUMBERED.fullmatch(name.strip()))] or [0])
     return [f"Laboratory {number + n}" for n in range(1, count + 1)]
+
+
+def is_mac_lab(name):
+    """Whether a laboratory is for Macs, by its name: Mac Laboratory, iMac Lab 2."""
+    return bool(re.search(r"\bi?mac(?:intosh)?s?\b", name, re.I))
+
+
+def new_mac_lab_names(taken, count):
+    """The next `count` names of laboratories for Macs: Mac Laboratory, then Mac Laboratory 2, 3, ..."""
+    last = max([int(m[1]) if (m := re.search(r"(\d{1,3})\s*$", name)) else 1 for name in taken if is_mac_lab(name)] or [0])
+    return ["Mac Laboratory" + (f" {last + n}" if last + n > 1 else "") for n in range(1, count + 1)]
+
+
+def share_out_macs(count, taken):
+    """share_out for Macs: without a laboratory of their own yet, the first is made however few they are."""
+    given, new = share_out(count, taken)
+    return given, new or ([count] if count and not taken else [])
 
 
 def next_pc_names(names, count):
@@ -103,6 +123,41 @@ def _lock():
     db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext('pc_distribution'))"))
 
 
+_named_macs = {}  # {the stored file of an import: the ids of the assets that its Brand, Model, ... columns call a Mac}; a saved import never changes
+
+
+def _macs(found):
+    """The ids of the PCs of `found` that are Macs: by their description, else by the other columns of the files that list them."""
+    macs = {a.asset_id for a in found if labs.is_mac(a.description)}
+    unsure = [a for a in found if a.asset_id not in macs]
+    came = {n for a in unsure for n in (a.first_import_id, a.last_import_id) if n}
+    files = db.session.query(ItAssetImport.import_id, ItAssetImport.stored_name).filter(ItAssetImport.import_id.in_(came)).all() if came else []
+    for import_id, stored in files:
+        if stored not in _named_macs:
+            shown = asset_imports.display(db.session.get(ItAssetImport, import_id)) or {"headers": [], "rows": []}
+            _named_macs[stored] = {row["asset"] for row in shown["rows"]
+                                   if row["asset"] and labs.is_mac(asset_imports.names_in(shown["headers"], row["cells"]))}
+    named = set().union(*(_named_macs[stored] for _, stored in files))
+    return macs | {a.asset_id for a in unsure if a.asset_id in named}
+
+
+def _plan(pcs, every):
+    """Where the waiting PCs `pcs` go, given in the order they are placed, with the laboratories `every`:
+    ([(laboratory or None, its name, its PCs)], [the PCs that go on waiting])."""
+    macs, places, left = _macs(pcs), [], []
+    for mac, share, names in ((False, share_out, new_lab_names), (True, share_out_macs, new_mac_lab_names)):
+        queue = [a for a in pcs if (a.asset_id in macs) == mac]
+        here = [lab for lab in every if is_mac_lab(lab.name) == mac]
+        given, new = share(len(queue), [sum(not _blank(s) for s in lab.stations) for lab in here])
+        new_names = names([lab.name for lab in every], len(new))
+        queue = iter(queue)
+        for lab, name, count in [*((lab, lab.name, n) for lab, n in zip(here, given)), *((None, name, n) for name, n in zip(new_names, new))]:
+            if count:
+                places.append((lab, name, list(islice(queue, count))))
+        left += queue
+    return places, left
+
+
 def distribute(found, user, dates=None, source=None):
     """Give the PCs of `found` that are in no laboratory a place, as far as share_out has one. Returns [(laboratory, how many, whether it is new)].
     `dates`: {asset id: full acquisition date}; `source`: the file's name, for the Activity Logs. The caller commits."""
@@ -115,18 +170,13 @@ def distribute(found, user, dates=None, source=None):
     waiting = sorted((a for a in found if a.property_number not in inside), key=lambda a: age_key(a, dates))
     if not waiting:
         return []
-    every = _every_lab()
-    given, new = share_out(len(waiting), [sum(not _blank(s) for s in lab.stations) for lab in every])
-    added = []
-    for name in new_lab_names([lab.name for lab in every], len(new)):
-        lab = Laboratory(name=name, updated_by=user.id, station_columns=labs.saved_columns(labs.SLOTS, station=HEADING))
-        db.session.add(lab)
-        added.append(lab)
-    db.session.flush()
-    places, note, queue = [], f"; from the import of “{source}”" if source else "", iter(waiting)
-    for lab, count, is_new in [*zip(every, given, [False] * len(every)), *zip(added, new, [True] * len(added))]:
-        if not count:
-            continue
+    places, note = [], f"; from the import of “{source}”" if source else ""
+    for lab, lab_name, pcs in _plan(waiting, _every_lab())[0]:
+        count, is_new, queue = len(pcs), lab is None, iter(pcs)
+        if is_new:
+            lab = Laboratory(name=lab_name, updated_by=user.id, station_columns=labs.saved_columns(labs.SLOTS, station=HEADING))
+            db.session.add(lab)
+            db.session.flush()
         serial_key = None if is_new else _serial_key(lab)
         stations = [] if is_new else [s for s in lab.stations if _blank(s)][:count]
         last = max([s.position for s in lab.stations] or [0])
@@ -250,13 +300,12 @@ def locate(record, user):
     return {asset.asset_id for group in changed.values() for asset in group}
 
 
-def _listed(places, left, all_of_them=False):
+def _listed(places, left):
     """[[laboratory id or None, name, how many PCs, whether it is new]] as the pop-ups show them: the new ones are never left out
     for being the last. left: the PCs that get no place."""
-    places = sorted(places, key=lambda place: not place[3]) if len(places) > SHOWN and not all_of_them else places
-    shown = len(places) if all_of_them else SHOWN
-    return {"total": sum(place[2] for place in places), "new": sum(place[3] for place in places), "labs": places[:shown],
-            "more": len(places[shown:]), "left": left}
+    places = sorted(places, key=lambda place: not place[3]) if len(places) > SHOWN else places
+    return {"total": sum(place[2] for place in places), "new": sum(place[3] for place in places), "labs": places[:SHOWN],
+            "more": len(places[SHOWN:]), "left": left}
 
 
 def for_popup(places, left=0):
@@ -264,26 +313,24 @@ def for_popup(places, left=0):
     return _listed([[lab.lab_id, lab.name[:60], count, is_new] for lab, count, is_new in places], left)
 
 
-def expected(count, all_of_them=False):
-    """The same for the pop-up that asks: where `count` waiting PCs would go now, by the rules of distribute(). Nothing is saved."""
-    every = _every_lab()
-    given, new = share_out(count, [sum(not _blank(s) for s in lab.stations) for lab in every])
-    return _listed([[lab.lab_id, lab.name[:60], n, False] for lab, n in zip(every, given) if n]
-                   + [[None, name, n, True] for name, n in zip(new_lab_names([lab.name for lab in every], len(new)), new)],
-                   count - sum(given) - sum(new), all_of_them)
+def expected(ids):
+    """The same for the pop-up that asks: where the waiting PCs `ids` would go now, by the rules of distribute(). Nothing is saved."""
+    places, left = _plan(_waiting_pcs(ids), _every_lab())
+    return _listed([[lab and lab.lab_id, name[:60], len(pcs), lab is None] for lab, name, pcs in places], len(left))
+
+
+def _waiting_pcs(ids):
+    return ItAsset.query.filter(ItAsset.asset_id.in_(ids)).all() if ids else []
 
 
 def expected_pcs():
     """{laboratory's name: [[Property Number, description]]}: which PCs each one of expected() would get, in the order of distribute();
     under "" those that go on waiting. Nothing is saved."""
-    ids = waiting()
-    found = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).all() if ids else []
-    if not found:
-        return {}
-    dates = _imports_of(found)[1]
-    queue, places = iter(sorted(found, key=lambda a: age_key(a, dates))), expected(len(found), all_of_them=True)["labs"]
-    told = {name: [[a.property_number, a.description or ""] for a in islice(queue, count)] for _, name, count, _ in places}
-    return {**told, "": [[a.property_number, a.description or ""] for a in queue]}
+    found = _waiting_pcs(waiting())
+    dates = _imports_of(found)[1] if found else {}
+    places, left = _plan(sorted(found, key=lambda a: age_key(a, dates)), _every_lab())
+    say = lambda pcs: [[a.property_number, a.description or ""] for a in pcs]
+    return {**{name[:60]: say(pcs) for _, name, pcs in places}, "": say(left)}
 
 
 # ------------------------------------------------------------------ when a laboratory's own file says where its PCs are

@@ -94,7 +94,7 @@ def _import(client, rows, name="zz.xlsx"):
     return _assign(client)
 
 
-def _assign(client):
+def _assign(client, left=0):
     """Yes, Assign Now on the pop-up after an import, when it asks. Returns the page that follows."""
     page = client.get("/my/it-assets").get_data(as_text=True)
     if ' data-ask' not in page:
@@ -104,7 +104,7 @@ def _assign(client):
     assert sent.status_code == 302 and sent.location == "/my/it-assets"
     after = client.get("/my/it-assets").get_data(as_text=True)
     assert "placed-pcs" not in client.get("/my/it-assets").get_data(as_text=True)  # the pop-up shows once
-    assert "is-waiting" not in after and "assign-pcs" not in after
+    assert after.count('class="is-waiting"') <= left and 'id="assign-pcs"' not in after
     return after
 
 
@@ -220,6 +220,44 @@ def test_37_pcs_are_enough_for_a_new_laboratory_and_the_next_fill_it(empty):
     assert _popup(_import(empty, _pcs(50, 1, "2024"))) == ("37 PCs assigned", [("Laboratory 1", "37")])
     assert _popup(_import(empty, _pcs(60, 3, "2025"))) == ("3 PCs assigned", [("Laboratory 1", "3")])
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40}
+
+
+@pytest.mark.parametrize("description, is_pc, is_mac", [
+    ("Desktop Computer Model NO: A2873 Color: Ocean Blue Serial #: X", True, True), ("iMac 24-inch M3", True, True), ("Mac mini", True, True),
+    ("APPLE IMAC (24)", True, True), ("Desktop Computer (Apple)", True, True), ("Mac PC", True, True), ("Mac Studio", True, True),
+    ("Desktop Computer Processor: Intel i7 MAC address 00:1A", True, False), ("CPU (ACER) Color: Apple Green", True, False), ("CPU (ACER)", True, False),
+    ("MacBook Pro", False, False), ("Magic Keyboard for iMac", False, True), ("iMac stand", False, True)])
+def test_what_is_a_mac(description, is_pc, is_mac):
+    pc = SimpleNamespace(description=description)
+    assert (labs.slot_for(pc) == "system_unit", labs.is_mac(description)) == (is_pc, is_mac)
+
+
+def test_names_of_the_laboratories_for_macs():
+    assert rules.new_mac_lab_names(["Laboratory 1", "Macarena Lab"], 2) == ["Mac Laboratory", "Mac Laboratory 2"]
+    assert rules.new_mac_lab_names(["Mac Laboratory"], 1) == ["Mac Laboratory 2"] and rules.new_mac_lab_names(["iMac Lab 3"], 1) == ["Mac Laboratory 4"]
+    assert rules.new_lab_names(["Laboratory 1", "Mac Laboratory 7"], 1) == ["Laboratory 2"]
+    assert rules.share_out_macs(5, []) == ([], [5]) and rules.share_out_macs(5, [40]) == ([0], []) and rules.share_out_macs(45, []) == ([], [40])
+
+
+def test_macs_get_a_laboratory_of_their_own(empty):
+    mac = lambda first, count, when: _pcs(first, count, when, "Desktop Computer Model NO: A2873")
+    counts = lambda: {name: len(pcs) for name, pcs in _labs().items()}
+    _confirm(empty, _upload(empty, _xlsx([["Property No.", "Description", "Serial No.", "Acquisition Date"], *mac(1, 3, "2020"), *_pcs(100, 42, "2023")])))
+    told = empty.get("/my/it-assets/assign-laboratories/pcs").get_json()
+    page = _assign(empty, left=2)
+    assert _popup(page) == ("43 PCs assigned", [("Laboratory 1", "40"), ("Mac Laboratory", "3")]) and "2 PCs not assigned yet" in page
+    assert _where("ZZ-PC-1") == [("Mac Laboratory", "1")] and _where("ZZ-PC-100") == [("Laboratory 1", "1")]
+    assert [number for number, _ in told["Mac Laboratory"]] == ["ZZ-PC-1", "ZZ-PC-2", "ZZ-PC-3"] and len(told[""]) == 2
+    # The 2 other PCs do not take the places left with the Macs; the next Macs do, also one that only its Brand says is one.
+    head = ["Property No.", "Description", "Brand", "Serial No.", "Acquisition Date"]
+    _confirm(empty, _upload(empty, _xlsx([head, ["ZZ-PC-9", "Desktop Computer", "Apple", "ZZSNPC0009", "2024"],
+                                          ["ZZ-PC-8", "iMac", "", "ZZSNPC0008", "2024"]]), "b.xlsx"))
+    assert _popup(_assign(empty, left=2)) == ("2 PCs assigned", [("Mac Laboratory", "2")])
+    assert counts() == {"Laboratory 1": 40, "Mac Laboratory": 5} and len(rules.waiting()) == 2
+    from database.connection import db
+    from database.models import ItAsset
+    ours = db.session.query(ItAsset.property_number).filter(ItAsset.property_number.like("ZZ-PC-_"), labs.pcs())
+    assert {n for (n,) in ours} == {f"ZZ-PC-{n}" for n in (1, 2, 3, 8, 9)}  # PCs in the query of the shelf life too
 
 
 def test_a_place_left_empty_is_used_again(empty):
