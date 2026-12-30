@@ -1,8 +1,8 @@
 /* ==========================================================================
    The style of the sign-in, registration, verification and message pages (loaded last by auth/base.html)
-   The photo fills the page. The form stands on a frosted sheet over its right half, whose edge is one long curve in the
-   accent colour (on a phone: under the photo, curved at the top). The form itself takes the style of the pages
-   inside (static/css/look.css): the same type, colours, tinted desk, white sheet, fields and buttons.
+   The photo fills the page and nothing covers it but the form, in the middle, and the name of the system in the lower left
+   corner. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
+   fields and buttons.
    ========================================================================== */
 :root {
   --fill: var(--theme-primary, #000034);  /* the registered colour itself, for buttons; look.css explains the others */
@@ -41,29 +41,17 @@ body.auth-body {
 body.auth-body :is(button, input, select, textarea, dialog) { font-family: inherit; }
 body.auth-body .flash { font-family: var(--font) !important; }
 
-/* ---- The photo, the frosted sheet over it and the form ---- */
-@media (min-width: 961px) {
-  .auth-hero { grid-area: 1 / 1 / 2 / 3; }
-  .auth-panel { grid-area: 1 / 2 / 2 / 3; z-index: 1; }
-}
-.auth-panel {
-  --curve: clamp(24px, calc(25vw - 250px), 120px);  /* never reaches the form, which has less room beside it on a small screen */
-  box-sizing: border-box;
-  border: solid var(--theme-accent, #8b0000);
-  border-width: 0 0 0 4px;
-  border-radius: var(--curve) 0 0 var(--curve) / 50% 0 0 50%;
-  background: color-mix(in srgb, var(--desk) 95%, transparent);
-}
-@supports (backdrop-filter: blur(1px)) {
-  .auth-panel { background: color-mix(in srgb, var(--desk) 87%, transparent); backdrop-filter: blur(30px); }
-}
+/* ---- The photo, and the form in the middle of it ---- */
+.auth-layout.auth-layout { grid-template: minmax(0, 1fr) / minmax(0, 1fr); background: var(--cover); }
+.auth-hero, .auth-panel.auth-panel { grid-area: 1 / 1; height: 100%; }
+.auth-panel.auth-panel { position: relative; z-index: 1; box-sizing: border-box; background: none; }
 .auth-card {
   box-sizing: border-box;
   max-width: 484px;
   padding: var(--pad-y) var(--pad-x) !important;
   border-radius: 16px;
   background: #fff;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 10%, transparent), 0 2px 4px rgb(20 26 38 / 4%), 0 22px 48px -18px color-mix(in srgb, var(--cover) 34%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 10%, transparent), 0 2px 4px rgb(20 26 38 / 4%), 0 24px 60px -12px color-mix(in srgb, var(--cover) 62%, transparent);
 }
 .auth-card h2 { color: #151a23; font-weight: 700; letter-spacing: -.02em; }
 
@@ -81,7 +69,7 @@ body.auth-body .brand.brand {
 body.auth-body .brand img { box-sizing: border-box; width: 46px; height: 46px; padding: 4px; border-radius: 50%; background: #fff; object-fit: contain; }
 body.auth-body .brand span { color: rgb(255 255 255 / 86%); font-size: .8125rem; }
 .auth-body :is(.subtitle, .subtitle strong, .switch, .auth-footer, .help-text, .muted) { color: #59657a; }
-.auth-body .auth-footer { color: #414c60; }  /* on the frosted sheet */
+body.auth-body .auth-footer.auth-footer { color: #fff; text-shadow: 0 1px 4px color-mix(in srgb, var(--cover) 90%, transparent), 0 0 12px color-mix(in srgb, var(--cover) 70%, transparent); }  /* on the photo */
 body.auth-body .brand strong { color: #fff; font-size: 1.0625rem; font-weight: 700; letter-spacing: .04em; }
 .switch { border-top-color: var(--hairline) !important; }
 
@@ -123,21 +111,26 @@ body.auth-body .btn-primary { --theme-primary: var(--fill); --auth-primary: var(
 body.auth-body .toggle-pw:hover { background: var(--tint); }
 body.auth-body .btn-primary.btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; filter: none; }
 
-/* ---- Over the photo: the college at the top, the system at the bottom, the building between them ---- */
+/* ---- The name of the system on the photo: only the corner and the foot behind the words are shaded ---- */
 .auth-hero { background-color: var(--cover); }
 .auth-hero::after { content: none; }
 .auth-hero-overlay {
   background:
-    linear-gradient(180deg, color-mix(in srgb, var(--cover) 58%, transparent) 0%, transparent 24%),
-    linear-gradient(0deg, color-mix(in srgb, var(--cover) 88%, transparent) 0%, color-mix(in srgb, var(--cover) 62%, transparent) 26%, transparent 62%);
+    radial-gradient(ellipse 40% 52% at 0 100%, color-mix(in srgb, var(--cover) 86%, transparent) 30%, transparent),
+    linear-gradient(0deg, color-mix(in srgb, var(--cover) 74%, transparent), transparent 13%);
 }
 .auth-hero-text {
-  display: flex; flex-direction: column; box-sizing: border-box; width: 50%; max-width: none; height: 100%; padding: clamp(28px, 3.4vw, 52px);
-  text-shadow: 0 1px 12px color-mix(in srgb, var(--cover) 60%, transparent);
+  box-sizing: border-box; width: calc(50% - 242px); max-width: none; padding: 0 12px 26px clamp(20px, 2.6vw, 44px);
+  text-shadow: 0 1px 10px color-mix(in srgb, var(--cover) 70%, transparent);
 }
-.auth-hero-text h1 { max-width: none; font-size: clamp(2.1rem, 3.5vw, 3.5rem); font-weight: 700; letter-spacing: -.035em; line-height: 1.06; }
-.auth-hero-text p { margin-top: 12px; }
-body.auth-body .auth-hero-college { margin: 0 0 auto; padding: 0 0 10px; border: 0; border-bottom: 3px solid var(--theme-accent, #8b0000); align-self: flex-start; font-size: .9375rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.auth-hero-text h1 { max-width: none; font-size: clamp(1.5rem, 2.2vw, 2.6rem); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.auth-hero-text p { margin-top: 8px; font-size: .9375rem; }
+body.auth-body .auth-hero-college { margin: 0 0 14px; padding: 0 0 8px; border: 0; border-bottom: 3px solid color-mix(in srgb, var(--theme-accent, #8b0000) 80%, #fff); font-size: .8125rem; font-weight: 600; letter-spacing: 0; text-transform: none; }
+
+@media (max-width: 1240px) {
+  .auth-hero-text h1 { font-size: 1.3rem; }
+  body.auth-body :is(.auth-hero-college, .auth-hero-text p) { font-size: .75rem; }
+}
 
 /* ---- Pop-ups ---- */
 body.auth-body dialog { border: 0; border-radius: 16px; box-shadow: 0 24px 70px rgb(20 26 38 / 28%); }
@@ -157,17 +150,11 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
   body.auth-body .brand img { width: 38px; height: 38px; }
 }
 @media (max-width: 960px) {
-  /* The frosted sheet closes the photo with a curve */
+  /* The form takes the page: its band has the name of the system */
   body.auth-body { --pad-y: 22px; --pad-x: 20px; }
-  .auth-hero-text { width: 100%; justify-content: flex-end; padding: 18px 20px 46px; }
-  .auth-hero-text h1 { font-size: clamp(1.6rem, 6.4vw, 2.4rem); }
-  .auth-hero-text p { margin-top: 6px; font-size: .9375rem; }
-  .auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 90%, transparent) 10%, color-mix(in srgb, var(--cover) 34%, transparent)); }
-  .auth-panel {
-    position: relative; z-index: 1; height: calc(100% + 30px); margin-top: -30px; padding: 24px 16px 10px;
-    border-width: 3px 0 0; border-radius: 50% 50% 0 0 / 30px 30px 0 0; background: var(--desk); backdrop-filter: none;
-  }
-  .auth-card { margin-block: 0 auto; }
+  .auth-hero-text { display: none; }
+  .auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 74%, transparent), transparent 13%); }
+  .auth-panel.auth-panel { padding: 20px 16px 8px; }
   body.auth-body .brand.brand { margin-bottom: 22px; padding-block: 12px; }
 }
 @media (max-width: 480px) {
@@ -175,8 +162,6 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
   body.auth-body .step-indicator span { gap: 6px; font-size: .75rem; }
   body.auth-body .step-indicator span::before { width: 24px; height: 24px; }
 }
-
-@media (max-width: 960px) and (max-height: 500px) { .auth-hero-text h1 { font-size: 1.6rem; } }  /* a phone on its side */
 
 /* ---- On opening ---- */
 @media (prefers-reduced-motion: no-preference) {
