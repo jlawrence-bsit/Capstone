@@ -112,13 +112,13 @@ body.auth-body .btn-primary { --theme-primary: var(--fill); --auth-primary: var(
 body.auth-body .toggle-pw:hover { background: var(--tint); }
 body.auth-body .btn-primary.btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; filter: none; }
 
-/* ---- The photo: the logo, the system and the college halfway down its left; the system colour lies behind them ---- */
-.auth-hero { align-items: center; background-color: var(--cover); }
-.auth-hero-overlay { background: linear-gradient(90deg, color-mix(in srgb, var(--cover) 74%, transparent), color-mix(in srgb, var(--cover) 54%, transparent) 55%, color-mix(in srgb, var(--cover) 8%, transparent)); }
-.auth-hero-logo { display: block; width: clamp(84px, 7vw, 112px); aspect-ratio: 1; margin-bottom: 26px; object-fit: contain; }
-.auth-hero-text h1 { max-width: none; margin-bottom: 14px; font-weight: 700; letter-spacing: -.03em; line-height: 1.12; }
-.auth-hero-text p { margin: 0; color: rgb(255 255 255 / 92%); font-size: clamp(1rem, 1.25vw, 1.25rem); opacity: 1; }
-.auth-hero-text { max-width: none; text-shadow: 0 1px 12px color-mix(in srgb, var(--cover) 80%, transparent); }
+/* ---- The photo: the logo, the system and the college in the sky, above the building; the shade is only behind them ---- */
+.auth-hero { align-items: flex-start; background-color: var(--cover); }
+.auth-hero-overlay { background: linear-gradient(180deg, color-mix(in srgb, var(--cover) 80%, transparent), color-mix(in srgb, var(--cover) 58%, transparent) 30%, color-mix(in srgb, var(--cover) 14%, transparent) 58%, color-mix(in srgb, var(--cover) 10%, transparent)); }
+.auth-hero-text { max-width: none; padding: clamp(32px, 6.2vh, 68px) clamp(32px, 3.6vw, 68px); text-shadow: 0 1px 12px color-mix(in srgb, var(--cover) 70%, transparent); }
+.auth-hero-logo { display: block; width: clamp(60px, 9vh, 92px); aspect-ratio: 1; margin-bottom: clamp(14px, 2vh, 22px); object-fit: contain; }
+.auth-hero-text h1 { max-width: none; margin-bottom: clamp(8px, 1.2vh, 14px); font-size: clamp(1.875rem, min(3vw, 5.2vh), 3rem); font-weight: 700; letter-spacing: -.028em; line-height: 1.12; }
+.auth-hero-text p { margin: 0; color: rgb(255 255 255 / 92%); font-size: clamp(1rem, min(1.2vw, 2.2vh), 1.25rem); line-height: 1.4; opacity: 1; }
 
 /* ---- Pop-ups ---- */
 body.auth-body dialog { border: 0; border-radius: 16px; box-shadow: 0 24px 70px rgb(20 26 38 / 28%); }
@@ -140,9 +140,10 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
 @media (max-width: 960px) {
   /* The sheet rises over the lower edge of the photo */
   body.auth-body { --pad-y: 22px; --pad-x: 20px; }
-  .auth-hero-text { padding-bottom: 46px; }
+  .auth-hero { align-items: center; }
+  .auth-hero-text { padding: 18px clamp(18px, 5vw, 44px) 46px; }
   .auth-hero-logo { display: none; }  /* the form just below has it */
-  .auth-hero-text h1 { margin-bottom: 8px; }
+  .auth-hero-text h1 { margin-bottom: 8px; font-size: clamp(1.55rem, 4vw, 2.25rem); }
   .auth-hero-overlay { background: linear-gradient(28deg, color-mix(in srgb, var(--cover) 88%, transparent) 30%, color-mix(in srgb, var(--brand) 45%, transparent)); }
   .auth-panel {
     position: relative; z-index: 1; height: calc(100% + 28px); margin-top: -28px; padding: 0 16px 10px;
