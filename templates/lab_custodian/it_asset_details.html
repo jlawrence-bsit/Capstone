@@ -80,7 +80,7 @@
 
     {# Only what the asset's newest import has a column for. Without such an import, all can be edited, and the page shows
        those with a value. #}
-    {% set assigned = ['location', 'accountable_person', 'assigned_to', 'remarks'] if columns is none else ['location', 'accountable_person', 'assigned_to', 'remarks']|select('in', columns)|list %}
+    {% set assigned = ['accountable_person', 'location', 'assigned_to', 'remarks'] if columns is none else ['accountable_person', 'location', 'assigned_to', 'remarks']|select('in', columns)|list %}
     {% if editing %}
     <form method="post" action="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id) }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-label="Edit property {{ asset.property_number }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -101,7 +101,13 @@
                 {{ property_rows() }}
             </dl>
             </div><div class="ad-side">
-            <h4 class="ad-group">Current Status</h4>
+            {% if kept %}
+            <h4 class="ad-group">Assignment</h4>
+            <dl class="ad-rows">
+                {% for key in kept %}{% if editing and key != 'accountable_person' %}{{ edit_row(key, fields[key].label, values[key]) }}{% else %}{{ fact(key) }}{% endif %}{% endfor %}
+            </dl>
+            {% endif %}
+            <h4 class="ad-group{{ ' ad-group-next' if kept }}">Current Status</h4>
             <dl class="ad-rows">
                 {# The shelf life and warranty are counted from the asset's own dates, whatever imports list it since. #}
                 {% if editing %}{{ edit_row('condition', fields['condition'].label, values.condition, 100) }}{% else %}{{ row('Condition', values.condition or '—') }}{% endif %}
@@ -118,12 +124,6 @@
                 <div class="ad-life-bar" aria-hidden="true"><span style="width: {{ [used, 100]|min }}%"></span></div>
                 <div class="ad-life-ends"><span>Acquired {{ asset.acquisition_year }}</span><span>{{ 'Ended' if this_year > life.ends else 'Ends' }} {{ life.ends }}</span></div>
             </div>
-            {% endif %}
-            {% if kept %}
-            <h4 class="ad-group ad-group-next">Assignment</h4>
-            <dl class="ad-rows">
-                {% for key in kept %}{% if editing and key != 'accountable_person' %}{{ edit_row(key, fields[key].label, values[key]) }}{% else %}{{ fact(key) }}{% endif %}{% endfor %}
-            </dl>
             {% endif %}
             </div></div>
         </div>

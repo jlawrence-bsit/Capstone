@@ -689,6 +689,9 @@ def save(section, plan, user):
 
 
 # ------------------------------------------------------------------ one record: its View and Edit pages
+_ASSIGNMENT = ("accountable_person", "location", "assigned_to", "remarks")  # their order on a page, as for an IT asset
+
+
 def details(section, record):
     """(name, official, condition, others): what the record is called, the columns of its file that are not edited,
     [(name, value)], and those that are: (key, name, value, longest), the condition and a list of the others.
@@ -716,7 +719,8 @@ def details(section, record):
     if remarks and remarks not in cells:
         editable.append((remarks, readable(found.headers.get(remarks, REMARKS.label)), "", REMARKS.max_length))
     title = next((" ".join(cells[k][1].split()) for k in (found.number, found.description) if k in cells and cells[k][1].strip()), "")
-    return title[:120] or f"Record {record.record_id}", official, editable[0], editable[1:]
+    return title[:120] or f"Record {record.record_id}", official, editable[0], sorted(
+        editable[1:], key=lambda one: _ASSIGNMENT.index(EDITABLE.get(one[0], REMARKS).key))
 
 
 def is_long(key):

@@ -276,6 +276,12 @@ def test_two_costs_or_a_market_value_stay_apart(plan):
     assert plan([["001", "Chair", "2", "50"]], [["001", "Chair", "20"]], names).names == names
 
 
+def test_the_accountable_person_is_first_of_the_assignment(monkeypatch):
+    record = SimpleNamespace(record_id=1, cells=[["Remarks", "ok"], ["Assigned To", "BEN"], ["Location", "Room 1"], ["Accountable Person", "ANA"]])
+    monkeypatch.setattr(rules, "load", lambda section: rules.Listing([], {}))
+    assert [field[1] for field in rules.details(SECTION, record)[3]] == ["Accountable Person", "Location", "Assigned To", "Remarks"]
+
+
 def test_an_old_property_number_comes_before_the_present_one(monkeypatch):
     record = SimpleNamespace(record_id=1, cells=[["No.", "1", "row number"], ["Property Code", "2"], ["Fund", "GAA"], ["OLD PROPERTY NO.", "1"]])
     monkeypatch.setattr(rules, "load", lambda section: rules.Listing([], {}))

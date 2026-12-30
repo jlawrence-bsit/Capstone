@@ -60,16 +60,16 @@
                 {% for label, value in official %}{{ row(label, value or '—') }}{% endfor %}
             </dl>
             </div><div class="ad-side">
-            <h4 class="ad-group">Current Status</h4>
-            <dl class="ad-rows">
-                {{ kept(condition) }}
-            </dl>
             {% if others %}
-            <h4 class="ad-group ad-group-next">Assignment</h4>
+            <h4 class="ad-group">Assignment</h4>
             <dl class="ad-rows">
                 {% for field in others %}{{ kept(field) }}{% endfor %}
             </dl>
             {% endif %}
+            <h4 class="ad-group{{ ' ad-group-next' if others }}">Current Status</h4>
+            <dl class="ad-rows">
+                {{ kept(condition) }}
+            </dl>
             </div></div>
         </div>
     </section>

@@ -395,6 +395,14 @@ def test_headings_have_one_style_however_a_file_writes_them(written, shown):
     assert rules.tidy_heading(written) == shown
 
 
+def test_the_assignment_comes_first_and_starts_with_the_accountable_person(world):
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Location", "Assigned To", "Accountable Person"], ["ZZ-T-1", "GC", "Room 1", "BEN", "ANA"]])))
+    for end in ("", "/edit"):
+        page = world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}{end}").get_data(as_text=True)
+        places = [page.index(text) for text in (">Assignment</h4>", ">Accountable Person<", ">Location<", ">Assigned To<", ">Current Status</h4>", ">Condition<")]
+        assert places == sorted(places)
+
+
 def test_a_column_named_only_old_is_the_old_property_number(world):
     _confirm(world, _upload(world, _xlsx([["DESCRIPTION", "PROPERTY CODE", "FUND SOURCE", "OLD"], ["Aircon", "ZZ-T-1", "GAA", ""]])))
     page = world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
@@ -478,7 +486,7 @@ def test_edit_has_only_the_columns_of_the_newest_import(world):
     form = page[page.index("asset-edit-form"):]
     form = form[:form.index("</form>")]
     names = [n for n in re.findall(r'<(?:input|textarea)[^>]* name="(\w+)"', form) if n in rules.FIELD_BY_KEY]
-    assert names == ["condition", "remarks"]
+    assert names == ["remarks", "condition"]
     assert "Old Property Code" not in page
     version = re.search(r'name="version" value="([^"]*)"', form)[1]
     data = {"version": version, "condition": "Good", "remarks": ""}
