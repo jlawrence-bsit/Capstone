@@ -112,13 +112,16 @@ body.auth-body .btn-primary { --theme-primary: var(--fill); --auth-primary: var(
 body.auth-body .toggle-pw:hover { background: var(--tint); }
 body.auth-body .btn-primary.btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; filter: none; }
 
-/* ---- The photo: the logo, the system and the college at the foot; the shade is only behind them ---- */
-.auth-hero { align-items: flex-end; background-color: var(--cover); }
-.auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 92%, transparent), color-mix(in srgb, var(--cover) 74%, transparent) 26%, color-mix(in srgb, var(--cover) 10%, transparent) 58%, transparent); }
-.auth-hero-text { max-width: none; padding: clamp(32px, 6.2vh, 68px) clamp(32px, 3.6vw, 68px); text-shadow: 0 1px 12px color-mix(in srgb, var(--cover) 70%, transparent); }
-.auth-hero-logo { display: block; width: clamp(60px, 9vh, 92px); aspect-ratio: 1; margin-bottom: clamp(14px, 2vh, 22px); object-fit: contain; }
-.auth-hero-text h1 { max-width: none; margin-bottom: clamp(8px, 1.2vh, 14px); font-size: clamp(1.875rem, min(3vw, 5.2vh), 3rem); font-weight: 700; letter-spacing: -.028em; line-height: 1.12; }
-.auth-hero-text p { margin: 0; color: rgb(255 255 255 / 92%); font-size: clamp(1rem, min(1.2vw, 2.2vh), 1.25rem); line-height: 1.4; opacity: 1; }
+/* ---- The photo: the system colour rises straight up behind the words ---- */
+.auth-hero { background-color: var(--cover); }
+.auth-hero-overlay {
+  background:
+    linear-gradient(0deg, color-mix(in srgb, var(--brand) 36%, transparent) 0%, color-mix(in srgb, var(--brand) 10%, transparent) 40%, transparent 66%),
+    linear-gradient(180deg, transparent 40%, color-mix(in srgb, var(--cover) 44%, transparent) 70%, color-mix(in srgb, var(--cover) 72%, transparent) 100%);
+}
+.auth-hero-text h1 { font-weight: 700; letter-spacing: -.035em; line-height: 1.06; }
+.auth-hero-text { text-shadow: 0 1px 10px color-mix(in srgb, var(--cover) 55%, transparent); }
+body.auth-body .auth-hero-college { border-top: 3px solid var(--theme-accent, #8b0000); letter-spacing: 0; text-transform: none; font-size: .875rem; }
 
 /* ---- Pop-ups ---- */
 body.auth-body dialog { border: 0; border-radius: 16px; box-shadow: 0 24px 70px rgb(20 26 38 / 28%); }
@@ -140,10 +143,7 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
 @media (max-width: 960px) {
   /* The sheet rises over the lower edge of the photo */
   body.auth-body { --pad-y: 22px; --pad-x: 20px; }
-  .auth-hero { align-items: center; }
-  .auth-hero-text { padding: 18px clamp(18px, 5vw, 44px) 46px; }
-  .auth-hero-logo { display: none; }  /* the form just below has it */
-  .auth-hero-text h1 { margin-bottom: 8px; font-size: clamp(1.55rem, 4vw, 2.25rem); }
+  .auth-hero-text { padding-bottom: 46px; }
   .auth-hero-overlay { background: linear-gradient(28deg, color-mix(in srgb, var(--cover) 88%, transparent) 30%, color-mix(in srgb, var(--brand) 45%, transparent)); }
   .auth-panel {
     position: relative; z-index: 1; height: calc(100% + 28px); margin-top: -28px; padding: 0 16px 10px;
