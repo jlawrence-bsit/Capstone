@@ -3,7 +3,8 @@
    --------------------------------------------------------------------------
    A row has room for two short lines (a name and its e-mail, an item and its description). A line that is too long
    ends in "..." and never makes the row taller; a click on it
-   opens the row in place, as tall as its full text, and another click closes it (js/table_rows.js).
+   opens the row in place, as tall as its full text, and another click closes it (js/table_rows.js). Where a click on
+   the row opens its record, resting the mouse on the text shows it in full instead (.desc-tip).
    A status mark (a pill, tag, badge or file chip) is never sliced: its row grows to hold it, up to --row-most. A new kind
    of mark follows this on its own: by a class with "pill", "tag", "badge" or "chip" in it, or by its background or border.
    What is still too long ends after a whole line or mark, never in the middle of one (js/table_rows.js).
@@ -203,8 +204,8 @@
   }
 
   /* Shortened (set by table_rows.js): it can be opened */
-  td.is-cut { cursor: pointer; }
-  td.is-cut:hover { text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
+  tr:not([data-open], [data-expand]) > td.is-cut { cursor: pointer; }
+  tr:not([data-open], [data-expand]) > td.is-cut:hover { text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
   td.is-cut:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: -3px; border-radius: 6px; }
   td.is-cut-below { position: relative; }  /* more than two lines */
   tr:not(.is-open) > td.is-cut-below::after { content: "\2026"; position: absolute; right: 8px; bottom: 6px; padding-left: 4px; background: inherit; font-weight: 700; line-height: 1; }
@@ -217,3 +218,13 @@ tr:is([data-open], [data-expand]) > :is(.pick-cell, .col-actions) { cursor: defa
 a.row-link { color: inherit; font: inherit; text-decoration: none; }
 button.row-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 :is(a, button).row-link:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: 3px; border-radius: 4px; }
+
+/* The full text of a cell that is cut off, beside it (js/table_rows.js). Clicks go through it to the row under it. */
+.desc-tip {
+  position: fixed; z-index: 1200; max-width: min(420px, calc(100vw - 16px)); padding: 9px 12px;
+  color: #0b1220; background: #fff; border: 1px solid #dfe5ec; border-radius: 9px; box-shadow: 0 8px 24px rgb(16 24 40 / 16%);
+  font-size: .78rem; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere;
+  pointer-events: none; opacity: 0; transition: opacity .12s ease;
+}
+.desc-tip.is-shown { opacity: 1; }
+.desc-tip[hidden] { display: none; }

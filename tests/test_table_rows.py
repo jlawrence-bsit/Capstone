@@ -17,3 +17,9 @@ def test_a_cell_with_a_mark_has_room_for_more_than_two_lines():
     size = lambda name: int(re.search(rf"--{name}:\s*(\d+)px", CSS).group(1))
     assert size("row-most") >= size("row-lines") + 30  # the two lines and a mark under them
     assert re.search(r":has\(:is\([^)]*\)\)\) \{ max-height: var\(--row-fits, var\(--row-most\)\)", CSS)
+
+
+def test_a_click_on_a_row_that_opens_its_record_never_shows_the_full_text_instead():
+    cell_of = JS[JS.index("function cellOf"):JS.index('document.addEventListener("click"')]
+    assert "tr[data-open]" in cell_of  # the row opens its record; its full text is shown when the mouse rests on it
+    assert "pointer-events: none" in CSS[CSS.index(".desc-tip {"):]  # a click goes through it, to the row under it

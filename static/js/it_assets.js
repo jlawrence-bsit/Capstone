@@ -77,68 +77,6 @@
     if (results) new MutationObserver(connectAll).observe(results, { childList: true, subtree: true });
 })();
 
-/* Inventory, Description column (and the equipment of laboratory stations): pointing at the cell shows the whole text
-   (data-tip, or the cell's own text) in a small tooltip beside it. The tooltip belongs to the page, not the table, so
-   the table's scrolling area never cuts it off. */
-(function () {
-    "use strict";
-
-    var results = document;
-    var tip = null, cell = null, hideTimer = null;
-
-    function make() {
-        tip = document.createElement("div");
-        tip.className = "desc-tip";
-        tip.setAttribute("role", "tooltip");
-        tip.id = "asset-desc-tip";
-        document.body.appendChild(tip);
-    }
-
-    function place() {
-        if (!cell || !tip) return;
-        if (!document.body.contains(cell)) { hide(); return; }
-        var r = cell.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight, gap = 8;
-        var left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
-        var top = r.bottom + gap + h <= window.innerHeight - 8 ? r.bottom + gap : r.top - gap - h;
-        tip.style.left = left + "px";
-        tip.style.top = Math.max(8, top) + "px";
-    }
-
-    function show(target) {
-        var text = (target.getAttribute("data-tip") || target.textContent || "").trim();
-        if (!text) return;
-        clearTimeout(hideTimer);
-        if (!tip) make();
-        cell = target;
-        tip.textContent = text;
-        cell.setAttribute("aria-describedby", tip.id);
-        tip.hidden = false;
-        place();
-        requestAnimationFrame(function () { if (cell === target) tip.classList.add("is-shown"); });
-        window.addEventListener("scroll", place, true);
-        window.addEventListener("resize", place);
-    }
-
-    function hide() {
-        if (!tip || !cell) return;
-        cell.removeAttribute("aria-describedby");
-        cell = null;
-        tip.classList.remove("is-shown");
-        window.removeEventListener("scroll", place, true);
-        window.removeEventListener("resize", place);
-        hideTimer = setTimeout(function () { if (!cell) tip.hidden = true; }, 160);
-    }
-
-    results.addEventListener("mouseover", function (event) {
-        var target = event.target.closest("[data-desc-tip]");
-        if (target && target !== cell) show(target);
-    });
-    results.addEventListener("mouseout", function (event) {
-        var target = event.target.closest("[data-desc-tip]");
-        if (target && target === cell && !target.contains(event.relatedTarget)) hide();
-    });
-})();
-
 /* Station page (templates/lab_custodian/lab_station.html): the card under each slot shows the item chosen in its dropdown. */
 (function () {
     "use strict";

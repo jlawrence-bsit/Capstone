@@ -1,5 +1,6 @@
 /* Table rows of one height (css/table_rows.css): finds the cells whose text is cut off, in every table and also after a
-   search, a filter or another page has loaded. A click on one (or Enter) opens its row in place, another closes it. */
+   search, a filter or another page has loaded. A click on one (or Enter) opens its row in place, another closes it.
+   In a row that opens its record (js/open_row.js) a click always does that: resting the mouse on the text shows it in full. */
 (function () {
   "use strict";
   var CELLS = "tbody > tr > td:not(.empty, [colspan], .col-actions, .pick-cell)";
@@ -149,4 +150,54 @@
       toggle(event.target);
     }
   });
+
+  /* ---- The full text beside a cell, when the mouse rests on it ----
+     For the cells of a row that opens its record, and for [data-desc-tip] (its data-tip, or its own text when it is cut off).
+     It waits a moment, takes no clicks, and is gone as soon as the mouse is pressed or leaves. */
+  var REST = 350, hovers = window.matchMedia("(hover: hover)");
+  var tip = null, shownFor = null, timer = null;
+
+  function tipCell(target) {
+    if (!target.closest || !hovers.matches) return null;
+    var cell = target.closest("[data-desc-tip], tr:is([data-open], [data-expand]) > td.is-cut");
+    if (!cell || target.closest(".col-actions")) return null;
+    if (cell.hasAttribute("data-tip")) return cell;
+    var titled = target.closest("[title]");
+    if (titled && cell.contains(titled)) return null;  // the browser shows that one
+    return cell.closest("td.is-cut") || cell.scrollWidth > cell.clientWidth + 1 ? cell : null;
+  }
+  function showTip(cell) {
+    var text = (cell.getAttribute("data-tip") || cell.innerText || "").trim().replace(/\n{2,}/g, "\n");
+    if (!text || !cell.isConnected) return;
+    if (!tip) {
+      tip = document.createElement("div");
+      tip.className = "desc-tip";
+      tip.id = "cell-tip";
+      tip.setAttribute("role", "tooltip");
+    }
+    if (!tip.isConnected) document.body.appendChild(tip);
+    tip.textContent = text;
+    tip.hidden = false;
+    cell.setAttribute("aria-describedby", tip.id);
+    var at = cell.getBoundingClientRect(), gap = 4, below = at.bottom + gap;
+    tip.style.left = Math.max(8, Math.min(at.left, window.innerWidth - tip.offsetWidth - 8)) + "px";
+    tip.style.top = Math.max(8, below + tip.offsetHeight <= window.innerHeight - 8 ? below : at.top - gap - tip.offsetHeight) + "px";
+    tip.classList.add("is-shown");
+  }
+  function hideTip() {
+    clearTimeout(timer);
+    if (shownFor) shownFor.removeAttribute("aria-describedby");
+    shownFor = null;
+    if (tip) { tip.classList.remove("is-shown"); tip.hidden = true; }
+  }
+  document.addEventListener("mouseover", function (event) {
+    var cell = tipCell(event.target);
+    if (cell === shownFor) return;
+    hideTip();
+    if (!cell) return;
+    shownFor = cell;
+    timer = setTimeout(function () { showTip(cell); }, REST);
+  });
+  document.addEventListener("mouseleave", hideTip);
+  ["mousedown", "click", "keydown", "scroll"].forEach(function (type) { window.addEventListener(type, hideTip, true); });
 })();
