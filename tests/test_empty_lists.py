@@ -67,3 +67,14 @@ def test_a_list_with_records_has_its_filters(app, monkeypatch):
     html = client.get("/my/activity").get_data(as_text=True)
     if "No activity yet" not in html:
         assert _has_filters(html)
+
+
+def test_maintenance_history_is_opened_with_a_button_on_it_maintenance(app):
+    client = client_for(app, "Laboratory Custodian")
+    link = 'href="/my/maintenance/records"'
+    sidebar = lambda html: re.search(r"<aside.*?</aside>", html, re.S)[0]
+    page = client.get("/my/maintenance").get_data(as_text=True)
+    assert link in page and link not in sidebar(page)
+    history = client.get("/my/maintenance/records").get_data(as_text=True)
+    assert re.search(r'class="[^"]*back[^"]*"[^>]*href="/my/maintenance"|href="/my/maintenance"[^>]*class="[^"]*back', history)
+    assert re.search(r'href="/my/maintenance"\s+class="sidebar-link active"', sidebar(history))

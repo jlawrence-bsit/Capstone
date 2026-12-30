@@ -20,11 +20,7 @@ def _sidebar(path):
     """[(section, [(icon, page), ...]), ...] as written in the template of the role."""
     source = (TEMPLATES / path).read_text(encoding="utf-8")
     source = re.search(r"{% block sidebar_nav %}(.*?){% endblock %}", source, re.S).group(1)
-    own = re.search(r"{% set role_records %}(.*?){% endset %}", source, re.S)
     records = (TEMPLATES / "shared/_records_nav.html").read_text(encoding="utf-8")
-    records = records.replace("{{ role_records|default('') }}", own.group(1) if own else "")
-    if own:
-        source = source.replace(own.group(0), "")
     source = source.replace('{% include "shared/_records_nav.html" %}', records)
     sections = []
     for section, icon, page in re.findall(
