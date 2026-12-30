@@ -1,7 +1,7 @@
 /* ==========================================================================
    The style of the sign-in, registration, verification and message pages (loaded last by auth/base.html)
-   The photo fills the page and nothing covers it but the form, in the middle, and one line at the foot: the name of the
-   system on the left, that of the college on the right. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
+   The photo fills the page. In the middle of it: the name of the system and, under it, the form; the copyright line is
+   at the foot. The form itself takes the style of the pages inside (static/css/look.css): the same type, colours, white sheet,
    fields and buttons.
    ========================================================================== */
 :root {
@@ -66,7 +66,7 @@ body.auth-body .brand.brand {
     linear-gradient(152deg, transparent 78%, rgb(255 255 255 / 8%) 78.3%),
     linear-gradient(100deg, var(--cover), var(--brand));
 }
-body.auth-body .brand img { box-sizing: border-box; width: 46px; height: 46px; padding: 4px; border-radius: 50%; background: #fff; object-fit: contain; }
+body.auth-body .brand img { width: 46px; height: 46px; object-fit: contain; }  /* the logo on its own, nothing behind it */
 body.auth-body .brand span { color: rgb(255 255 255 / 86%); font-size: .8125rem; }
 .auth-body :is(.subtitle, .subtitle strong, .switch, .auth-footer, .help-text, .muted) { color: #59657a; }
 body.auth-body .auth-footer.auth-footer { color: #fff; }  /* on the photo */
@@ -111,22 +111,20 @@ body.auth-body .btn-primary { --theme-primary: var(--fill); --auth-primary: var(
 body.auth-body .toggle-pw:hover { background: var(--tint); }
 body.auth-body .btn-primary.btn-primary:not(:disabled):hover { background: color-mix(in srgb, var(--fill) 91%, var(--away)) !important; filter: none; }
 
-/* ---- The foot of the photo: the system on the left, the college on the right, each the mirror of the other ---- */
+/* ---- Above the form, in the middle: the college, the system and what it is for. The copyright line is at the foot ---- */
 .auth-hero { background-color: var(--cover); }
 .auth-hero::after { content: none; }
-.auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 88%, transparent), color-mix(in srgb, var(--cover) 58%, transparent) 11%, transparent 25%); }
-@media (min-width: 961px) {
-  .auth-hero-text, body.auth-body .auth-footer.auth-footer {
-    --edge: clamp(20px, 2.6vw, 48px);
-    position: fixed; bottom: clamp(20px, 3.6vh, 36px); z-index: 1; box-sizing: border-box; display: grid; gap: 4px; align-content: end;
-    width: auto; max-width: calc(50% - 242px - var(--edge) - 16px); margin: 0; padding: 0 14px; border: 0 solid color-mix(in srgb, var(--theme-accent, #8b0000) 72%, #fff);
-  }
-  .auth-hero-text { left: var(--edge); border-left-width: 3px; padding-right: 0; }
-  body.auth-body .auth-footer.auth-footer { right: var(--edge); border-right-width: 3px; padding-left: 0; text-align: right; }
-  .auth-hero-text h1, .auth-footer strong { max-width: none; margin: 0; color: #fff; font-size: clamp(1rem, 1.3vw, 1.5rem); font-weight: 600; letter-spacing: -.015em; line-height: 1.25; text-wrap: balance; }
-  .auth-hero-text p, .auth-footer span { margin: 0; color: rgb(255 255 255 / 84%); font-size: clamp(.75rem, .9vw, .9375rem); line-height: 1.4; text-wrap: balance; }
+.auth-hero-overlay {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--cover) 86%, transparent), color-mix(in srgb, var(--cover) 66%, transparent) 20%, transparent 46%),
+    linear-gradient(0deg, color-mix(in srgb, var(--cover) 80%, transparent), transparent 16%);
 }
-.auth-hero-text, .auth-footer { text-shadow: 0 1px 6px color-mix(in srgb, var(--cover) 75%, transparent); }
+.auth-title { flex: none; display: grid; gap: 5px; box-sizing: border-box; width: 100%; margin: auto 0 22px; color: #fff; text-align: center; }
+.auth-title span { font-size: .8125rem; font-weight: 600; letter-spacing: .09em; line-height: 1.4; text-transform: uppercase; }
+.auth-title h1 { margin: 0; color: #fff; font-size: clamp(1.625rem, 2.3vw, 2.25rem); font-weight: 700; letter-spacing: -.022em; line-height: 1.2; text-wrap: balance; }
+.auth-title p { margin: 0; color: rgb(255 255 255 / 90%); font-size: .9375rem; line-height: 1.4; }
+.auth-panel .auth-title + .auth-card { margin-block: 0 auto; }
+.auth-title, .auth-footer { text-shadow: 0 1px 8px color-mix(in srgb, var(--cover) 80%, transparent); }
 
 /* ---- Pop-ups ---- */
 body.auth-body dialog { border: 0; border-radius: 16px; box-shadow: 0 24px 70px rgb(20 26 38 / 28%); }
@@ -137,19 +135,25 @@ body.auth-body dialog::backdrop { background: color-mix(in srgb, var(--cover) 58
   body.register-page .brand.brand { margin-bottom: 16px; padding-block: 10px; }
   body.register-page .step-indicator { margin-bottom: 14px; }
   body.register-page .switch { margin-top: 12px; padding-top: 12px; }
-  body.register-page .auth-panel { padding-top: 14px; }  /* the foot stays where the sign-in page has it */
+  body.register-page .auth-panel { padding-top: 14px; }
+  body.register-page .auth-title { gap: 4px; margin-bottom: 18px; }
+  body.register-page .auth-title h1 { font-size: 1.625rem; }
 }
 @media (max-height: 760px) and (min-width: 961px) {
   body.auth-body.auth-body { --pad-y: 16px; --pad-x: 28px; }
   body.auth-body .brand.brand { margin-bottom: 16px; padding-block: 9px; }
   body.register-page.auth-body .brand.brand { margin-bottom: 10px; padding-block: 6px; }
   body.auth-body .brand img { width: 38px; height: 38px; }
+  body.auth-body.auth-body .auth-title { gap: 4px; margin-bottom: 18px; }
+  body.auth-body.auth-body .auth-title h1 { font-size: 1.5rem; }
+  .auth-title p { display: none; }
 }
 @media (max-width: 960px) {
-  /* The form takes the page: its band has the name of the system */
   body.auth-body { --pad-y: 22px; --pad-x: 20px; }
-  .auth-hero-text, .auth-footer strong { display: none; }
-  .auth-hero-overlay { background: linear-gradient(0deg, color-mix(in srgb, var(--cover) 74%, transparent), transparent 13%); }
+  .auth-title { gap: 3px; margin-bottom: 16px; }
+  .auth-title span { font-size: .6875rem; letter-spacing: .06em; }
+  .auth-title h1 { font-size: 1.375rem; }
+  .auth-title p { font-size: .8125rem; }
   .auth-panel.auth-panel { padding: 20px 16px 8px; }
   body.auth-body .brand.brand { margin-bottom: 22px; padding-block: 12px; }
 }

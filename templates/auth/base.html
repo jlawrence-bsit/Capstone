@@ -28,14 +28,15 @@
     style="--auth-hero-image: url('{{ url_for('static', filename=system_theme.background_image_path) if system_theme.background_image_path else url_for('static', filename='images/ccsfp_building.jpg') }}');"
   >
     <div class="auth-hero-overlay"></div>
-
-    <div class="auth-hero-text">
-      <h1>Integrated Property Management System</h1>
-      <p>Institutional Resources Management Portal</p>
-    </div>
   </aside>
 
   <main class="auth-panel">
+
+    <header class="auth-title">
+      <span>City College of San Fernando Pampanga</span>
+      <h1>Integrated Property Management System</h1>
+      <p>Institutional Resources Management Portal</p>
+    </header>
 
     <div class="auth-card">
 
@@ -62,7 +63,6 @@
     </div>
 
     <footer class="auth-footer">
-      <strong>City College of San Fernando Pampanga</strong>
       <span>&copy; 2026 CCSFP Property Management. All rights reserved.</span>
     </footer>
 

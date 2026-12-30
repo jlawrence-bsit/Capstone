@@ -24,7 +24,7 @@
 .pv-system { display: grid; grid-template-columns: 112px minmax(0, 1fr); background: #fff; }
 .pv-side { display: grid; align-content: start; gap: 7px; padding: 11px 10px; border-right: 2px solid var(--theme-accent, #8b0000); background: var(--theme-primary, #000034); }
 .pv-brand { display: flex; align-items: center; gap: 7px; margin-bottom: 5px; color: #fff; font-size: 11px; }
-.pv-brand img { width: 24px; height: 24px; padding: 2px; border-radius: 6px; background: #fff; object-fit: contain; }
+.pv-brand img { width: 24px; height: 24px; object-fit: contain; }
 .pv-side i { display: block; height: 14px; border-radius: 4px; background: rgba(255, 255, 255, .14); }
 .pv-side i.is-on { border-left: 3px solid var(--theme-accent, #8b0000); background: rgba(255, 255, 255, .32); }
 .pv-top { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 12px; border-bottom: 1px solid var(--ws-line); background: #fff; color: var(--ws-ink); font-size: 11px; }
@@ -42,7 +42,7 @@
 /* Logo and login background */
 .image-row { display: flex; align-items: center; gap: 18px; }
 .image-now { box-sizing: border-box; flex: none; width: 150px; height: 110px; border: 1px solid var(--ws-line); border-radius: 10px; background: #f8fafc; object-fit: cover; }
-.image-now.is-logo { width: 110px; padding: 10px; object-fit: contain; }
+.image-now.is-logo { width: 110px; border: 0; border-radius: 0; background: none; object-fit: contain; }
 .image-side { flex: 1 1 auto; min-width: 0; }
 .image-side p { margin: 0; }
 .image-name { overflow: hidden; color: var(--ws-ink); font-size: 13.5px; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
