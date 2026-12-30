@@ -31,7 +31,7 @@
         {% if can_edit %}
         <div class="page-head-actions" data-view-actions {{ 'hidden' if editing }}>
             {{ head_extra }}
-            <button type="button" class="schedule-btn btn-icon btn-edit" id="edit-event-btn" title="Edit" aria-label="Edit event" aria-controls="configuration" aria-expanded="false">{{ m.icon('edit', 15) }}</button>
+            <button type="button" class="schedule-btn btn-icon btn-plain" id="edit-event-btn" title="Edit" aria-label="Edit event" aria-controls="configuration" aria-expanded="false">{{ m.icon('edit', 15) }}</button>
             <form method="post" action="{{ url_for('procurement.submit_event', event_id=event.event_id) }}"
                   data-confirm="&ldquo;{{ event.event_title }}&rdquo; can no longer be edited once submitted."
                   data-confirm-title="Submit proposal?" data-confirm-label="Submit">

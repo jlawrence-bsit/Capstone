@@ -12,7 +12,7 @@
         <div class="page-head-text"><h2>{{ rules.title(record) }}</h2></div>
         {% if archived %}{% include "shared/_archived_actions.html" %}{% else %}
         <div class="page-head-actions">
-            <a class="schedule-btn btn-edit" href="{{ url_for('property.edit_distribution', record_id=record.distribution_id) }}">{{ m.icon('edit', 15) }} Edit</a>
+            <a class="schedule-btn btn-plain" href="{{ url_for('property.edit_distribution', record_id=record.distribution_id) }}">{{ m.icon('edit', 15) }} Edit</a>
             <form method="post" action="{{ url_for('property.delete_distribution', record_id=record.distribution_id) }}" data-confirm="This distribution will be moved to the Archive and no longer counted in the usage.{{ ' Its quantities go back to Common-Use Supplies.' if used }}" data-confirm-title="Delete this distribution?" data-confirm-label="Delete">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{{ m.delete_button('Delete this distribution') }}</form>
         </div>{% endif %}

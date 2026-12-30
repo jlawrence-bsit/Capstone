@@ -41,7 +41,7 @@
                 <td data-label="Remarks" class="col-desc col-remarks"><span class="asset-desc">{{ asset.remarks or '' }}</span></td>
                 <td class="col-actions">
                     <div class="row-actions">
-                        <a class="schedule-btn btn-icon btn-edit" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back or None, opened='list') }}" title="Edit" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }}</a>
+                        <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back or None, opened='list') }}" title="Edit" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }}</a>
                     </div>
                 </td>
             </tr>

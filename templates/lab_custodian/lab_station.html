@@ -29,7 +29,7 @@
         </div>
         {% if not editing %}
         <div class="page-head-actions">
-            <a class="schedule-btn btn-edit" href="{{ url_for('records.lab_station', station_id=station.station_id) }}" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }} Edit</a>
+            <a class="schedule-btn btn-plain" href="{{ url_for('records.lab_station', station_id=station.station_id) }}" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }} Edit</a>
         </div>
         {% endif %}
     </header>

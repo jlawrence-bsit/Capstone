@@ -6,5 +6,5 @@
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <input type="hidden" name="back" value="{{ back|default('list') }}">
     <input type="file" name="file" accept=".xlsx,.xls,.pdf,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/pdf,text/csv" hidden data-asset-file data-max-mb="50">
-    <button type="button" class="schedule-btn schedule-btn-primary" data-asset-pick>{{ m.icon('upload', 15) }} <span data-asset-label>Import</span></button>
+    <button type="button" class="schedule-btn btn-plain" data-asset-pick>{{ m.icon('upload', 15) }} <span data-asset-label>Import</span></button>
 </form>

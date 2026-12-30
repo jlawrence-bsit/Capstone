@@ -13,7 +13,7 @@
         <div class="panel-actions">
             {% if (procurement_exports is not defined or procurement_exports) %}<a class="schedule-btn" href="{{ url_for('property.export_deliveries') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the delivery records as an Excel file">{{ m.icon('download', 15) }} Export</a>{% endif %}
             {% if delivery_import_enabled %}
-            <a class="schedule-btn" href="{{ url_for('property.import_deliveries') }}" title="Add or update records from an Excel file">{{ m.icon('upload', 15) }} Import</a>
+            <a class="schedule-btn btn-plain" href="{{ url_for('property.import_deliveries') }}" title="Add or update records from an Excel file">{{ m.icon('upload', 15) }} Import</a>
             {% endif %}
             <a class="schedule-btn schedule-btn-primary" href="{{ url_for('property.new_delivery') }}" title="Upload a Notice of Delivery and its list of expected items">
                 {{ m.icon('plus', 15) }} New Delivery
