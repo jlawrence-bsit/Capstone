@@ -189,7 +189,7 @@ def _items(ids):
 @lab_custodian_required
 def record_maintenance():
     """For the chosen items (?asset=), or for a maintenance (?plan= with whole=1, or due= from a notification): all its
-    items are listed then, those that are due first. One item is saved at a time, with its own condition and remarks."""
+    items are listed then, laboratory by laboratory. One item is saved at a time, with its own condition and remarks."""
     ids, listed = _chosen(), _chosen()
     background = request.headers.get("X-Requested-With") == "fetch"  # static/lab_custodian/maintenance_record.js
     plan_id = request.values.get("plan", type=int)
@@ -229,7 +229,6 @@ def record_maintenance():
         tasks = {schedule.tasks if schedule else None for _, _, schedule, _ in items}
         values = {"done_on": it_assets.today().isoformat(), "performed_by": current_user.full_name, "condition": "",
                   "remarks": "", "work_done": (tasks.pop() or "") if len(tasks) == 1 else ""}
-    items = sorted(items, key=lambda row: (row[1] is None, row[1] and row[1].next_due))  # due first
     return _render("maintenance_record_form", status, items=items, notice=notification_view.notice_back(),
                    values=values, problems=problems, back_url=back_url,
                    back_query=request.values.get("back", ""), origin=request.values.get("origin", ""), plan_id=request.values.get("plan", type=int),

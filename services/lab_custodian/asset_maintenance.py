@@ -99,7 +99,7 @@ def _lab_items():
     if cached is not None:
         return cached
     labs = Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets)).order_by(
-        func.lower(Laboratory.name)).all()
+        laboratories._natural(Laboratory.name), Laboratory.lab_id).all()
     serials = {}
     for lab in labs:
         keys = laboratories.serial_columns(lab)
@@ -151,6 +151,17 @@ def _item_labs():
     return {str(lab_id): ItAsset.property_number.in_(numbers) for lab_id, _, numbers in _lab_items() if numbers}
 
 
+def _by_laboratory():
+    """The order of every list of items: laboratory by laboratory (Laboratory 2 before Laboratory 10), then the items in no
+    laboratory by their Location; in each place those that are due first, then by Property Number."""
+    A, labs = ItAsset, list(_item_labs().values())
+    place = [case(*((inside, at) for at, inside in enumerate(labs)), else_=len(labs))] if labs else []
+    outside = func.nullif(func.btrim(A.location), "")
+    if labs:  # inside a laboratory the Location of the file says nothing
+        outside = case((or_(*labs), None), else_=outside)
+    return [*place, laboratories._natural(outside).asc().nulls_last(), AssetMaintenance.next_due.asc().nulls_last(), func.lower(A.property_number)]
+
+
 def _item_conditions(filters, on):
     """The filters in use on the items of a maintenance: {name: query condition}."""
     A, used = ItAsset, {}
@@ -187,22 +198,21 @@ def items_query(filters=None, on=None, ids=None):
     A, M, S, last = ItAsset, AssetMaintenance, MaintenanceSchedule, _last_done()
     query = (db.session.query(A, M, S, last.c.last).outerjoin(M, M.asset_id == A.asset_id)
              .outerjoin(S, S.schedule_id == M.schedule_id).outerjoin(last, last.c.asset_id == A.asset_id))
-    number = func.lower(A.property_number)
     if ids is not None:
-        return query.filter(A.asset_id.in_(ids)).order_by(number)
+        return query.filter(A.asset_id.in_(ids)).order_by(*_by_laboratory())
     query = query.filter(M.schedule_id == filters["schedule"], *_item_conditions(filters, on or it_assets.today()).values())
-    return query.order_by(M.next_due.asc().nulls_last(), number)
+    return query.order_by(*_by_laboratory())
 
 
 def pick_list(schedule=None):
     """The IT assets to choose the items of a schedule from, as items_query gives them: its own first, then those without a
-    schedule. An item of another schedule is not listed; it is moved from its own page or from that schedule."""
+    schedule, each by laboratory. An item of another schedule is not listed; it is moved from its own page or from that schedule."""
     A, M, S, last = ItAsset, AssetMaintenance, MaintenanceSchedule, _last_done()
     query = (db.session.query(A, M, S, last.c.last).outerjoin(M, M.asset_id == A.asset_id)
              .outerjoin(S, S.schedule_id == M.schedule_id).outerjoin(last, last.c.asset_id == A.asset_id))
     mine = [case((M.schedule_id == schedule.schedule_id, 0), else_=1)] if schedule else []
     free = M.schedule_id.is_(None)
-    return query.filter(or_(free, M.schedule_id == schedule.schedule_id) if schedule else free).order_by(*mine, func.lower(A.property_number)).all()
+    return query.filter(or_(free, M.schedule_id == schedule.schedule_id) if schedule else free).order_by(*mine, *_by_laboratory()).all()
 
 
 def ids_on(schedule_id):

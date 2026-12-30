@@ -172,6 +172,33 @@ def test_items_are_recorded_one_at_a_time_each_with_its_condition(clean):
     assert _asset("ZZ-PC-1").condition == "Good"
 
 
+def test_items_are_always_listed_laboratory_by_laboratory(clean):
+    from database.connection import db
+    from database.models import ItAsset, LabStation, Laboratory
+    pcs = [[f"ZZ-PC-{n}", "CPU (ACER)", f"05/0{n}/2023"] for n in range(1, 7)]
+    _confirm(clean, _upload(clean, _xlsx([HEAD, *pcs])))
+    # PC 1 in Laboratory 10, PCs 2 and 3 in Laboratory 2, PC 4 in Laboratory 1; 5 and 6 only have a Location.
+    for name, numbers in (("ZZ Laboratory 10", [1]), ("ZZ Laboratory 2", [3, 2]), ("ZZ Laboratory 1", [4])):
+        lab = Laboratory(name=name)
+        db.session.add(lab)
+        for at, n in enumerate(numbers):
+            station = LabStation(name=f"PC {at + 1}", position=at)
+            lab.stations.append(station)
+            db.session.flush()
+            _asset(f"ZZ-PC-{n}").station_id = station.station_id
+    for n, place in ((5, "Room 12"), (6, "Room 3")):
+        _asset(f"ZZ-PC-{n}").location = place
+    plan = _item("ZZ-PC-1").schedule_id
+    for item in asset_maintenance.AssetMaintenance.query.filter_by(schedule_id=plan):
+        item.next_due = it_assets.today()
+    db.session.commit()
+    everything = "&".join(f"asset={a.asset_id}" for a in ItAsset.query)
+    for url in (f"/my/maintenance/{plan}", f"/my/maintenance/record?plan={plan}&whole=1", f"/my/maintenance/record?{everything}",
+                f"/my/maintenance/{plan}/edit"):
+        found = re.findall(r'class="asset-number">ZZ-PC-(\d)<', clean.get(url).get_data(as_text=True))
+        assert found == ["4", "2", "3", "1", "6", "5"], url
+
+
 def test_a_date_chosen_by_a_person_stays_when_the_interval_changes(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     schedule, pc = _item("ZZ-PC-1").schedule_id, _asset("ZZ-PC-1").asset_id
