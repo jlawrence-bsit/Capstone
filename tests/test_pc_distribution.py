@@ -1,0 +1,220 @@
+"""The PCs of an imported IT asset file go into the laboratories on their own (services/lab_custodian/pc_distribution.py):
+oldest first, at most 40 a laboratory, the ones with room first, then new ones.
+
+The page tests leave nothing in the database (see test_asset_imports.world)."""
+
+import re
+from datetime import date
+from types import SimpleNamespace
+
+import pytest
+
+from clients import app  # noqa: F401 - fixture
+from services.lab_custodian import laboratories as labs
+from services.lab_custodian import pc_distribution as rules
+from services.shared import activity_text
+from test_asset_imports import _asset, _confirm, _upload, _xlsx, world  # noqa: F401 - fixture
+
+
+# ------------------------------------------------------------------ the rules
+def test_laboratories_with_room_are_filled_before_a_new_one_is_added():
+    assert rules.share_out(45, [35]) == ([5], [40])  # the example of the request
+    assert rules.share_out(35, []) == ([], [35])  # fewer than 40: what there is
+    assert rules.share_out(95, [40, 38, 55, 30]) == ([0, 2, 0, 10], [40, 40, 3])  # over 40: left alone
+    assert rules.share_out(3, [38, 10]) == ([2, 1], [])
+    assert rules.share_out(0, [10]) == ([0], [])
+
+
+def test_the_example_of_the_request_from_2023_to_2026():
+    have = []
+    for delivery in (35, 40, 75, 35):
+        given, new = rules.share_out(delivery, have)
+        have = [a + b for a, b in zip(have, given)] + new
+        assert all(n == 40 for n in have[:-1])  # never a new laboratory while another has room
+    assert have == [40, 40, 40, 40, 25]
+
+
+def test_names_go_on_from_the_ones_in_use():
+    assert rules.new_lab_names([], 2) == ["Laboratory 1", "Laboratory 2"]
+    assert rules.new_lab_names(["Lab 2", "Computer Laboratory 4", "Speech Lab", "Room 301"], 1) == ["Laboratory 5"]
+    assert rules.next_pc_names([], 2) == ["1", "2"]
+    assert rules.next_pc_names(["1", "2", "35"], 2) == ["36", "37"]
+    assert rules.next_pc_names(["PC-08", "PC-09", "Server"], 2) == ["PC-10", "PC-11"]
+
+
+def test_oldest_first_and_unknown_last():
+    pc = lambda id_, number, year=None: SimpleNamespace(asset_id=id_, property_number=number, acquisition_year=year)
+    pcs = [pc(1, "A-1"), pc(2, "2025-10", 2025), pc(3, "2025-9", 2025), pc(4, "Z", 2023), pc(5, "2025-1", 2025)]
+    order = sorted(pcs, key=lambda a: rules.age_key(a, {5: date(2025, 3, 2), 2: date(2025, 1, 15)}))
+    assert [a.asset_id for a in order] == [4, 3, 2, 5, 1]
+
+
+def test_the_activity_logs_say_it_was_automatic():
+    write = {"LAB_CREATED": activity_text._lab_created, "LAB_STATIONS_ADDED": activity_text._stations_added}
+    text = lambda action, remarks: write[action](remarks, None)
+    assert text("LAB_CREATED", "Laboratory Laboratory 2 added with 40 stations; from the import of “a (1).xlsx”") == \
+        "Laboratory “Laboratory 2” was added automatically with 40 PCs from the inventory file “a (1).xlsx”."
+    assert text("LAB_STATIONS_ADDED", "Laboratory Laboratory 1: 5 stations added (36 to 40); from the import of “a (1).xlsx”") == \
+        "5 PCs were added automatically to “Laboratory 1” from the inventory file “a (1).xlsx”: 36 to 40."
+    assert text("LAB_CREATED", "Laboratory Lab 9 (Room 2) added with 0 stations") == "Laboratory “Lab 9” (Room 2) was added with 0 PCs."
+
+
+# ------------------------------------------------------------------ on the pages
+@pytest.fixture
+def empty(world):
+    """No laboratories (inside the transaction that is rolled back)."""
+    from database.connection import db
+    from database.models import ItAsset, Laboratory
+    ItAsset.query.filter(ItAsset.station_id.isnot(None)).update({"station_id": None, "station_slot": None})
+    Laboratory.query.delete()
+    db.session.flush()
+    return world
+
+
+def _pcs(first, count, when, kind="CPU (ACER)"):
+    return [[f"ZZ-PC-{n}", kind, f"ZZSNPC{n:04d}", when] for n in range(first, first + count)]
+
+
+def _import(client, rows, name="zz.xlsx"):
+    _confirm(client, _upload(client, _xlsx([["Property No.", "Description", "Serial No.", "Acquisition Date"], *rows]), name))
+    return client.get("/my/it-assets").get_data(as_text=True)
+
+
+def _labs():
+    from database.connection import db
+    from database.models import Laboratory
+    db.session.expire_all()
+    return {lab.name: [s.name for s in lab.stations] for lab in Laboratory.query.order_by(Laboratory.lab_id)}
+
+
+def _where(number):
+    labs.forget_records()
+    found = labs.places([number]).get(number, [])
+    return [(lab.name, station.name) for lab, station, _ in found]
+
+
+def test_deliveries_fill_the_laboratories_one_after_the_other(empty):
+    page = _import(empty, _pcs(1, 35, "2023") + [["ZZ-MON-1", "Monitor (AOC)", "ZZSNMON1", "2023"], ["ZZ-LAP-1", "Laptop (ACER)", "ZZSNLAP1", "2023"]])
+    assert "35 PCs placed: Laboratory 1 (35, new)." in page
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 35}  # the PCs only
+    assert _where("ZZ-PC-1") == [("Laboratory 1", "1")]
+
+    page = _import(empty, _pcs(100, 44, "05/20/2024") + _pcs(150, 1, "01/10/2024"))
+    assert "45 PCs placed: Laboratory 1 (5), Laboratory 2 (40, new)." in page
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40}
+    assert _where("ZZ-PC-150") == [("Laboratory 1", "36")]  # the oldest of the delivery, whatever its place in the file
+    assert _where("ZZ-PC-1") == [("Laboratory 1", "1")]  # nobody moved
+    assert _asset("ZZ-PC-1").location is None
+
+    page = _import(empty, _pcs(1, 35, "2023"))  # the same PCs again: nothing to place
+    assert "placed" not in page and len(_labs()) == 2
+    from database.models import Laboratory
+    for lab in Laboratory.query.all():
+        html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
+        assert html.count('class="station-asset"') == 40 and "PC #" in html
+        assert empty.get(f"/my/laboratories/{lab.lab_id}/export").status_code == 200
+
+
+def test_a_place_left_empty_is_used_again(empty):
+    from database.connection import db
+    _import(empty, _pcs(1, 40, "2023"))
+    asset = _asset("ZZ-PC-7")
+    labs.take_asset(asset, SimpleNamespace(id=None), log=False)
+    db.session.flush()
+    assert "1 PC placed: Laboratory 1 (1)." in _import(empty, _pcs(50, 1, "2024"))
+    assert _where("ZZ-PC-50") == [("Laboratory 1", "7")] and len(_labs()["Laboratory 1"]) == 40
+
+
+def _lab_file(client, rows, lab=None, name="Laboratory 9"):
+    """A laboratory's own file (its checklist), as the custodian imports it."""
+    import io
+    url = f"/my/laboratories/{lab.lab_id}/edit" if lab else "/my/laboratories/new"
+    html = client.get(url).get_data(as_text=True)
+    body = _xlsx([["PC #", "PROPERTY NUMBER", "SYSTEM UNIT", "MONITOR", "ISSUES"], *rows])
+    version = re.search(r'name="version" value="([^"]*)"', html)
+    sent = client.post(url, data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', html)[1], "name": lab.name if lab else name,
+                                  "room": "", "building": "", "version": version[1] if version else "",
+                                  "file": (io.BytesIO(body), "lab.xlsx")}, content_type="multipart/form-data")
+    assert sent.status_code == 302, re.findall(r"<li>.*?</li>", sent.get_data(as_text=True))
+
+
+def _everyone_once(numbers):
+    labs.forget_records()
+    found = labs.places(numbers)
+    assert {n: len(p) for n, p in found.items()} == {n: 1 for n in numbers}
+
+
+@pytest.fixture
+def kept_files(tmp_path, monkeypatch):
+    monkeypatch.setattr(labs, "keep_lab_file", lambda *args: None)
+
+
+def test_a_laboratorys_own_file_is_followed(empty, kept_files):
+    from database.models import Laboratory
+    _import(empty, _pcs(1, 60, "2023"))
+    numbers = [f"ZZ-PC-{n}" for n in range(1, 61)]
+    lab = Laboratory.query.filter_by(name="Laboratory 1").one()
+    # its checklist: PC 1 to 35 are other PCs than the ones placed there, some of them from Laboratory 2
+    _lab_file(empty, [[n, f"ZZSNPC{n + 20:04d}", "GOOD", "OK", "NO ISSUE"] for n in range(1, 36)], lab)
+    assert _where("ZZ-PC-55") == [("Laboratory 1", "35")] and _where("ZZ-PC-21") == [("Laboratory 1", "1")]
+    _everyone_once(numbers)
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 20}
+    html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
+    assert "Unmatched" not in html and html.count("GOOD") == 35 and html.count(">SYSTEM UNIT<") == 1
+    # the next delivery goes on in the way of that file: named by the serial number
+    _import(empty, _pcs(200, 25, "2024"))
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40, "Laboratory 3": 5}
+    _everyone_once(numbers + [f"ZZ-PC-{n}" for n in range(200, 225)])
+
+
+def test_a_new_laboratory_from_its_file_takes_its_pcs(empty, kept_files):
+    _import(empty, _pcs(1, 45, "2023"))
+    _lab_file(empty, [[n, f"ZZSNPC{n:04d}", "GOOD", "OK", "NO ISSUE"] for n in range(1, 11)])
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 30, "Laboratory 2": 5, "Laboratory 9": 10}
+    _everyone_once([f"ZZ-PC-{n}" for n in range(1, 46)])
+    # PCs that come after are written the way of the laboratory they go to, and its page shows them matched
+    _import(empty, _pcs(60, 50, "2024"))
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40, "Laboratory 9": 15}
+    from database.models import Laboratory
+    lab = Laboratory.query.filter_by(name="Laboratory 9").one()
+    html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
+    assert "Unmatched" not in html and html.count("ZZ-PC-") >= 15
+    station = lab.stations[-1]
+    assert (station.name, station.details["c_property_number"]) == ("15", "ZZSNPC0109") and station.assets == []
+
+
+def test_a_pc_that_a_person_placed_never_moves(empty, kept_files):
+    from database.connection import db
+    from database.models import ItAsset, Laboratory, LabStation
+    lab = Laboratory(name="Speech Lab", station_columns=[])
+    station = LabStation(lab=lab, name="PC-01", position=1, details={})
+    db.session.add_all([lab, station])
+    db.session.flush()
+    asset = ItAsset(property_number="ZZ-PC-1", description="CPU (ACER) SERIAL NO. ZZSNPC0001")
+    db.session.add(asset)
+    db.session.flush()
+    labs.place_asset(asset, station, "system_unit", SimpleNamespace(id=None), log=False)
+    db.session.flush()
+    _import(empty, _pcs(1, 3, "2023"))
+    assert _where("ZZ-PC-1") == [("Speech Lab", "PC-01")] and _labs() == {"Speech Lab": ["PC-01", "PC-02", "PC-03"]}
+
+
+def test_a_restored_laboratory_takes_its_pcs_back(empty, kept_files):
+    from database.connection import db
+    from database.models import Laboratory
+    from services.shared import deleted_records
+    if not deleted_records.ready():
+        pytest.skip("deleted records are not kept")
+    someone = SimpleNamespace(id=None, full_name="ZZ")
+    _import(empty, _pcs(1, 45, "2023"))
+    _lab_file(empty, [[n, f"ZZSNPC{n:04d}", "GOOD", "OK", "NO ISSUE"] for n in range(1, 11)])
+    lab = Laboratory.query.filter_by(name="Laboratory 9").one()
+    deleted_records.keep_laboratory(lab, someone)
+    db.session.delete(lab)
+    db.session.flush()
+    _import(empty, _pcs(1, 45, "2023"))
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 5}
+    from database.models import DeletedRecord
+    deleted_records.restore(DeletedRecord.query.order_by(DeletedRecord.deleted_id.desc()).first(), someone)
+    assert _where("ZZ-PC-1") == [("Laboratory 9", "1")]
+    _everyone_once([f"ZZ-PC-{n}" for n in range(1, 46)])

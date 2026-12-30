@@ -473,9 +473,11 @@ def _labs_imported(r, _t):
 
 
 def _lab_created(r, _t):
-    m = re.match(r"Laboratory (.+?)(?: \((.+)\))? added with (\d+) stations?$", r or "", re.S)
+    m = re.match(r"Laboratory (.+?)(?: \((.+)\))? added with (\d+) stations?(?:; from the import of “(.+)”)?$", r or "", re.S)
     where = f" ({m[2]})" if m and m[2] else ""
-    return m and f"Laboratory {_quote(m[1])}{where} was added with {m[3]} PC{'s' if m[3] != '1' else ''}."
+    source = f" from the inventory file {_quote(m[4])}" if m and m[4] else ""
+    how = " automatically" if source else ""
+    return m and f"Laboratory {_quote(m[1])}{where} was added{how} with {m[3]} PC{'s' if m[3] != '1' else ''}{source}."
 
 
 def _lab_updated(r, _t):
@@ -492,8 +494,10 @@ def _lab_deleted(r, _t):
 
 
 def _stations_added(r, _t):
-    m = re.match(r"Laboratory (.+?): (\d+) stations? added \((.+)\)$", r or "", re.S)
-    return m and f"{m[2]} PC{'s were' if m[2] != '1' else ' was'} added to {_quote(m[1])}: {m[3]}."
+    m = re.match(r"Laboratory (.+?): (\d+) stations? added \((.+?)\)(?:; from the import of “(.+)”)?$", r or "", re.S)
+    source = f" from the inventory file {_quote(m[4])}" if m and m[4] else ""
+    how = " automatically" if source else ""
+    return m and f"{m[2]} PC{'s were' if m[2] != '1' else ' was'} added{how} to {_quote(m[1])}{source}: {m[3]}."
 
 
 def _station_removed(r, _t):

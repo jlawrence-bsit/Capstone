@@ -545,6 +545,13 @@ def forget_numbers():
         g.pop("_lab_asset_numbers", None)
 
 
+def forget_records():
+    """After IT assets were added in this request: what names them, and which are in a laboratory, is read again."""
+    if has_app_context():
+        for kept in ("_asset_codes", "_imported_serials", "_lab_asset_numbers", "_lab_states"):
+            g.pop(kept, None)
+
+
 def places(numbers):
     """{Property Number: [(laboratory, station, whether the station is the record of that one asset)]} of these IT assets, by
     the same two links as asset_numbers_in_labs."""
@@ -969,8 +976,10 @@ def station_rows(table):
 
 def _start_columns(lab):
     """The columns a saved laboratory's import starts from: its own, or none when it still has the usual five and no
-    items at its stations (the file's columns then take their place)."""
-    if not _saved(lab) and not any(station.assets for station in lab.stations):
+    items at its stations but the PCs an inventory import put there (the file's columns then take their place)."""
+    from services.lab_custodian.pc_distribution import MARK
+    if not _saved(lab) and not any(str(asset.asset_id) != detail_of(station, MARK)
+                                   for station in lab.stations for asset in station.assets):
         return [], set()
     return list(columns_of(lab)), text_columns(lab)
 
@@ -1201,7 +1210,9 @@ def plan_import(table, mapping, lab=None, new=None):
 def apply_import(plan, user):
     """Save a planned import. Its changes are not logged one by one: an import is one Activity Log entry, written by
     the caller, and this returns what to add to it ("" or "; columns added: ...; 2 items moved ..."). The caller commits."""
+    from services.lab_custodian import pc_distribution
     labs = {lab.name.lower(): lab for lab in Laboratory.query.all()}
+    given, texts = pc_distribution.given_places(), {}  # PCs placed by an inventory import; {station: the text columns this file sets}
     created_labs, notes = [], []
     was_at = {}  # {asset id: the station it was at before, or None} of the items this import may move
     built, before = {}, {}  # {lab id: (its columns so far, its text column keys)}; {lab id: its columns before}
@@ -1253,6 +1264,7 @@ def apply_import(plan, user):
             chosen[slot] = asset
         apply_station(station, {"name": station.name}, chosen, user, log=False)
         if entry.get("details"):
+            texts[station] = {key for key, value in entry["details"].items() if station in given or detail_of(station, key) != value}
             apply_details(station, entry["details"], user, keys=entry["details"], log=False)
         db.session.flush()
     for lab_id, old in before.items():
@@ -1269,6 +1281,12 @@ def apply_import(plan, user):
     for count, what in ((moved, "moved from another PC"), (taken, "taken off")):
         if count:
             notes.append(f"{count:,} item{'s' if count != 1 else ''} {what}")
+    if given:
+        db.session.flush()
+        serials = {lab: set(serial_columns(lab)) for lab in {station.lab for station in texts}}
+        count = pc_distribution.settle(given, [s for s, keys in texts.items() if keys & serials[s.lab]], user)
+        if count:
+            notes.append(f"{count:,} PC{'s' if count != 1 else ''} placed by an inventory import followed this file")
     return "".join(f"; {note}" for note in notes)
 
 

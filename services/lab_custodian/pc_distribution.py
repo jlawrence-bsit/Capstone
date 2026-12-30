@@ -1,0 +1,235 @@
+"""The PCs of an imported IT asset file, put into the laboratories on their own (Laboratory Custodian).
+
+After Confirm Import, every PC of the file that is in no laboratory yet gets a place, oldest acquisition date first:
+the laboratories with fewer than CAPACITY PCs are filled first (Laboratory 1, 2, ...), then new ones are added
+(Laboratory 5, 6, ...). A PC that already is in a laboratory never moves, and a laboratory that already has more than
+CAPACITY keeps all of them. A PC is an asset whose description starts as a system unit's (laboratories.slot_for).
+
+A station filled here remembers its PC in details[MARK]. When a laboratory's own file later says where that PC really
+is, the file is followed: the PC leaves the place it was given here (settle), and a PC that loses its place to the file
+gets another one. Places given by a person or a file are never touched.
+"""
+import json
+import re
+
+from sqlalchemy import text
+from sqlalchemy.orm import selectinload
+
+from database.connection import db
+from database.models import ItAsset, Laboratory, LabStation
+from services.lab_custodian import it_assets as assets
+from services.lab_custodian import laboratories as labs
+from services.shared import audit
+
+CAPACITY = 40
+MARK = "_placed"  # not a column's key: those start with a letter
+SYSTEM_UNIT = "system_unit"
+HEADING = "PC #"
+_NUMBERED = re.compile(r"(?:computer\s+)?lab(?:oratory)?\.?\s*(?:no\.?\s*)?#?\s*(\d{1,3})", re.I)
+
+
+# ------------------------------------------------------------------ the rules, without the database
+def share_out(count, taken, capacity=CAPACITY):
+    """How many of `count` PCs each laboratory gets: ([for each of `taken`, the PCs a laboratory has now], [for each new one])."""
+    given = []
+    for have in taken:
+        given.append(min(count, max(capacity - have, 0)))
+        count -= given[-1]
+    new = [capacity] * (count // capacity) + ([count % capacity] if count % capacity else [])
+    return given, new
+
+
+def new_lab_names(taken, count):
+    """The next `count` names: Laboratory 5, 6, ... after the highest number in use (Lab 4 and Computer Laboratory 4 count)."""
+    number = max([int(m[1]) for name in taken if (m := _NUMBERED.fullmatch(name.strip()))] or [0])
+    return [f"Laboratory {number + n}" for n in range(1, count + 1)]
+
+
+def next_pc_names(names, count):
+    """The next PC numbers of a laboratory, written as its own are: 36 after 35, PC-08 after PC-07."""
+    numbered = [m for name in names if (m := re.fullmatch(r"(.*?)(\d{1,6})", name.strip()))]
+    last = max(numbered, key=lambda m: int(m[2]), default=None)
+    prefix, digits, number = (last[1], len(last[2]), int(last[2])) if last else ("", 1, 0)
+    return [f"{prefix}{number + n:0{digits}d}" for n in range(1, count + 1)]
+
+
+def age_key(asset, dates=None):
+    """Oldest first. Only the year known: before the dated ones of that year; nothing known: last."""
+    day = (dates or {}).get(asset.asset_id)
+    when = (day.year, day.month, day.day) if day else (asset.acquisition_year, 0, 0) if asset.acquisition_year else (9999, 0, 0)
+    return when, [(int(part), "") if part.isdigit() else (-1, part)
+                  for part in re.findall(r"\d+|\D+", asset.property_number.lower())]
+
+
+# ------------------------------------------------------------------ placing
+def _blank(station):
+    """A station with nothing at it and nothing recorded: a free place."""
+    return not station.assets and not any(value for key, value in (station.details or {}).items() if key != MARK)
+
+
+def _seat(asset, station, serial_key):
+    """Put a PC at a station: named in the laboratory's serial number column when it has one (its file's way), else as its
+    System Unit. Not logged one by one."""
+    details = {key: value for key, value in (station.details or {}).items() if key != MARK}
+    station.details = {**details, MARK: str(asset.asset_id)}
+    if serial_key:
+        for name in (labs.serial_in(asset.description), asset.property_number):
+            if name and labs.match_serials([name]).get(labs.plain_serial(name)) == asset.property_number:
+                station.details = {**station.details, serial_key: name}
+                return
+    asset.station, asset.station_slot = station, SYSTEM_UNIT
+
+
+def _serial_key(lab):
+    return next(iter(labs.serial_columns(lab)), None)
+
+
+def _every_lab():
+    return (Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets))
+            .populate_existing().order_by(labs._natural(Laboratory.name), Laboratory.lab_id).all())
+
+
+def _lock():
+    """Two imports at once take turns, so no laboratory is filled twice."""
+    db.session.flush()
+    db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext('pc_distribution'))"))
+
+
+def distribute(found, user, dates=None, source=None):
+    """Give each PC of `found` that is in no laboratory a place. Returns [(laboratory, how many, whether it is new)].
+    `dates`: {asset id: full acquisition date}; `source`: the file's name, for the Activity Logs. The caller commits."""
+    found = [asset for asset in found if labs.slot_for(asset) == SYSTEM_UNIT and asset.station_id is None]
+    if not found:
+        return []
+    _lock()
+    labs.forget_records()
+    inside = labs.asset_numbers_in_labs()
+    waiting = sorted((a for a in found if a.property_number not in inside), key=lambda a: age_key(a, dates))
+    if not waiting:
+        return []
+    every = _every_lab()
+    given, new = share_out(len(waiting), [sum(not _blank(s) for s in lab.stations) for lab in every])
+    added = []
+    for name in new_lab_names([lab.name for lab in every], len(new)):
+        lab = Laboratory(name=name, updated_by=user.id, station_columns=labs.saved_columns(labs.SLOTS, station=HEADING))
+        db.session.add(lab)
+        added.append(lab)
+    db.session.flush()
+    places, note, queue = [], f"; from the import of “{source}”" if source else "", iter(waiting)
+    for lab, count, is_new in [*zip(every, given, [False] * len(every)), *zip(added, new, [True] * len(added))]:
+        if not count:
+            continue
+        serial_key = None if is_new else _serial_key(lab)
+        stations = [] if is_new else [s for s in lab.stations if _blank(s)][:count]
+        last = max([s.position for s in lab.stations] or [0])
+        for n, name in enumerate(next_pc_names([s.name for s in lab.stations], count - len(stations)), 1):
+            station = LabStation(lab=lab, name=name, position=last + n, updated_by=user.id, details={})
+            db.session.add(station)
+            stations.append(station)
+        for station in stations:
+            _seat(next(queue), station, serial_key)
+        labs.touch(lab, user)
+        if is_new:
+            audit.log_event(labs.LAB_CREATED, category="USER",
+                            remarks=f"Laboratory {lab.name} added with {count} station{'s' if count != 1 else ''}{note}")
+        else:
+            audit.log_event(labs.STATIONS_ADDED, category="USER", remarks=labs.lab_remark(
+                lab, f"{count} station{'s' if count != 1 else ''} added ({labs.range_text(stations)}){note}"))
+        places.append((lab, count, is_new))
+    db.session.flush()
+    labs.forget_records()
+    return places
+
+
+def import_dates(record):
+    """{asset id: the full acquisition date its row has} of a saved import."""
+    report, name = json.loads(record.report or "{}"), json.loads(record.column_map or "{}").get("acquisition_year")
+    if name not in report.get("headers", ()):
+        return {}
+    at = report["headers"].index(name)
+    read = ((row["asset"], assets.parse_date(row["cells"][at])[0]) for row in report["rows"] if row["asset"])
+    return {asset: day for asset, day in read if day}
+
+
+def after_import(record, user):
+    """Place the PCs of an IT asset import that was just saved (asset_imports.save); see distribute."""
+    ids = {row["asset"] for row in json.loads(record.report or "{}").get("rows", ()) if row["asset"]}
+    if not ids:
+        return []
+    dates = import_dates(record)
+    found = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).all()
+    # the saved year decides (a later file never replaces it): a full date of another year is not used
+    dates = {a.asset_id: dates[a.asset_id] for a in found
+             if a.asset_id in dates and a.acquisition_year in (None, dates[a.asset_id].year)}
+    return distribute(found, user, dates, record.file_name)
+
+
+def summary(places):
+    """ "45 PCs placed: Laboratory 1 (5), Laboratory 2 (40, new)." or "" """
+    if not places:
+        return ""
+    total, new = sum(count for _, count, _ in places), sum(is_new for *_, is_new in places)
+    start = f"{total:,} PC{'s' if total != 1 else ''} placed"
+    if len(places) > 5:
+        return f"{start} in {len(places)} laboratories{f', {new} of them new' if new else ''}."
+    return f"{start}: " + ", ".join(f"{lab.name} ({count}{', new' if is_new else ''})" for lab, count, is_new in places) + "."
+
+
+# ------------------------------------------------------------------ when a laboratory's own file says where its PCs are
+def given_places():
+    """{station: (its PC, whether it is there as its System Unit)} of the places given here that still hold, before a
+    laboratory's file is saved."""
+    marked = [(lab, s) for lab in _every_lab() for s in lab.stations if (s.details or {}).get(MARK)]
+    if not marked:
+        return {}
+    found = {str(a.asset_id): a for a in ItAsset.query.filter(ItAsset.asset_id.in_({int(s.details[MARK]) for _, s in marked}))}
+    keys = {lab: _serial_key(lab) for lab, _ in marked}
+    names = labs.match_serials(labs.detail_of(s, keys[lab]) for lab, s in marked if keys[lab])
+    held = {}
+    for lab, station in marked:
+        asset = found.get(station.details[MARK])
+        if asset is None:
+            continue
+        if asset.station_id == station.station_id:
+            held[station] = (asset, True)
+        elif keys[lab] and names.get(labs.plain_serial(labs.detail_of(station, keys[lab]))) == asset.property_number:
+            held[station] = (asset, False)
+    return held
+
+
+def settle(given, told, user):
+    """After a laboratory's file was saved. `given`: given_places from before it; `told`: the stations whose serial number
+    it gave. A PC they name leaves the place it was given here, and one whose place now has another PC gets a new
+    place. Returns how many PCs changed place."""
+    if not given:
+        return 0
+    _lock()
+    labs.forget_records()
+    told, moved = set(told), {}
+    changed = {station.lab: labs.serial_columns(station.lab) for station in told}
+    named = set(labs.match_serials(labs.detail_of(s, key) for s in told for key in changed[s.lab]).values())
+    for station, (asset, as_unit) in given.items():
+        here = asset.station_id == station.station_id
+        if not (station in told or asset.property_number in named or (as_unit and not here)):
+            continue
+        details = {key: value for key, value in station.details.items() if key != MARK}
+        if here:
+            asset.station, asset.station_slot = None, None
+        if not as_unit and station not in told:
+            details.pop(_serial_key(station.lab), None)
+        station.details = details
+        labs.touch(station.lab, user)
+        moved[station] = asset
+    db.session.flush()
+    for station in moved:
+        db.session.expire(station, ["assets"])
+        if station not in told and _blank(station):
+            station.lab.stations.remove(station)  # it was made for that PC only
+    # The other PCs given a place in these laboratories are written in the file's way too (its serial number column).
+    for station, (asset, as_unit) in given.items():
+        if as_unit and station not in moved and station.lab in changed and (key := _serial_key(station.lab)):
+            asset.station, asset.station_slot = None, None
+            _seat(asset, station, key)
+    db.session.flush()
+    distribute(moved.values(), user)
+    return len(moved)

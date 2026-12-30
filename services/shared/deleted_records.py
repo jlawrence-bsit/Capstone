@@ -148,10 +148,11 @@ def _elsewhere(count, where):
 
 
 def _restore_laboratory(row, user):
-    from services.lab_custodian import laboratories
+    from services.lab_custodian import laboratories, pc_distribution
     kept = row.data["laboratory"]
     if laboratories.name_taken(kept["name"]):
         raise ArchiveError(f"There is already a laboratory named “{kept['name']}”. Rename that one first, then restore this.")
+    given = pc_distribution.given_places()  # its PCs that an inventory import put in another laboratory meanwhile
     lab = _write(Laboratory, [kept])[kept["lab_id"]]
     stations = _write(LabStation, [{**values, "lab_id": lab.lab_id} for values in row.data["stations"]])
     items = {asset_id: (stations.get(station_id), slot) for asset_id, station_id, slot in row.data["items"]}
@@ -162,6 +163,8 @@ def _restore_laboratory(row, user):
             away += 1
         elif station is not None:
             laboratories.place_asset(asset, station, slot, user)
+    if given and laboratories.serial_columns(lab):
+        pc_distribution.settle(given, stations.values(), user)
     return _elsewhere(away, "at another PC")
 
 

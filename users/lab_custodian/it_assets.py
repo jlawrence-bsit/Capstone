@@ -18,7 +18,7 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services.lab_custodian import asset_maintenance
+from services.lab_custodian import asset_maintenance, pc_distribution, shelf_life_reminders
 from services.shared import audit, import_reply, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports as imports
 from services.lab_custodian import it_assets as rules
@@ -397,6 +397,8 @@ def confirm_it_asset_import(token):
         reference = imports.reference(record)
         audit.log_event(rules.IMPORT_ACTION, category="USER",
                         remarks=f"Imported “{data['file_name']}”: {rules.import_summary(record)} ({reference})")
+        placed = pc_distribution.after_import(record, current_user)  # its PCs, into the laboratories
+        in_labs = pc_distribution.summary(placed)
         db.session.commit()
     except IntegrityError:
         db.session.rollback()
@@ -419,6 +421,9 @@ def confirm_it_asset_import(token):
     apart = plan.count("check")
     if apart:
         message += f" {apart:,} row{' is' if apart == 1 else 's are'} not connected to an asset."
+    if placed:
+        message += f" {in_labs}"
+        shelf_life_reminders.refresh(current_user)  # those of the assets in a laboratory
     flash(message, "success")
     return import_reply.opened(url_for("records.it_assets"))
 
