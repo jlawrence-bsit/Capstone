@@ -2,7 +2,7 @@
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row %}
 
-{# The PCs of one shelf life reminder: where each is, to assess it and to replace it or take it out of its laboratory.
+{# What one shelf life reminder is about: the assets of an added item (item: its name), or the PCs (item: none): where each is, to assess it and to replace it or take it out of its laboratory.
    The reminder is completed once none is left here. The red mark is on the first panel only. #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
@@ -10,15 +10,15 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/maintenance.css') }}">
 {% endblock %}
-{% block title %}PCs Acquired in {{ year }} · Laboratory Management{% endblock %}
+{% block title %}{{ item or 'PCs' }} Acquired in {{ year }} · Laboratory Management{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
 
 {% block content %}
 {% set marked = items and due %}
 <div class="schedule-page event-compact record-view asset-page asset-detail">
     <header class="page-head">
-        {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
-        <div class="page-head-text"><h2>PCs Acquired in {{ year }}</h2></div>
+        {{ m.back_button(url_for('records.shelf_life_settings'), 'Shelf Life') }}
+        <div class="page-head-text"><h2>{{ item ~ ' · ' if item else 'PCs ' }}Acquired in {{ year }}</h2></div>
     </header>
     <section class="schedule-panel{{ (' is-due-today' if left <= 0 else ' is-due-soon') if marked }}" aria-labelledby="sec-life">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-life">Shelf Life</h3></div></div>
@@ -30,24 +30,28 @@
         </div><div class="ad-side">
             <dl class="ad-rows">
                 <div><dt>{{ 'Ends' if left >= 0 else 'Ended' }}</dt><dd>{{ year + life }}{% if marked and left <= 0 %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ left_text }}</span>{% else %} ({{ left_text|lower }}){% endif %}</dd></div>
-                {{ row('PCs in Laboratories', '{:,}'.format(items|length)) }}
+                {{ row('Quantity' if item else 'PCs in Laboratories', '{:,}'.format(items|length)) }}
             </dl>
         </div></div></div>
     </section>
     <section class="schedule-panel asset-panel" aria-labelledby="sec-items">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">PCs</h3></div></div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ 'Items' if item else 'PCs' }}</h3></div></div>
         <div class="panel-body">
             {% if items %}
-            {{ m.table_filter('the PCs') }}
+            {{ m.table_filter('the items' if item else 'the PCs') }}
             <div class="table-wrap">
                 <table class="event-table schedule-table mt-table card-table" data-filter-table>
-                    <thead><tr><th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th><th>Laboratory</th><th data-no-filter>PC</th><th>Condition</th><th class="col-actions" data-no-filter>Actions</th></tr></thead>
+                    <thead><tr><th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th>{% if item %}<th>Location</th><th>Condition</th>{% else %}<th>Laboratory</th><th data-no-filter>PC</th><th>Condition</th><th class="col-actions" data-no-filter>Actions</th>{% endif %}</tr></thead>
                     <tbody>{% for asset in items %}
                         {% set lab, station, is_record = places.get(asset.property_number, [(none, none, false)])[0] %}
                         {% set open_url = url_for('records.it_asset_details', asset_id=asset.asset_id) %}
                         <tr data-open="{{ open_url }}">
                             <td data-label="Property Number"><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ asset.property_number }}</strong></a></td>
                             <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
+                            {% if item %}
+                            <td data-label="Location">{{ asset.location|neat('location') or '—' }}</td>
+                            <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
+                            {% else %}
                             <td data-label="Laboratory">{{ lab.name if lab else '—' }}</td>
                             <td data-label="PC">{{ station.name if station else '—' }}</td>
                             <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
@@ -57,13 +61,14 @@
                                 <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_laboratory', lab_id=lab.lab_id) if is_record else url_for('records.lab_station', station_id=station.station_id) }}" title="{{ 'Edit laboratory' if is_record else 'Edit PC' }}" aria-label="Edit {{ lab.name if is_record else station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>
                                 {% endif %}
                             </div></td>
+                            {% endif %}
                         </tr>{% endfor %}
                     </tbody>
                 </table>
             </div>
-            <div data-find-none hidden>{% call m.empty_state('search', 'No matching PCs') %}Try another search or filter.{% endcall %}</div>
+            <div data-find-none hidden>{% call m.empty_state('search', 'No matching ' ~ ('items' if item else 'PCs')) %}Try another search or filter.{% endcall %}</div>
             {% else %}
-            {% call m.empty_state('check', 'No PCs left') %}No PC acquired in {{ year }} is in a laboratory.{% endcall %}
+            {% if item %}{% call m.empty_state('check', 'No items left') %}{% endcall %}{% else %}{% call m.empty_state('check', 'No PCs left') %}No PC acquired in {{ year }} is in a laboratory.{% endcall %}{% endif %}
             {% endif %}
         </div>
     </section>

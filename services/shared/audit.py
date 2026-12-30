@@ -355,7 +355,7 @@ ACTION_FILTER = {
         "PC condition updated": ("LAB_STATION_CONDITION_UPDATED",),
         "PC value updated": ("LAB_STATION_VALUE_UPDATED",),
         "Equipment put at or taken from a PC": ("LAB_STATION_ASSET_ASSIGNED", "LAB_STATION_ASSET_REMOVED"),
-        "PC shelf life": ("SHELF_LIFE_SETTINGS_UPDATED",),
+        "Shelf life": ("SHELF_LIFE_SETTINGS_UPDATED",),
     },
     "Notifications": {
         "Notification opened or read": (

@@ -71,7 +71,7 @@ def laboratory():
         "beyond": _count(pcs.filter(A < first)),  # shelf life passed: Beyond Shelf Life
         "unknown": _count(pcs.filter(A.is_(None) | (A > on.year))),
     }
-    due = shelf.years_due(on)
+    due = {year: count for year, count in shelf.years_due(on).items() if year < 10000}  # the PCs (shelf_life_items.split)
     reminded = sum(count for year, count in due.items() if shelf.years_left(year, on) >= 0)
     return {
         "assets": total,

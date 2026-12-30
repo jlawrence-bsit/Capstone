@@ -8,7 +8,7 @@
         var all = Array.prototype.slice.call(form.elements);
         var save = all.find(function (item) { return item.hasAttribute("data-dirty-save"); });
         var cancel = all.find(function (item) { return item.hasAttribute("data-dirty-reset"); });
-        var fields = all.filter(function (item) { return item.name && item.type !== "hidden"; });
+        var fields = all.filter(function (item) { return item.name && item.tagName !== "BUTTON" && item.type !== "hidden"; });
 
         function saved(field) {
             return field.hasAttribute("data-saved") ? field.getAttribute("data-saved") : field.defaultValue;

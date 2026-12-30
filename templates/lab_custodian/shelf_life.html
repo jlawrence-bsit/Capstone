@@ -1,8 +1,8 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# Shelf Life, opened with its button on Laboratory Management: the two rules, which apply to IT Asset Management and
-   Laboratories at once, and the PCs in the laboratories by acquisition year. #}
+{# Shelf Life, opened with its button on Laboratory Management: the items that have a shelf life, each with its years, typed over
+   right in the table (the last row adds one), and those items by acquisition year. services/lab_custodian/shelf_life_settings.py #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
@@ -12,149 +12,98 @@
 {% block title %}Shelf Life · Laboratory Management{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
 
+{% macro years(name, value, saved, label, least, most, unit) %}
+<div class="shelf-years">
+    <span class="shelf-input{{ ' is-invalid' if errors[name] }}">
+        <input name="{{ name }}" type="number" inputmode="numeric" min="{{ least }}" max="{{ most }}" step="1" value="{{ value }}" data-saved="{{ saved }}" aria-label="{{ label }}"
+               {%- if errors[name] %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+        <span>{{ unit }}</span>
+    </span>
+    {% if errors[name] %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}
+</div>
+{% endmacro %}
+
 {% block content %}
-<div class="schedule-page event-compact record-view shelf-settings">
+<div class="schedule-page shelf-page">
     <header class="page-head">
         {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
         <div class="page-head-text"><h2>Shelf Life</h2></div>
     </header>
 
-    <section class="schedule-panel" aria-labelledby="sec-rules">
-        <div class="panel-header"><div class="panel-heading">
-            <h3 id="sec-rules">Shelf Life Rules</h3>
-            <p class="shelf-hint">Applies to the PCs in the laboratories only, counted from the acquisition year.</p>
-        </div></div>
-
-        <form class="panel-body" method="post" action="{{ url_for('records.shelf_life_settings') }}" id="shelf-form" data-dirty-form novalidate>
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-
-            <div class="shelf-row">
-                <div class="shelf-row-text">
-                    <label class="shelf-label" for="shelf_life_years">Shelf life</label>
-                    <p class="shelf-desc">Service period before a PC is marked <b>Beyond Shelf Life</b>.</p>
-                </div>
-                <div class="shelf-row-input">
-                    <div class="shelf-input {{ 'is-invalid' if errors.shelf_life_years }}">
-                        <input id="shelf_life_years" name="shelf_life_years" type="number" inputmode="numeric"
-                               min="1" max="{{ max_years }}" step="1" required value="{{ values.shelf_life_years }}" data-saved="{{ life }}"
-                               {% if errors.shelf_life_years %}aria-invalid="true" aria-describedby="shelf_life_years-error"{% endif %}>
-                        <span class="shelf-suffix">years</span>
-                    </div>
-                    {% if errors.shelf_life_years %}<p class="field-error" id="shelf_life_years-error">{{ errors.shelf_life_years }}</p>{% endif %}
-                </div>
-            </div>
-
-            <div class="shelf-row">
-                <div class="shelf-row-text">
-                    <label class="shelf-label" for="shelf_life_reminder_years">Reminder</label>
-                    <p class="shelf-desc">Advance notice to the Laboratory Custodian before the shelf life ends.</p>
-                </div>
-                <div class="shelf-row-input">
-                    <div class="shelf-input {{ 'is-invalid' if errors.shelf_life_reminder_years }}">
-                        <input id="shelf_life_reminder_years" name="shelf_life_reminder_years" type="number" inputmode="numeric"
-                               min="0" max="{{ max_years - 1 }}" step="1" required value="{{ values.shelf_life_reminder_years }}" data-saved="{{ remind }}"
-                               {% if errors.shelf_life_reminder_years %}aria-invalid="true" aria-describedby="shelf_life_reminder_years-error"{% endif %}>
-                        <span class="shelf-suffix">years before</span>
-                    </div>
-                    {% if errors.shelf_life_reminder_years %}<p class="field-error" id="shelf_life_reminder_years-error">{{ errors.shelf_life_reminder_years }}</p>{% endif %}
-                </div>
-            </div>
-
-            {#- When the next shelf life reminder goes out under the saved rules, and to whom. -#}
-            {% set nr = next_reminder %}
-            <div class="shelf-next {{ 'is-none' if not nr }}">
-                <span class="shelf-next-icon" aria-hidden="true">{{ m.icon('bell', 18) }}</span>
-                <div class="shelf-next-body">
-                    <p class="shelf-next-label">Next reminder</p>
-                    {% if nr %}
-                    {% set wait = nr.remind_from - today.year %}
-                    <p class="shelf-next-when"><b>{{ nr.remind_from }}</b>
-                        <span class="shelf-next-in">{{ 'This year' if wait <= 0 else 'In 1 year' if wait == 1 else 'In ' ~ wait ~ ' years' }}</span></p>
-                    <p class="shelf-next-what">{{ '{:,}'.format(nr.count) }} laboratory PC{{ 's' if nr.count != 1 }} acquired in {{ nr.year }}
-                        &middot; shelf life ends {{ nr.ends }}</p>
-                    {% else %}
-                    <p class="shelf-next-when"><b>None scheduled</b></p>
-                    <p class="shelf-next-what">No upcoming reminders.</p>
-                    {% endif %}
-                </div>
-                <p class="shelf-next-to">
-                    {%- if custodians == 0 %}No approved Laboratory Custodian yet
-                    {%- else %}{{ m.icon('users', 14) }} {{ custodians }} Laboratory Custodian{{ 's' if custodians != 1 }}{% endif %}</p>
-            </div>
-        </form>
-
-        <div class="form-actions">
-            <p class="shelf-default">Default: {{ defaults[0] }}-year shelf life, {{ defaults[1] }}-year reminder</p>
-            <button type="button" class="schedule-btn" form="shelf-form" data-dirty-reset hidden>Cancel</button>
-            <button type="submit" class="schedule-btn schedule-btn-primary btn-save" form="shelf-form" data-dirty-save data-loading-text="Saving...">Save Changes</button>
-        </div>
-    </section>
-
-    <section class="schedule-panel" aria-labelledby="sec-pcs">
-        <div class="panel-header">
-            <div class="panel-heading">
-                <h3 id="sec-pcs">Laboratory PCs</h3>
-                <p class="shelf-hint">As of {{ today.strftime('%B %d, %Y') }}</p>
-            </div>
-            <span class="shelf-rule-chip">{{ m.icon('clock', 14) }} {{ life }}-year shelf life &middot; reminded {{ remind }} year{{ 's' if remind != 1 }} before</span>
-        </div>
+    <form class="schedule-panel" method="post" action="{{ url_for('records.shelf_life_settings') }}" aria-label="Items with a shelf life" data-dirty-form novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <div class="panel-body">
-
-        {#- The totals: all the items, then each status with its share and what it means. -#}
-        <div class="shelf-stats">
-            <div class="shelf-stat is-total">
-                <small>Total PCs</small>
-                <strong>{{ '{:,}'.format(total) }}</strong>
-                <span>In {{ labs }} laborator{{ 'y' if labs == 1 else 'ies' }}</span>
+            <div class="table-wrap">
+                <table class="event-table schedule-table card-table shelf-table" data-own-columns>
+                    <thead><tr><th>Item</th><th>Shelf Life</th><th>Reminder</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for r in rows %}
+                        <tr>
+                            <td data-label="Item"><strong>{{ r.name }}</strong></td>
+                            <td data-label="Shelf Life">{{ years('life_' ~ r.id, r.life, r.saved_life, 'Shelf life of ' ~ r.name ~ ' in years', 1, max_years, 'years') }}</td>
+                            <td data-label="Reminder">{{ years('remind_' ~ r.id, r.remind, r.saved_remind, 'Reminder for ' ~ r.name ~ ', years before the end', 0, max_years - 1, 'years before') }}</td>
+                            <td class="col-actions"><div class="row-actions">
+                                <button type="{{ 'submit' if r.id else 'button' }}" class="schedule-btn schedule-btn-danger btn-icon-delete" title="{{ 'Delete' if r.id else 'PCs are always included' }}" aria-label="Delete {{ r.name }}"{% if r.id %} form="shelf-delete-{{ r.id }}"{% else %} disabled{% endif %}>{{ m.icon('trash', 15) }}</button>
+                            </div></td>
+                        </tr>
+                        {% endfor %}
+                        {% if can_add %}
+                        {# The last row adds an item; the plus button saves the changes of the other rows with it. #}
+                        <tr class="shelf-new">
+                            <td data-label="Item">
+                                <input class="shelf-name{{ ' is-invalid' if errors.new_item }}" type="text" name="new_item" value="{{ new.item }}" data-saved="" maxlength="{{ name_longest }}" list="shelf-kinds" placeholder="Add an item" autocomplete="off" aria-label="Item to add"{% if errors.new_item %} aria-invalid="true" aria-describedby="new_item-error"{% endif %}>
+                                <datalist id="shelf-kinds">{% for kind in suggestions %}<option value="{{ kind }}"></option>{% endfor %}</datalist>
+                                {% if errors.new_item %}<p class="field-error" id="new_item-error">{{ errors.new_item }}</p>{% endif %}
+                            </td>
+                            <td data-label="Shelf Life">{{ years('life_new', new.life, 5, 'Shelf life of the new item in years', 1, max_years, 'years') }}</td>
+                            <td data-label="Reminder">{{ years('remind_new', new.remind, 2, 'Reminder for the new item, years before the end', 0, max_years - 1, 'years before') }}</td>
+                            <td class="col-actions"><div class="row-actions"><button type="submit" name="add" value="1" class="schedule-btn btn-icon" title="Add" aria-label="Add the item">{{ m.icon('plus', 15) }}</button></div></td>
+                        </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
             </div>
-            {% for key, label, count, note in summary %}
-            <div class="shelf-stat is-{{ key }}">
-                <small><span class="shelf-swatch" aria-hidden="true"></span>{{ label }}</small>
-                <strong>{{ '{:,}'.format(count) }} <em>{{ ((count / total * 100)|round|int) if total else 0 }}%</em></strong>
-                <span>{{ note }}</span>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="schedule-btn" data-dirty-reset hidden>Cancel</button>
+            <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-dirty-save data-loading-text="Saving...">Save Changes</button>
+        </div>
+    </form>
+    {% for r in rows if r.id %}
+    <form method="post" id="shelf-delete-{{ r.id }}" action="{{ url_for('records.delete_shelf_life_item', item_id=r.id) }}" hidden
+          data-confirm="&ldquo;{{ r.name }}&rdquo; will no longer have a shelf life. Its records stay." data-confirm-title="Delete item?" data-confirm-label="Delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    </form>
+    {% endfor %}
+
+    {% if inventory %}
+    <section class="schedule-panel" aria-labelledby="sec-years">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-years">By Acquisition Year</h3></div></div>
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table schedule-table card-table">
+                    <thead><tr><th>Item</th><th>Acquired</th><th>Quantity</th><th>Ends</th><th>Remaining</th></tr></thead>
+                    <tbody>
+                        {% for y in inventory %}
+                        {% set open_url = url_for('records.shelf_life_items', year=y.ref) %}
+                        <tr data-open="{{ open_url }}">
+                            <td data-label="Item"><a class="row-link" href="{{ open_url }}"><strong>{{ y.item }}</strong></a></td>
+                            <td data-label="Acquired">{{ y.year }}</td>
+                            <td data-label="Quantity">{{ '{:,}'.format(y.count) }}</td>
+                            <td data-label="Ends">{{ y.ends }}</td>
+                            <td data-label="Remaining"><span class="shelf-status is-{{ y.status }}">{{ y.left_text }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-            {% endfor %}
-        </div>
-        <div class="shelf-bar" role="img" aria-label="{% for key, label, count, note in summary %}{{ label }} {{ count }}{{ '; ' if not loop.last }}{% endfor %}">
-            {% for key, label, count, note in summary if count %}<span class="is-{{ key }}" style="flex-grow: {{ count }}" title="{{ label }}: {{ '{:,}'.format(count) }}"></span>{% endfor %}
-            {% if not total %}<span class="is-empty"></span>{% endif %}
-        </div>
-        {% if no_year %}<p class="shelf-warn-note">{{ m.icon('alert', 14) }} {{ no_year }} laboratory PC{{ 's have' if no_year != 1 else ' has' }} no acquisition year and {{ 'are' if no_year != 1 else 'is' }} not counted.</p>{% endif %}
-
-        <p class="shelf-subhead">By Acquisition Year <span class="count-badge">{{ years|length }}</span></p>
-
-        {% if years %}
-        <div class="table-wrap">
-            <table class="event-table schedule-table card-table shelf-table">
-                <thead><tr><th>Acquired</th><th>PCs</th><th>Shelf Life Used</th><th>Reminder</th><th>Ends</th><th>Status</th></tr></thead>
-                <tbody>
-                    {% for y in years %}
-                    <tr>
-                        <td data-label="Acquired"><strong>{{ y.year }}</strong></td>
-                        <td data-label="PCs">{{ '{:,}'.format(y.count) }}</td>
-                        <td data-label="Shelf Life Used">
-                            <div class="shelf-used is-{{ y.status }}">
-                                <span class="shelf-used-bar"><span style="width: {{ y.used }}%"></span></span>
-                                <span class="shelf-used-text">{{ y.left_text }}</span>
-                            </div>
-                        </td>
-                        <td data-label="Reminder">{{ y.remind_from if y.status != 'unknown' else '—' }}</td>
-                        <td data-label="Ends">{{ y.ends if y.status != 'unknown' else '—' }}</td>
-                        <td data-label="Status"><span class="shelf-status is-{{ y.status }}">{{ y.status_label }}</span></td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-        {% else %}
-        <p class="shelf-empty">No PC in a laboratory has an acquisition year yet.</p>
-        {% endif %}
         </div>
     </section>
-
+    {% endif %}
 </div>
 {% endblock %}
 
 {% block page_scripts %}
 <script src="{{ url_for('static', filename='admin/config_forms.js') }}"></script>
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
 {% endblock %}

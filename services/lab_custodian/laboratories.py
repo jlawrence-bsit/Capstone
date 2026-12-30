@@ -507,7 +507,7 @@ def match_serials(serials):
 
 def asset_numbers_in_labs():
     """Property Numbers of the IT assets in a laboratory: put at a station, or named by a station's serial number (the
-    two links of Laboratories). Shelf life is counted for the PCs among them only (dashboards, PC Shelf Life settings,
+    two links of Laboratories). The shelf life of the PCs is counted for those among them only (dashboards, Shelf Life,
     shelf life reminders). Kept for the rest of the request."""
     cached = getattr(g, "_lab_asset_numbers", None) if has_app_context() else None
     if cached is not None:
@@ -530,12 +530,13 @@ def forget_numbers():
     """After a change in this request: asset_numbers_in_labs is worked out again."""
     if has_app_context():
         g.pop("_lab_asset_numbers", None)
+        g.pop("_shelf_life_members", None)
 
 
 def forget_records():
     """After IT assets were added in this request: what names them, and which are in a laboratory, is read again."""
     if has_app_context():
-        for kept in ("_asset_codes", "_imported_serials", "_lab_asset_numbers", "_lab_states"):
+        for kept in ("_asset_codes", "_imported_serials", "_lab_asset_numbers", "_lab_states", "_shelf_life_members"):
             g.pop(kept, None)
 
 
@@ -564,14 +565,14 @@ def in_labs():
 
 
 def pcs():
-    """Query condition: the IT asset is a PC (is_pc). Shelf life is for PCs only."""
+    """Query condition: the IT asset is a PC (is_pc)."""
     head = func.regexp_replace(func.lower(func.coalesce(ItAsset.description, "")), _HEAD_END.replace(r"\b", r"\y") + ".*$", "")
     return or_(head.op("~")(dict(_SLOT_WORDS)["system_unit"].replace(r"\b", r"\y")),
                func.coalesce(ItAsset.station_slot, "") == "system_unit")
 
 
 def pcs_in_labs():
-    """Query condition: a PC in a laboratory, what the shelf life figures and reminders are about."""
+    """Query condition: a PC in a laboratory, what the PCs' shelf life figures and reminders are about."""
     return and_(in_labs(), pcs())
 
 

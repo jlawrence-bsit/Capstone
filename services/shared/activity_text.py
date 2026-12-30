@@ -665,16 +665,24 @@ def _rejected(r, target):
 
 # ------------------------------------------------------------------ system configuration
 def _shelf_life_settings(r, _t):
-    """Shelf life changed from 5 years to 6 years; Reminder changed from 2 years to 3 years before the end."""
-    parts = []
+    """Shelf life changed from 5 years to 6 years; Reminder changed from 2 years to 3 years before the end. An item other than
+    the PCs: "Printer: " first, or "Printer: added with ..." and "Printer: removed"."""
+    item, parts = "PC", []
+    m = re.match(r"([^:]+): (.+)$", r or "")
+    if m:
+        item, r = m[1], m[2]
+        if r == "removed":
+            return f"{_quote(item)} was removed from Shelf Life."
+        if r.startswith("added with "):
+            return f"{_quote(item)} was added to Shelf Life, {r.removeprefix('added ')}."
     for part in (r or "").split("; "):
         m = re.match(r"Shelf life changed from (.+) to (.+)$", part)
         if m:
-            parts.append(f"the PC shelf life was changed from {m[1]} to {m[2]}")
+            parts.append(f"the {item} shelf life was changed from {m[1]} to {m[2]}")
             continue
         m = re.match(r"Reminder changed from (.+) to (.+) before the end$", part)
         if m:
-            parts.append(f"the shelf life reminder was changed from {m[1]} to {m[2]} before the end")
+            parts.append(f"the {'' if item == 'PC' else item + ' '}shelf life reminder was changed from {m[1]} to {m[2]} before the end")
             continue
         return None
     if not parts:

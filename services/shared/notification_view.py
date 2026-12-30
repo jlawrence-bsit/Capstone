@@ -120,13 +120,18 @@ def _registration(endpoint, in_scope):
     return resolve
 
 
-def _acquisition_year(year):
-    """The laboratory PCs acquired in one year (a shelf life reminder): opened as a list of just those PCs, each with
+def _acquisition_year(ref):
+    """The items of one kind acquired in one year (a shelf life reminder): opened as a list of just those items, a PC with
     its laboratory and station. Laboratory Custodian only."""
+    from services.lab_custodian import shelf_life_items
     if (getattr(current_user, "position", None) or "").strip() != "Laboratory Custodian":
         return None
-    return {**_concern("Acquired", str(year), "PCs", "Laboratory PCs acquired in " + str(year)),
-            "url": url_for("records.shelf_life_items", year=year), "action": "View PCs", "icon": "monitor"}
+    rule, year = shelf_life_items.split(ref)
+    if rule is None:  # the item was removed from Shelf Life
+        return None
+    what, name = ("Items", rule.name) if rule.item_id else ("PCs", "Laboratory PCs")
+    return {**_concern("Acquired", str(year), what, f"{name} acquired in {year}"),
+            "url": url_for("records.shelf_life_items", year=ref), "action": f"View {what if what == 'PCs' else 'items'}", "icon": "monitor"}
 
 
 def _maintenance(schedule_id):

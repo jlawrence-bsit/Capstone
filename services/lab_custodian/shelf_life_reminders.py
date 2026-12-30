@@ -1,26 +1,29 @@
-"""In-system reminders for PCs near the end of their shelf life (IT Asset Management, Laboratory Custodian).
+"""In-system reminders for items near the end of their shelf life (IT Asset Management, Laboratory Custodian).
 
-Only the PCs in a laboratory (services.lab_custodian.laboratories.pcs_in_labs) are counted. An asset's shelf life
+The PCs in a laboratory (services.lab_custodian.laboratories.pcs_in_labs) and the items added in Laboratory Management >
+Shelf Life (services.lab_custodian.shelf_life_items) are counted, each item with its own years. An asset's shelf life
 is a number of years from its acquisition year (services.lab_custodian.it_assets.shelf_life). Once the
-assets of one acquisition year have that many years left or less (both set in Laboratory
-Management > Shelf Life: services.lab_custodian.it_assets.shelf_life_years and reminder_years), every approved Laboratory Custodian
-gets one notification for that year (not one per asset): how many assets, the year their shelf life ends and what is
+assets of one item and acquisition year have that many years left or less (both set in Laboratory
+Management > Shelf Life), every approved Laboratory Custodian
+gets one notification for them (not one per asset): how many assets, the year their shelf life ends and what is
 left. It is reworded as time passes (2 years left, 1 year left, ends this year, ended) and when the number of assets
 changes, so one acquisition year never fills the Inbox. Like the proposal and delivery follow-ups it pops up at every
 sign-in while it still applies (services.shared.notification_popups.STANDING), until its assets leave the inventory or the
 notification is deleted. Safe to run often: the deduplication key is unique. Run with the event reminders
 (services/procurement_officer/event_reminders.py) and at the Laboratory Custodian's sign-in (account/routes.py new_notifications).
 """
+from collections import Counter
+
 from flask import current_app
 from sqlalchemy import func
 
 from database.connection import db
 from database.models import ItAsset, Notification
-from services.lab_custodian import it_assets, laboratories
+from services.lab_custodian import it_assets, laboratories, shelf_life_items
 from services.shared import notification_service
 
 TRIGGER = "SHELF_LIFE_ENDING"
-REFERENCE_TYPE = "IT_ASSET_YEAR"  # reference_id: the acquisition year
+REFERENCE_TYPE = "IT_ASSET_YEAR"  # reference_id: the item and the acquisition year (shelf_life_items.split); for the PCs just the year
 POSITION = "Laboratory Custodian"
 FOLLOW_UP = "Assessment of their condition is required for replacement or disposal."
 
@@ -34,9 +37,10 @@ def is_custodian(user):
     return bool(user) and (getattr(user, "position", None) or "").strip() == POSITION
 
 
-def years_left(year, on):
-    """Whole years left of the shelf life of assets acquired in `year` (0: it ends this year; below 0: it ended)."""
-    return year + it_assets.shelf_life_years() - on.year
+def years_left(ref, on):
+    """Whole years left of the shelf life of what a reminder is about (0: it ends this year; below 0: it ended)."""
+    rule, year = shelf_life_items.split(ref)
+    return year + rule.life - on.year
 
 
 def left_text(left):
@@ -50,7 +54,14 @@ def left_text(left):
 
 
 def years_due(on):
-    """{acquisition year: number of assets} of the years with reminder_years() years left or less."""
+    """{ref (shelf_life_items.split): number of assets} of the items and years within their reminder period."""
+    rules = {rule.item_id: rule for rule in shelf_life_items.added()}
+    others = Counter((item_id, year) for item_id, year in shelf_life_items.members().values() if year) if rules else {}
+    return {**_pcs_due(on), **{shelf_life_items.ref_of(item_id, year): count for (item_id, year), count in others.items()
+                               if year + rules[item_id].life - on.year <= rules[item_id].remind}}
+
+
+def _pcs_due(on):
     last = on.year - it_assets.shelf_life_years() + it_assets.reminder_years()
     # Which assets are in a laboratory takes longer to find out: only when an asset is old enough.
     if ItAsset.query.filter(ItAsset.acquisition_year <= last).first() is None:
@@ -65,7 +76,7 @@ _attention = {"count": None, "text": ""}  # the last count, for the pages (atten
 
 
 def attention(fresh=False):
-    """The number beside Laboratory Management in the Laboratory Custodian's sidebar: the PCs the
+    """The number beside Laboratory Management in the Laboratory Custodian's sidebar: the items the
     reminders are about, {"count", "text" (in words)}. Matching the assets to the laboratories takes a moment, so a
     page shows the last count and the check for new notifications, which follows every page at once and then every half
     minute (static/js/notification_popup.js), counts again (fresh) and corrects it."""
@@ -73,7 +84,8 @@ def attention(fresh=False):
         return dict(_attention)
     on, near, beyond = it_assets.today(), 0, 0
     try:
-        for year, count in years_due(on).items():
+        due = years_due(on)
+        for year, count in due.items():
             if years_left(year, on) < 0:
                 beyond += count
             else:
@@ -84,23 +96,25 @@ def attention(fresh=False):
         return {"count": _attention["count"] or 0, "text": _attention["text"]}
     parts = [f"{near:,} near the end of {'its' if near == 1 else 'their'} shelf life"] if near else []
     parts += [f"{beyond:,} beyond shelf life"] if beyond else []
-    _attention.update(count=near + beyond, text="PCs: " + ", ".join(parts) if parts else "")
+    _attention.update(count=near + beyond, text=("Items: " if max(due) > 9999 else "PCs: ") + ", ".join(parts) if parts else "")
     return dict(_attention)
 
 
 def is_due(year, on):
-    """Whether assets acquired in `year` are within the reminder period under the current settings."""
-    return years_left(year, on) <= it_assets.reminder_years()
+    """Whether what a reminder is about is within its reminder period under the current settings."""
+    rule = shelf_life_items.split(year)[0]
+    return rule is not None and years_left(year, on) <= rule.remind
 
 
 def count_of(year):
-    return ItAsset.query.filter(ItAsset.acquisition_year == year, laboratories.pcs_in_labs()).count()
+    return ItAsset.query.filter(shelf_life_items.condition(year)).count()
 
 
-def text(year, count, on):
-    left, life = years_left(year, on), it_assets.shelf_life_years()
+def text(ref, count, on):
+    left, (rule, year) = years_left(ref, on), shelf_life_items.split(ref)
+    life, s = rule.life, "s" if count != 1 else ""
     ends = year + life
-    items = f"{count:,} laboratory PC{'s' if count != 1 else ''}"
+    items = f"{count:,} item{s} ({rule.name})" if rule.item_id else f"{count:,} laboratory PC{s}"
     if left > 0:
         title = f"Shelf life ending in {left} year{'s' if left != 1 else ''}: {items} acquired in {year}"
         state = f"will reach the end of their {life}-year shelf life in {ends} ({left_text(left).lower()})"
@@ -113,12 +127,12 @@ def text(year, count, on):
     return title, f"{items} acquired in {year} {state}. {FOLLOW_UP}"
 
 
-def popup(year, count, on):
-    """The pop-up of one acquisition year (services/shared/notification_popups.py), in the layout of the other pop-ups:
+def popup(ref, count, on):
+    """The pop-up of one item and acquisition year (services/shared/notification_popups.py), in the layout of the other pop-ups:
     heading, what to do, and the details with the status beside the last one."""
-    left, life = years_left(year, on), it_assets.shelf_life_years()
-    one = count == 1
-    these, their = ("This laboratory PC", "its") if one else ("These laboratory PCs", "their")
+    left, (rule, year) = years_left(ref, on), shelf_life_items.split(ref)
+    life, one, what = rule.life, count == 1, "item" if rule.item_id else "laboratory PC"
+    these, their = (f"This {what}", "its") if one else (f"These {what}s", "their")
     if left > 0:
         heading = f"Shelf life ending in {left} year{'s' if left != 1 else ''}"
         state = f"{'is' if one else 'are'} nearing the end of {their} shelf life"
@@ -129,7 +143,7 @@ def popup(year, count, on):
         heading = "Beyond shelf life"
         state = f"{'is' if one else 'are'} beyond {their} shelf life"
     return {"heading": heading, "body": f"{these} {state}. {FOLLOW_UP.replace('their', their)}",
-            "rows": [["PCs affected", f"{count:,}"], ["Acquired in", str(year)],
+            "rows": [*([["Item", rule.name], ["Items affected", f"{count:,}"]] if rule.item_id else [["PCs affected", f"{count:,}"]]), ["Acquired in", str(year)],
                      ["Shelf life", f"{life} year{'s' if life != 1 else ''}"],
                      ["Ends in" if left >= 0 else "Ended in", str(year + life), left_text(left).replace(" left", " remaining")]]}
 
@@ -139,7 +153,7 @@ def key(year):
 
 
 def create_notifications(on=None):
-    """Raise or reword the reminder of every acquisition year with reminder_years() years left or less. Returns how
+    """Raise or reword the reminder of every item and acquisition year within its reminder period. Returns how
     many were created."""
     on = on or it_assets.today()
     people = custodian_ids()

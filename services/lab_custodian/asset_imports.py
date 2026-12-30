@@ -1039,6 +1039,27 @@ def names_of(assets):
     return found
 
 
+_types = {}  # {(asset id, its description, its imports): its kind}: what an import says never changes
+
+
+def types_of(rows):
+    """{asset id: laboratories.item_type} of these assets (asset_id, description, first_import_id, last_import_id)."""
+    from services.lab_custodian import laboratories as labs
+    keys = {row.asset_id: (row.asset_id, row.description, row.first_import_id, row.last_import_id) for row in rows}
+    new = [row for row in rows if keys[row.asset_id] not in _types]
+    kinds = {row.asset_id: labs.item_type(row.description) for row in new}
+    # The description does not say it surely: the file may, in its Item, Type, Brand or Model column.
+    unsure = [row for row in new if kinds[row.asset_id] in ("Other", "Scanner", "Access Point")
+              or kinds[row.asset_id] == "Printer" and not labs.printers.is_model(row.description)]
+    said = names_of(unsure) if unsure else {}
+    kinds.update({row.asset_id: labs.item_type(row.description, said[row.asset_id]) for row in unsure if row.asset_id in said})
+    if len(_types) > 50000:
+        _types.clear()
+        return types_of(rows)
+    _types.update({keys[asset]: kind for asset, kind in kinds.items()})
+    return {asset: _types[key] for asset, key in keys.items()}
+
+
 # ------------------------------------------------------------------ one asset across the imports
 _old_files = {}  # {import id: the Property Numbers in its kept file}: such a file never changes
 

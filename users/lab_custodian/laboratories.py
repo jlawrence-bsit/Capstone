@@ -20,6 +20,7 @@ from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports, shelf_life_reminders
+from services.lab_custodian import shelf_life_items as life_items
 from services.lab_custodian import shelf_life_settings as life_rules
 from services.lab_custodian import it_assets as asset_rules
 from services.lab_custodian import laboratories as rules
@@ -88,36 +89,51 @@ def laboratories():
 @records_bp.route("/laboratories/shelf-life", methods=["GET", "POST"])
 @lab_custodian_required
 def shelf_life_settings():
-    """The shelf life of the laboratory PCs: its two rules, which can be changed, and the PCs by acquisition year."""
+    """The items that have a shelf life, each with its years: typed over in the table, the last row adds one."""
     page = "lab_custodian/shelf_life.html"
     if request.method == "POST":
-        life, remind, errors = life_rules.read_form(request.form)
+        rows, new, errors = life_rules.read_form(request.form)
         if errors:
-            values = {name: request.form.get(name, "") for name in ("shelf_life_years", "shelf_life_reminder_years")}
             flash("Please correct the highlighted fields.", "error")
-            return _no_store(render_template(page, nav="laboratories", **life_rules.page_context(values, errors))), 400
-        if life_rules.save(life, remind, current_user.id):
+            return _no_store(render_template(page, nav="laboratories", **life_rules.page_context(request.form, errors))), 400
+        try:
+            changed = life_rules.save(rows, new, current_user.id)
+        except IntegrityError:  # the same item was added at the same moment
+            db.session.rollback()
+            flash("That item is already in the list.", "error")
+            return redirect(url_for("records.shelf_life_settings"))
+        if changed:
             shelf_life_reminders.refresh(current_user)
-            flash("Shelf life settings saved.", "success")
-        else:
-            flash("No changes to save.", "info")
+        flash(f"{new[0]} added." if new else "Shelf life saved." if changed else "No changes to save.", "success" if changed else "info")
         return redirect(url_for("records.shelf_life_settings"))
     return _no_store(render_template(page, nav="laboratories", **life_rules.page_context()))
+
+
+@records_bp.route("/laboratories/shelf-life/items/<int:item_id>/delete", methods=["POST"])
+@lab_custodian_required
+def delete_shelf_life_item(item_id):
+    name = life_rules.remove(item_id)
+    if name:
+        shelf_life_reminders.refresh(current_user)
+    flash(f"{name} deleted." if name else "That item is no longer in the list.", "success" if name else "info")
+    return redirect(url_for("records.shelf_life_settings"))
 
 
 @records_bp.route("/laboratories/shelf-life/<int:year>")
 @lab_custodian_required
 def shelf_life_items(year):
-    """What a shelf life reminder is about: the PCs of one acquisition year that are in a laboratory, and where."""
-    if not 1900 <= year <= 2100:
+    """What a shelf life reminder is about (life_items.split): the PCs of one acquisition year that are in a laboratory, and
+    where, or the assets of an added item and acquisition year."""
+    ref, (rule, year) = year, life_items.split(year)
+    if rule is None or not 1900 <= year <= 2100:
         abort(404)
-    items = ItAsset.query.filter(ItAsset.acquisition_year == year, rules.pcs_in_labs()).order_by(func.lower(ItAsset.property_number)).all()
+    items = ItAsset.query.filter(life_items.condition(ref)).order_by(func.lower(ItAsset.property_number)).all()
     on = asset_rules.today()
-    left = shelf_life_reminders.years_left(year, on)
+    left = shelf_life_reminders.years_left(ref, on)
     return _no_store(render_template(
-        "lab_custodian/shelf_life_items.html", nav="laboratories", year=year, items=items, left=left,
-        left_text=shelf_life_reminders.left_text(left), life=asset_rules.shelf_life_years(), due=shelf_life_reminders.is_due(year, on),
-        places=rules.places([a.property_number for a in items]) if items else {}))
+        "lab_custodian/shelf_life_items.html", nav="laboratories", year=year, items=items, left=left, item=rule.name if rule.item_id else None,
+        left_text=shelf_life_reminders.left_text(left), life=rule.life, due=shelf_life_reminders.is_due(ref, on),
+        places=rules.places([a.property_number for a in items]) if items and not rule.item_id else {}))
 
 
 def _file_view(table):

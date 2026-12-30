@@ -86,13 +86,9 @@ def _inventory():
     A, M, found = ItAsset, AssetMaintenance, {kind: [] for kind in KINDS}
     rows = (db.session.query(A.asset_id, A.description, A.first_import_id, A.last_import_id, M.schedule_id)
             .outerjoin(M, M.asset_id == A.asset_id).order_by(A.asset_id).all())
-    kinds = {row.asset_id: laboratories.item_type(row.description) for row in rows}
-    # The description does not say it surely: the file may, in its Item, Type, Brand or Model column.
-    unsure = [row for row in rows if kinds[row.asset_id] in ("Other", "Scanner", "Access Point")
-              or kinds[row.asset_id] == PRINTER and not laboratories.printers.is_model(row.description)]
-    said = asset_imports.names_of(unsure)
+    kinds = asset_imports.types_of(rows)
     for row in rows:
-        kind = laboratories.item_type(row.description, said[row.asset_id]) if row.asset_id in said else kinds[row.asset_id]
+        kind = kinds[row.asset_id]
         if kind in found:
             found[kind].append((row.asset_id, row.schedule_id))
     return found

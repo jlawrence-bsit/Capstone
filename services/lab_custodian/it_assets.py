@@ -38,7 +38,7 @@ from services.shared.neat_text import neat, of_column
 from services.shared.search import matches
 
 MANILA = ZoneInfo("Asia/Manila")
-# Shelf life settings (system_color row): the values used until the Administrator changes them, and the limits.
+# Shelf life settings (system_color row): the values used until the Laboratory Custodian changes them, and the limits.
 DEFAULT_SHELF_LIFE_YEARS = 5
 DEFAULT_REMINDER_YEARS = 2
 MAX_SHELF_LIFE_YEARS = 30
@@ -195,7 +195,7 @@ def _settings():
 
 
 def shelf_life_years():
-    """Years of shelf life from the acquisition year, as the Administrator set them."""
+    """Years of shelf life of the PCs from the acquisition year. (The other items: shelf_life_items.)"""
     row = _settings()
     years = getattr(row, "shelf_life_years", None)
     return years if years and 1 <= years <= MAX_SHELF_LIFE_YEARS else DEFAULT_SHELF_LIFE_YEARS
@@ -216,9 +216,10 @@ def _years(n):
 def shelf_life(asset, on=None):
     """Age, remaining shelf life and classification of an asset, in whole years from its acquisition year.
     {status: within/ending/beyond/unknown, label, age, remaining, ends (year or None), problem (text or None)}, or None
-    for an asset that is not a PC: shelf life is for PCs only."""
-    from services.lab_custodian.laboratories import is_pc
-    if not is_pc(asset):
+    for an asset that has none: only the PCs and the items added in Laboratory Management > Shelf Life have one."""
+    from services.lab_custodian import shelf_life_items
+    item_id = shelf_life_items.item_of(asset)
+    if item_id is None:
         return None
     on = on or today()
     year = asset.acquisition_year
@@ -230,7 +231,7 @@ def shelf_life(asset, on=None):
     if year > on.year:
         return {"status": "unknown", "label": SHELF_LIFE["unknown"], "age": None, "remaining": None, "ends": None,
                 "problem": "The acquisition year is in the future"}
-    life = shelf_life_years()
+    life = shelf_life_items.rule(item_id).life if item_id else shelf_life_years()
     age, ends = on.year - year, year + life
     if age >= life:
         status, remaining = "beyond", (f"Ended {_years(on.year - ends)} ago" if on.year > ends else "Ends this year")
@@ -257,19 +258,35 @@ def life_text(life):
 
 def shelf_choices():
     """The choices of the Shelf Life filter, the most urgent first: {value: text}, the texts of life_text(). A number is
-    the years left: nearly every PC is "within" its shelf life, so that alone would not narrow the list."""
+    the years left: nearly every item is "within" its shelf life, so that alone would not narrow the list."""
+    from services.lab_custodian import shelf_life_items
+    longest = max(rule.life for rule in shelf_life_items.rules())
     return {"beyond": SHELF_LIFE["beyond"], "0": "Ends this year",
-            **{str(n): f"{_years(n)} left" for n in range(1, shelf_life_years() + 1)}, "unknown": SHELF_LIFE["unknown"]}
+            **{str(n): f"{_years(n)} left" for n in range(1, longest + 1)}, "unknown": SHELF_LIFE["unknown"]}
 
 
 def _shelf_filter(choice, on):
-    """The PCs of one of shelf_choices(), as a query condition with the boundaries of shelf_life()."""
+    """The assets of one of shelf_choices(), as a query condition with the boundaries of shelf_life()."""
+    from services.lab_custodian import shelf_life_items
     from services.lab_custodian.laboratories import pcs
+    lives = {rule.item_id: rule.life for rule in shelf_life_items.added()}
+
+    def chosen(item_id, year):
+        if year is None or year > on.year or choice == "unknown":
+            return choice == "unknown" and (year is None or year > on.year)
+        left = year + lives[item_id] - on.year
+        return left < 0 if choice == "beyond" else left == int(choice)
+
+    others = [asset for asset, (item_id, year) in shelf_life_items.members().items() if chosen(item_id, year)] if lives else []
+    return _pc_filter(choice, on, pcs()) | ItAsset.asset_id.in_(others) if others else _pc_filter(choice, on, pcs())
+
+
+def _pc_filter(choice, on, pcs):
     A = ItAsset.acquisition_year
     if choice == "unknown":
-        return pcs() & (A.is_(None) | (A > on.year))
+        return pcs & (A.is_(None) | (A > on.year))
     first = on.year - shelf_life_years()  # acquired in this year: ends this year
-    return pcs() & (A < first if choice == "beyond" else A == first + int(choice))
+    return pcs & (A < first if choice == "beyond" else A == first + int(choice))
 
 
 # ------------------------------------------------------------------ the list

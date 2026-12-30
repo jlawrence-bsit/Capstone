@@ -31,7 +31,7 @@ A notification is marked only while the action it asks for is still open AND a r
         expected today    -> red    until midnight
         past that date    -> red    ("Overdue") until it is delivered or given another date.
 
-  IT assets near the end of their shelf life (SHELF_LIFE_ENDING, about an acquisition year)
+  IT assets near the end of their shelf life (SHELF_LIFE_ENDING, about an item and its acquisition year)
       the inventory still has assets acquired in that year (services/lab_custodian/shelf_life_reminders.py); the years left of
       their shelf life (5 years from that year) are
         2 or more         -> amber  ("2 years left") until the year turns
@@ -197,7 +197,8 @@ def _shelf_life_ending(item, now):
 
     year = item.reference_id
     if not year or not shelf.count_of(year):
-        return _state(RESOLVED, note="No PC of this acquisition year is in a laboratory." if year else "")
+        return _state(RESOLVED, note="" if not year else "No PC of this acquisition year is in a laboratory." if year < 10000
+                      else "No item of this acquisition year is left.")
     today = now.astimezone(MANILA).date()
     if not shelf.is_due(year, today):  # the shelf life setting was lengthened: not due yet
         return _state(GONE, note="Not due yet under the current shelf life setting.")
@@ -205,7 +206,7 @@ def _shelf_life_ending(item, now):
 
 
 def shelf_life_state(year, now):
-    """The open reminder of the assets acquired in `year`: its mark follows the years left."""
+    """The open reminder of the assets of an item and year (shelf_life_items.split): its mark follows the years left."""
     from services.lab_custodian import shelf_life_reminders as shelf
 
     today = now.astimezone(MANILA).date()
