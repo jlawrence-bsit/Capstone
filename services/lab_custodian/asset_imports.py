@@ -889,6 +889,19 @@ def with_edits(record, shown):
     return shown
 
 
+def add_facts(shown):
+    """What the filters of a list ask that its file has no column for: each row's kind of item and its asset's shelf life today
+    (row["type"], row["life"]), read by static/js/table_filter.js."""
+    from services.lab_custodian.laboratories import item_type
+    ids, on = {r["asset"] for r in shown["rows"] if r["asset"]}, base.today()
+    assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
+    for row in shown["rows"]:
+        asset = assets.get(row["asset"])
+        row["type"] = item_type(asset.description) if asset else ""
+        row["life"] = base.shelf_life(asset, on)["label"] if asset else ""
+    return shown
+
+
 # ------------------------------------------------------------------ one asset across the imports
 _old_files = {}  # {import id: the Property Numbers in its kept file}: such a file never changes
 

@@ -4,6 +4,9 @@
    - The filters come from the table itself: a column gets a dropdown when its values repeat (Clean, Working, Office,
      Shelf Life, ...). A date column gets the calendar of the other lists (date_range.js), a cost its ranges. Descriptions and
      numbers of one item are left to the search box. Another file, with other columns, gets other filters.
+   - data-filter-facts on the table names filters whose value is not in a column: {"type": "Type"} reads data-fact-type of
+     each row. A column of the same name takes its place.
+   - A search is first looked for as it is typed ("Laboratory 1"); when no row has it, each of its words is.
    - data-filter-skip on the table names a column that gets no filter; "all": the search box only.
    - A cell can name its value for the filter with data-filter; a field in it counts by what is typed.
    - table_pages.js shows the rows that match 25 at a time; the search, the filters and the counts are always about all
@@ -16,9 +19,9 @@
     var table = document.querySelector("[data-filter-table]");
     if (!bar || !table || !table.tBodies[0]) return;
 
-    var MOST = 7, MOST_VALUES = 40, LONGEST = 40, BLANK = "(blank)";
+    var MOST = 8, MOST_VALUES = 40, LONGEST = 40, BLANK = "(blank)";
     // Columns people look records up by come first when a file has more than MOST that can be filtered.
-    var WANTED = /status|condition|issue|working|clean|shelf|office|location|room|building|department|type|brand|categor|date|year|acqui|property number/i;
+    var WANTED = /status|condition|issue|working|clean|shelf|cost|person|office|location|room|building|department|type|brand|categor|date|year|acqui|property number/i;
     var rows = Array.prototype.slice.call(table.tBodies[0].rows);
     var search = bar.querySelector("input[type=search]");
     var clear = bar.querySelector("[data-table-clear]");
@@ -29,6 +32,7 @@
 
     function tidy(text) { return (text || "").replace(/\s+/g, " ").trim(); }
     function cellText(row, at) {
+        if (typeof at === "string") return tidy(row.getAttribute("data-fact-" + at));
         var cell = row.cells[at], field = cell && cell.querySelector("input, textarea");
         if (!cell) return "";
         return tidy(cell.hasAttribute("data-filter") ? cell.getAttribute("data-filter") : field ? field.value : cell.textContent);
@@ -46,7 +50,8 @@
 
     // ---- What a column can be filtered by. Each filter has read(row), the choices a row belongs to, and its options.
     var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-    var RANGES = [[1000, "Below 1,000"], [10000, "1,000 to 9,999"], [50000, "10,000 to 49,999"], [Infinity, "50,000 and above"]];
+    var RANGES = [[1000, "Below 1,000"], [10000, "1,000 to 9,999"], [50000, "10,000 to 49,999"],
+        [100000, "50,000 to 99,999"], [500000, "100,000 to 499,999"], [Infinity, "500,000 and above"]];
 
     function iso(y, m, d) { return y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0"); }
     // The first and the last day meant by 05/01/2025, 2025-05-01, May 1, 2025, May 2025 or 2025, or null.
@@ -89,20 +94,36 @@
         return column.options.length > 1 ? column : null;
     }
 
+    // One person written with and without the middle initial (ANA CRUZ, Ana M. Cruz) is one choice, unless two initials are used.
+    function samePerson(texts) {
+        var initials = {}, bare = function (text) { return tidy(text.toLowerCase().replace(/(^|\s)[a-z]\.?(?=\s)/g, " ")); };
+        texts.forEach(function (text) {
+            var found = (text.toLowerCase().match(/(?:^|\s)[a-z](?=\.?\s)/g) || []).join("").replace(/\s/g, ""), key = bare(text);
+            initials[key] = initials[key] || {};
+            if (found) initials[key][found] = true;
+        });
+        return function (text) { var key = bare(text); return Object.keys(initials[key] || {}).length < 2 ? key : text.toLowerCase(); };
+    }
+    var CODE = /^(?=.*\d)(?=.*[-\/.])[\w\/.-]+$/;  // F-16-00003
+
     function byText(column) {
-        function read(row) { var text = valueOf(row, column.at); return text ? [text.toLowerCase()] : []; }
-        var seen = {}, filled = 0;
-        rows.forEach(function (row) {
-            var text = valueOf(row, column.at);
-            if (text) { filled += 1; seen[text.toLowerCase()] = seen[text.toLowerCase()] || text; }
+        var texts = rows.map(function (row) { return valueOf(row, column.at); }).filter(Boolean);
+        var keyOf = /person|assigned|custodian|officer|employee/i.test(column.name) ? samePerson(texts) : function (text) { return text.toLowerCase(); };
+        function read(row) { var text = valueOf(row, column.at); return text ? [keyOf(text)] : []; }
+        var seen = {}, filled = texts.length;
+        texts.forEach(function (text) {
+            var key = keyOf(text);
+            if (!seen[key] || text.length > seen[key].length) seen[key] = text;  // the fullest way it is written
         });
         var values = Object.keys(seen), n = values.length;
         if (!n || n + (filled < rows.length ? 1 : 0) < 2 || n > MOST_VALUES) return null;
         if (n > 2 && n > filled * .6) return null;                                        // nearly one for each item
+        if (n === filled && texts.every(function (text) { return CODE.test(text); })) return null;  // codes of single items
         if (values.some(function (text) { return text.length > LONGEST; })) return null;  // sentences
         if (values.every(function (text) { return /^[\d.,\s]+$/.test(text); })) return null;
+        var lab = /^(computer |com )?lab(oratory)?\b/;  // the laboratories first, then the other places
         column.options = values.sort(function (a, b) {
-            return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+            return lab.test(b) - lab.test(a) || a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
         }).map(function (value) { return { value: value, text: seen[value] }; });
         column.read = read;
         return column;
@@ -116,6 +137,7 @@
 
     // The filter of one column, or null.
     function readColumn(name, at) {
+        if (/cost/i.test(name)) name = name.split("/")[0].trim();  // Acquisition Cost/ Unit Value
         var filled = name ? rows.map(function (row) { return valueOf(row, at); }).filter(Boolean) : [];
         if (!filled.length) return null;
         if (/cost|amount|price|value/i.test(name)) {
@@ -142,7 +164,9 @@
         var today = root.dataset.today, newest = column.days[column.days.length - 1], presets = JSON.parse(root.dataset.presets);
         var years = column.days.map(function (day) { return day.slice(0, 4); }).filter(function (year, i, all) {
             return all.indexOf(year) === i && year < today.slice(0, 4);
-        }).reverse().slice(0, 3);
+        }).reverse().slice(0, 8);
+        // What was acquired is looked up by its year, not by "Yesterday" or "Last 7 days".
+        if (/acqui|purchas/i.test(column.name)) presets = presets.filter(function (choice) { return /year/i.test(choice[1]); });
         root.dataset.presets = JSON.stringify(presets.concat(years.map(function (year) {
             return [year, year, null, year + "-01-01", year + "-12-31"];
         })));
@@ -182,10 +206,18 @@
     }
 
     if (rows.length > 1 && table.dataset.filterSkip !== "all") {
+        var facts = JSON.parse(table.dataset.filterFacts || "{}"), own = {};
         columns = headers.map(readColumn).filter(Boolean);
-        columns = columns.slice().sort(function (a, b) {
+        columns.forEach(function (column) { own[column.name.toLowerCase()] = true; });
+        var more = Object.keys(facts).filter(function (key) { return !own[facts[key].toLowerCase()]; }).map(function (key) {
+            return byText({ at: key, name: facts[key] });
+        }).filter(Boolean);
+        columns = columns.sort(function (a, b) {
             return WANTED.test(b.name) - WANTED.test(a.name) || a.at - b.at;
-        }).slice(0, MOST).sort(function (a, b) { return a.at - b.at; });
+        }).slice(0, MOST - more.length).sort(function (a, b) { return a.at - b.at; });
+        // The kind of item first, the others that are in no column last.
+        columns = more.filter(function (column) { return column.at === "type"; }).concat(
+            columns, more.filter(function (column) { return column.at !== "type"; }));
         columns.forEach(build);
         if (window.enhanceSelectMenus) window.enhanceSelectMenus(bar);
         if (window.initDateRanges) window.initDateRanges(bar);
@@ -198,7 +230,8 @@
         if (!facts) {
             var typed = Array.prototype.map.call(row.querySelectorAll("input:not([type=checkbox]), textarea"), function (f) { return f.value; }).join(" ");
             facts = {
-                text: tidy(row.textContent + " " + typed).toLowerCase(),
+                text: tidy(Array.prototype.map.call(row.cells, function (cell) { return cell.textContent; })
+                    .concat(row.getAttribute("data-fact-type") || "", typed).join(" ")).toLowerCase(),
                 read: columns.map(function (column) { return column.read(row); })
             };
             known.set(row, facts);
@@ -218,11 +251,33 @@
         }
         return choicesOf(row, column).indexOf(column.select.value) !== -1;
     }
+    // Whether a row has what is searched: as it is typed when a row has it so ("Laboratory 1", not "Laboratory 10"), else each word, in any order;
+    // a number of one or two digits among them is a whole number ("lab 1" is not every 1 of a property number).
+    function whole(word) {
+        return new RegExp("(^|[^a-z0-9])" + word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?![a-z0-9]|\\.\\d)");
+    }
+    function finder(wanted) {
+        var words = wanted.split(" ");
+        if (words.length > 1) {
+            var exact = whole(wanted);
+            if (/\d$/.test(wanted) && rows.some(function (row) { return exact.test(about(row).text); })) {
+                return function (text) { return exact.test(text); };
+            }
+            if (rows.some(function (row) { return about(row).text.indexOf(wanted) !== -1; })) {
+                return function (text) { return text.indexOf(wanted) !== -1; };
+            }
+        }
+        var tests = words.map(function (word) {
+            var number = words.length > 1 && /^\d{1,2}$/.test(word) && whole(word);
+            return number ? function (text) { return number.test(text); } : function (text) { return text.indexOf(word) !== -1; };
+        });
+        return function (text) { return tests.every(function (test) { return test(text); }); };
+    }
     function apply() {
-        var wanted = tidy(search.value).toLowerCase(), words = wanted.split(" "), shown = 0;
+        var wanted = tidy(search.value).toLowerCase(), found = finder(wanted), shown = 0;
         var tally = columns.map(function () { return {}; });
         rows.forEach(function (row) {
-            var base = !wanted || words.every(function (word) { return about(row).text.indexOf(word) !== -1; });
+            var base = !wanted || found(about(row).text);
             var misses = base ? columns.filter(function (column) { return !fits(row, column); }) : [];
             var hide = !base || misses.length > 0;
             if (!hide) shown += 1;

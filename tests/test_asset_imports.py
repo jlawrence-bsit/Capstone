@@ -496,3 +496,23 @@ def test_imports_made_before_still_open(world):
         pytest.skip("no import made before each kept its own display")
     page = world.get(f"/my/it-assets/imports/{old.import_id}")
     assert page.status_code == 200 and imports.reference(old) in page.get_data(as_text=True)
+
+
+# ------------------------------------------------------------------ the filters of the list
+@pytest.mark.parametrize("description, kind", [
+    ("CPU (COOLER MASTER MESH) MODEL TD500V2 SERIAL NO. X1", "PC"), ("Desktop Computer Processor: Intel i7", "PC"),
+    ("FLOOR MOUNTED (4.0HP) W/ LABOR AND MATERIALS", "Air Conditioner"), ("3.0TR DAIKIN FLOOR MOUNTED AIRCONDITIONING", "Air Conditioner"),
+    ("Unmanage Switch BRAND: TP-LINK", "Network Switch"), ("42U DATA RACK COLOR: BLACK", "Data Rack"), ("HP LaserJet Printer", "Printer"),
+    ("LAPTOP (ASUS) MODEL VIVOBOOK 15", "Laptop"), ("MONITOR (ACER)", "Monitor"), ("UPS (APC)", "UPS"), ("Plastic chair", "Other"), (None, "")])
+def test_the_kind_of_an_item_is_read_from_its_description(description, kind):
+    from services.lab_custodian.laboratories import item_type
+    assert item_type(description) == kind
+
+
+def test_the_list_can_be_filtered_by_type_and_shelf_life(world):
+    year = date.today().year
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Description", "Date Acquired"],
+                                          ["ZZ-T-1", "CPU (ACER)", str(year)], ["ZZ-T-2", "Projector (EPSON)", "2001"]])))
+    page = world.get("/my/it-assets").get_data(as_text=True)
+    assert 'data-fact-type="PC" data-fact-life="Within Shelf Life"' in page
+    assert 'data-fact-type="Projector" data-fact-life="Beyond Shelf Life"' in page

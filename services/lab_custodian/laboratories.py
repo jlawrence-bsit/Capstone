@@ -695,6 +695,41 @@ def slot_for(asset):
     return None
 
 
+# The kind of any IT asset, for the Type filter of the inventory: a PC and its equipment as above, then these.
+_TYPE_WORDS = (
+    ("Laptop", r"laptop|notebook|macbook"),
+    ("Tablet", r"\btablet\b|\bipad\b"),
+    ("Projector", r"projector"),
+    ("Printer", r"printer|photocopier|copier"),
+    ("Scanner", r"scanner"),
+    ("TV", r"\btv\b|television"),
+    ("Access Point", r"access point|\bwi-?fi\b|\brouter\b"),
+    ("Network Switch", r"\bswitch\b"),
+    ("Data Rack", r"\brack\b|\bdata cabinet\b"),
+    ("Server", r"\bserver\b"),
+    ("Camera", r"camera|cctv|webcam"),
+    ("Speaker", r"speaker|headset|headphone|microphone|amplifier"),
+    ("Air Conditioner", r"air-? ?con|floor[- ]mounted|split[- ]type|window[- ]type|\d ?hp\b"),
+)
+
+
+def item_type(description):
+    """What kind of item a description names ("CPU (ACER)" -> PC, "FLOOR MOUNTED (4.0HP)" -> Air Conditioner), or Other;
+    "" without a description. Its name part decides; the rest only when that says nothing."""
+    text = (description or "").lower()
+    if not text.strip():
+        return ""
+    head = _head(text)
+    slot = next((slot for slot, pattern in _SLOT_WORDS if re.search(pattern, head)), None)
+    if slot:
+        return "PC" if slot == "system_unit" else SLOT_LABEL[slot]
+    for part in (head, text):
+        named = [(found.start(), label) for label, pattern in _TYPE_WORDS if (found := re.search(pattern, part))]
+        if named:
+            return min(named)[1]
+    return "Other"
+
+
 def fits(asset, slot):
     """Whether an asset is the kind of equipment that goes in a slot: one of the usual kinds in its own column only
     (a keyboard and mouse set: Keyboard); another column (Headset, Webcam, ...) takes anything but those."""

@@ -25,11 +25,11 @@
         {{ m.table_filter('the assets of this list') }}
         <p class="asset-total" data-find-count data-noun="asset" aria-live="polite">{{ '{:,}'.format(shown.rows|length) }} asset{{ 's' if shown.rows|length != 1 }}</p>
         <div class="table-wrap" data-hscroll-source>
-            <table class="event-table asset-changes-table asset-file-table card-table" data-filter-table data-filter-skip="condition">
+            <table class="event-table asset-changes-table asset-file-table card-table" data-filter-table data-filter-skip="condition" data-filter-facts='{"type": "Type", "life": "Shelf Life"}'>
                 <thead><tr>{% for header in shown.headers %}<th>{{ header }}</th>{% endfor %}<th class="col-actions">Actions</th></tr></thead>
                 <tbody>
                     {% for row in shown.rows %}
-                    <tr>
+                    <tr data-fact-type="{{ row.type }}" data-fact-life="{{ row.life }}">
                         {% for cell in row.cells %}<td data-label="{{ shown.headers[loop.index0] }}" class="{{ 'col-wide' if cell|length > 60 }}"><div>{{ cell }}</div></td>{% endfor %}
                         <td class="col-actions">
                             {% if row.asset %}

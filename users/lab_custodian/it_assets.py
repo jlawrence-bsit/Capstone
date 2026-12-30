@@ -120,7 +120,8 @@ def it_assets():
         return redirect(url_for("records.all_it_assets", **request.args.to_dict()))
     record, shown = latest
     return _no_store(render_template(
-        "lab_custodian/it_assets_latest.html", nav="it_assets", record=record, shown=imports.with_edits(record, shown),
+        "lab_custodian/it_assets_latest.html", nav="it_assets", record=record,
+        shown=imports.add_facts(imports.with_edits(record, shown)),
         placed=session.pop(PLACED, None)))
 
 
@@ -452,7 +453,7 @@ def _import_display(record, shown):
     ids, on = {r["asset"] for r in shown["rows"] if r["asset"]}, rules.today()
     lives = {a.asset_id: rules.shelf_life(a, on) for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
     return _no_store(render_template(
-        "lab_custodian/it_asset_import_display.html", nav="it_assets", record=record, shown=shown, kinds=imports.KINDS,
+        "lab_custodian/it_asset_import_display.html", nav="it_assets", record=record, shown=imports.add_facts(shown), kinds=imports.KINDS,
         reference=imports.reference(record), lives=lives,
         file_kept=(rules.import_folder() / Path(record.stored_name).name).is_file()))
 
