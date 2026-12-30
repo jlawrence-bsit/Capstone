@@ -122,6 +122,7 @@ def it_assets():
     record, shown = latest
     return _no_store(render_template(
         "lab_custodian/it_assets_latest.html", nav="it_assets", record=record,
+        hidden=imports.hidden_columns(shown["headers"], [shown.get(key) for key in imports.KEPT]),
         shown=imports.add_facts(imports.with_edits(record, shown)), **_assignment()))
 
 
@@ -373,14 +374,15 @@ def _held_or_restart(token):
 @lab_custodian_required
 def review_it_asset_import(token):
     """The preview of a file in its own columns, before Confirm. Its sheets and columns are recognized
-    automatically; only the Remarks and the Condition can be edited."""
+    automatically. The Remarks and the Condition are not in its table: they are viewed and edited on an asset's page."""
     data = _held_or_restart(token)
     if data is None:
         return redirect(url_for("records.it_assets"))
     plan = imports.build_plan(data)
     return _no_store(render_template(
         "lab_custodian/it_asset_import.html", nav="it_assets", data=data, token=token, plan=plan, digest=plan.digest(),
-        kinds=imports.KINDS, fields=rules.FIELD_BY_KEY, places={at: key for key, at in plan.kept.items()}))
+        kinds=imports.KINDS, fields=rules.FIELD_BY_KEY,
+        hidden=imports.hidden_columns(plan.headers, plan.kept.values())))
 
 
 @records_bp.route("/it-assets/import/<token>/cancel", methods=["POST"])
@@ -483,6 +485,7 @@ def _import_display(record, shown):
     return _no_store(render_template(
         "lab_custodian/it_asset_import_display.html", nav="it_assets", record=record, shown=imports.add_facts(shown), kinds=imports.KINDS,
         reference=imports.reference(record), lives=lives,
+        hidden=imports.hidden_columns(shown["headers"], [shown.get(key) for key in imports.KEPT]),
         file_kept=(rules.import_folder() / Path(record.stored_name).name).is_file()))
 
 
@@ -511,8 +514,9 @@ def it_asset_import_details(import_id):
             current_app.logger.exception("The kept file of import %s could not be read.", import_id)
     return _no_store(render_template(
         "lab_custodian/it_asset_import_details.html", nav="it_assets", record=record, reference=imports.reference(record),
-        entries=entries, skipped=skipped, columns=columns, change_columns=_change_columns(entries),
+        entries=entries, skipped=skipped, columns=columns, change_columns=[label for label in _change_columns(entries) if not imports.off_table(label)],
         headers=headers, file_rows=file_rows, file_kept=path.is_file(), shown=PREVIEW_SHOWN, removed=removed,
+        hidden=imports.hidden_columns(headers or (), [headers.index(columns[key]) for key in imports.KEPT if columns.get(key) in headers] if headers else ()),
     ))
 
 

@@ -255,7 +255,8 @@ def test_the_main_page_shows_the_newest_import_with_later_edits(world, monkeypat
     db.session.add(AdminActivityLog(action=rules.EDIT_ACTIONS["condition"], category="USER",
                                     remarks=rules.edit_remark(asset, rules.FIELD_BY_KEY["condition"], "For Repair", "Repaired today")))
     db.session.commit()
-    assert "Repaired today" in world.get("/my/it-assets").get_data(as_text=True)
+    assert "Repaired today" not in world.get("/my/it-assets").get_data(as_text=True)  # on its own page only
+    assert "Repaired today" in world.get(details).get_data(as_text=True)
     sheet = load_workbook(io.BytesIO(world.get("/my/it-assets/export-latest").data)).active
     assert [c.value for c in sheet[1]] == SECOND[0] and sheet["B2"].value == "Repaired today"
     everything = world.get("/my/it-assets/all?q=ZZ-T-").get_data(as_text=True)
@@ -322,11 +323,8 @@ def test_the_condition_is_retrieved_kept_or_replaced_after_review(world):
     review = _upload(world, _xlsx([["CONDITION", "Property No.", "Serial No."],
                                    *([v, number, serial] for number, serial, v in rows)]))
     preview = world.get(review).get_data(as_text=True)
-    assert 'data-label="Remarks"' not in preview  # only the file's own columns
-    assert _cells(preview, "CONDITION") == {
-        "ZZ-T-1": "Good From previous record", "ZZ-T-2": "Fair", "ZZ-T-3": "For Repair Previous record: Good", "ZZ-T-4": "",
-        "ZZ-T-5": "Good From previous record",
-        "ZZ-N-1": "New", "ZZ-N-2": ""}
+    assert 'data-label="CONDITION"' not in preview and "<th>CONDITION" not in preview  # on the View and Edit pages only
+    assert preview.count("Condition updated") == 1  # ZZ-T-3: what replaces a saved one is noted
     assert _kept(numbers) == first  # nothing is replaced before Confirm
     _confirm(world, review)
     after = ["Good", "Fair", "For Repair", None, "Good", "New", None]
@@ -340,11 +338,10 @@ def test_a_column_that_an_earlier_import_added_is_not_shown(world):
         r"<th(?: [^>]*)?>(.*?)</th>", world.get(url).get_data(as_text=True), re.S)]
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], ["ZZ-T-1", "Good", "Old"]])))
     review = _upload(world, _xlsx([["Property No.", "2025 Remarks", "Office"], ["ZZ-T-1", "Checked", "x"]]))
-    order = ["Property No.", "2025 Remarks", "Office"]
+    order = ["Property No.", "Office"]  # without the remarks, whatever the file calls them
     assert heads(review)[1:] == order
     html, _ = _confirm(world, review)
-    assert _cells(html, "2025 Remarks") == {
-        "ZZ-T-1": "Checked Previous record: Old"}
+    assert "Remarks updated" in html and "Checked" not in html
     assert heads("/my/it-assets")[:-1] == order and (_asset("ZZ-T-1").condition, _asset("ZZ-T-1").remarks) == ("Good", "Checked")
 
     # An earlier import, saved with an added Condition at the end or before Remarks, is shown without it.
@@ -359,16 +356,15 @@ def test_a_column_that_an_earlier_import_added_is_not_shown(world):
         db.session.commit()
         page = world.get("/my/it-assets").get_data(as_text=True)
         assert heads("/my/it-assets")[:-1] == order
-        assert _cells(page, "2025 Remarks") == {"ZZ-T-1": "Checked"} and _cells(page, "Office") == {"ZZ-T-1": "x"}
+        assert "Checked" not in page and _cells(page, "Office") == {"ZZ-T-1": "x"}
 
 
-def test_only_the_remarks_and_the_condition_can_be_edited_in_the_preview(world):
+def test_the_preview_is_read_only_and_only_the_remarks_and_the_condition_can_be_sent(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], *([f"ZZ-T-{n}", "Good", "Old"] for n in (1, 2, 3))])))
     review = _upload(world, _xlsx([["Property No.", "Item", "Condition", "Remarks"], ["ZZ-T-1", "Printer", "Bad", "New"],
                                    ["ZZ-T-2", "Mouse", "", ""], ["ZZ-T-3", "Cable", "", ""], [None, "No number", "x", "x"]]))
     html = world.get(review).get_data(as_text=True)
-    assert sorted(re.findall(r'data-edit="(\w+)" data-at="(\d)"', html)) == sorted(
-        (key, str(n)) for key in ("remarks", "condition") for n in range(3))  # not a row that has no asset
+    assert "data-edit=" not in html and _cells(html.replace("No number", "ZZ-NONE-1"), "Item")["ZZ-T-1"] == "Printer"
     _, saved = _confirm(world, review, edits={
         "0": {"condition": "", "remarks": "Typed"},   # emptied: the file's new value is refused, the saved one stays
         "1": {"condition": "Fair", "description": "Changed", "property_number": "ZZ-X-1"},
@@ -377,7 +373,12 @@ def test_only_the_remarks_and_the_condition_can_be_edited_in_the_preview(world):
     assert [_asset(f"ZZ-T-{n}").remarks for n in (1, 2, 3)] == ["Typed", "Old", "Old"]  # a blank keeps
     page = world.get(saved.location).get_data(as_text=True)
     assert "Changed" not in page and "ZZ-X-1" not in page and "data-edit" not in page
-    assert _cells(world.get("/my/it-assets").get_data(as_text=True).replace("No number", "ZZ-NONE-1"), "Condition")["ZZ-T-2"] == "Fair"
+    main = world.get("/my/it-assets").get_data(as_text=True)
+    for shown in (html, page, main, world.get("/my/it-assets/all").get_data(as_text=True)):
+        assert 'data-label="Condition"' not in shown and 'data-label="Remarks"' not in shown
+    for end in ("", "/edit"):  # both are on the asset's pages
+        details = world.get(f"/my/it-assets/{_asset('ZZ-T-2').asset_id}{end}").get_data(as_text=True)
+        assert "Fair" in details and "Old" in details
 
 
 def test_edit_has_only_the_columns_of_the_newest_import(world):
@@ -417,12 +418,12 @@ def test_remarks_of_past_files_are_kept_until_a_file_or_an_edit_replaces_them(wo
     details = f"/my/it-assets/{_asset('ZZ-T-1').asset_id}"
     pages = lambda: [world.get(url).get_data(as_text=True) for url in ("/my/it-assets", details + "/edit")]
     view = lambda: world.get(details).get_data(as_text=True)
-    assert all("Past remark" in page for page in (*pages(), view()))
+    kept = lambda: "Past remark" not in pages()[0] and "Past remark" in pages()[1] and "Past remark" in view()
+    assert kept()
 
-    # A blank cell: the saved ones are shown, noted in the preview. No Remarks column: only the asset's page has them.
+    # A blank cell or no Remarks column: the asset's pages still have them; no table does.
     html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", None]])))
-    assert _cells(html, "Remarks") == {"ZZ-T-1": "Past remark From previous record"}
-    assert all("Past remark" in page for page in (*pages(), view()))
+    assert "Past remark" not in html and "Remarks updated" not in html and kept()
     html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", "x"]])))
     main, edit = pages()
     assert 'data-label="Remarks"' not in html + main and "Past remark" not in main
@@ -431,7 +432,7 @@ def test_remarks_of_past_files_are_kept_until_a_file_or_an_edit_replaces_them(wo
 
     # A different one replaces it after Confirm.
     html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", "New remark"]])))
-    assert _cells(html, "Remarks") == {"ZZ-T-1": "New remark Previous record: Past remark"} and _asset("ZZ-T-1").remarks == "New remark"
+    assert "Remarks updated" in html and "New remark" not in html and _asset("ZZ-T-1").remarks == "New remark"
 
 
 def test_a_detail_blank_in_the_newest_import_is_blank_on_the_assets_page(world, monkeypatch):
@@ -484,7 +485,7 @@ def test_the_file_is_followed_without_asking(world):
     assert (_asset("ZZ-T-1").remarks, _asset("ZZ-T-2").remarks) == ("By number", "By serial")
     assert ItAsset.query.count() == before  # no second record of the same item
     page = world.get(saved.location).get_data(as_text=True)
-    assert "Neither" in page and "ZZ-T-9" in page and "Not connected" in page
+    assert "Neither" not in page and "ZZ-T-9" in page and "Not connected" in page
     _confirm(world, _upload(world, _xlsx([["Serial No.", "Remarks"], ["ZZSNT0002", "Later"]])))
     assert (_asset("ZZ-T-1").remarks, _asset("ZZ-T-2").remarks) == ("By number", "Later")  # the serial is still its own
 

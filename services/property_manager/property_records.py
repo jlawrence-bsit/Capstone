@@ -5,9 +5,9 @@ has all the same values, else the only one with its number and description, its 
 is a new record. Importing never deletes.
 
 As in IT Asset Management, what a file says is not edited here, except the Condition and the columns of EDITABLE (location,
-accountable person, assigned user, remarks), on a record's Edit page. A list shows a Condition or Remarks column only when
-a file has one, or when one was typed on an Edit page: none is ever added. A blank one in a file never empties a saved one.
-Those a file has can be typed in the import's preview.
+accountable person, assigned user, remarks), on a record's Edit page. The tables of the lists and of the
+import's preview leave the Condition and the Remarks out: they are on a record's View and Edit pages. A blank one in a file
+never empties a saved one.
 """
 import hashlib
 import json
@@ -157,6 +157,11 @@ def load(section):
     with _lock:
         _kept[section.key] = (stamp, found)
     return found
+
+
+def table_columns(found):
+    """{column key: its name} of the list's table: all but the remarks and the condition, which are on the View and Edit pages only."""
+    return {key: name for key, name in found.headers.items() if key not in found.kept.values() and not asset_imports.off_table(name)}
 
 
 def _known(section, headers):

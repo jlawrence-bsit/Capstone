@@ -19,7 +19,7 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
-from services.lab_custodian import shelf_life_reminders
+from services.lab_custodian import asset_imports, shelf_life_reminders
 from services.lab_custodian import it_assets as asset_rules
 from services.lab_custodian import laboratories as rules
 from services.shared.sheets import Column
@@ -101,13 +101,13 @@ def shelf_life_items(year):
 
 def _file_view(table):
     """What the system reads in a stations file, to show as it is: {stations, headers, rows, total}. A column with
-    nothing in it is left out; at most PREVIEW_SHOWN rows."""
+    nothing in it is left out, and so are Remarks and Condition (on a PC's View and Edit pages only); at most PREVIEW_SHOWN rows."""
     width = len(table["headers"])
     every = []
     for raw in table["rows"]:
         cells = [_cell_text(cell) for cell in raw[1:width + 1]]
         every.append(cells + [""] * (width - len(cells)))
-    kept = [i for i in range(width) if any(row[i] for row in every)]
+    kept = [i for i in range(width) if any(row[i] for row in every) and not asset_imports.off_table(table["headers"][i])]
     station = rules.file_mapping(table["headers"]).get("station")
     return {"stations": rules.station_rows(table), "headers": [str(table["headers"][i] or "") for i in kept],
             "station_index": kept.index(station) if station in kept else None,
@@ -141,7 +141,8 @@ def _stations_context(lab):
     # Which marks the stations table uses, for its key: 2 For Repair, 3 Unserviceable.
     marks = {rules.item_state(a.condition) for s in lab.stations for a in s.assets}
     return dict(
-        slots=columns, slots_of=rules.slots_of,
+        # The file's Remarks and Condition columns are on a PC's View and Edit pages only.
+        slots=[(key, label) for key, label in columns if not asset_imports.off_table(label)], slots_of=rules.slots_of,
         item_slots=items, detail_of=rules.detail_of, station_label=rules.station_label(lab),
         serial_keys=serials, matched=matched, record_assets=rules.record_assets(lab, matched, asset_ids), lives=lives, shown_heading=rules.shown_heading, plain_serial=rules.plain_serial,
         item_state=rules.item_state,

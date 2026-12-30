@@ -1,8 +1,7 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
-{% import "shared/_import_cell.html" as typed %}
 
-{# The preview of an imported file in its own columns: each row says which asset it belongs to. The Remarks and the Condition (added when the file has none) are typed in place; the rest is read only. Nothing is saved before Confirm Import.
+{# The preview of an imported file in its own columns: each row says which asset it belongs to. It is read only; the Remarks and the Condition (hidden) are not shown here, only that they change: they are on the asset's View and Edit pages. Nothing is saved before Confirm Import.
    Context: users/lab_custodian/it_assets.py (review_it_asset_import) and services/lab_custodian/asset_imports.py (build_plan). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
@@ -28,29 +27,28 @@
     <form method="post" action="{{ url_for('records.confirm_it_asset_import', token=token) }}" class="schedule-panel import-panel" aria-labelledby="import-review" data-guard-changes data-import-confirm>
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="digest" value="{{ digest }}">
-        <input type="hidden" name="edits" value="" autocomplete="off" data-import-edits>
         <div class="panel-header"><div class="panel-heading"><h3 id="import-review">Import Preview</h3></div></div>
         <div class="panel-body">
             {% with total = plan.rows|length, counts = [('check', plan.count('check')), ('add', plan.count('add')), ('update', plan.count('update')), ('same', plan.count('same')), ('repeat', plan.count('repeat'))] %}{% include "shared/_import_counts.html" %}{% endwith %}
 
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows>
-                    <thead><tr><th>Status</th>{% for header in plan.headers %}{% set key = places.get(loop.index0) %}<th>{{ header }}{% if key %}{{ typed.heading() }}{% endif %}</th>{% endfor %}</tr></thead>
+                    <thead><tr><th>Status</th>{% for header in plan.headers %}{% if loop.index0 not in hidden %}<th>{{ header }}</th>{% endif %}{% endfor %}</tr></thead>
                     <tbody>
                         {% for row in plan.rows %}
-                        {% set pill, at = kinds[row.kind], loop.index0 %}
+                        {% set pill = kinds[row.kind] %}
                         <tr data-row="{{ row.row }}">
                             <td data-label="Status"><div class="import-number">
                                 <span class="pill {{ pill[0] }}">{{ pill[1] }}</span>
                                 {% if row.note %}<span class="import-note">{{ row.note }}</span>{% endif %}
                                 {% if row.asset and row.number %}<span class="muted import-asset">{{ row.number }}</span>{% endif %}
                                 {% for line in row.lines if line.old is not none and not (line.label|lower in plan.kept) %}<span class="import-change">{{ line.label }}: <del>{{ line.old }}</del> &rarr; {{ line.new }}</span>{% endfor %}
+                                {% for key in row.was %}<span class="import-change">{{ fields[key].label }} updated</span>{% endfor %}
                                 {% for note in row.notes %}<span class="import-change">{{ note }}</span>{% endfor %}
                             </div></td>
-                            {% for cell in row.cells %}
-                            {% set key = places.get(loop.index0) %}
-                            <td data-label="{{ plan.headers[loop.index0] }}" class="{{ 'col-wide' if cell|length > 60 }}{{ ' is-changed' if row.was[key] }}">{% if key and row.kind in ('add', 'update', 'same') %}{{ typed.cell(fields[key], cell, at, row.number or 'row ' ~ row.row, row.saved[key], row.was[key], key in row.carried) }}{% else %}<div>{{ cell }}{% if key in row.carried %}<span class="import-change">From previous record</span>{% endif %}</div>{% endif %}</td>
-                            {% endfor %}
+                            {% for cell in row.cells %}{% if loop.index0 not in hidden %}
+                            <td data-label="{{ plan.headers[loop.index0] }}"{% if cell|length > 60 %} class="col-wide"{% endif %}><div>{{ cell }}</div></td>
+                            {% endif %}{% endfor %}
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -67,5 +65,4 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
-<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
-<script src="{{ url_for('static', filename='js/it_asset_import.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

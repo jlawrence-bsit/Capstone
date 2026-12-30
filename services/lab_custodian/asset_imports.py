@@ -17,10 +17,9 @@ is only filled in where it is empty, never replaced (except a year taken from th
 Condition, location, accountable person, assigned user and remarks follow the newest import; the old values stay in
 the import's record. A blank cell never empties a saved value.
 
-Remarks and Condition (KEPT; "remarks" and "condition" are the positions of their columns): shown only when the file has
-the column, none is ever added. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
-the asset's saved one is shown. A different one is shown with the saved one beside it, and replaces it only when the import is confirmed.
-When neither has one it stays blank. Both can be edited in the preview; what is typed there counts as the file's.
+Remarks and Condition (KEPT; "remarks" and "condition" are the positions of their columns): on the asset's View and Edit pages only,
+every table of an imported file leaves them out (hidden_columns); none is ever added. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
+the asset's saved one stays. A different one is noted in the preview ("Condition updated"), and replaces it only when the import is confirmed.
 """
 import io
 import json
@@ -45,7 +44,7 @@ from services.shared.search import matches
 
 FORMAT = 2
 EXTENSIONS = (".xlsx", ".xls", ".csv", ".pdf")
-KEPT = ("remarks", "condition")  # the columns typed in the preview; the saved value is shown where a cell is blank
+KEPT = ("remarks", "condition")  # their columns are not in the tables; the saved value is kept where a cell is blank
 CELL_LONGEST = 4000
 MAX_FILE_BYTES = 50 * 1024 * 1024  # scans are large
 MAX_PAGES = 500          # pages of one PDF
@@ -604,6 +603,18 @@ class Index:
 
 
 # ------------------------------------------------------------------ the preview: what a file holds and will do
+def off_table(name):
+    """Whether a column holds remarks or a condition by its name ("2025 Remarks", "Physical Condition"; not an air conditioner)."""
+    name = base._plain(name)
+    return "remark" in name or bool(re.search(r"condition(?!ing|er)", name))
+
+
+def hidden_columns(headers, kept=()):
+    """The positions of the Remarks and Condition columns of an imported file, which its tables leave out: they are on the
+    View and Edit pages only. `kept`: the positions known to hold them, whatever their names (a Status column, Notes)."""
+    return {at for at, name in enumerate(headers) if off_table(name)} | {at for at in kept if at is not None}
+
+
 def cell_text(value):
     """A stored cell as the file shows it."""
     value = base.shown_cell(value)

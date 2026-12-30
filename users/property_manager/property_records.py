@@ -35,7 +35,7 @@ def _list(slug):
     page = "_records_results" if request.headers.get("X-Requested-With") == "fetch" else "records"
     file_name = rules.newest_file(section) if page == "records" and view.found.records else None
     response = _no_store(render_template(f"property_manager/{page}.html", nav=section.nav, section=section, view=view,
-                                         found=view.found, pagination=view.pagination(), is_amount=rules.is_amount,
+                                         found=view.found, shown=rules.table_columns(view.found), pagination=view.pagination(), is_amount=rules.is_amount,
                                          file_name=file_name))
     response.headers["Vary"] = "X-Requested-With"
     return response
@@ -171,8 +171,8 @@ def review_records(page, token):
         return redirect(_home(section))
     plan = rules.build_plan(section, data)
     return _no_store(render_template("property_manager/records_import.html", nav=section.nav, section=section, data=data,
-                                     token=token, plan=plan, digest=plan.digest(), kinds=rules.KINDS, fields=rules.KEPT,
-                                     places={at: name for name, at in plan.kept.items()}))
+                                     token=token, plan=plan, digest=plan.digest(), kinds=rules.KINDS,
+                                     hidden=asset_imports.hidden_columns(plan.headers, plan.kept.values())))
 
 
 @property_bp.route(f"{_PAGES}/import/<token>/cancel", methods=["POST"])

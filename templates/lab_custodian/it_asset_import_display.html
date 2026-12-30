@@ -35,7 +35,7 @@
             {% with total = shown.rows|length, counts = ns.counts %}{% include "lab_custodian/_it_asset_import_find.html" %}{% endwith %}
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows data-filter-table data-filter-skip="condition" data-filter-facts='{"type": "Type"}'>
-                    <thead><tr><th>Status</th>{% for header in shown.headers %}<th>{{ header }}</th>{% endfor %}<th class="col-derived" title="Today, from the asset's acquisition date">Shelf Life</th></tr></thead>
+                    <thead><tr><th>Status</th>{% for header in shown.headers %}{% if loop.index0 not in hidden %}<th>{{ header }}</th>{% endif %}{% endfor %}<th class="col-derived" title="Today, from the asset's acquisition date">Shelf Life</th></tr></thead>
                     <tbody>
                         {% for row in shown.rows %}
                         {% set pill = kinds[row.kind] %}
@@ -46,10 +46,10 @@
                                 {% if row.asset in lives %}<a class="asset-number" href="{{ url_for('records.it_asset_details', asset_id=row.asset) }}">View asset</a>{% endif %}
                                 {% if row.note %}<span class="{{ 'import-note' if row.kind in ('check', 'repeat') else 'import-change' }}">{{ row.note }}</span>{% endif %}
                             </div></td>
-                            {% for cell in row.cells %}
+                            {% for cell in row.cells %}{% if loop.index0 not in hidden %}
                             {% set was = (row.original or {}).get(loop.index0|string) %}
                             <td data-label="{{ shown.headers[loop.index0] }}" class="{{ 'col-wide' if cell|length > 60 }}{{ ' is-changed' if was is not none }}"{% if was is not none %} title="In the file: {{ was or 'empty' }}"{% endif %}><div>{{ cell }}</div></td>
-                            {% endfor %}
+                            {% endif %}{% endfor %}
                             <td data-label="Shelf Life" class="col-derived" data-filter="{{ row.life }}">{% if life %}<span class="pill shelf-pill is-{{ life.status }}" title="{{ life.problem or life.remaining or '' }}">{{ row.life }}</span>{% endif %}</td>
                         </tr>
                         {% endfor %}

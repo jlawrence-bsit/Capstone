@@ -225,3 +225,10 @@ def test_the_list_is_filtered_and_counted_by_type(monkeypatch):
 def test_only_property_and_mooe_with_a_cost_has_the_type(monkeypatch):
     assert "type" not in view(monkeypatch, ["Stock No.", "Unit Cost"], [["1", "60,000"]], "common-use-supplies", type="mooe").options
     assert "type" not in view(monkeypatch, ["Property No.", "Total Cost"], [["1", "60,000"]]).options
+
+
+def test_the_table_leaves_out_the_remarks_and_the_condition(monkeypatch):
+    headers = ["Property No.", "STATUS", "2025 Remarks", "Air Conditioner"]
+    listed(monkeypatch, headers, [["1", "Good", "x", "2"]], "status", "2025remarks")
+    found = rules.load(SECTION)
+    assert list(rules.table_columns(found).values()) == ["Property No.", "Air Conditioner"] and len(found.headers) == 4

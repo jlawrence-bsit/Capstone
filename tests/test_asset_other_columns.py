@@ -20,3 +20,9 @@ def test_added_remarks_and_condition_are_not_repeated():
 
 def test_the_first_row_with_a_value_counts_and_short_rows_are_fine():
     assert other_columns({}, ["BRAND", "COLOR"], (None, None), [["", None], ["Acer"]]) == [("BRAND", "Acer"), ("COLOR", "")]
+
+
+def test_the_tables_of_a_file_leave_out_its_remarks_and_condition():
+    from services.lab_custodian.asset_imports import hidden_columns
+    headers = ["PROPERTY NO.", "STATUS", "2025 Remarks", "Physical Condition", "Air Conditioner", "Air Conditioning"]
+    assert hidden_columns(headers) == {2, 3} and hidden_columns(headers, (1, None)) == {1, 2, 3}

@@ -5,7 +5,7 @@
     <table class="event-table asset-changes-table asset-file-table record-table card-table">
         <thead>
             <tr>
-                {% for key, header in found.headers.items() %}<th{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% endif %}>{{ header }}</th>{% endfor %}
+                {% for key, header in shown.items() %}<th{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% endif %}>{{ header }}</th>{% endfor %}
                 <th class="col-actions">Actions</th>
             </tr>
         </thead>
@@ -14,9 +14,9 @@
             {% set name = cells[found.number] or cells[found.description] or 'record ' ~ record_id %}
             {% set back = request.query_string.decode('latin-1') or None %}
             {% set open_url = url_for('property.view_record', page=section.slug, record_id=record_id, back=back) %}
-            {% set link_key = found.number if cells[found.number] else found.description if cells[found.description] else found.headers|first %}
+            {% set link_key = found.number if cells[found.number] else found.description if cells[found.description] else shown|first %}
             <tr data-open="{{ open_url }}">
-                {% for key, header in found.headers.items() %}
+                {% for key, header in shown.items() %}
                 {% set value = cells[key] %}
                 <td data-label="{{ header }}"{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% elif value and value|length > 60 %} class="col-wide"{% endif %}><div>{% if key == link_key %}<a class="row-link" href="{{ open_url }}">{% endif %}{% if key == found.number and value %}<strong>{{ value }}</strong>{% else %}{{ value or '—' }}{% endif %}{% if key == link_key %}</a>{% endif %}</div></td>
                 {% endfor %}
@@ -31,7 +31,7 @@
         {# Never shown (table_rows.css): the widest values of the whole list keep the columns the same on every page. #}
         <tbody class="col-sizer" aria-hidden="true">
             {% for cells in found.widest %}
-            <tr>{% for key in found.headers %}<td{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% endif %}><div>{% if key == found.number %}<strong>{{ cells[key] }}</strong>{% else %}{{ cells[key] or '—' }}{% endif %}</div></td>{% endfor %}<td class="col-actions"></td></tr>
+            <tr>{% for key in shown %}<td{% if key == found.description %} class="col-desc"{% elif is_amount(found, key) %} class="col-amount"{% endif %}><div>{% if key == found.number %}<strong>{{ cells[key] }}</strong>{% else %}{{ cells[key] or '—' }}{% endif %}</div></td>{% endfor %}<td class="col-actions"></td></tr>
             {% endfor %}
         </tbody>
     </table>
