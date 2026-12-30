@@ -213,7 +213,7 @@ def test_each_import_has_its_own_display_and_the_asset_goes_on(world):
     from database.models import ItAsset, ItAssetImport
     before = ItAsset.query.count()
     preview, saved = _confirm(world, _upload(world, _xlsx(FIRST)), edits={"0": {"6": "Good"}, "1": {"1": "Changed"}})
-    assert 'class="col-derived">Condition ' in preview  # the file has no Condition column
+    assert 'data-label="Condition"' not in preview and 'data-label="Remarks"' not in preview  # the file has neither
     first = world.get(saved.location).get_data(as_text=True)
     assert "Date Acquired" in first and "Scanner" in first and "Changed" not in first  # not editable
     asset = _asset("ZZ-T-1")
@@ -257,7 +257,7 @@ def test_the_main_page_shows_the_newest_import_with_later_edits(world, monkeypat
     db.session.commit()
     assert "Repaired today" in world.get("/my/it-assets").get_data(as_text=True)
     sheet = load_workbook(io.BytesIO(world.get("/my/it-assets/export-latest").data)).active
-    assert [c.value for c in sheet[1]] == SECOND[0] + ["Remarks"] and sheet["B2"].value == "Repaired today"
+    assert [c.value for c in sheet[1]] == SECOND[0] and sheet["B2"].value == "Repaired today"
     everything = world.get("/my/it-assets/all?q=ZZ-T-").get_data(as_text=True)
     assert "ZZ-T-1" in everything and "ZZ-T-2" in everything
     assert world.get("/my/it-assets?acquired=2025").location == "/my/it-assets/all?acquired=2025"
@@ -307,16 +307,13 @@ def test_the_condition_is_retrieved_kept_or_replaced_after_review(world):
     first = ["Good", None, "Good", None, "Good"]
     assert _kept(numbers) == first
 
-    # No Condition column: one is added, with what is saved, and Remarks too. Blank and blank stays blank.
+    # No Condition or Remarks column: none is added, and what is saved stays with the asset.
     html, saved = _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", "x"], ["ZZ-T-2", "x"]])))
-    page = world.get(saved.location).get_data(as_text=True)  # the note is only for the preview
+    page = world.get(saved.location).get_data(as_text=True)
     main = world.get("/my/it-assets").get_data(as_text=True)
-    assert html.count("Added column") == 2 and "Added column" not in page
-    # The preview notes where it comes from; after Confirm it is the asset's condition as any other.
-    assert _cells(html, "Condition") == {"ZZ-T-1": "Good From previous record", "ZZ-T-2": ""}
     for shown in (html, page, main):
-        assert shown is html or _cells(shown, "Condition") == {"ZZ-T-1": "Good", "ZZ-T-2": ""}
-        assert _cells(shown, "Remarks") == {"ZZ-T-1": "", "ZZ-T-2": ""}
+        assert 'data-label="Office"' in shown and "Added column" not in shown
+        assert 'data-label="Condition"' not in shown and 'data-label="Remarks"' not in shown
     assert _kept(numbers) == first
 
     # Its own column, in another order: blank keeps, a new one fills, a different one is shown for review.
@@ -325,7 +322,7 @@ def test_the_condition_is_retrieved_kept_or_replaced_after_review(world):
     review = _upload(world, _xlsx([["CONDITION", "Property No.", "Serial No."],
                                    *([v, number, serial] for number, serial, v in rows)]))
     preview = world.get(review).get_data(as_text=True)
-    assert preview.count("Added column") == 1  # the Remarks
+    assert 'data-label="Remarks"' not in preview  # only the file's own columns
     assert _cells(preview, "CONDITION") == {
         "ZZ-T-1": "Good From previous record", "ZZ-T-2": "Fair", "ZZ-T-3": "For Repair Previous record: Good", "ZZ-T-4": "",
         "ZZ-T-5": "Good From previous record",
@@ -336,32 +333,33 @@ def test_the_condition_is_retrieved_kept_or_replaced_after_review(world):
     assert _kept(numbers + ["ZZ-N-1", "ZZ-N-2"]) == after
 
 
-def test_an_added_condition_column_comes_after_remarks(world):
+def test_a_column_that_an_earlier_import_added_is_not_shown(world):
     from database.connection import db
     from database.models import ItAssetImport
     heads = lambda url: [re.sub(r"<.*", "", h, flags=re.S).strip() for h in re.findall(
         r"<th(?: [^>]*)?>(.*?)</th>", world.get(url).get_data(as_text=True), re.S)]
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], ["ZZ-T-1", "Good", "Old"]])))
     review = _upload(world, _xlsx([["Property No.", "2025 Remarks", "Office"], ["ZZ-T-1", "Checked", "x"]]))
-    order = ["Property No.", "2025 Remarks", "Condition", "Office"]
+    order = ["Property No.", "2025 Remarks", "Office"]
     assert heads(review)[1:] == order
     html, _ = _confirm(world, review)
-    assert _cells(html, "Condition") == {"ZZ-T-1": "Good From previous record"} and _cells(html, "2025 Remarks") == {
+    assert _cells(html, "2025 Remarks") == {
         "ZZ-T-1": "Checked Previous record: Old"}
     assert heads("/my/it-assets")[:-1] == order and (_asset("ZZ-T-1").condition, _asset("ZZ-T-1").remarks) == ("Good", "Checked")
 
-    # An earlier import, saved with the added column at the end or before Remarks, is shown the same way.
+    # An earlier import, saved with an added Condition at the end or before Remarks, is shown without it.
     record = ItAssetImport.query.order_by(ItAssetImport.import_id.desc()).first()
+    saved = record.report
     for place in (3, 1):
-        report = json.loads(record.report)
-        for cells in (report["headers"], report["rows"][0]["cells"]):
-            cells.insert(place, cells.pop(report["condition"]))
-        report["condition"] = place
+        report = json.loads(saved)
+        for cells, value in ((report["headers"], "Condition"), (report["rows"][0]["cells"], "Good")):
+            cells.insert(place, value)
+        report.update(condition=place, condition_added=True, remarks_added=False, remarks=report["remarks"] + (place == 1))
         record.report = json.dumps(report)
         db.session.commit()
         page = world.get("/my/it-assets").get_data(as_text=True)
         assert heads("/my/it-assets")[:-1] == order
-        assert _cells(page, "Condition") == {"ZZ-T-1": "Good"} and _cells(page, "2025 Remarks") == {"ZZ-T-1": "Checked"}
+        assert _cells(page, "2025 Remarks") == {"ZZ-T-1": "Checked"} and _cells(page, "Office") == {"ZZ-T-1": "x"}
 
 
 def test_only_the_remarks_and_the_condition_can_be_edited_in_the_preview(world):
@@ -421,29 +419,15 @@ def test_remarks_of_past_files_are_kept_until_a_file_or_an_edit_replaces_them(wo
     view = lambda: world.get(details).get_data(as_text=True)
     assert all("Past remark" in page for page in (*pages(), view()))
 
-    # A blank cell, or no Remarks column (one is added): the saved ones are shown, noted in the preview.
+    # A blank cell: the saved ones are shown, noted in the preview. No Remarks column: only the asset's page has them.
     html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", None]])))
     assert _cells(html, "Remarks") == {"ZZ-T-1": "Past remark From previous record"}
     assert all("Past remark" in page for page in (*pages(), view()))
     html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", "x"]])))
-    assert _cells(html, "Remarks") == {"ZZ-T-1": "Past remark From previous record"} and "Past remark" in pages()[0]
-    assert pages()[1].count('name="remarks"') == 1 and view().count("<dt>Remarks</dt>") == 1
-
-    # An import saved before Remarks were added to every display gets the column on the main page.
-    from database.connection import db
-    from database.models import ItAssetImport
-    record = ItAssetImport.query.order_by(ItAssetImport.import_id.desc()).first()
-    report = json.loads(record.report)
-    for cells in (report["headers"], report["rows"][0]["cells"]):
-        cells.pop(report["remarks"])
-    report["condition"] -= 1
-    del report["remarks"], report["remarks_added"]
-    record.report = json.dumps(report)
-    db.session.commit()
-    main = pages()[0]
-    assert _cells(main, "Remarks") == {"ZZ-T-1": "Past remark"} and _cells(main, "Office") == {"ZZ-T-1": "x"}
-    assert main.index('data-label="Office"') < main.index('data-label="Remarks"') < main.index('data-label="Condition"')
-    assert view().count("<dt>Remarks</dt>") == 1
+    main, edit = pages()
+    assert 'data-label="Remarks"' not in html + main and "Past remark" not in main
+    assert edit.count('name="remarks"') == 1 and "Past remark" in edit
+    assert view().count("<dt>Remarks</dt>") == 1 and "Past remark" in view()
 
     # A different one replaces it after Confirm.
     html, _ = _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-1", "New remark"]])))

@@ -2,7 +2,7 @@
 {% import "shared/macros.html" as m %}
 {% import "shared/_import_cell.html" as typed %}
 
-{# The preview of a file for Property and MOOE or Common-Use Supplies, in its own columns. Only the Condition and, for Property and MOOE, the Remarks (each added when the file has none) can be typed; the rest is read only. Nothing is saved before Confirm Import.
+{# The preview of a file for Property and MOOE or Common-Use Supplies, in its own columns. Only the Condition and, for Property and MOOE, the Remarks can be typed, when the file has them; the rest is read only. Nothing is saved before Confirm Import.
    Context: users/property_manager/property_records.py (review_records) and services/property_manager/property_records.py (build_plan). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
@@ -36,7 +36,7 @@
 
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table asset-changes-table asset-file-table record-table card-table" data-import-rows>
-                    <thead><tr><th>Status</th>{% for header in plan.headers %}{% set key = places.get(loop.index0) %}<th{% if key in plan.added %} class="col-derived"{% endif %}>{{ header }}{% if key %}{{ typed.heading(key in plan.added) }}{% endif %}</th>{% endfor %}</tr></thead>
+                    <thead><tr><th>Status</th>{% for header in plan.headers %}{% set key = places.get(loop.index0) %}<th>{{ header }}{% if key %}{{ typed.heading() }}{% endif %}</th>{% endfor %}</tr></thead>
                     <tbody>
                         {% for row in plan.rows %}
                         {% set position = loop.index0 %}

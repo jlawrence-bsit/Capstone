@@ -284,7 +284,6 @@ a.asset-number:hover { text-decoration: underline; }
 
 /* ---------------------------------------------------------------- an import's preview and display (its own columns) */
 .schedule-page .import-notice { margin: 0 0 14px; }
-.asset-file-table th .col-note { display: block; margin-top: 2px; color: #64748b; font-size: 11px; font-weight: 500; }
 .panel-heading:has(> .import-source) { margin-block: -4px; }  /* the heading stays as tall as without the file's name */
 .import-source { margin: 1px 0 0; color: var(--ws-soft, #64748b); font-size: 12.5px; overflow-wrap: anywhere; }
 .asset-file-table .row-actions { flex-wrap: nowrap; justify-content: center; }

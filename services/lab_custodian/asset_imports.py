@@ -4,7 +4,7 @@ An import (Excel .xlsx or .xls, CSV, or PDF with text or scanned) keeps the file
 display of an import is saved in it_asset_imports.report (JSON), so files with any columns fit without a database
 change, and one import never touches another's display:
 
-    {"format": 2, "source", "headers", "remarks", "remarks_added", "condition", "condition_added", "rows": [
+    {"format": 2, "source", "headers", "remarks", "condition", "rows": [
         {"row", "cells", "kind", "asset", "number", "serial", "condition",
          "warranty", "note", "lines"}]}
 
@@ -17,9 +17,9 @@ is only filled in where it is empty, never replaced (except a year taken from th
 Condition, location, accountable person, assigned user and remarks follow the newest import; the old values stay in
 the import's record. A blank cell never empties a saved value.
 
-Remarks and Condition (KEPT): the file's own columns are used; a file without one gets it, Remarks last and Condition
-right after Remarks. When the file has none for a saved asset (no column, or a blank cell), the asset's saved one is shown
-in its place. A different one is shown with the saved one beside it, and replaces it only when the import is confirmed.
+Remarks and Condition (KEPT; "remarks" and "condition" are the positions of their columns): shown only when the file has
+the column, none is ever added. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
+the asset's saved one is shown. A different one is shown with the saved one beside it, and replaces it only when the import is confirmed.
 When neither has one it stays blank. Both can be edited in the preview; what is typed there counts as the file's.
 """
 import io
@@ -45,7 +45,7 @@ from services.shared.search import matches
 
 FORMAT = 2
 EXTENSIONS = (".xlsx", ".xls", ".csv", ".pdf")
-KEPT = ("remarks", "condition")  # shown in every import, with the saved value where the file gives none
+KEPT = ("remarks", "condition")  # the columns typed in the preview; the saved value is shown where a cell is blank
 CELL_LONGEST = 4000
 MAX_FILE_BYTES = 50 * 1024 * 1024  # scans are large
 MAX_PAGES = 500          # pages of one PDF
@@ -616,8 +616,7 @@ def cell_text(value):
 class Plan:
     headers: list = field(default_factory=list)
     rows: list = field(default_factory=list)
-    kept: dict = field(default_factory=dict)  # {key of KEPT: the position of its column}
-    added: list = field(default_factory=list)  # those the file has no column for
+    kept: dict = field(default_factory=dict)  # {key of KEPT that the file has: the position of its column}
 
     def count(self, *kinds):
         return sum(1 for r in self.rows if r["kind"] in kinds)
@@ -632,14 +631,7 @@ def build_plan(data, lock=False, edits=None):
     the file had them."""
     index, mapping = Index(), data["mapping"]
     width = len(data["headers"])
-    added = [key for key in KEPT if key not in mapping]
-    plan = Plan(headers=list(data["headers"]), added=added, kept={key: mapping[key] for key in KEPT if key in mapping})
-    if "remarks" in added:
-        plan.kept["remarks"] = width
-    if "condition" in added:
-        plan.kept["condition"] = plan.kept["remarks"] + 1
-    for key in added:
-        plan.headers.insert(plan.kept[key], FIELD_BY_KEY[key].label)
+    plan = Plan(headers=list(data["headers"]), kept={key: mapping[key] for key in KEPT if key in mapping})
     used = {}
     for raw in data["rows"]:
         plan.rows.append(_match_row(raw, width, mapping, index, used))
@@ -653,14 +645,12 @@ def build_plan(data, lock=False, edits=None):
     for position, row in enumerate(plan.rows):
         asset = saved.get(row["asset"])
         values = row.pop("values")
-        for k in added:
-            row["cells"].insert(plan.kept[k], "")
         own = row["kind"] in ("add", "update")  # the row its asset takes its details from
         key = row["asset"] or number_key(row["number"])
         known = after.get(key, {}) if row["kind"] == "repeat" else {k: getattr(asset, k, None) or "" for k in KEPT}
         values.update(_kept_values(row, plan.kept, known, (edits or {}).get(position, {}) if own else {}))
         if own:
-            after[key] = {k: values[k][0] or known[k] for k in KEPT}
+            after[key] = known | {k: values[k][0] or known[k] for k in plan.kept}
             _changes(row, asset, values)
             if asset is not None and not row["changes"]:
                 row["kind"] = "same"
@@ -668,7 +658,7 @@ def build_plan(data, lock=False, edits=None):
 
 
 def _kept_values(row, places, known, typed):
-    """{key: (value, problem)} of a row's Remarks and Condition. Their cells show the saved one where it gives none, and
+    """{key: (value, problem)} of a row's Remarks and Condition, those the file has. Their cells show the saved one where it gives none, and
     row["was"] has the saved ones that it would replace. row["carried"]: the keys of those it gives none for,
     which the preview notes as from the previous record."""
     values, row["saved"], row["was"], row["carried"] = {}, {}, {}, []
@@ -683,7 +673,7 @@ def _kept_values(row, places, known, typed):
         if held and value and value != held and row["kind"] == "update":
             row["was"][key] = held
         row["saved"][key], values[key] = held, (value, problem)
-    row["condition"] = values["condition"][0] or ""
+    row["condition"] = (values["condition"][0] if "condition" in values else known.get("condition")) or ""
     return values
 
 
@@ -821,8 +811,7 @@ def save(plan, data, user, stored_name):
         rows.append({**{k: row[k] for k in ("row", "cells", "kind", "number", "serial", "condition", "warranty", "lines")},
                      "asset": asset, "note": " ".join(n for n in (row["note"], *row["notes"]) if n)})
     record.report = json.dumps({
-        "format": FORMAT, "source": data.get("source"), "headers": plan.headers, "rows": rows,
-        **plan.kept, **{f"{key}_added": key in plan.added for key in KEPT}})
+        "format": FORMAT, "source": data.get("source"), "headers": plan.headers, "rows": rows, **plan.kept})
     return record
 
 
@@ -837,23 +826,21 @@ def same_as_last(path):
 
 
 def display(record):
-    """The saved display of an import, or None for one made before each import kept its own."""
+    """The saved display of an import, or None for one made before each import kept its own. Earlier imports were saved
+    with a Remarks or Condition column that their file does not have ("remarks_added", "condition_added"): left out."""
     try:
         report = json.loads(record.report or "{}")
     except ValueError:
         return None
     if report.get("format") != FORMAT:
         return None
-    remarks = json.loads(record.column_map or "{}").get("remarks")
-    if report.get("condition_added") and remarks in report["headers"]:
-        # An added Condition column is right after Remarks, wherever an earlier import was saved with it.
-        old = report["condition"]
+    added = sorted((report.pop(key) for key in KEPT if report.pop(f"{key}_added", False)), reverse=True)
+    for at in added:
         for cells in [report["headers"], *(row["cells"] for row in report["rows"])]:
-            condition = cells.pop(old)
-            if cells is report["headers"]:
-                new = cells.index(remarks) + 1
-            cells.insert(new, condition)
-        report["condition"] = new
+            cells.pop(at)
+    for key in KEPT:
+        if key in report:
+            report[key] -= sum(at < report[key] for at in added)
     return report
 
 
@@ -866,19 +853,12 @@ def latest():
 
 def with_edits(record, shown):
     """The display with the details edited on an asset's page since the import (condition, location, ...) up to date,
-    and a blank Remarks or Condition filled with the one its asset has. An import saved before Remarks were added to every
-    display gets the column here. The saved display itself stays as it was imported."""
+    and a blank Remarks or Condition filled with the one its asset has. The saved display itself stays as it was imported."""
     from database.models import AdminActivityLog as Log
     keys = {action: key for key, action in base.EDIT_ACTIONS.items()}
     places = {key: shown["headers"].index(name) for key, name in json.loads(record.column_map or "{}").items()
               if name in shown["headers"]}
     places.update({key: shown[key] for key in KEPT if key in shown})
-    if "remarks" not in places:  # where build_plan() puts it: last, but before an added Condition
-        at = places["condition"] if shown.get("condition_added") else len(shown["headers"])
-        shown["headers"].insert(at, FIELD_BY_KEY["remarks"].label)
-        for row in shown["rows"]:
-            row["cells"].insert(at, "")
-        places = {key: place + (place >= at) for key, place in places.items()} | {"remarks": at}
     edited = {}
     for action, remarks in db.session.query(Log.action, Log.remarks).filter(
             Log.action.in_(keys), Log.created_at > record.imported_at):
@@ -942,7 +922,7 @@ def appearances(asset):
 def other_columns(mapping, headers, kept, rows):
     """[(heading, value)] of a file's columns that are no field of the inventory (Brand, Supplier, a Serial Number of its
     own, ...), in its order, for the rows of one asset. Not its numbering of the rows, nor the warranty (with the shelf
-    life). `kept`: the positions of the Remarks and Condition columns, which may have been added."""
+    life). `kept`: the positions of the Remarks and Condition columns, or None for one it does not have."""
     known = {name for key, name in mapping.items() if key != "serial_number"}
     found = []
     for n, heading in enumerate(headers):
@@ -956,7 +936,7 @@ def other_columns(mapping, headers, kept, rows):
 def as_listed(asset):
     """How the newest import listing the asset shows it: (the field keys it has a column for, the editable ones among
     them that are blank there), or (None, empty) when no import with its own display lists it. Remarks and Condition are
-    always there, and never count as blank: the asset's saved ones are shown. A detail edited on the asset's page since that import is not blank any more (see with_edits); a blank
+    always there (a page of one asset always has them, whatever its file has), and never count as blank: the asset's saved ones are shown. A detail edited on the asset's page since that import is not blank any more (see with_edits); a blank
     one keeps its saved value."""
     return listing(asset)[:2]
 

@@ -5,8 +5,9 @@ has all the same values, else the only one with its number and description, its 
 is a new record. Importing never deletes.
 
 As in IT Asset Management, what a file says is not edited here, except the Condition and the columns of EDITABLE (location,
-accountable person, assigned user, remarks), on a record's Edit page. Every list has a Condition: the file's own column,
-or one added to it. A blank condition in a file never empties a saved one. It can be typed in the import's preview.
+accountable person, assigned user, remarks), on a record's Edit page. A list shows a Condition or Remarks column only when
+a file has one, or when one was typed on an Edit page: none is ever added. A blank one in a file never empties a saved one.
+Those a file has can be typed in the import's preview.
 """
 import hashlib
 import json
@@ -39,7 +40,7 @@ class Section:
     icon: str
     nav: str                # the sidebar link, and the name of the page: property.<nav>
     numbers: tuple          # names of the column that identifies a record, the first ones first
-    kept: tuple = ("condition",)  # the columns every list and file has (KEPT): added when missing, typed in the preview
+    kept: tuple = ("condition",)  # the columns of KEPT that are typed in the preview, when the file has them
 
 
 _PROPERTY_NUMBERS = tuple(name for f in it_assets.FIELDS if f.key in ("property_number", "new_property_code", "old_property_code")
@@ -99,7 +100,7 @@ class Listing:
     number: str = None      # the column that identifies a record, the description and the unit: their keys, or None
     description: str = None
     unit: str = None
-    kept: dict = field(default_factory=dict)  # {key of Section.kept: the key of its column}
+    kept: dict = field(default_factory=dict)  # {key of Section.kept that the list has: the key of its column}
     widest: list = ()       # rows made of the widest values of each column in the whole list: {column key: value}
 
 
@@ -146,14 +147,12 @@ def load(section):
             headers.setdefault(plain(name) or name, name)
         records.append((record_id, {plain(name) or name: value for name, value in cells}))
     filled = {key for _, cells in records for key, value in cells.items() if value}
-    headers = {key: name for key, name in headers.items() if key in filled or key in section.kept}  # one without any value is not shown
+    headers = {key: name for key, name in headers.items() if key in filled}  # one without any value is not shown
     kept = {}
     for name in section.kept if records else ():
-        kept[name] = _find(name, headers, lambda key: [cells.get(key, "") for _, cells in records])
-        if kept[name] is None:
-            kept[name], order = name, list(headers.items())
-            order.insert(_place(name, headers), (name, KEPT[name].label))
-            headers = dict(order)
+        key = _find(name, headers, lambda key: [cells.get(key, "") for _, cells in records])
+        if key is not None:
+            kept[name] = key
     found = Listing(records, headers, *_known(section, headers), kept, _widest(headers, records))
     with _lock:
         _kept[section.key] = (stamp, found)
@@ -187,12 +186,6 @@ def _condition(keys, values):
             if held and asset_imports._holds_conditions(held, 0):
                 return key
     return None
-
-
-def _place(name, keys):
-    """Where an added column of KEPT goes: the Condition after the remarks, else last."""
-    remarks = _remarks(keys) if name == "condition" else None
-    return list(keys).index(remarks) + 1 if remarks else len(keys)
 
 
 def readable(header):
@@ -369,8 +362,7 @@ class Plan:
     keys: list
     names: list                                  # the columns as the list names them
     rows: list
-    kept: dict = field(default_factory=dict)     # {key of Section.kept: the position of its column}
-    added: list = field(default_factory=list)    # those the file has no column for
+    kept: dict = field(default_factory=dict)     # {key of Section.kept that the file has: the position of its column}
 
     def count(self, *kinds):
         return sum(row.kind in kinds for row in self.rows)
@@ -441,22 +433,19 @@ def _skipped(cells):
     return ""
 
 
-def _kept_column(name, found, headers, keys, rows):
-    """(position, added) of a file's Remarks or Condition. Its key in `keys` becomes the one of the list's; a file without
-    the column gets one (`headers` and `keys` are changed)."""
+def _kept_column(name, found, keys, rows):
+    """The position of a file's Remarks or Condition, or None when it has none. Its key in `keys` becomes the one of the
+    list's (`keys` is changed)."""
     own = found.kept.get(name)
     at = {key: n for n, key in reversed(list(enumerate(keys)))}
     key = _find(name, keys, lambda key: [row[at[key] + 1] for row in rows])
     if (key is None or name not in key) and own in at:
         key = own
-    if key is not None:
-        if own and own not in at:
-            keys[at[key]] = own
-        return at[key], False
-    position = _place(name, keys)
-    headers.insert(position, KEPT[name].label)
-    keys.insert(position, own or name)
-    return position, True
+    if key is None:
+        return None
+    if own and own not in at:
+        keys[at[key]] = own
+    return at[key]
 
 
 def read_edits(text_, plan):
@@ -481,13 +470,8 @@ def build_plan(section, data, edits=None):
     found, headers = load(section), list(data["headers"])
     keys = _columns(found, headers)
     records = [[row[0], *row[1:]] for row in data["rows"] if str(row[0]) not in data["notes"]]
-    kept, added = {}, []
-    for name in section.kept:  # the Remarks first: an added Condition goes after them, so it never moves them
-        kept[name], new = _kept_column(name, found, headers, keys, records)
-        if new:
-            added.append(name)
-            for row in records:
-                row.insert(kept[name] + 1, "")
+    kept = {name: _kept_column(name, found, keys, records) for name in section.kept}
+    kept = {name: at for name, at in kept.items() if at is not None}
     names = [found.headers.get(key, header) for key, header in zip(keys, headers)]
     number_key, name_key, unit_key = _known(section, keys)
     # The columns that say which record a row is, where the file and the list both have them.
@@ -508,8 +492,6 @@ def build_plan(section, data, edits=None):
     rows, pending = [], []
     for raw in data["rows"]:
         cells = raw[1:]
-        for name in added:
-            cells.insert(kept[name], "")
         note = data["notes"].get(str(raw[0]), "")
         row = Row(raw[0], "skip" if note else "add", cells, note=note)
         rows.append(row)
@@ -569,7 +551,7 @@ def build_plan(section, data, edits=None):
             row.kind = "update" if row.was else "same"
     if len(found.records) + sum(row.kind == "add" for row in rows) > MAX_RECORDS:
         raise ImportError_(f"The list can hold at most {MAX_RECORDS:,} records.")
-    return Plan(headers, keys, names, rows, kept, added)
+    return Plan(headers, keys, names, rows, kept)
 
 
 def _columns(found, headers):

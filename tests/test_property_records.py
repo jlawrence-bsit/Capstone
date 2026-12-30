@@ -56,7 +56,7 @@ def test_another_name_for_a_column_is_the_same_column(plan):
     saved = [["001", "Chair", "2", "50"]]
     result = plan(saved, [["001", "Chair", "3", "50", "GAA"]], ["Property Number", "Item Description", "Quantity", "Unit Price", "Fund"])
     assert kinds(result) == [("update", 1)] and result.rows[0].was == {2: "2", 4: ""}
-    assert result.names == HEADERS + ["Fund", "Remarks", "Condition"]
+    assert result.names == HEADERS + ["Fund"]
 
 
 def test_a_total_cost_is_not_a_unit_cost(plan):
@@ -66,7 +66,7 @@ def test_a_total_cost_is_not_a_unit_cost(plan):
 
 def test_two_columns_of_a_file_never_become_one(plan):
     result = plan([["001", "Chair", "2", "50"]], [["001", "Chair", "Mesh back"]], ["Property No.", "Description", "Item"])
-    assert result.names == ["Property No.", "Description", "Item", "Remarks", "Condition"]
+    assert result.names == ["Property No.", "Description", "Item"]
 
 
 def test_headings_and_totals_are_not_records():
@@ -93,29 +93,24 @@ def file(headers, *rows):
     return {"headers": headers, "rows": [[n, *row] for n, row in enumerate(rows, start=2)], "notes": {}}
 
 
-def test_a_file_without_a_condition_gets_the_column_after_its_remarks(plan):
-    result = plan([], [["1", "Chair", "Old"]], ["Property No.", "Description", "Remarks"])
-    assert (result.headers[3], result.kept, result.added, result.rows[0].cells) == (
-        "Condition", {"remarks": 2, "condition": 3}, ["condition"], ["1", "Chair", "Old", ""])
+@pytest.mark.parametrize("headers, kept", [(["Property No.", "Description", "Remarks"], {"remarks": 2}),
+                                           (["Property No.", "Condition", "Fund"], {"condition": 1}), (["Property No.", "Fund"], {})])
+def test_a_file_keeps_its_own_columns_and_none_is_added(plan, headers, kept):
+    row = ["1", "x", "y"][:len(headers)]
+    result = plan([], [row], headers)
+    assert (result.headers, result.names, result.kept, result.rows[0].cells) == (headers, headers, kept, row)
 
 
 @pytest.mark.parametrize("header", ["Remarks", "REMARK", "Notes", "2025 Remarks"])
 def test_the_files_own_remarks_column_is_used(plan, header):
     result = plan([], [["1", "Old", "Good"]], ["Property No.", header, "Condition"])
-    assert not result.added and result.headers == ["Property No.", header, "Condition"] and result.kept["remarks"] == 1
+    assert result.headers == ["Property No.", header, "Condition"] and result.kept["remarks"] == 1
 
 
-def test_a_file_without_remarks_gets_the_column(plan):
-    result = plan([], [["1", "Good", "x"]], ["Property No.", "Condition", "Fund"])
-    assert result.headers == ["Property No.", "Condition", "Fund", "Remarks"] and result.added == ["remarks"]
-    result = plan([], [["1", "x"]], ["Property No.", "Fund"])
-    assert result.headers == ["Property No.", "Fund", "Remarks", "Condition"] and result.rows[0].cells == ["1", "x", "", ""]
-
-
-def test_common_use_supplies_get_only_the_condition(monkeypatch):
+def test_common_use_supplies_get_no_column_either(monkeypatch):
     monkeypatch.setattr(rules, "load", lambda section: rules.Listing([], {}))
     result = rules.build_plan(rules.SECTIONS["common-use-supplies"], file(["Stock No.", "Item"], ["1", "Pen"]))
-    assert result.headers == ["Stock No.", "Item", "Condition"]
+    assert result.headers == ["Stock No.", "Item"]
 
 
 def test_remarks_are_kept_replaced_or_typed(monkeypatch):
@@ -150,13 +145,13 @@ def test_remarks_are_edited_on_the_record_even_when_its_file_had_none(monkeypatc
                                                 ("Status", "Issued", False), ("Air Conditioner", "2", False)])
 def test_the_files_own_condition_column_is_used(plan, header, value, own):
     result = plan([], [["1", "Chair", value]], ["Property No.", "Description", header])
-    assert ("condition" in result.added) is not own and len(result.headers) == (4 if own else 5)
+    assert ("condition" in result.kept) is own and len(result.headers) == 3
 
 
 def test_a_file_without_a_condition_keeps_the_saved_one(monkeypatch):
     listed(monkeypatch, ["Property No.", "Description", "Condition"], [["1", "Chair", "Good"]], "condition")
     row = rules.build_plan(SECTION, file(["Property No.", "Description"], ["1", "Chair"])).rows[0]
-    assert (row.kind, row.cells, row.carried, row.was) == ("same", ["1", "Chair", "", "Good"], ["condition"], {})
+    assert (row.kind, row.cells, row.was) == ("same", ["1", "Chair"], {})
 
 
 def test_another_condition_updates_the_same_record(monkeypatch):
@@ -169,16 +164,16 @@ def test_another_condition_updates_the_same_record(monkeypatch):
 def test_the_condition_goes_to_the_lists_own_column(monkeypatch):
     listed(monkeypatch, ["Property No.", "Status"], [["1", "Good"]], "status")
     result = rules.build_plan(SECTION, file(["Property No.", "Condition"], ["1", "Damaged"]))
-    assert result.names == ["Property No.", "Status", "Remarks"] and result.rows[0].was == {1: "Good"}
+    assert result.names == ["Property No.", "Status"] and result.rows[0].was == {1: "Good"}
 
 
 def test_a_typed_condition_counts_as_the_files(monkeypatch):
     listed(monkeypatch, ["Property No.", "Condition"], [["1", "Good"]], "condition")
-    data = file(["Property No."], ["1"], ["2"])
+    data = file(["Property No.", "Condition"], ["1", ""], ["2", ""])
     before = rules.build_plan(SECTION, data)
     edits = rules.read_edits('{"0": {"condition": " For  Repair "}, "1": {"condition": "New"}, "9": {"condition": "x"}, "a": 1}', before)
     after = rules.build_plan(SECTION, data, edits)
-    assert [(r.kind, r.cells[2]) for r in after.rows] == [("update", "For Repair"), ("add", "New")]
+    assert [(r.kind, r.cells[1]) for r in after.rows] == [("update", "For Repair"), ("add", "New")]
     assert rules.build_plan(SECTION, data).digest() == before.digest() and rules.read_edits("[bad", before) == {}
 
 

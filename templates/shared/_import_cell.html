@@ -2,7 +2,7 @@
    Used by it_asset_import.html and property_manager/records_import.html; the script is js/it_asset_import.js. #}
 {% import "shared/macros.html" as m %}
 
-{% macro heading(added) %} <span class="col-edit" title="Can be edited">{{ m.icon('edit', 12) }}</span>{% if added %}<span class="col-note">Added column</span>{% endif %}{% endmacro %}
+{% macro heading() %} <span class="col-edit" title="Can be edited">{{ m.icon('edit', 12) }}</span>{% endmacro %}
 
 {# was: the saved value it replaces. carried: the file gives none, the saved one is shown. #}
 {% macro cell(field, value, at, name, saved, was, carried) %}

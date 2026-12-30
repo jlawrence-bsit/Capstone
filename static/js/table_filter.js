@@ -110,7 +110,6 @@
     var headers = Array.prototype.map.call(table.tHead.rows[0].cells, function (th) {
         if (th.matches(".col-actions, [data-no-filter]")) return "";
         var title = th.cloneNode(true);
-        title.querySelectorAll(".col-note").forEach(function (note) { note.remove(); });
         var name = named(tidy(title.textContent));
         return name.toLowerCase() === table.dataset.filterSkip ? "" : name;
     });

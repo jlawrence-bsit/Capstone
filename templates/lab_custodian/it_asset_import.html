@@ -35,7 +35,7 @@
 
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table asset-changes-table asset-file-table card-table" data-import-rows>
-                    <thead><tr><th>Status</th>{% for header in plan.headers %}{% set key = places.get(loop.index0) %}<th{% if key in plan.added %} class="col-derived"{% endif %}>{{ header }}{% if key %}{{ typed.heading(key in plan.added) }}{% endif %}</th>{% endfor %}</tr></thead>
+                    <thead><tr><th>Status</th>{% for header in plan.headers %}{% set key = places.get(loop.index0) %}<th>{{ header }}{% if key %}{{ typed.heading() }}{% endif %}</th>{% endfor %}</tr></thead>
                     <tbody>
                         {% for row in plan.rows %}
                         {% set pill, at = kinds[row.kind], loop.index0 %}
