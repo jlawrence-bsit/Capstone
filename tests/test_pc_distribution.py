@@ -103,7 +103,7 @@ def _assign(client, left=0):
     sent = client.post("/my/it-assets/assign-laboratories", data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]})
     assert sent.status_code == 302 and sent.location == "/my/it-assets"
     after = client.get("/my/it-assets").get_data(as_text=True)
-    assert "placed-pcs" not in client.get("/my/it-assets").get_data(as_text=True)  # the pop-up shows once
+    assert _said(client.get("/my/it-assets").get_data(as_text=True)) is None  # said once
     assert after.count('class="is-waiting"') <= left and 'id="assign-pcs"' not in after
     return after
 
@@ -133,7 +133,7 @@ def test_nothing_is_assigned_until_the_custodian_says_so(empty):
     assert ' data-ask' not in empty.get("/my/it-assets").get_data(as_text=True)
 
 
-def test_the_pop_ups_say_which_laboratories_will_be_and_were_created(empty):
+def test_the_pop_up_says_which_laboratories_will_be_created(empty):
     def listed(page, id_):
         """[(laboratory, whether it is marked New, PCs)] of a pop-up."""
         dialog = re.search(rf'<dialog[^>]*id="{id_}".*?</dialog>', page, re.S)[0]
@@ -154,8 +154,8 @@ def test_the_pop_ups_say_which_laboratories_will_be_and_were_created(empty):
     assert all(number.startswith("ZZ-PC-") and "CPU" in words.upper() for pcs in told.values() for number, words in pcs)
     empty.post("/my/it-assets/assign-laboratories", data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]})
     assert all({_where(number)[0][0] for number, _ in pcs} == {name} for name, pcs in told.items())
-    done, now = listed(empty.get("/my/it-assets").get_data(as_text=True), "placed-pcs")
-    assert now == places[:-1] and "1 new laboratory created" in done and "5 PCs not assigned yet" in done and len(_labs()) == 2
+    done = empty.get("/my/it-assets").get_data(as_text=True)
+    assert _said(done) == "50 PCs assigned to laboratories." and "placed-pcs-title" not in done and {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40}
     assert all(_where(number) == [] for number, _ in left)
     # No room, and not enough for a new one: it does not ask, and they go on waiting.
     _confirm(empty, _upload(empty, _xlsx([head, *_pcs(201, 3, "2025")]), "three.xlsx"))
@@ -171,11 +171,10 @@ def test_the_pop_ups_say_which_laboratories_will_be_and_were_created(empty):
     assert places == [("Laboratory 3", False, 8)] and "will be created" not in ask
 
 
-def _popup(page):
-    """(its title, [(laboratory, PCs)]) of the pop-up after an import, or None."""
-    title = re.search(r'id="placed-pcs-title">([^<]+)<', page)
-    return title and (title[1], re.findall(r'<a class="placed-pcs-row" href="/my/laboratories/\d+"><span class="placed-pcs-lab">([^<]+?)'
-                                           r'(?: <span class="placed-pcs-new">New</span>)?</span><span>(\d+) PCs?</span>', page))
+def _said(page):
+    """The success note after an assignment, or None."""
+    found = re.search(r"[\d,]+ PCs? assigned to laboratories\.", page)
+    return found and found[0]
 
 
 def _labs():
@@ -194,19 +193,19 @@ def _where(number):
 def test_deliveries_fill_the_laboratories_one_after_the_other(empty):
     _room("Laboratory 1")
     page = _import(empty, _pcs(1, 35, "2023") + [["ZZ-MON-1", "Monitor (AOC)", "ZZSNMON1", "2023"], ["ZZ-LAP-1", "Laptop (ACER)", "ZZSNLAP1", "2023"]])
-    assert _popup(page) == ("35 PCs assigned", [("Laboratory 1", "35")])
+    assert _said(page) == "35 PCs assigned to laboratories."
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 35}  # the PCs only
     assert _where("ZZ-PC-1") == [("Laboratory 1", "1")]
 
     page = _import(empty, _pcs(100, 44, "05/20/2024") + _pcs(150, 1, "01/10/2024"))
-    assert _popup(page) == ("45 PCs assigned", [("Laboratory 1", "5"), ("Laboratory 2", "40")])
+    assert _said(page) == "45 PCs assigned to laboratories."
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40}
     assert _where("ZZ-PC-150") == [("Laboratory 1", "36")]  # the oldest of the delivery, whatever its place in the file
     assert _where("ZZ-PC-1") == [("Laboratory 1", "1")]  # nobody moved
     assert _asset("ZZ-PC-1").location is None
 
     page = _import(empty, _pcs(1, 35, "2023"))  # the same PCs again: nothing to place
-    assert _popup(page) is None and len(_labs()) == 2
+    assert _said(page) is None and len(_labs()) == 2
     from database.models import Laboratory
     for lab in Laboratory.query.all():
         html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
@@ -216,9 +215,9 @@ def test_deliveries_fill_the_laboratories_one_after_the_other(empty):
 
 def test_37_pcs_are_enough_for_a_new_laboratory_and_the_next_fill_it(empty):
     page = _import(empty, _pcs(1, 36, "2023"))
-    assert _popup(page) is None and 'id="assign-pcs"' not in page and _labs() == {}
-    assert _popup(_import(empty, _pcs(50, 1, "2024"))) == ("37 PCs assigned", [("Laboratory 1", "37")])
-    assert _popup(_import(empty, _pcs(60, 3, "2025"))) == ("3 PCs assigned", [("Laboratory 1", "3")])
+    assert _said(page) is None and 'id="assign-pcs"' not in page and _labs() == {}
+    assert _said(_import(empty, _pcs(50, 1, "2024"))) == "37 PCs assigned to laboratories."
+    assert _said(_import(empty, _pcs(60, 3, "2025"))) == "3 PCs assigned to laboratories."
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40}
 
 
@@ -245,14 +244,14 @@ def test_macs_get_a_laboratory_of_their_own(empty):
     _confirm(empty, _upload(empty, _xlsx([["Property No.", "Description", "Serial No.", "Acquisition Date"], *mac(1, 3, "2020"), *_pcs(100, 42, "2023")])))
     told = empty.get("/my/it-assets/assign-laboratories/pcs").get_json()
     page = _assign(empty, left=2)
-    assert _popup(page) == ("43 PCs assigned", [("Laboratory 1", "40"), ("Mac Laboratory", "3")]) and "2 PCs not assigned yet" in page
+    assert _said(page) == "43 PCs assigned to laboratories."
     assert _where("ZZ-PC-1") == [("Mac Laboratory", "1")] and _where("ZZ-PC-100") == [("Laboratory 1", "1")]
     assert [number for number, _ in told["Mac Laboratory"]] == ["ZZ-PC-1", "ZZ-PC-2", "ZZ-PC-3"] and len(told[""]) == 2
     # The 2 other PCs do not take the places left with the Macs; the next Macs do, also one that only its Brand says is one.
     head = ["Property No.", "Description", "Brand", "Serial No.", "Acquisition Date"]
     _confirm(empty, _upload(empty, _xlsx([head, ["ZZ-PC-9", "Desktop Computer", "Apple", "ZZSNPC0009", "2024"],
                                           ["ZZ-PC-8", "iMac", "", "ZZSNPC0008", "2024"]]), "b.xlsx"))
-    assert _popup(_assign(empty, left=2)) == ("2 PCs assigned", [("Mac Laboratory", "2")])
+    assert _said(_assign(empty, left=2)) == "2 PCs assigned to laboratories."
     assert counts() == {"Laboratory 1": 40, "Mac Laboratory": 5} and len(rules.waiting()) == 2
     from database.connection import db
     from database.models import ItAsset
@@ -271,9 +270,9 @@ def test_a_place_left_empty_is_used_again(empty):
     db.session.flush()
     labs.forget_records()
     assert rules.waiting() == set()  # taken out by a person: it does not wait for a new place
-    assert _popup(_import(empty, _pcs(50, 1, "2024"))) == ("1 PC assigned", [("Laboratory 1", "1")])
+    assert _said(_import(empty, _pcs(50, 1, "2024"))) == "1 PC assigned to laboratories."
     assert _where("ZZ-PC-50") == [("Laboratory 1", "7")] and len(_labs()["Laboratory 1"]) == 40
-    assert _popup(_import(empty, _pcs(7, 1, "2023"))) is None  # listed by a file again: it waits, with no room for it
+    assert _said(_import(empty, _pcs(7, 1, "2023"))) is None  # listed by a file again: it waits, with no room for it
     assert rules.waiting() == {_asset("ZZ-PC-7").asset_id} and list(_labs()) == ["Laboratory 1"]
 
 

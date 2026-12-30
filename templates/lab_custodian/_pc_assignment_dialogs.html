@@ -1,4 +1,4 @@
-{# The pop-ups about the PCs of an import (static/js/pc_assignment.js). Context: waiting, expected, ask_assign, placed
+{# The pop-up about the PCs of an import (static/js/pc_assignment.js). Context: waiting, expected, ask_assign
    (users/lab_custodian/it_assets.py _assignment). Nothing is assigned until Yes, Assign Now is pressed. #}
 {% import "shared/macros.html" as m %}
 {% if waiting and expected.labs %}
@@ -31,4 +31,3 @@
     </form>
 </dialog>
 {% endif %}
-{% if placed %}{% include "lab_custodian/_placed_pcs_dialog.html" %}{% endif %}

@@ -1,5 +1,5 @@
 /* IT Asset Management: the pop-up that asks whether to assign the waiting PCs to the laboratories (opened after an import, and by
-   the button over the list), and the one that says where they were put (_pc_assignment_dialogs.html). */
+   the button over the list; _pc_assignment_dialogs.html). */
 (function () {
   "use strict";
   function ready(id) {
@@ -45,7 +45,7 @@
     });
   }
 
-  var placed = ready("placed-pcs"), ask = ready("assign-pcs");
+  var ask = ready("assign-pcs");
   if (ask) {
     var button = document.querySelector("[data-assign-open]"), form = ask.querySelector("form");
     if (button) { button.addEventListener("click", function () { open(ask); list(ask); }); }
@@ -53,5 +53,5 @@
       setTimeout(function () { form.querySelectorAll("button").forEach(function (one) { one.disabled = true; }); });
     });
   }
-  if (placed) { open(placed); } else if (ask && ask.hasAttribute("data-ask")) { open(ask); list(ask); }
+  if (ask && ask.hasAttribute("data-ask")) { open(ask); list(ask); }
 })();

@@ -308,13 +308,9 @@ def _listed(places, left):
             "more": len(places[SHOWN:]), "left": left}
 
 
-def for_popup(places, left=0):
-    """What the pop-up after an assignment shows: {total, new: laboratories created, labs: [[id, name, PCs, is new]], more: left out, left: PCs still waiting}."""
-    return _listed([[lab.lab_id, lab.name[:60], count, is_new] for lab, count, is_new in places], left)
-
-
 def expected(ids):
-    """The same for the pop-up that asks: where the waiting PCs `ids` would go now, by the rules of distribute(). Nothing is saved."""
+    """For the pop-up that asks, where the waiting PCs `ids` would go now, by the rules of distribute(): {total, new: laboratories to create,
+    labs: [[id, name, PCs, is new]], more: left out, left: PCs that go on waiting}. Nothing is saved."""
     places, left = _plan(_waiting_pcs(ids), _every_lab())
     return _listed([[lab and lab.lab_id, name[:60], len(pcs), lab is None] for lab, name, pcs in places], len(left))
 

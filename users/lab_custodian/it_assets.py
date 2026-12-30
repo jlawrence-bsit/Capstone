@@ -27,7 +27,6 @@ from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
 
-PLACED = "placed_pcs"  # in the session: where the PCs just assigned were put
 ASK_ASSIGN = "ask_assign_pcs"  # in the session: the import just confirmed has PCs in no laboratory
 
 POSITION = "Laboratory Custodian"
@@ -129,7 +128,7 @@ def _assignment():
     """For the inventory pages: the PCs that wait for a laboratory (highlighted), whether to ask about them now (once, after
     an import), where they would go, and where the PCs just assigned were put (once)."""
     waiting = pc_distribution.waiting()
-    return {"waiting": waiting, "expected": pc_distribution.expected(waiting) if waiting else None, "enough": pc_distribution.ENOUGH, "ask_assign": session.pop(ASK_ASSIGN, False), "placed": session.pop(PLACED, None)}
+    return {"waiting": waiting, "expected": pc_distribution.expected(waiting) if waiting else None, "enough": pc_distribution.ENOUGH, "ask_assign": session.pop(ASK_ASSIGN, False)}
 
 
 @records_bp.route("/it-assets/assign-laboratories", methods=["POST"])
@@ -139,7 +138,7 @@ def assign_laboratories():
     try:
         places = pc_distribution.assign(current_user)
         left = len(pc_distribution.waiting())
-        in_labs = pc_distribution.for_popup(places, left)
+        total = sum(count for _, count, _ in places)
         db.session.commit()
     except Exception:  # noqa: BLE001
         db.session.rollback()
@@ -147,7 +146,7 @@ def assign_laboratories():
         flash("Unable to assign the PCs. Nothing was changed. Please try again.", "error")
         return redirect(url_for("records.it_assets"))
     if places:
-        session[PLACED] = in_labs  # shown once, in a pop-up of the page that opens next
+        flash(f"{total:,} PC{'s' if total != 1 else ''} assigned to laboratories.", "success")
         shelf_life_reminders.refresh(current_user)  # those of the assets in a laboratory
     elif left:
         flash(f"Nothing was assigned: no laboratory has room, and a new one needs at least {pc_distribution.ENOUGH} PCs.", "info")
