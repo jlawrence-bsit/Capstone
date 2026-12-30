@@ -86,7 +86,7 @@ def test_an_import_schedules_its_pcs_printers_and_air_conditioners(clean):
     assert printer.next_due == rules.next_due(date(2023, 2, 10), 3, today)
     assert _item("ZZ-PJ-1") is None and _item("ZZ-PT-1") is None  # a projector, and a table for a printer
     page = clean.get("/my/maintenance").get_data(as_text=True)
-    assert "PC Cleaning" in page and "Printer Cleaning" in page and "Air Conditioner Cleaning" in page and "without a cleaning schedule" not in page
+    assert all(f'value="{kind}"' in page for kind in ("PC", "Printer", "Air Conditioner")) and "without a cleaning schedule" not in page
 
 
 def test_a_printer_is_found_by_its_model_or_by_another_column_of_the_file(clean):
@@ -372,6 +372,12 @@ def test_the_main_page_lists_every_item_with_its_own_filters(clean):
     page = listed(f"?schedule={plan}")[0]
     assert f"/my/maintenance/{plan}/edit" in page and f"/my/maintenance/{plan}/delete" in page  # the schedule that was chosen
     assert "/delete" not in listed()[0].split('id="maintenance-results"')[1]
+    names = re.findall(r'<option value="[^"]*"[^>]*>\s*([^<]*?)\s*</option>', re.search(r'<select[^>]*name="kind".*?</select>', listed()[0], re.S)[0])
+    assert [re.sub(r"\s*\(?\d+\)?$", "", name) for name in names] == ["All Equipment", "Air Conditioner", "PC", "Printer"]  # plain names, without dates
+    both, numbers = listed("?kind=PC")
+    assert numbers == {"ZZ-PC-1", "ZZ-PC-2"} and "/delete" not in both.split('id="maintenance-results"')[1]  # two schedules
+    assert "/edit" in listed("?kind=Printer")[0].split('id="maintenance-results"')[1] and listed("?kind=None")[1] == set()
+    assert clean.get("/my/maintenance/export?kind=PC").status_code == 200
     old = clean.get(f"/my/maintenance/{plan}?status=overdue")
     assert old.status_code == 302 and old.location.endswith(f"/my/maintenance?status=overdue&schedule={plan}")
     sent = _post(clean, "/my/maintenance/record", asset=aircon_id, listed=aircon_id, back="status=today", done_on=today.isoformat(), work_done="Cleaned", condition="Good")

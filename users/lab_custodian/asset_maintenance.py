@@ -92,8 +92,10 @@ def _live(page, results, **values):
 def maintenance():
     filters = rules.list_filters(request.args)
     pagination = listing.page_of(rules.items_query(filters))
-    plan = db.session.get(MaintenanceSchedule, filters["schedule"]) if filters["schedule"] else None
+    only = [filters["schedule"]] if filters["schedule"] else rules.kinds().get(filters["kind"], ())  # its Edit and Delete are shown
+    plan = db.session.get(MaintenanceSchedule, only[0]) if len(only) == 1 else None
     return _live("maintenance", "_maintenance_items", pagination=pagination, filters=filters, has_filters=any(filters.values()),
+                 kind=filters["kind"] or (rules.kind_of(plan.name) if plan else ""),
                  plan=plan, plan_items=rules.items_on(plan.schedule_id) if plan else 0,
                  without=cleaning_schedules.waiting(), located=rules.any_location(), options=rules.item_options(filters))
 

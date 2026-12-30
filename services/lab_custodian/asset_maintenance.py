@@ -124,7 +124,8 @@ def list_filters(args):
     return {
         "q": args.get("q", "").strip()[:100],
         "status": status if status in ITEM_STATES else "",
-        "schedule": args.get("schedule", type=int),
+        "kind": args.get("kind", "").strip()[:150],
+        "schedule": args.get("schedule", type=int),  # one schedule, from a link to it
         "lab": args.get("lab", type=int),
         "condition": args.get("condition", "").strip()[:100],
         "location": args.get("location", "").strip()[:255],
@@ -164,6 +165,24 @@ def _by_laboratory():
     return [*place, laboratories._natural(outside).asc().nulls_last(), AssetMaintenance.next_due.asc().nulls_last(), func.lower(A.property_number)]
 
 
+def kind_of(name):
+    """What a schedule is for, in plain words: "PC Cleaning – Mar 6, 2025" -> PC. One that a person named keeps its name."""
+    own = re.fullmatch(r"(PC|Mac|Printer|Air Conditioner) Cleaning(?: – .+| \d+)?", name)
+    return own[1] if own else name
+
+
+def kinds():
+    """{kind: the ids of its schedules}, in alphabetical order."""
+    found = {}
+    for id_, name in db.session.query(MaintenanceSchedule.schedule_id, MaintenanceSchedule.name):
+        found.setdefault(kind_of(name), []).append(id_)
+    return dict(sorted(found.items(), key=lambda pair: pair[0].lower()))
+
+
+def _item_kinds():
+    return {kind: AssetMaintenance.schedule_id.in_(ids) for kind, ids in kinds().items()}
+
+
 def _items():
     A, M, S = ItAsset, AssetMaintenance, MaintenanceSchedule
     return db.session.query(A).select_from(M).join(A, A.asset_id == M.asset_id).join(S, S.schedule_id == M.schedule_id)
@@ -179,6 +198,8 @@ def _item_conditions(filters, on):
         used["status"] = _status_conditions(on)[filters["status"]]
     if filters["schedule"]:
         used["schedule"] = AssetMaintenance.schedule_id == filters["schedule"]
+    if filters["kind"]:
+        used["kind"] = _item_kinds().get(filters["kind"], false())
     for key in ("condition", "location"):
         if filters[key]:
             used[key] = equals(getattr(A, key), filters[key])
@@ -189,13 +210,12 @@ def _item_conditions(filters, on):
 
 def item_options(filters):
     """The choices of the dropdowns of the list, with the items each one has. A laboratory without any item is left out."""
-    A, M, S, on = ItAsset, AssetMaintenance, MaintenanceSchedule, it_assets.today()
-    n = count(_items(), _item_conditions(filters, on), {"status": _status_conditions(on), "schedule": M.schedule_id, "condition": A.condition,
+    A, on, of_kind = ItAsset, it_assets.today(), _item_kinds()
+    n = count(_items(), _item_conditions(filters, on), {"status": _status_conditions(on), "kind": of_kind, "condition": A.condition,
                                                         "location": A.location, "lab": _item_labs()})
-    plans = {str(id_): name for id_, name in db.session.query(S.schedule_id, S.name).order_by(laboratories._natural(S.name), S.schedule_id)}
     labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or lab_id == filters["lab"]}
     return {"status": listed("All Statuses", ITEM_STATES, n["status"]),
-            "schedule": listed("All Maintenance", plans, n["schedule"]),
+            "kind": listed("All Equipment", list(of_kind), n["kind"]),
             "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
             "location": found("All Locations", n["location"], filters["location"], "No Location", text=neat),
             "lab": listed("All Laboratories", labs, n["lab"])}

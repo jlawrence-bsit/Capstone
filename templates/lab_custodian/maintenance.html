@@ -1,7 +1,7 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# Every item on a maintenance schedule, in one list. The Maintenance filter shows those of one schedule, with its Edit and Delete. #}
+{# Every item on a maintenance schedule, in one list. The Equipment filter shows those of one kind (?schedule=: of one schedule), with the Edit and Delete of its schedule when it is one. #}
 {% block content %}
 <div class="schedule-page">
 <section class="schedule-panel asset-panel">
@@ -24,7 +24,7 @@
         {% endif %}
         {% call m.filter_bar(url_for('records.maintenance'), 'Filter items', has_filters, q=filters.q, search='property number, property codes, description, location, accountable person or maintenance', results='maintenance-results', empty=not pagination.items) %}
             {{ m.select_filter('status', options.status, filters.status, 'Filter by Status') }}
-            {{ m.select_filter('schedule', options.schedule, filters.schedule or '', 'Filter by Maintenance') }}
+            {{ m.select_filter('kind', options.kind, kind, 'Filter by Equipment') }}
             {{ m.select_filter('lab', options.lab, filters.lab, 'Filter by Laboratory') }}
             {{ m.select_filter('condition', options.condition, filters.condition, 'Filter by Condition') }}
             {% if located %}{{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}{% endif %}

@@ -24,7 +24,7 @@
   }
   function follow(event) {
     open = open.filter(function (item) { return item.box.isConnected && item.anchor.isConnected; });
-    open.forEach(function (item) { if (!event || !item.box.contains(event.target)) { place(item); } });
+    open.forEach(function (item) { if (!event || !(event.target instanceof Node) || !item.box.contains(event.target)) { place(item); } });
   }
   window.addEventListener("scroll", follow, true);
   window.addEventListener("resize", follow);
