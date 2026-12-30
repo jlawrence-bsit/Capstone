@@ -1,5 +1,5 @@
 {# Results of the IT Equipment Management inventory; reloaded on its own when the search or filters change.
-   The standard columns only (rules.STANDARD); everything else is on the asset's View page. #}
+   The columns of the list only (rules.LISTED); everything else is on the asset's View page. #}
 {% import "shared/macros.html" as m %}
 {% set back = request.query_string.decode('latin-1') or 'all' %}
 {% if pagination.items %}
@@ -11,9 +11,9 @@
                 <th class="col-number">Property Code</th>
                 <th class="col-year">Acquisition Date</th>
                 <th class="col-desc">Description</th>
-                <th class="col-person">Accountable Person</th>
                 <th class="col-cost">Acquisition Cost / Unit Value</th>
                 <th class="col-location">Location</th>
+                <th class="col-condition">Condition</th>
                 <th class="col-actions">Actions</th>
             </tr>
         </thead>
@@ -24,9 +24,9 @@
                 <td data-label="Property Code" class="col-code col-number"><a class="asset-number row-link" href="{{ open_url }}">{{ asset.property_number }}</a></td>
                 <td data-label="Acquisition Date" class="col-year">{{ asset.acquisition_year or asset.acquisition_date_text or '—' }}</td>
                 <td data-label="Description" class="col-desc"><span class="asset-desc">{{ asset.description|neat('description') or '—' }}</span></td>
-                <td data-label="Accountable Person" class="col-person">{{ asset.accountable_person|neat('accountable_person') or '—' }}</td>
                 <td data-label="Acquisition Cost / Unit Value" class="col-cost">{{ '{:,.2f}'.format(asset.acquisition_cost) if asset.acquisition_cost is not none else '—' }}</td>
                 <td data-label="Location" class="col-location">{{ asset.location|neat('location') or '—' }}</td>
+                <td data-label="Condition" class="col-condition">{{ asset.condition|neat('condition') or '—' }}</td>
                 <td class="col-actions">
                     <div class="row-actions">
                         <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back or None, opened='list') }}" title="Edit" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }}</a>

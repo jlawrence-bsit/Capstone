@@ -161,9 +161,12 @@ FIELDS = (
 )
 FIELD_BY_KEY = {f.key: f for f in FIELDS}
 EDITABLE = tuple(f for f in FIELDS if not f.official)  # condition, location, accountable person, assigned to, remarks
-# The columns of every main list, whatever an imported file has or calls them: its other columns are on a record's View page.
+# The standard columns, whatever an imported file has or calls them: its other columns are on a record's View page.
 STANDARD = {"property_number": "Property Code", "acquisition_year": "Acquisition Date", "description": "Description",
             "accountable_person": "Accountable Person", "acquisition_cost": "Acquisition Cost / Unit Value", "location": "Location"}
+# Those of the IT equipment list: the condition instead of the accountable person, who is on the View page and found by the search.
+# The condition is the file's or the one saved since; an item without one has no value there.
+LISTED = {**{key: label for key, label in STANDARD.items() if key != "accountable_person"}, "condition": "Condition"}
 FIXED = "accountable_person"  # shown on the Edit pages, never changed there: only an import gives it
 
 SERVICEABLE_LIFE = {

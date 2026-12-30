@@ -243,8 +243,8 @@ def test_the_main_page_shows_the_newest_import_with_later_edits(world, monkeypat
     _confirm(world, _upload(world, _xlsx(SECOND), "second.xlsx"))
     page = world.get("/my/it-assets").get_data(as_text=True)
     assert "second.xlsx" in page and "Custom Field" not in page and "Matched" not in page
-    assert [_cells(page, name)["ZZ-T-1"] for name in rules.STANDARD.values()] == [
-        "ZZ-T-1", "2026", "Printer Serial No. ZZSNT0001", "—", "99", "Lab 9"]  # not in the file (the code, the item): the asset's own
+    assert [_cells(page, name)["ZZ-T-1"] for name in rules.LISTED.values()] == [
+        "ZZ-T-1", "2026", "Printer Serial No. ZZSNT0001", "99", "Lab 9", "For Repair"]  # not in the file (the code, the item): the asset's own
     assert 'data-more="ZZSNT0001 kept as is"' in page  # the search finds the file's other columns
     asset = _asset("ZZ-T-1")
     # Back and Cancel of Edit return to where it was opened: this page, or the asset's page.
@@ -258,8 +258,8 @@ def test_the_main_page_shows_the_newest_import_with_later_edits(world, monkeypat
     db.session.add(AdminActivityLog(action=rules.EDIT_ACTIONS["condition"], category="USER",
                                     remarks=rules.edit_remark(asset, rules.FIELD_BY_KEY["condition"], "For Repair", "Repaired today")))
     db.session.commit()
-    assert "Repaired today" not in world.get("/my/it-assets").get_data(as_text=True)  # on its own page only
-    assert "Repaired today" in world.get(details).get_data(as_text=True)
+    for url in ("/my/it-assets", details):
+        assert "Repaired today" in world.get(url).get_data(as_text=True)
     sheet = load_workbook(io.BytesIO(world.get("/my/it-assets/export-latest").data)).active
     assert [c.value for c in sheet[1]] == SECOND[0] and sheet["B2"].value == "Repaired today"
     everything = world.get("/my/it-assets/all?q=ZZ-T-").get_data(as_text=True)
@@ -321,8 +321,8 @@ def test_the_condition_is_retrieved_kept_or_replaced_after_review(world):
     assert 'data-label="Office"' in html and 'data-label="Office"' in page
     assert 'data-label="Office"' not in main and 'data-fact-office="X"' in main  # a filter of the main list, not a column
     for shown in (html, page, main):
-        assert "Added column" not in shown
-        assert 'data-label="Condition"' not in shown and 'data-label="Remarks"' not in shown
+        assert "Added column" not in shown and 'data-label="Remarks"' not in shown
+        assert ('data-label="Condition"' in shown) == (shown is main)  # the list has the saved one
     assert _kept(numbers) == first
 
     # Its own column, in another order: blank keeps, a new one fills, a different one is shown for review.
@@ -348,7 +348,7 @@ def test_a_column_that_an_earlier_import_added_is_not_shown(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "Condition", "Remarks"], ["ZZ-T-1", "Good", "Old"]])))
     review = _upload(world, _xlsx([["Property No.", "2025 Remarks", "Office"], ["ZZ-T-1", "Checked", "x"]]))
     assert heads(review) == ["Property No.", "2025 Remarks", "Office"]  # the file's own columns, no Status
-    order = list(rules.STANDARD.values())  # the list: always the standard columns
+    order = list(rules.LISTED.values())  # the list: always the same columns
     html, _ = _confirm(world, review)
     assert _cells(html, "2025 Remarks") == {"ZZ-T-1": "Checked"}
     assert heads("/my/it-assets")[:-1] == order and (_asset("ZZ-T-1").condition, _asset("ZZ-T-1").remarks) == ("Good", "Checked")
@@ -448,14 +448,27 @@ def test_the_lists_show_the_standard_columns_and_the_view_page_the_others(world)
     head = ["PROPERTY CODE", "ACQUISITION DATE", "DESCRIPTION", "ACCOUNTABLE PERSON", "ACQUISITION COST/ UNIT VALUE", "LOCATION"]
     row = ["ZZ-T-1", "2024", "Projector (EPSON)", "ANA CRUZ", "12,500.00", "Room 5"]
     _confirm(world, _upload(world, _xlsx([["SUPPLIER", *reversed(head), "Office", "Lamp Hours"], ["Acme", *reversed(row), "Registrar", "320"]])))
-    names = ["Property Code", "Acquisition Date", "Description", "Accountable Person", "Acquisition Cost / Unit Value", "Location"]
+    names = ["Property Code", "Acquisition Date", "Description", "Acquisition Cost / Unit Value", "Location", "Condition"]
     for url in ("/my/it-assets", "/my/it-assets/all?q=ZZ-T-1"):
         page = world.get(url).get_data(as_text=True)
         assert re.findall(r'<td data-label="([^"]+)"', page) == names
         cells = [" ".join(re.sub(r"<[^>]+>", " ", cell).split()) for cell in re.findall(r'<td data-label=.*?>(.*?)</td>', page, re.S)]
-        assert cells == [*row[:2], "Projector (Epson)", "Ana Cruz", *row[4:]]  # one style (services/shared/neat_text.py)
+        assert cells == [*row[:2], "Projector (Epson)", *row[4:], "—"]  # one style (services/shared/neat_text.py)
     details = world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
-    assert all(text in details for text in ("Acme", "Lamp Hours", "320", "Registrar")) and "supplier" in details.lower()
+    assert all(text in details for text in ("Acme", "Lamp Hours", "320", "Registrar", "Ana Cruz")) and "supplier" in details.lower()
+
+
+def test_the_list_has_the_condition_and_not_the_accountable_person(world):
+    head = ["Property No.", "Accountable Person", "2026 Inventory Condition"]
+    _confirm(world, _upload(world, _xlsx([head, ["ZZ-T-1", "ANA CRUZ", "GC"], ["ZZ-T-2", "ANA CRUZ", None]])))
+    page = world.get("/my/it-assets").get_data(as_text=True)
+    assert _cells(page, "Condition") == {"ZZ-T-1": "GC", "ZZ-T-2": "—"} and 'data-label="Accountable Person"' not in page
+    assert re.search(r'data-more="[^"]*ANA CRUZ', page) and _asset("ZZ-T-1").accountable_person == "ANA CRUZ"
+    # A file without both: the saved ones stay, and nothing is made up for an item that has none.
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", "x"], ["ZZ-T-3", "x"]])))
+    page = world.get("/my/it-assets").get_data(as_text=True)
+    assert _cells(page, "Condition") == {"ZZ-T-1": "GC", "ZZ-T-3": "—"} and re.search(r'data-more="[^"]*ANA CRUZ', page)
+    assert _asset("ZZ-T-3").condition is None
 
 
 def test_nothing_can_be_edited_in_the_preview(world):
@@ -473,8 +486,10 @@ def test_nothing_can_be_edited_in_the_preview(world):
     page = world.get(saved.location).get_data(as_text=True)
     assert "Typed" not in page
     main = world.get("/my/it-assets").get_data(as_text=True)
-    for shown in (page, main, world.get("/my/it-assets/all").get_data(as_text=True)):
-        assert 'data-label="Condition"' not in shown and 'data-label="Remarks"' not in shown
+    assert 'data-label="Condition"' not in page and 'data-label="Remarks"' not in page
+    for shown in (main, world.get("/my/it-assets/all").get_data(as_text=True)):  # the lists have the condition
+        assert 'data-label="Condition"' in shown and 'data-label="Remarks"' not in shown
+    assert {n: _cells(main, "Condition")[n] for n in ("ZZ-T-1", "ZZ-T-2", "ZZ-T-3")} == {"ZZ-T-1": "Bad", "ZZ-T-2": "Good", "ZZ-T-3": "Good"}
     for end in ("", "/edit"):  # both are on the asset's pages
         details = world.get(f"/my/it-assets/{_asset('ZZ-T-2').asset_id}{end}").get_data(as_text=True)
         assert "Good" in details and "Old" in details

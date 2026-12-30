@@ -18,7 +18,7 @@ Condition, location, accountable person, assigned user and remarks follow the ne
 the import's record. A blank cell never empties a saved value.
 
 Remarks and Condition (KEPT; "remarks" and "condition" are the positions of their columns): in the preview, read only like the rest, and on the asset's
-View and Edit pages, where they are edited; the lists leave them out (hidden_columns); none is ever added. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
+View and Edit pages, where they are edited. The main list has the Condition (it_assets.LISTED); an import's own page leaves both out (hidden_columns). None is ever added to a file. A file without one leaves the asset's saved one as it is. In a blank cell of a saved asset,
 the asset's saved one stays. A different one replaces it only when the import is confirmed.
 """
 import io
@@ -44,7 +44,7 @@ from services.shared.search import matches
 
 FORMAT = 2
 EXTENSIONS = (".xlsx", ".xls", ".csv", ".pdf")
-KEPT = ("remarks", "condition")  # in the preview, not in the lists; the saved value is kept where a cell is blank
+KEPT = ("remarks", "condition")  # in the preview; the saved value is kept where a cell is blank
 CELL_LONGEST = 4000
 MAX_FILE_BYTES = 50 * 1024 * 1024  # scans are large
 MAX_PAGES = 500          # pages of one PDF
@@ -917,14 +917,14 @@ def with_edits(record, shown):
 
 
 def standard_rows(record, shown):
-    """The rows of the newest import as the main list shows them: row["main"], its values of base.STANDARD, whatever the
+    """The rows of the newest import as the main list shows them: row["main"], its values of base.LISTED, whatever the
     file calls these columns (one that the file does not have: the asset's own value). Office and Assigned To go to the filters
     (row["office"], row["assigned_to"]), and the text of every other column to the search (row["more"])."""
     headers = shown["headers"]
     places = {key: headers.index(name) for key, name in json.loads(record.column_map or "{}").items() if name in headers}
     assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_({r["asset"] for r in shown["rows"] if r["asset"]}))}
     left_out = hidden_columns(headers, [shown.get(key) for key in KEPT])
-    left_out |= {places[key] for key in base.STANDARD if key in places}
+    left_out |= {places[key] for key in base.LISTED if key in places}
 
     def own(asset, key):
         if asset is None:
@@ -936,11 +936,13 @@ def standard_rows(record, shown):
 
     for row in shown["rows"]:
         asset, cells = assets.get(row["asset"]), row["cells"]
-        values = {key: cells[places[key]] if key in places else own(asset, key) for key in (*base.STANDARD, "office", "assigned_to")}
+        values = {key: cells[places[key]] if key in places else own(asset, key) for key in (*base.LISTED, "office", "assigned_to")}
         values["property_number"] = row["number"] or values["property_number"] or own(asset, "property_number")
         row["office"], row["assigned_to"] = values.pop("office"), values.pop("assigned_to")
         row["main"] = values
         row["more"] = " ".join(cell for at, cell in enumerate(cells) if cell and at not in left_out)
+        if "accountable_person" not in places:  # not a column of the list, but still found by the search
+            row["more"] = f"{row['more']} {own(asset, 'accountable_person')}".strip()
     return shown
 
 

@@ -28,7 +28,7 @@ def test_the_pages_show_it_and_the_record_keeps_the_files_own(world):
     head = ["Property No.", "Description", "Accountable Person", "Location", "Condition"]
     _confirm(world, _upload(world, _xlsx([head, ["ZZ-T-1", "OFFICE TABLE", "ANA CRUZ", "COM LAB", "serviceable"], ["ZZ-T-2", "office table", "ana cruz", "com lab", "SERVICEABLE"]])))
     page = world.get("/my/it-assets").get_data(as_text=True)
-    assert page.count("<div>Office Table</div>") == page.count("<div>Ana Cruz</div>") == page.count("<div>Com Lab</div>") == 2 and "ANA CRUZ" not in page
+    assert page.count("<div>Office Table</div>") == page.count("<div>Serviceable</div>") == page.count("<div>Com Lab</div>") == 2 and "<div>COM LAB" not in page
     asset = _asset("ZZ-T-1")
     assert (asset.description, asset.accountable_person, asset.location) == ("OFFICE TABLE", "ANA CRUZ", "COM LAB")  # what an export gives
     edit = world.get(f"/my/it-assets/{asset.asset_id}/edit").get_data(as_text=True)

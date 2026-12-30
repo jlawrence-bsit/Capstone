@@ -1,7 +1,7 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# The main page of IT Equipment Management: the newest import, in the standard columns (rules.STANDARD); the other columns
+{# The main page of IT Equipment Management: the newest import, in the columns of the list (rules.LISTED); the other columns
    of its file are on the asset's View page, and found by the search. Each row opens its asset and has its Edit. Context: users/lab_custodian/it_assets.py (it_assets). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
