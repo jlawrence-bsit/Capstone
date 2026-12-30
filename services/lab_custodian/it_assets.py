@@ -67,31 +67,42 @@ def _plain(name):
     return re.sub(r"[^a-z0-9]+", "", str(name or "").lower())
 
 
+def _heading(name):
+    """_plain() of a column's name, with # read as No.: "Property #" is "propertyno"."""
+    return _plain(str(name or "").replace("#", " no "))
+
+
+# The names files use for the same thing, the surest first: when a file has two of them, the first one here is the field.
 FIELDS = (
     Field("property_number", "Property Number", max_length=100, synonyms=(
         "propertynumber", "propertyno", "propno", "propertynum", "propertynbr", "propertyid", "propertycode",
-        "parno", "icsno", "inventorynumber", "inventoryno", "assetnumber", "assetno", "assettag", "tagno", "tagnumber")),
+        "propcode", "propertytag", "propertytagno", "propertytagnumber", "propertystickerno", "propertystickernumber",
+        "parno", "icsno", "inventorynumber", "inventoryno", "inventorycode", "inventoryitemno", "inventoryitemnumber",
+        "assetnumber", "assetno", "assetcode", "assetid", "assettag", "tagno", "tagnumber", "stickerno")),
     Field("old_property_code", "Old Property Code", max_length=100, synonyms=(
         "oldpropertycode", "oldpropertyno", "oldpropertynumber", "oldcode", "oldpropno", "previouspropertycode",
-        "previouspropertyno", "formerpropertyno", "oldpropertynum")),
+        "previouspropertyno", "formerpropertyno", "oldpropertynum", "oldpropcode")),
     Field("new_property_code", "New Property Code", max_length=100, synonyms=(
         "newpropertycode", "newpropertyno", "newpropertynumber", "newcode", "newpropno", "currentpropertycode",
-        "newpropertynum")),
+        "newpropertynum", "newpropcode")),
     Field("description", "Description", "long", max_length=4000, synonyms=(
         "description", "itemdescription", "descriptionofproperty", "propertydescription", "articledescription",
         "particulars", "article", "item", "itemname", "equipment", "equipmentdescription", "nameofitem",
-        "articleitem", "descriptionofitem", "specifications", "specification")),
+        "articleitem", "descriptionofitem", "articles", "items", "propertyname", "nameofproperty", "assetname",
+        "nameofequipment", "desc", "specifications", "specification")),
     # Only the year of acquisition is kept (from a date, a year or the property code).
     Field("acquisition_year", "Acquisition Date", "year", synonyms=(
         "acquisitiondate", "dateacquired", "dateofacquisition", "acquireddate", "acqdate", "datepurchased",
         "purchasedate", "dateofpurchase", "datereceived", "acquisitiondateyear", "acquisitionyear", "yearacquired",
-        "yearofacquisition", "acqyear")),
+        "yearofacquisition", "acqyear", "yearpurchased", "yearofpurchase", "acquired", "deliverydate", "datedelivered")),
     Field("acquisition_cost", "Acquisition Cost", "money", synonyms=(
-        "acquisitioncost", "cost", "unitcost", "unitvalue", "amount", "acqcost", "costofacquisition", "totalcost",
-        "value", "price", "unitprice", "bookvalue", "totalvalue", "costamount")),
+        "acquisitioncost", "cost", "unitcost", "unitvalue", "amount", "acqcost", "costofacquisition",
+        "value", "price", "unitprice", "costperunit", "priceperunit", "purchasecost", "purchaseprice", "acquisitionvalue",
+        "acquisitionprice", "originalcost", "costamount", "totalcost", "totalvalue", "bookvalue")),
     Field("accountable_person", "Accountable Person", official=False, synonyms=(
         "accountableperson", "accountableofficer", "accountable", "personaccountable", "accountableemployee",
-        "accountablepersonnel", "custodian", "propertycustodian", "nameofaccountableofficer", "officerincharge")),
+        "accountablepersonnel", "custodian", "propertycustodian", "nameofaccountableofficer", "officerincharge",
+        "personresponsible", "responsibleperson", "responsibleofficer", "personincharge", "incharge")),
     Field("assigned_to", "Assigned To", official=False, synonyms=(
         "assignedto", "assignee", "enduser", "user", "usedby", "issuedto", "assignedperson", "assigneduser",
         "personassigned")),
@@ -100,7 +111,8 @@ FIELDS = (
         "responsibilitycenter", "officename")),
     Field("location", "Location", official=False, synonyms=(
         "location", "assignedlocation", "room", "roomlocation", "whereabouts", "laboratory", "lab", "site", "area",
-        "currentlocation", "roomno", "building", "physicallocation", "locationroom")),
+        "currentlocation", "roomno", "building", "physicallocation", "locationroom", "roomnumber",
+        "roomname", "roomassignment", "labroom", "laboratoryroom", "place")),
     Field("condition", "Condition", official=False, max_length=100, synonyms=(
         "condition", "status", "physicalcondition", "conditionstatus", "equipmentcondition", "conditionofproperty",
         "state")),
@@ -520,7 +532,7 @@ def shown_cell(value):
 
 
 def _header_score(cells):
-    names = [_plain(c) for c in cells if isinstance(c, str)]
+    names = [_heading(c) for c in cells if isinstance(c, str)]
     known = {s for f in FIELDS for s in f.synonyms}
     exact = sum(1 for n in names if n in known)
     return exact * 10 + sum(1 for n in names if n)
@@ -662,14 +674,13 @@ def table_from_grids(grids, keep_unnamed=False):
 # ------------------------------------------------------------------ matching the columns
 def auto_map(headers):
     """{field key: column position} for the columns whose names are recognized."""
-    plain = [_plain(h) for h in headers]
+    plain = [_heading(h) for h in headers]
     mapping, used = {}, set()
     for f in FIELDS:  # the same name
-        for position, name in enumerate(plain):
-            if position not in used and name in f.synonyms:
-                mapping[f.key] = position
-                used.add(position)
-                break
+        position = next((plain.index(name) for name in f.synonyms if name in plain), None)
+        if position is not None:
+            mapping[f.key] = position
+            used.add(position)
     order = sorted(FIELDS, key=lambda f: f.key != "old_property_code" and f.key != "new_property_code")
     for f in order:  # a name that contains a known one, e.g. "Property No. (PAR)"
         if f.key in mapping:

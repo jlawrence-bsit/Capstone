@@ -259,6 +259,21 @@ def test_property_and_mooe_shows_the_standard_columns_whatever_the_files_call_th
     assert (official["Fund"], official["Total Cost"], official["Office"]) == ("GAA", "100", "Registrar")  # on the View page
 
 
+@pytest.mark.parametrize("saved, new", [("Property Code", "Property No."), ("Property No.", "PROPERTY NUMBER"), ("Property #", "Prop. Code"),
+                                        ("Property No./Code", "Property Number")])
+def test_a_property_code_and_a_property_number_are_the_same(monkeypatch, saved, new):
+    listed(monkeypatch, [saved, "Description", "Unit Cost"], [["001", "Chair", "50"], ["002", "Desk", "90"]])
+    result = rules.build_plan(SECTION, file([new, "Item", "Acquisition Cost"], ["001", "Chair", "50"], ["002", "Desk", "95"]))
+    assert kinds(result) == [("same", 1), ("update", 2)] and result.names == [saved, "Description", "Unit Cost"]
+
+
+def test_two_costs_or_a_market_value_stay_apart(plan):
+    names = ["Property No.", "Description", "Acquisition Cost", "Unit Value"]
+    assert plan([["001", "Chair", "2", "50"]], [["001", "Chair", "100", "50"]], names).names == names[:3] + ["Unit Cost"]
+    names = ["Property No.", "Description", "Market Value"]
+    assert plan([["001", "Chair", "2", "50"]], [["001", "Chair", "20"]], names).names == names
+
+
 def test_common_use_supplies_show_the_columns_of_their_files():
     section, headers = rules.SECTIONS["common-use-supplies"], ["Stock No.", "Item", "Unit", "Qty", "Remarks"]
     known = {rules.plain(h): h for h in headers}

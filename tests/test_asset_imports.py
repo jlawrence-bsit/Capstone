@@ -365,6 +365,23 @@ def test_a_column_that_an_earlier_import_added_is_not_shown(world):
         assert "Checked" not in page and 'data-fact-office="x"' in page
 
 
+@pytest.mark.parametrize("key, names", [
+    ("property_number", ["Property Code", "PROPERTY NUMBER", "Property No.", "Property #", "Prop. Code", "Property No./Code", "Asset Code", "Code"]),
+    ("acquisition_year", ["Acquisition Date", "Date Acquired", "Year Purchased", "Acquired"]),
+    ("description", ["Description", "Item", "Articles", "Asset Name", "Name of Property"]),
+    ("accountable_person", ["Accountable Officer", "Person Responsible", "Person-in-Charge"]),
+    ("acquisition_cost", ["Unit Value", "Acquisition Cost/ Unit Value", "Purchase Cost", "Cost per Unit"]),
+    ("location", ["Location", "Room Number", "Laboratory Room"])])
+def test_different_names_of_a_field_are_the_same_field(key, names):
+    for name in names:
+        assert _map(["Fund", name], ["GAA", "x"]).get(key) == 1, name
+
+
+def test_the_surest_name_is_the_field_when_a_file_has_two():
+    found = _map(["Asset Code", "Item", "Total Cost", "Property No.", "Description", "Unit Cost"], ["a", "b", "9", "c", "d", "3"])
+    assert (found["property_number"], found["description"], found["acquisition_cost"]) == (3, 4, 5)
+
+
 def test_the_lists_show_the_standard_columns_and_the_view_page_the_others(world):
     head = ["PROPERTY CODE", "ACQUISITION DATE", "DESCRIPTION", "ACCOUNTABLE PERSON", "ACQUISITION COST/ UNIT VALUE", "LOCATION"]
     row = ["ZZ-T-1", "2024", "Projector (EPSON)", "ANA CRUZ", "12,500.00", "Room 5"]

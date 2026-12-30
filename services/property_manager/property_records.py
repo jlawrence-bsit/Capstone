@@ -57,12 +57,17 @@ _DESCRIPTIONS = next(f.synonyms for f in it_assets.FIELDS if f.key == "descripti
     "supply", "supplies", "nameofsupply", "itemdescriptionspecification", "itemdescriptionspecifications", "product", "productname")
 _UNITS = ("unit", "unitofmeasure", "unitofmeasurement", "uom", "unitofissue")
 
+# What one item costs, whatever a file calls it; and the names of a place, and of a room.
+_ONE_COST = re.compile(r"^(cost|price)$|^(unit|acquisition|acq|purchase|original).*(cost|price|value)|^(cost|price)per|^costofacq")
+_PLACES = ("location", "currentlocation", "assignedlocation", "physicallocation", "whereabouts", "locationroom", "roomlocation")
+_ROOMS = ("room", "roomno", "roomnumber", "roomname", "roomassignment")
+
 # Names of the same column in different files: "Property No." and "Property Number", "Qty" and "Quantity". Only names that
 # always mean the same: a unit cost is not a total cost, a status not always a condition, a room not a building.
 _SAME = tuple(f.synonyms for f in it_assets.FIELDS if f.key not in ("description", "acquisition_cost", "location", "condition")) + (
     _DESCRIPTIONS, _STOCK_NUMBERS, _UNITS, ("quantity", "qty", "noofunits"), ("unitcost", "unitprice", "unitvalue", "costperunit"),
     ("totalcost", "totalamount", "totalvalue", "totalprice"), ("stockonhand", "onhand", "quantityonhand", "qtyonhand", "balance", "balanceonhand"),
-    ("category", "classification"), ("supplier", "vendor"))
+    ("category", "classification"), ("supplier", "vendor"), _PLACES, _ROOMS)
 
 _AMOUNT = re.compile(r"cost|amount|price|value|qty|quantity|total|balance|onhand|(^|instock|available)stocks?$|stockonhand")
 _DATED = re.compile(r"date|year|acquired")
@@ -77,7 +82,7 @@ EDITABLE = {name: f for f in it_assets.EDITABLE if f.key != "condition" for name
 CONDITION, REMARKS = it_assets.FIELD_BY_KEY["condition"], it_assets.FIELD_BY_KEY["remarks"]
 KEPT = {"remarks": REMARKS, "condition": CONDITION}
 
-plain = it_assets._plain
+plain = it_assets._heading  # "Property #" is "Property No."
 
 
 def ready():
@@ -194,18 +199,24 @@ def table(section, found):
     return found.table
 
 
-def _standard_reader(section, headers):
-    """A function that gives a record's values of it_assets.STANDARD. Files name these columns differently, so each record is read by
-    the names it has: the exact ones first, then one that contains a known name ("Location of Property")."""
+def _standard_names(section, headers):
+    """{key of it_assets.STANDARD: (the columns named so, those whose name contains a known one: "Location of Property")}"""
     named = {name for f in it_assets.FIELDS for name in f.synonyms} | set(section.numbers)
     names = {}
     for key in it_assets.STANDARD:
         known = {"property_number": section.numbers, "description": _DESCRIPTIONS}.get(key, it_assets.FIELD_BY_KEY[key].synonyms)
-        exact = [name for name in known if name in headers]
+        exact = [name for name in dict.fromkeys((*known, *asset_imports.LOOSE.get(key, ()))) if name in headers]
         close = [name for name in headers if name not in named and any(len(one) >= 5 and one in name for one in known)
                  and (key == "acquisition_year" or not _DATED.search(name)) and not asset_imports.off_table(name)]
         names[key] = (exact, close)
     names["acquisition_cost"] = (_cost_columns(headers), [])  # what one item costs, never a total
+    return names
+
+
+def _standard_reader(section, headers):
+    """A function that gives a record's values of it_assets.STANDARD. Files name these columns differently, so each record is
+    read by the names it has."""
+    names = _standard_names(section, headers)
 
     def read(cells):
         values = {}
@@ -521,7 +532,7 @@ def build_plan(section, data, edits=None):
     """What importing a held file would do, row by row. edits: what was typed in the preview (read_edits); it does not
     change which record a row is."""
     found, headers = load(section), list(data["headers"])
-    keys = _columns(found, headers)
+    keys = _columns(found, headers, section)
     records = [[row[0], *row[1:]] for row in data["rows"] if str(row[0]) not in data["notes"]]
     kept = {name: _kept_column(name, found, keys, records) for name in section.kept}
     kept = {name: at for name, at in kept.items() if at is not None}
@@ -607,7 +618,7 @@ def build_plan(section, data, edits=None):
     return Plan(headers, keys, names, rows, kept)
 
 
-def _columns(found, headers):
+def _columns(found, headers, section):
     """The column key of each column of a file: the list's column with that name, or with another name for the same
     thing; else a new column."""
     keys = [plain(h) or h for h in headers]
@@ -621,6 +632,16 @@ def _columns(found, headers):
                 keys[at] = other
                 used.add(other)
                 break
+    # Named in a way that is in none of these ("Unit Cost" and "Acquisition Cost"): the same when each has only one such column.
+    ours, theirs = _standard_names(section, found.headers), _standard_names(section, keys)
+    for field_ in it_assets.STANDARD:
+        one, other = ([name for group in names[field_] for name in group] for names in (ours, theirs))
+        if field_ == "location" or len(one) != 1 or len(other) != 1 or other[0] in found.headers or one[0] in used:
+            continue
+        if field_ == "acquisition_cost" and not (_ONE_COST.search(one[0]) and _ONE_COST.search(other[0])):
+            continue
+        keys[keys.index(other[0])] = one[0]
+        used.add(one[0])
     return keys
 
 

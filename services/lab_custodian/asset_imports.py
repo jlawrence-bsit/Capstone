@@ -199,7 +199,7 @@ def _lists_assets(table):
         return False
     known = {s for f in FIELDS if f.key in ("property_number", "old_property_code", "new_property_code") for s in f.synonyms}
     for position, header in enumerate(table["headers"]):
-        if base._plain(header) in known or _is_serial(header):
+        if base._heading(header) in known or _is_serial(header):
             values = [cell_text(row[position + 1]) for row in table["rows"]]
             if sum(1 for v in values if re.search(r"\d", v)) * 2 > len(values):
                 return True
@@ -350,7 +350,7 @@ def _ocr_pages(reader, documents, body, numbers):
 def _named(cells):
     """How many cells of a row are known column names."""
     known = {s for f in FIELDS for s in f.synonyms}
-    return sum(1 for c in cells if isinstance(c, str) and (base._plain(c) in known or _is_serial(c) or _is_warranty(c)))
+    return sum(1 for c in cells if isinstance(c, str) and (base._heading(c) in known or _is_serial(c) or _is_warranty(c)))
 
 
 def _page_tables(ruled, words):
@@ -461,6 +461,10 @@ def _is_warranty(header):
     return "warranty" in name or "guarantee" in name
 
 
+# Names that say little: used only when a file has nothing better for the field.
+LOOSE = {"property_number": ("code", "codeno", "itemcode"), "description": ("asset", "property"), "acquisition_year": ("acquisition",)}
+
+
 def map_columns(headers, rows, index=None):
     """{field key: column position}: the inventory's fields (it_assets.auto_map) plus serial_number and warranty.
     Identifiers with unusual column names are found by their values."""
@@ -484,6 +488,11 @@ def map_columns(headers, rows, index=None):
             mapping.setdefault(key, position)
     if "property_number" not in mapping or "serial_number" not in mapping:
         _by_values(mapping, rows, len(headers), index or Index())
+    for key, loose in LOOSE.items():
+        if key not in mapping:
+            position = next((n for n, h in enumerate(names) if base._heading(h) in loose and n not in mapping.values()), None)
+            if position is not None:
+                mapping[key] = position
     return mapping
 
 
