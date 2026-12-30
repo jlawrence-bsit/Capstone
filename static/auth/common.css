@@ -46,14 +46,6 @@ a:hover {
   opacity: .95;
 }
 
-.auth-hero-college {
-  display: inline-block;
-  font-size: .8rem;
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  opacity: .85;
-}
-
 .auth-panel {
   position: relative;
 }
@@ -657,10 +649,6 @@ textarea:focus-visible {
     align-items: flex-end;
   }
 
-  .auth-hero-college {
-    display: none;
-  }
-
   .auth-card {
     margin: 0 auto;
     padding: 8px 0;
@@ -803,13 +791,6 @@ body.auth-body {
   color: rgba(255,255,255,.9);
   font-size: 1.02rem;
   line-height: 1.6;
-}
-
-.auth-hero-college {
-  margin-top: 22px;
-  padding-top: 15px;
-  border-top: 2px solid #d63b50;
-  font-weight: 650;
 }
 
 .auth-panel {
@@ -1053,10 +1034,6 @@ a {
 
 a:hover {
   color: var(--theme-accent, #8B0000);
-}
-
-.auth-hero-college {
-  border-top-color: var(--theme-accent, #8B0000);
 }
 
 button.btn-primary,
@@ -1304,10 +1281,6 @@ body.auth-body .text-button:hover {
 
 body.auth-body .brand strong {
   color: var(--auth-primary);
-}
-
-body.auth-body .auth-hero-college {
-  border-top-color: var(--auth-accent);
 }
 
 body.auth-body .flash-info {

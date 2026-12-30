@@ -21,6 +21,8 @@
 
 {% import "shared/macros.html" as m %}
 
+{% set logo_url = url_for('static', filename=system_theme.logo_image_path if system_theme and system_theme.logo_image_path else 'images/ccsfp_logo.png') %}
+
 <div class="auth-layout">
 
   <aside
@@ -30,11 +32,9 @@
     <div class="auth-hero-overlay"></div>
 
     <div class="auth-hero-text">
+      <img class="auth-hero-logo" src="{{ logo_url }}" alt="">
       <h1>Integrated Property<br>Management System</h1>
-      <p>Institutional Resources Management Portal</p>
-      <span class="auth-hero-college">
-        City College of San Fernando Pampanga
-      </span>
+      <p>City College of San&nbsp;Fernando Pampanga</p>
     </div>
   </aside>
 
@@ -44,12 +44,7 @@
 
       <div class="brand">
         <img
-          src="{{ url_for(
-            'static',
-            filename=system_theme.logo_image_path
-            if system_theme and system_theme.logo_image_path
-            else 'images/ccsfp_logo.png'
-          ) }}"
+          src="{{ logo_url }}"
           alt="CCSFP logo"
           width="28"
           height="28"

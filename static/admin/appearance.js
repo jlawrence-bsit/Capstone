@@ -23,7 +23,7 @@
         ["--theme-primary", "--theme-accent"].forEach(function (variable) {
             page.documentElement.style.setProperty(variable, document.documentElement.style.getPropertyValue(variable));
         });
-        if (chosenImages.logo) page.querySelector(".brand img").src = chosenImages.logo;
+        if (chosenImages.logo) page.querySelectorAll(".brand img, .auth-hero-logo").forEach(function (image) { image.src = chosenImages.logo; });
         if (chosenImages.background) hero.style.setProperty("--auth-hero-image", 'url("' + chosenImages.background + '")');
     }
     frame.addEventListener("load", updateLogin);
