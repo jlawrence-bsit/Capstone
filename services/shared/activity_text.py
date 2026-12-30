@@ -424,6 +424,9 @@ def _assets_imported(r, _t):
 def _asset_changed(r, _t):
     """Property 2019-01-001 (Desktop computer): Location changed from “Lab 1” to “Lab 2”."""
     m = re.match(r"Location of (\d+) assets? changed to “(.+)”; from the import of “(.+)”; before: (.+)$", r or "", re.S)
+    if m and m[2] == "Storage Room":  # its PCs in no laboratory
+        return (f"The location of {_count(m[1], 'PC')} was changed to {_quote(m[2])}, as {'it is' if m[1] == '1' else 'they are'} not assigned "
+                f"to a laboratory. Inventory file: {_quote(m[3])}. Before: {m[4]}.")
     if m:  # an import: the laboratory its assets are in
         return (f"The location of {_count(m[1], 'asset')} was changed to {_quote(m[2])}, the laboratory "
                 f"{'it is' if m[1] == '1' else 'they are'} in. Inventory file: {_quote(m[3])}. Before: {m[4]}.")

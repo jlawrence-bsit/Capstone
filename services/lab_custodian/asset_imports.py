@@ -673,13 +673,13 @@ def build_plan(data, lock=False):
     if lock:
         query = query.with_for_update().populate_existing()
     saved = {a.asset_id: a for a in (query.all() if ids else [])}
-    # An asset in a laboratory has the laboratory as its Location (pc_distribution.locate), whatever the file says.
+    # The Location of a PC, and of any asset in a laboratory, is set by the system (pc_distribution.locate), whatever the file says.
     inside = _numbers_in_labs() if any("location" in row["values"] for row in plan.rows) else ()
     after = {}  # {asset: what it has after its row}, for the rows that repeat it
     for row in plan.rows:
         asset = saved.get(row["asset"])
         values = row.pop("values")
-        if asset is not None and asset.property_number in inside:
+        if asset is not None and _placed_by_system(asset, inside):
             values.pop("location", None)
         own = row["kind"] in ("add", "update")  # the row its asset takes its details from
         key = row["asset"] or number_key(row["number"])
@@ -691,6 +691,12 @@ def build_plan(data, lock=False):
             if asset is not None and not row["changes"]:
                 row["kind"] = "same"
     return plan
+
+
+def _placed_by_system(asset, inside):
+    """Whether an asset's Location is its laboratory or the Storage Room, not what a file says. inside: _numbers_in_labs()."""
+    from services.lab_custodian import laboratories
+    return asset.property_number in inside or laboratories.slot_for(asset) == "system_unit"
 
 
 def _numbers_in_labs():
@@ -895,12 +901,12 @@ def with_edits(record, shown):
         if keys[action] in places and (remarks or "").startswith("Property "):
             edited.setdefault(remarks[len("Property "):].split(" (")[0], set()).add(keys[action])
     assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_({r["asset"] for r in shown["rows"] if r["asset"]}))}
-    inside = _numbers_in_labs() if "location" in places else ()  # their Location is their laboratory
+    inside = _numbers_in_labs() if "location" in places else ()
     for row in shown["rows"]:
         asset = assets.get(row["asset"])
         if asset is None:
             continue
-        if asset.property_number in inside:
+        if "location" in places and _placed_by_system(asset, inside):
             row["cells"][places["location"]] = asset.location or ""
         for key in edited.get(asset.property_number, ()):
             row["cells"][places[key]] = getattr(asset, key) or ""

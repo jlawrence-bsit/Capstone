@@ -33,6 +33,7 @@ ENOUGH = 37  # PCs for a new laboratory: it is not made for fewer
 SHOWN = 25  # laboratories listed in the pop-up after PCs were assigned
 MARK = "_placed"  # not a column's key: those start with a letter
 SYSTEM_UNIT = "system_unit"
+STORAGE = "Storage Room"  # the Location of a PC in no laboratory
 HEADING = "PC #"
 _TAKEN = re.compile(r"\bproperty (\S.*?)(?: \(.*?\))? removed from ")  # laboratories.take_asset
 _NUMBERED = re.compile(r"(?:computer\s+)?lab(?:oratory)?\.?\s*(?:no\.?\s*)?#?\s*(\d{1,3})", re.I)
@@ -241,7 +242,7 @@ def assets_of(record):
 
 
 def assign(user):
-    """Give the waiting PCs a place (distribute), then their Location where its file has one (locate). Returns the
+    """Give the waiting PCs a place (distribute), then their Location (locate). Returns the
     places. The caller commits."""
     _lock()
     labs.forget_records()
@@ -275,18 +276,20 @@ def _imports_of(found):
 
 
 def locate(record, user):
-    """An import with a Location column: the Location of each of its assets that is in a laboratory becomes that laboratory's
-    name (one Activity Log entry a laboratory, with what it was). Returns the ids of the assets changed. Called after an
-    import and after assign; an asset in two laboratories (two files name it) keeps its own."""
-    if "location" not in json.loads(record.column_map or "{}"):
-        return set()
+    """The Location of each PC of an import becomes the name of its laboratory, or STORAGE when it is in none; that of its other assets
+    becomes their laboratory's too, when the file has a Location column (one Activity Log entry a place, with what it was). Returns the
+    ids of the assets changed. Called after an import and after assign; an asset in two laboratories (two files name it) keeps its own."""
+    column = "location" in json.loads(record.column_map or "{}")
     ids = assets_of(record)
     found = {a.property_number: a for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
     changed = {}
-    for number, where in (labs.places(found) if found else {}).items():
-        names = {lab.name for lab, *_ in where}
-        if len(names) == 1 and found[number].location != (name := names.pop()):
-            changed.setdefault(name, []).append(found[number])
+    places = labs.places(found) if found else {}
+    for number, asset in found.items():
+        names, pc = {lab.name for lab, *_ in places.get(number, ())}, labs.slot_for(asset) == SYSTEM_UNIT
+        if not names and pc:
+            names = {STORAGE}
+        if len(names) == 1 and (pc or column) and asset.location != (name := names.pop()):
+            changed.setdefault(name, []).append(asset)
     for name in sorted(changed):
         was = Counter(asset.location or "blank" for asset in changed[name]).most_common()
         before = ", ".join(f"{old} ({count})" for old, count in was[:5]) + (f" and {len(was) - 5} more" if len(was) > 5 else "")

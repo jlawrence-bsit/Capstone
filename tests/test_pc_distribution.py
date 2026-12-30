@@ -115,7 +115,8 @@ def test_nothing_is_assigned_until_the_custodian_says_so(empty):
     _confirm(empty, _upload(empty, _xlsx([head, *first]), "one.xlsx"))
     page = empty.get("/my/it-assets").get_data(as_text=True)
     assert ' data-ask' in page and "Assign 3 new PCs to laboratories?" in page and "File imported successfully." in page
-    assert _labs() == {"Laboratory 1": []} and _asset("ZZ-PC-1").location == "COM LAB 4"  # nothing was done
+    assert _labs() == {"Laboratory 1": []} and _asset("ZZ-PC-1").location == rules.STORAGE  # nothing was assigned
+    assert _asset("ZZ-PRN-1").location == "Registrar" and "COM LAB 4" not in page and "<strong>3 PCs</strong> awaiting laboratory assignment" in page
     ours = lambda html: html.count('class="is-waiting"')
     others = ours(page) - 3
     assert others == 0 and page.count('data-fact-assigned="Pending"') == 3  # the PCs, not the printer
@@ -161,7 +162,7 @@ def test_the_pop_up_says_which_laboratories_will_be_created(empty):
     _confirm(empty, _upload(empty, _xlsx([head, *_pcs(201, 3, "2025")]), "three.xlsx"))
     page = empty.get("/my/it-assets").get_data(as_text=True)
     assert 'id="assign-pcs"' not in page and "data-assign-open" not in page and page.count('class="is-waiting"') == 3
-    assert "<strong>8 PCs</strong> not assigned" in page and "A new laboratory is created when there are at least 37." in page
+    assert "<strong>8 PCs</strong> awaiting laboratory assignment" in page and "is created when" not in page
     token = {"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]}
     empty.post("/my/it-assets/assign-laboratories", data=token)  # pressed on a page that was open before
     assert "Nothing was assigned" in empty.get("/my/it-assets").get_data(as_text=True) and len(_labs()) == 2
@@ -202,7 +203,7 @@ def test_deliveries_fill_the_laboratories_one_after_the_other(empty):
     assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40}
     assert _where("ZZ-PC-150") == [("Laboratory 1", "36")]  # the oldest of the delivery, whatever its place in the file
     assert _where("ZZ-PC-1") == [("Laboratory 1", "1")]  # nobody moved
-    assert _asset("ZZ-PC-1").location is None
+    assert _asset("ZZ-PC-1").location == "Laboratory 1" and _asset("ZZ-MON-1").location is None  # also without a Location column
 
     page = _import(empty, _pcs(1, 35, "2023"))  # the same PCs again: nothing to place
     assert _said(page) is None and len(_labs()) == 2
@@ -394,11 +395,15 @@ def test_the_location_of_a_file_becomes_the_laboratory(empty, monkeypatch):
     assert "COM LAB 4" not in page and "Registrar" in page and page.count("<div>Laboratory 1</div>") == 40
     moved = [remarks for action, remarks in logged if action == "IT_ASSET_LOCATION_UPDATED"]
     assert moved == [
-        "Location of 40 assets changed to “Laboratory 1”; from the import of “zz.xlsx”; before: COM LAB 4 NEW WEST BUILDING (39), blank (1)",
-        "Location of 2 assets changed to “Laboratory 2”; from the import of “zz.xlsx”; before: COM LAB 4 NEW WEST BUILDING (2)"]
-    assert activity_text._asset_changed(moved[1], None) == (
+        "Location of 42 assets changed to “Storage Room”; from the import of “zz.xlsx”; before: COM LAB 4 NEW WEST BUILDING (41), blank (1)",
+        "Location of 40 assets changed to “Laboratory 1”; from the import of “zz.xlsx”; before: Storage Room (40)",
+        "Location of 2 assets changed to “Laboratory 2”; from the import of “zz.xlsx”; before: Storage Room (2)"]
+    assert activity_text._asset_changed(moved[0], None) == (
+        "The location of 42 PCs was changed to “Storage Room”, as they are not assigned to a laboratory. Inventory file: “zz.xlsx”. "
+        "Before: COM LAB 4 NEW WEST BUILDING (41), blank (1).")
+    assert activity_text._asset_changed(moved[2], None) == (
         "The location of 2 assets was changed to “Laboratory 2”, the laboratory they are in. Inventory file: “zz.xlsx”. "
-        "Before: COM LAB 4 NEW WEST BUILDING (2).")
+        "Before: Storage Room (2).")
     logged.clear()  # the same file again changes nothing, and does not bring the old Location back
     assert "No changes detected." in send() and _asset("ZZ-PC-1").location == "Laboratory 1"
     assert not [1 for action, _ in logged if action == "IT_ASSET_LOCATION_UPDATED"]
@@ -407,8 +412,24 @@ def test_the_location_of_a_file_becomes_the_laboratory(empty, monkeypatch):
     _asset("ZZ-PC-3").location = "COM LAB 4 NEW WEST BUILDING"
     db.session.flush()
     assert "1 asset updated." in send() and _asset("ZZ-PC-3").location == "Laboratory 1"
-    # without a Location column nothing is changed
+    # a file without a Location column sets it too, for the PCs
     _asset("ZZ-PC-3").location = "Elsewhere"
     db.session.flush()
     _import(empty, _pcs(1, 5, "2023"))
-    assert _asset("ZZ-PC-3").location == "Elsewhere"
+    assert _asset("ZZ-PC-3").location == "Laboratory 1"
+
+
+def test_a_pc_in_no_laboratory_is_in_the_storage_room(empty):
+    from database.connection import db
+    head = ["Property No.", "Description", "Serial No.", "Acquisition Date", "Location"]
+    body = _xlsx([head, *[row + ["COM LAB 4"] for row in _pcs(1, 3, "2023")]])
+    _confirm(empty, _upload(empty, body))
+    assert {_asset(f"ZZ-PC-{n}").location for n in (1, 2, 3)} == {rules.STORAGE}
+    for n in (1, 2):  # imported before this was there
+        _asset(f"ZZ-PC-{n}").location = "COM LAB 4"
+    db.session.flush()
+    _confirm(empty, _upload(empty, body))
+    page = empty.get("/my/it-assets").get_data(as_text=True)
+    assert "2 assets updated." in page and page.count("<div>Storage Room</div>") == 3 and "COM LAB 4" not in page
+    _confirm(empty, _upload(empty, body))
+    assert "No changes detected." in empty.get("/my/it-assets").get_data(as_text=True)
