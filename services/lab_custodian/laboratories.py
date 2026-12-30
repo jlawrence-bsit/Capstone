@@ -18,6 +18,7 @@ from database.models import ItAsset, Laboratory, LabStation
 from services.lab_custodian import it_assets as assets
 from services.lab_custodian import printers
 from services.shared.filtering import count, equals, found, listed
+from services.shared.neat_text import neat
 from services.shared.search import matches
 
 SLOTS = (
@@ -887,7 +888,7 @@ def apply_details(station, values, user, keys=None, log=True):
         if key not in keys or key not in values:
             continue
         old, new = detail_of(station, key), values[key][:VALUE_LONGEST]
-        if old == new:
+        if old == new or log and new == neat(old, label):  # as the form showed it: not a change
             continue
         if new:
             details[key] = new

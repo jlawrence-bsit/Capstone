@@ -32,9 +32,9 @@
                     {% for row in shown.rows %}
                     {% set open_url = url_for('records.it_asset_details', asset_id=row.asset) if row.asset else none %}
                     {% set waits = row.asset in waiting %}
-                    <tr{% if waits %} class="is-waiting" title="Not assigned to a laboratory yet"{% endif %}{% if open_url %} data-open="{{ open_url }}"{% endif %} data-fact-type="{{ row.type }}" data-fact-life="{{ row.life }}" data-fact-office="{{ row.office }}" data-fact-user="{{ row.assigned_to }}" data-more="{{ row.more }}"{% if waiting and row.type == 'PC' %} data-fact-assigned="{{ 'Pending' if waits else 'Assigned' }}"{% endif %}>
+                    <tr{% if waits %} class="is-waiting" title="Not assigned to a laboratory yet"{% endif %}{% if open_url %} data-open="{{ open_url }}"{% endif %} data-fact-type="{{ row.type }}" data-fact-life="{{ row.life }}" data-fact-office="{{ row.office|neat }}" data-fact-user="{{ row.assigned_to|neat('assigned_to') }}" data-more="{{ row.more }}"{% if waiting and row.type == 'PC' %} data-fact-assigned="{{ 'Pending' if waits else 'Assigned' }}"{% endif %}>
                         {#- The whole row opens the asset (js/open_row.js); its property code is the link for the keyboard. #}
-                        {% for key, label in columns.items() %}{% set value = row.main[key] %}<td data-label="{{ label }}" class="{{ 'col-wide' if value|length > 60 }}"><div>{% if open_url and key == 'property_number' %}<a class="row-link" href="{{ open_url }}">{{ value }}</a>{% else %}{{ value or '—' }}{% endif %}</div></td>{% endfor %}
+                        {% for key, label in columns.items() %}{% set value = row.main[key]|neat(key) %}<td data-label="{{ label }}" class="{{ 'col-wide' if value|length > 60 }}"><div>{% if open_url and key == 'property_number' %}<a class="row-link" href="{{ open_url }}">{{ value }}</a>{% else %}{{ value or '—' }}{% endif %}</div></td>{% endfor %}
                         <td class="col-actions">
                             {% if row.asset %}
                             <div class="row-actions">

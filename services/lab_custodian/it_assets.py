@@ -34,6 +34,7 @@ from database.connection import db
 from database.models import ItAsset, ItAssetImport, SystemColor
 from services.shared import tables
 from services.shared.filtering import count, equals, found, listed
+from services.shared.neat_text import neat, of_column
 from services.shared.search import matches
 
 MANILA = ZoneInfo("Asia/Manila")
@@ -317,10 +318,10 @@ def filter_options(filters, on=None):
     n = count(ItAsset.query.select_from(ItAsset), _conditions(filters, on), {
         **_COLUMNS, "shelf": {key: _shelf_filter(key, on) for key in shelf}, "acquired": ItAsset.acquisition_year})
     return {
-        "office": found("All Offices", n["office"], filters["office"], "No Office"),
-        "location": found("All Locations", n["location"], filters["location"], "No Location"),
-        "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition"),
-        "accountable": found("Accountable Person", n["accountable"], filters["accountable"], "No Accountable Person"),
+        "office": found("All Offices", n["office"], filters["office"], "No Office", text=neat),
+        "location": found("All Locations", n["location"], filters["location"], "No Location", text=neat),
+        "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
+        "accountable": found("Accountable Person", n["accountable"], filters["accountable"], "No Accountable Person", text=of_column("accountable_person")),
         "shelf": [choice for choice in listed("All Shelf Life", shelf, n["shelf"])  # only those some asset has
                   if len(choice) == 2 or choice[2] or choice[0] == filters["shelf"]],
         "acquired": found("All Years", n["acquired"], filters["acquired"] or "", reverse=True),
@@ -980,7 +981,7 @@ def apply_edit(asset, values, user, blank=()):
     for f in EDITABLE:
         old = "" if f.key in blank else getattr(asset, f.key) or ""
         new = values.get(f.key, old)
-        if old != new:
+        if new not in (old, neat(old, f.key)):  # as the form showed it: not a change
             setattr(asset, f.key, new or None)
             changed.append((f, old, new))
     if changed:

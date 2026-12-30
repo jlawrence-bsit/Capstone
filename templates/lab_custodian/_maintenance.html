@@ -40,8 +40,8 @@
                     <tbody>{% for asset, item, schedule, last in items %}
                         <tr>
                             <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
-                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description or '—' }}</span></td>
-                            {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
+                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
+                            {% if located %}<td data-label="Location">{{ asset.location|neat('location') or '—' }}</td>{% endif %}
                             {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ schedule.name }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
                             <td data-label="Last Maintenance">{{ rules.day_text(last) or 'None yet' }}</td>
                             <td data-label="Next Due"><div>{{ due(rules, item.next_due if item else none) }}</div></td>
@@ -67,11 +67,11 @@
                     <tbody>{% for asset, item, schedule, last in items %}{% set id = asset.asset_id|string %}{% set done = last and last >= today %}
                         <tr{{ ' data-done' if done }}>
                             <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
-                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description or '—' }}</span></td>
-                            {% if located %}<td data-label="Location">{{ asset.location or '—' }}</td>{% endif %}
+                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
+                            {% if located %}<td data-label="Location">{{ asset.location|neat('location') or '—' }}</td>{% endif %}
                             {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ schedule.name }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
                             <td data-label="Next Due"><div data-next-due>{{ due(rules, item.next_due if item else none) }}</div></td>
-                            <td data-label="Condition After"><input type="text" name="condition_{{ id }}" value="{{ form.get('condition_' ~ id, '') }}" maxlength="100" autocomplete="off" placeholder="{{ asset.condition or 'Condition' }}" title="Leave blank if unchanged" aria-label="Condition after, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>
+                            <td data-label="Condition After"><input type="text" name="condition_{{ id }}" value="{{ form.get('condition_' ~ id, '') }}" maxlength="100" autocomplete="off" placeholder="{{ asset.condition|neat('condition') or 'Condition' }}" title="Leave blank if unchanged" aria-label="Condition after, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>
                             <td data-label="Remarks"><input type="text" name="remarks_{{ id }}" value="{{ form.get('remarks_' ~ id, '') }}" maxlength="4000" autocomplete="off" placeholder="Findings" aria-label="Remarks, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>
                             <td class="col-actions"><div class="row-actions">{% if done %}<span class="pill mt-pill is-ok">Done</span>{% else %}<button type="submit" class="schedule-btn schedule-btn-primary btn-save mt-one" name="only" value="{{ id }}" title="Record the maintenance of this item" aria-label="Mark as done: property {{ asset.property_number }}">Mark as Done</button>{% endif %}</div></td>
                         </tr>{% endfor %}

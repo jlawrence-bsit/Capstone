@@ -1,0 +1,42 @@
+"""The words of imported files in one style on the pages (services/shared/neat_text.py); what is saved stays as it was."""
+import re
+
+import pytest
+
+from services.shared.neat_text import neat
+from test_asset_imports import _asset, _confirm, _upload, _xlsx, app, world  # noqa: F401 - fixture
+
+
+@pytest.mark.parametrize("written, shown", [
+    ("TEST", "Test"), ("test", "Test"), ("Test", "Test"), ("𝐓𝐄𝐒𝐓", "Test"), ("COMPUTER LAB I 303", "Computer Lab I 303"),
+    ("CPU (COOLER MASTER MESH) MODEL TD500V2-KGNN-S00 SERIAL NO. TD500V2KGNNS0012", "CPU (Cooler Master Mesh) Model TD500V2-KGNN-S00 Serial No. TD500V2KGNNS0012"),
+    ("SERIAL #:CGXCWZWMC COLOR: BLUE", "Serial #:CGXCWZWMC Color: Blue"), ("FLOOR MOUNTED (4.0HP) W/ LABOR AND MATERIALS", "Floor Mounted (4.0HP) w/ Labor and Materials"),
+    ("OFFICE OF THE REGISTRAR", "Office of the Registrar"), ("C3 NEW BLDG 2 ROOM 302 RIGHT", "C3 New Bldg 2 Room 302 Right"), ("CCSFP", "CCSFP"), ("GC", "GC"),
+    ("cpu (acer)", "CPU (Acer)"), ("needs a new keyboard and mouse next week", "Needs a new keyboard and mouse next week"),
+    ("For transfer to Maria Basilio/FS", "For transfer to Maria Basilio/FS"), ("2025-05-030-0049-20", "2025-05-030-0049-20"), ("83,000.00", "83,000.00"), ("", ""), (None, None)])
+def test_one_style_and_codes_stay(written, shown):
+    assert neat(written) == shown and neat(neat(written)) == shown
+
+
+def test_the_column_tells_people_and_codes():
+    assert neat("ANA M. DELA CRUZ III", "Accountable Person") == neat("ana m. dela cruz iii", "assigned_to") == "Ana M. Dela Cruz III"
+    assert neat("ABCDEF", "Serial No.") == neat("ABCDEF", "Property Code") == "ABCDEF" and neat("PCS", "Unit") == "Pcs"
+
+
+def test_the_pages_show_it_and_the_record_keeps_the_files_own(world):
+    from database.connection import db
+    head = ["Property No.", "Description", "Accountable Person", "Location", "Condition"]
+    _confirm(world, _upload(world, _xlsx([head, ["ZZ-T-1", "OFFICE TABLE", "ANA CRUZ", "COM LAB", "serviceable"], ["ZZ-T-2", "office table", "ana cruz", "com lab", "SERVICEABLE"]])))
+    page = world.get("/my/it-assets").get_data(as_text=True)
+    assert page.count("<div>Office Table</div>") == page.count("<div>Ana Cruz</div>") == page.count("<div>Com Lab</div>") == 2 and "ANA CRUZ" not in page
+    asset = _asset("ZZ-T-1")
+    assert (asset.description, asset.accountable_person, asset.location) == ("OFFICE TABLE", "ANA CRUZ", "COM LAB")  # what an export gives
+    edit = world.get(f"/my/it-assets/{asset.asset_id}/edit").get_data(as_text=True)
+    form = {n: re.search(rf'name="{n}"[^>]*value="([^"]*)"', edit)[1] for n in ("csrf_token", "version", "condition", "location")}
+    assert (form["location"], form["condition"]) == ("Com Lab", "Serviceable")
+    world.post(f"/my/it-assets/{asset.asset_id}/edit", data=form)  # saved as it was shown: nothing changed
+    db.session.expire_all()
+    assert _asset("ZZ-T-1").location == "COM LAB"
+    world.post(f"/my/it-assets/{asset.asset_id}/edit", data=form | {"location": "Room 9"})
+    db.session.expire_all()
+    assert _asset("ZZ-T-1").location == "Room 9"

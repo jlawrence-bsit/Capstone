@@ -69,7 +69,7 @@
                 </dd></div>
                 {% endfor %}
                 {#- Its file's own "Property Number" is read as its Serial Number. -#}
-                {% for key, label in slots if key in locked %}{{ row(tidy_heading(shown_heading(label, 'Serial Number') if key in serial_keys else label), values[key] or '—') }}{% endfor %}
+                {% for key, label in slots if key in locked %}{{ row(tidy_heading(shown_heading(label, 'Serial Number') if key in serial_keys else label), (values[key] if key in serial_keys else values[key]|neat(label)) or '—') }}{% endfor %}
                 {#- The shelf life of its matched IT asset (IT Asset Management's rule). -#}
                 {% for key, label in slots if key in serial_keys %}
                 {% set number = matched.get(plain_serial(values[key])) %}
@@ -86,11 +86,11 @@
             {% for key, label in edited %}
             {% if not editing %}
                 {% set item = current.get(key) %}
-                {% if item %}<div><dt>{{ tidy_heading(label) }}</dt><dd><a href="{{ url_for('records.it_asset_details', asset_id=item.asset_id, **origin) }}" title="{{ item.description or 'No description' }}">{{ item.property_number }}</a></dd></div>
-                {% else %}{{ row(tidy_heading(label), detail_of(station, key) or '—') }}{% endif %}
+                {% if item %}<div><dt>{{ tidy_heading(label) }}</dt><dd><a href="{{ url_for('records.it_asset_details', asset_id=item.asset_id, **origin) }}" title="{{ item.description|neat('description') or 'No description' }}">{{ item.property_number }}</a></dd></div>
+                {% else %}{{ row(tidy_heading(label), detail_of(station, key)|neat(label) or '—') }}{% endif %}
             {% elif key in text_keys %}
                 {#- A text column of the laboratory's file: what it says for this station. -#}
-                {{ edit_row(key, tidy_heading(label), values[key], value_longest) }}
+                {{ edit_row(key, tidy_heading(label), values[key]|neat(label), value_longest) }}
             {% else %}
             {#- Only the items of this slot's kind (services.lab_custodian.laboratories.free_assets); an item put here before that rule
                 stays listed and is marked "Not a ...". The card under the dropdown shows the chosen item
@@ -103,9 +103,9 @@
                     {% for a in choices[key] %}
                     {% if a.property_number|lower == picked %}{% set sel.asset = a %}{% endif %}
                     <option value="{{ a.property_number }}" {{ 'selected' if a.property_number|lower == picked }}
-                        data-desc="{{ a.description or 'No description' }}" data-cond="{{ a.condition or '' }}"
+                        data-desc="{{ a.description|neat('description') or 'No description' }}" data-cond="{{ a.condition|neat('condition') or '' }}"
                         data-url="{{ url_for('records.it_asset_details', asset_id=a.asset_id, **origin) }}"
-                        {{ 'data-wrong' if not fits(a, key) }}>{{ a.property_number }}{% if a.description %} · {{ a.description|truncate(40, true, '…') }}{% endif %}</option>
+                        {{ 'data-wrong' if not fits(a, key) }}>{{ a.property_number }}{% if a.description %} · {{ a.description|neat('description')|truncate(40, true, '…') }}{% endif %}</option>
                     {% endfor %}
                     {% if picked and not sel.asset %}<option value="{{ values[key] }}" selected>{{ values[key] }}</option>{% endif %}
                 </select>
@@ -114,10 +114,10 @@
                 {% set chosen = sel.asset %}
                 {% set wrong = chosen and not fits(chosen, key) %}
                 <div class="slot-card{{ ' is-wrong' if wrong }}" data-slot-card {{ 'hidden' if not chosen }}>
-                    <p class="slot-card-desc" data-slot-desc title="{{ chosen.description if chosen else '' }}">{{ (chosen.description or 'No description') if chosen }}</p>
+                    <p class="slot-card-desc" data-slot-desc title="{{ chosen.description|neat('description') if chosen else '' }}">{{ (chosen.description|neat('description') or 'No description') if chosen }}</p>
                     <div class="slot-card-foot">
                         {#- The item's own condition, as kept in IT Asset Management. -#}
-                        <span class="slot-cond" data-slot-cond {{ 'hidden' if not (chosen and chosen.condition) }}>{{ chosen.condition if chosen }}</span>
+                        <span class="slot-cond" data-slot-cond {{ 'hidden' if not (chosen and chosen.condition) }}>{{ chosen.condition|neat('condition') if chosen }}</span>
                         <span class="slot-warn" data-slot-warn {{ 'hidden' if not wrong }}>{{ m.icon('alert', 13) }} Not a {{ label }}</span>
                         <a class="slot-open" data-slot-link href="{{ url_for('records.it_asset_details', asset_id=chosen.asset_id, **origin) if chosen else '#' }}">{{ m.icon('eye', 13) }} View item</a>
                     </div>

@@ -40,6 +40,7 @@ from database.models import (
 )
 from services.shared.audit import record_event, register_request_audit
 from services.shared.formatting import duration, filesize
+from services.shared.neat_text import neat
 from services.shared import activity_text, appearance_images, archive, date_filters, document_preview, listing
 from services.lab_custodian import asset_imports, it_assets
 from services.shared import notification_popups
@@ -932,6 +933,7 @@ def create_app(config_class=Config) -> Flask:
         return resp
 
     app.jinja_env.globals["position_color"] = position_color
+    app.jinja_env.filters["neat"] = neat  # and their values
     app.jinja_env.filters["heading"] = it_assets.tidy_heading  # the column names of imported files, one style on every page
     app.jinja_env.globals["can_preview"] = document_preview.can_preview  # m.file_attrs in macros.html
     app.jinja_env.globals["role_name"] = positions_service.role_name

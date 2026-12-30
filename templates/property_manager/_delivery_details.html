@@ -290,7 +290,7 @@
                     {% set undone = tx.transaction_id in reversed_ids %}
                     <tr class="{{ 'is-reversed' if undone }}">
                         <td class="nowrap" data-label="Delivery Date" {{ shared }}>{{ tx.delivery_date.strftime('%b %d, %Y') if tx.delivery_date else '—' }}</td>
-                        <td data-label="Item">{{ tx.item.item_name }}</td>
+                        <td data-label="Item">{{ tx.item.item_name|neat }}</td>
                         <td data-label="Delivered"><div>
                             <span class="delivery-qty">{{ '+' if tx.quantity > 0 }}{{ qty(tx.quantity) }} {{ tx.item.unit or '' }}</span>
                             {% if undone %}<small class="delivery-note">Reversed</small>

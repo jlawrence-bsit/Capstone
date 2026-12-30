@@ -27,6 +27,7 @@ from services.lab_custodian import asset_imports
 from services.lab_custodian import it_assets as assets
 from services.lab_custodian import laboratories as labs
 from services.shared import audit
+from services.shared.neat_text import neat
 
 CAPACITY = 40
 ENOUGH = 37  # PCs for a new laboratory: it is not made for fewer
@@ -328,7 +329,7 @@ def expected_pcs():
     found = _waiting_pcs(waiting())
     dates = _imports_of(found)[1] if found else {}
     places, left = _plan(sorted(found, key=lambda a: age_key(a, dates)), _every_lab())
-    say = lambda pcs: [[a.property_number, a.description or ""] for a in pcs]
+    say = lambda pcs: [[a.property_number, neat(a.description or "")] for a in pcs]
     return {**{name[:60]: say(pcs) for _, name, pcs in places}, "": say(left)}
 
 

@@ -23,7 +23,7 @@
             {% for item in items %}
             <tr data-sheet-item="i{{ item.item_id }}">
                 <td class="sheet-no"></td>
-                <td>{{ item.item_name }}{% if item.expense_class %}<span class="sheet-tag" title="Category from the proposal">{{ item.expense_class }}</span>{% endif %}</td>
+                <td>{{ item.item_name|neat }}{% if item.expense_class %}<span class="sheet-tag" title="Category from the proposal">{{ item.expense_class }}</span>{% endif %}</td>
                 <td class="sheet-num">{{ '{:,}'.format(item.quantity) }}</td>
                 <td>{{ item.unit or '—' }}</td>
                 <td class="sheet-num">{{ peso(item.unit_cost) or '—' }}</td>

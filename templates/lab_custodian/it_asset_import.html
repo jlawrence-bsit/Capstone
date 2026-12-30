@@ -38,7 +38,7 @@
                         {% for row in plan.rows %}
                         <tr data-row="{{ row.row }}">
                             {% for cell in row.cells %}
-                            <td data-label="{{ plan.headers[loop.index0]|heading }}"{% if cell|length > 60 %} class="col-wide"{% endif %}><div>{{ cell }}</div></td>
+                            <td data-label="{{ plan.headers[loop.index0]|heading }}"{% if cell|length > 60 %} class="col-wide"{% endif %}><div>{{ cell|neat(plan.headers[loop.index0]) }}</div></td>
                             {% endfor %}
                         </tr>
                         {% endfor %}

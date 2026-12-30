@@ -76,7 +76,7 @@
                     <tbody>{% for item in data['items'] %}
                         <tr>
                             <td data-label="Property Number"><strong class="asset-number">{{ item.number }}</strong></td>
-                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ item.description or '—' }}</span></td>
+                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ item.description|neat('description') or '—' }}</span></td>
                             <td data-label="Next Due">{{ rules.day_text(iso_date(item.next_due)) }}</td>
                         </tr>{% endfor %}
                     </tbody>
@@ -97,14 +97,14 @@
                 {{ row('Date Done', rules.day_text(iso_date(record.done_on))) }}
                 {{ row('Performed By', record.performed_by) }}
                 {{ row('Work Done', record.work_done) }}
-                {{ row('Condition After', record.condition or '—') }}
-                {{ row('Remarks', record.remarks or '—') }}
+                {{ row('Condition After', record.condition|neat or '—') }}
+                {{ row('Remarks', record.remarks|neat or '—') }}
             </dl>
         </div><div class="ad-side">
             <h4 class="ad-group">Item and Schedule</h4>
             <dl class="ad-rows">
                 <div><dt>Property Number</dt><dd><a href="{{ url_for('records.it_asset_details', asset_id=record.asset_id) }}">{{ data.number }}</a></dd></div>
-                {{ row('Description', data.description or '—') }}
+                {{ row('Description', data.description|neat('description') or '—') }}
                 {{ row('Schedule', record.schedule_name or 'None') }}
                 {{ row('Was Due', rules.day_text(iso_date(record.due_on)) if record.due_on else '—') }}
                 {{ row('Recorded', (row_created|display_datetime) ~ (' by ' ~ record.recorded_by_name if record.recorded_by_name)) }}

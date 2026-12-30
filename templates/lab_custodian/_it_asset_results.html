@@ -23,10 +23,10 @@
             <tr{% if asset.asset_id in waiting %} class="is-waiting" title="Not assigned to a laboratory yet"{% endif %} data-open="{{ open_url }}">
                 <td data-label="Property Code" class="col-code col-number"><a class="asset-number row-link" href="{{ open_url }}">{{ asset.property_number }}</a></td>
                 <td data-label="Acquisition Date" class="col-year">{{ asset.acquisition_year or asset.acquisition_date_text or '—' }}</td>
-                <td data-label="Description" class="col-desc"><span class="asset-desc">{{ asset.description or '—' }}</span></td>
-                <td data-label="Accountable Person" class="col-person">{{ asset.accountable_person or '—' }}</td>
+                <td data-label="Description" class="col-desc"><span class="asset-desc">{{ asset.description|neat('description') or '—' }}</span></td>
+                <td data-label="Accountable Person" class="col-person">{{ asset.accountable_person|neat('accountable_person') or '—' }}</td>
                 <td data-label="Acquisition Cost / Unit Value" class="col-cost">{{ '{:,.2f}'.format(asset.acquisition_cost) if asset.acquisition_cost is not none else '—' }}</td>
-                <td data-label="Location" class="col-location">{{ asset.location or '—' }}</td>
+                <td data-label="Location" class="col-location">{{ asset.location|neat('location') or '—' }}</td>
                 <td class="col-actions">
                     <div class="row-actions">
                         <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back or None, opened='list') }}" title="Edit" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }}</a>

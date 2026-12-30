@@ -47,7 +47,7 @@
                                 Repair, red Unserviceable. Pointing at the cell shows the description and condition. -#}
                             {% set state = item_state(asset.condition) %}
                             <td data-label="{{ label|heading }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}"
-                                data-tip="{{ ('Not a ' ~ label ~ ' · ') if bad }}{{ asset.description or 'No description' }}{{ (' · Condition: ' ~ asset.condition) if asset.condition }}">
+                                data-tip="{{ ('Not a ' ~ label ~ ' · ') if bad }}{{ asset.description|neat('description') or 'No description' }}{{ (' · Condition: ' ~ asset.condition|neat('condition')) if asset.condition }}">
                                 <a class="station-asset" href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id) }}">
                                     {%- if bad %}{{ m.icon('alert', 13) }}<span class="visually-hidden">Not a {{ label }}: </span>{% endif -%}
                                     {%- if state %}<span class="cond-dot is-{{ ('ok', 'repair', 'bad')[state - 1] }}" aria-hidden="true"></span><span class="visually-hidden">{{ asset.condition }}: </span>{% endif -%}
@@ -58,7 +58,7 @@
                             {% elif key in serial_keys %}
                             <td data-label="{{ shown_heading(label, 'Serial Number')|heading }}" class="station-text">{{ detail_of(station, key) }}</td>
                             {% else %}
-                            <td data-label="{{ label|heading }}" class="station-text">{{ detail_of(station, key) }}</td>
+                            <td data-label="{{ label|heading }}" class="station-text">{{ detail_of(station, key)|neat(label) }}</td>
                             {% endif %}
                             {% endfor %}
                             {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Shelf Life')|heading }}" class="asset-life-cell"><div class="asset-life">{{ shelf(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}

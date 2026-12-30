@@ -223,7 +223,7 @@ def test_each_import_has_its_own_display_and_the_asset_goes_on(world):
     _, again = _confirm(world, _upload(world, _xlsx(SECOND)))
     second = world.get(again.location).get_data(as_text=True)
     assert again.location != saved.location
-    assert "Custom Field" in second and "kept as is" in second and "Date Acquired" not in second
+    assert "Custom Field" in second and "Kept as is" in second and "Date Acquired" not in second
     assert world.get(saved.location).get_data(as_text=True).count("<tr") == first.count("<tr")  # the first one stays
     assert ItAsset.query.count() == before + 2  # the same printer, not another one
     asset = _asset("ZZ-T-1")
@@ -244,7 +244,7 @@ def test_the_main_page_shows_the_newest_import_with_later_edits(world, monkeypat
     page = world.get("/my/it-assets").get_data(as_text=True)
     assert "second.xlsx" in page and "Custom Field" not in page and "Matched" not in page
     assert [_cells(page, name)["ZZ-T-1"] for name in rules.STANDARD.values()] == [
-        "ZZ-T-1", "2026", "Printer SERIAL NO. ZZSNT0001", "—", "99", "Lab 9"]  # not in the file (the code, the item): the asset's own
+        "ZZ-T-1", "2026", "Printer Serial No. ZZSNT0001", "—", "99", "Lab 9"]  # not in the file (the code, the item): the asset's own
     assert 'data-more="ZZSNT0001 kept as is"' in page  # the search finds the file's other columns
     asset = _asset("ZZ-T-1")
     # Back and Cancel of Edit return to where it was opened: this page, or the asset's page.
@@ -319,7 +319,7 @@ def test_the_condition_is_retrieved_kept_or_replaced_after_review(world):
     page = world.get(saved.location).get_data(as_text=True)
     main = world.get("/my/it-assets").get_data(as_text=True)
     assert 'data-label="Office"' in html and 'data-label="Office"' in page
-    assert 'data-label="Office"' not in main and 'data-fact-office="x"' in main  # a filter of the main list, not a column
+    assert 'data-label="Office"' not in main and 'data-fact-office="X"' in main  # a filter of the main list, not a column
     for shown in (html, page, main):
         assert "Added column" not in shown
         assert 'data-label="Condition"' not in shown and 'data-label="Remarks"' not in shown
@@ -365,7 +365,7 @@ def test_a_column_that_an_earlier_import_added_is_not_shown(world):
         db.session.commit()
         page = world.get("/my/it-assets").get_data(as_text=True)
         assert heads("/my/it-assets")[:-1] == order
-        assert "Checked" not in page and 'data-fact-office="x"' in page
+        assert "Checked" not in page and 'data-fact-office="X"' in page
 
 
 @pytest.mark.parametrize("key, names", [
@@ -453,7 +453,7 @@ def test_the_lists_show_the_standard_columns_and_the_view_page_the_others(world)
         page = world.get(url).get_data(as_text=True)
         assert re.findall(r'<td data-label="([^"]+)"', page) == names
         cells = [" ".join(re.sub(r"<[^>]+>", " ", cell).split()) for cell in re.findall(r'<td data-label=.*?>(.*?)</td>', page, re.S)]
-        assert cells == row
+        assert cells == [*row[:2], "Projector (Epson)", "Ana Cruz", *row[4:]]  # one style (services/shared/neat_text.py)
     details = world.get(f"/my/it-assets/{_asset('ZZ-T-1').asset_id}").get_data(as_text=True)
     assert all(text in details for text in ("Acme", "Lamp Hours", "320", "Registrar")) and "supplier" in details.lower()
 
@@ -465,8 +465,8 @@ def test_nothing_can_be_edited_in_the_preview(world):
     html = world.get(review).get_data(as_text=True)
     table = html[html.index("data-import-rows"):html.index("</table>")]
     assert not re.search(r"<(input|textarea|select)|contenteditable|Can be edited|Click to edit", table) and 'name="edits"' not in html
-    assert _cells(html, "Condition") == {"ZZ-T-1": "Bad", "ZZ-T-2": "Good", "ZZ-T-3": "Good", "ZZ-N-1": "x"}  # both are shown
-    assert _cells(html, "Remarks") == {"ZZ-T-1": "New", "ZZ-T-2": "Old", "ZZ-T-3": "Old", "ZZ-N-1": "x"}
+    assert _cells(html, "Condition") == {"ZZ-T-1": "Bad", "ZZ-T-2": "Good", "ZZ-T-3": "Good", "ZZ-N-1": "X"}  # both are shown
+    assert _cells(html, "Remarks") == {"ZZ-T-1": "New", "ZZ-T-2": "Old", "ZZ-T-3": "Old", "ZZ-N-1": "X"}
     _, saved = _confirm(world, review, edits={"0": {"condition": "Typed", "remarks": "Typed"}, "1": {"condition": "Typed"}})  # sent anyway: not read
     assert _kept(["ZZ-T-1", "ZZ-T-2", "ZZ-T-3"]) == ["Bad", "Good", "Good"]
     assert [_asset(f"ZZ-T-{n}").remarks for n in (1, 2, 3)] == ["New", "Old", "Old"]  # a blank keeps
@@ -502,7 +502,7 @@ def test_the_accountable_person_is_shown_but_never_edited(world):
     _confirm(world, _upload(world, _xlsx([["Property No.", "Accountable Person", "Location"], ["ZZ-T-1", "ANA CRUZ", "Room 9"]])))
     url = f"/my/it-assets/{_asset('ZZ-T-1').asset_id}/edit"
     page = world.get(url).get_data(as_text=True)
-    assert 'name="accountable_person"' not in page and 'name="location"' in page and "<dt>Accountable Person</dt><dd>ANA CRUZ</dd>" in page
+    assert 'name="accountable_person"' not in page and 'name="location"' in page and "<dt>Accountable Person</dt><dd>Ana Cruz</dd>" in page
     world.post(url, data={"csrf_token": _token(page), "version": re.search(r'name="version" value="([^"]*)"', page)[1],
                           "accountable_person": "SOMEONE", "location": "Room 10"})
     asset = _asset("ZZ-T-1")

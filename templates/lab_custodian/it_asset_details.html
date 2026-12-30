@@ -7,20 +7,20 @@
    keeps (condition, assignment, station status) on the right, at the same place on the view and Edit pages. `editing`: one form, with the first two panels
    and one Save for both. #}
 {% macro fact(key) -%}
-{{ row(fields[key].label, '—' if key in blank else show(fields[key], asset[key], asset)) }}
+{{ row(fields[key].label, '—' if key in blank else show(fields[key], asset[key], asset)|neat(key)) }}
 {%- endmacro %}
 
 {# The official property information (from the imported records, never edited here): only the fields that the asset's
    newest import has a column for or that have a value, then the file's own other columns. #}
 {% macro property_rows() %}
-                {% if asset.description or (columns and 'description' in columns) %}{{ row('Description', asset.description or '—') }}{% endif %}
+                {% if asset.description or (columns and 'description' in columns) %}{{ row('Description', asset.description|neat('description') or '—') }}{% endif %}
                 {# The old number always comes before the present one. A code that is the Property Number itself is not repeated. #}
-                {% for heading, value in others if is_old(heading) %}{{ row(detail_label(heading), value or '—') }}{% endfor %}
+                {% for heading, value in others if is_old(heading) %}{{ row(detail_label(heading), value|neat(heading) or '—') }}{% endfor %}
                 {% for key in ['old_property_code', 'property_number', 'new_property_code'] if key == 'property_number' or asset[key] != asset.property_number and (asset[key] or (columns and key in columns)) %}{{ fact(key) }}{% endfor %}
                 {% if acquired_on %}{{ row('Acquisition Date', acquired_on) }}
                 {% elif asset.acquisition_year or asset.acquisition_date_text or (columns and 'acquisition_year' in columns) %}{{ fact('acquisition_year') }}{% endif %}
                 {% for key in ['acquisition_cost', 'office'] if asset[key] is not none or (columns and key in columns) %}{{ fact(key) }}{% endfor %}
-                {% for heading, value in others if not is_old(heading) %}{{ row(detail_label(heading), value or '—') }}{% endfor %}
+                {% for heading, value in others if not is_old(heading) %}{{ row(detail_label(heading), value|neat(heading) or '—') }}{% endfor %}
 {% endmacro %}
 
 {# Its laboratory record, matched by the serial number in its description (services/lab_custodian/laboratories.py station_record). On
@@ -35,15 +35,15 @@
                 {% if rec_lab.room %}{{ row('Room', rec_lab.room) }}{% endif %}
                 {% if rec_lab.building %}{{ row('Building', rec_lab.building) }}{% endif %}
                 {{ row('PC Number', rec_station.name) }}
-                {% for key, heading, value, editable in lab_record.fields if not editable %}{{ row(heading, value or '—') }}{% endfor %}
+                {% for key, heading, value, editable in lab_record.fields if not editable %}{{ row(heading, value|neat(heading) or '—') }}{% endfor %}
                 {% if lab_record.others %}<div><dt>Also Listed In</dt><dd>{% for lab, station in lab_record.others %}{% set place = lab.name ~ ', ' ~ ('' if station.name|lower|truncate(2, true, '') == 'pc' else 'PC ') ~ station.name %}<a href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id, station=station.station_id) }}">{{ place }}</a>{{ '; ' if not loop.last }}{% endfor %}</dd></div>{% endif %}
             </dl>
             </div>
             {% for key, heading, value, editable in lab_record.fields if editable %}
             {% if loop.first %}<div class="ad-side"><h4 class="ad-group">PC Status</h4>
             <dl class="ad-rows">{% endif %}
-                {% if editing %}{{ edit_row('detail:' ~ key, heading, lab_values.get(key, value), value_longest) }}
-                {% else %}{{ row(heading, value or '—') }}{% endif %}
+                {% if editing %}{{ edit_row('detail:' ~ key, heading, lab_values.get(key, value|neat(heading)), value_longest) }}
+                {% else %}{{ row(heading, value|neat(heading) or '—') }}{% endif %}
             {% if loop.last %}</dl></div>{% endif %}
             {% endfor %}
             </div>
@@ -104,13 +104,13 @@
             {% if kept %}
             <h4 class="ad-group">Assignment</h4>
             <dl class="ad-rows">
-                {% for key in kept %}{% if editing and key != 'accountable_person' %}{{ edit_row(key, fields[key].label, values[key]) }}{% else %}{{ fact(key) }}{% endif %}{% endfor %}
+                {% for key in kept %}{% if editing and key != 'accountable_person' %}{{ edit_row(key, fields[key].label, values[key]|neat(key)) }}{% else %}{{ fact(key) }}{% endif %}{% endfor %}
             </dl>
             {% endif %}
             <h4 class="ad-group{{ ' ad-group-next' if kept }}">Current Status</h4>
             <dl class="ad-rows">
                 {# The shelf life and warranty are counted from the asset's own dates, whatever imports list it since. #}
-                {% if editing %}{{ edit_row('condition', fields['condition'].label, values.condition, 100) }}{% else %}{{ row('Condition', values.condition or '—') }}{% endif %}
+                {% if editing %}{{ edit_row('condition', fields['condition'].label, values.condition|neat, 100) }}{% else %}{{ row('Condition', values.condition|neat or '—') }}{% endif %}
                 {% if life %}{# PCs only #}
                 {{ row('Shelf Life', life.label) }}
                 {{ row('Remaining', life.remaining or life.problem or '—') }}

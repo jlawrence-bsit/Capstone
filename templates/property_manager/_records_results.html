@@ -18,7 +18,7 @@
             {% set link_key = table.number if shown[table.number] else table.description if shown[table.description] else table.columns|first %}
             <tr data-open="{{ open_url }}">
                 {% for key, header in table.columns.items() %}
-                {% set value = shown[key] %}
+                {% set value = shown[key]|neat(header) %}
                 <td data-label="{{ header|heading }}"{% if key == table.description %} class="col-desc"{% elif key in table.amounts %} class="col-amount"{% elif value and value|length > 60 %} class="col-wide"{% endif %}><div>{% if key == link_key %}<a class="row-link" href="{{ open_url }}">{% endif %}{% if key == table.number and value %}<strong>{{ value }}</strong>{% else %}{{ value or '—' }}{% endif %}{% if key == link_key %}</a>{% endif %}</div></td>
                 {% endfor %}
                 <td class="col-actions">
@@ -32,7 +32,7 @@
         {# Never shown (table_rows.css): the widest values of the whole list keep the columns the same on every page. #}
         <tbody class="col-sizer" aria-hidden="true">
             {% for cells in table.widest %}
-            <tr>{% for key in table.columns %}<td{% if key == table.description %} class="col-desc"{% elif key in table.amounts %} class="col-amount"{% endif %}><div>{% if key == table.number %}<strong>{{ cells[key] }}</strong>{% else %}{{ cells[key] or '—' }}{% endif %}</div></td>{% endfor %}<td class="col-actions"></td></tr>
+            <tr>{% for key, header in table.columns.items() %}<td{% if key == table.description %} class="col-desc"{% elif key in table.amounts %} class="col-amount"{% endif %}><div>{% if key == table.number %}<strong>{{ cells[key] }}</strong>{% else %}{{ cells[key]|neat(header) or '—' }}{% endif %}</div></td>{% endfor %}<td class="col-actions"></td></tr>
             {% endfor %}
         </tbody>
     </table>

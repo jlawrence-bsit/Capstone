@@ -18,6 +18,7 @@ from database.models import AdminActivityLog, AssetMaintenance, ItAsset, Laborat
 from services.shared import audit, deleted_records, listing
 from services.lab_custodian import it_assets, laboratories
 from services.shared.filtering import count, equals, found, listed
+from services.shared.neat_text import neat
 from services.shared.search import matches
 
 SOON_DAYS = 30
@@ -187,8 +188,8 @@ def item_options(filters):
                                                     "location": A.location, "lab": _item_labs()})
     labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or lab_id == filters["lab"]}
     return {"status": listed("All Statuses", ITEM_STATES, n["status"]),
-            "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition"),
-            "location": found("All Locations", n["location"], filters["location"], "No Location"),
+            "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
+            "location": found("All Locations", n["location"], filters["location"], "No Location", text=neat),
             "lab": listed("All Laboratories", labs, n["lab"])}
 
 

@@ -23,14 +23,14 @@
                 {{ row('Date Done', rules.day_text(record.done_on)) }}
                 {{ row('Performed By', record.performed_by) }}
                 {{ row('Work Done', record.work_done) }}
-                {{ row('Condition After', record.condition or '—') }}
-                {{ row('Remarks', record.remarks or '—') }}
+                {{ row('Condition After', record.condition|neat or '—') }}
+                {{ row('Remarks', record.remarks|neat or '—') }}
             </dl>
         </div><div class="ad-side">
             <h4 class="ad-group">Item and Schedule</h4>
             <dl class="ad-rows">
                 <div><dt>Property Number</dt><dd><a href="{{ url_for('records.it_asset_details', asset_id=record.asset_id) }}">{{ record.asset.property_number }}</a></dd></div>
-                {{ row('Description', record.asset.description or '—') }}
+                {{ row('Description', record.asset.description|neat('description') or '—') }}
                 {{ row('Schedule', record.schedule_name or 'None') }}
                 {{ row('Was Due', rules.day_text(record.due_on) or '—') }}
                 {{ row('Recorded', (record.created_at|display_datetime) ~ (' by ' ~ record.recorded_by_name if record.recorded_by_name)) }}

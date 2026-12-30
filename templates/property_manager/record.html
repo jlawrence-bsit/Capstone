@@ -7,7 +7,7 @@
    the same page, with a box around each value that can be edited.
    Context: users/property_manager/property_records.py (_record_page) and services/property_manager/property_records.py (details). #}
 {% macro kept(field) %}
-{% set key, label, value, longest = field %}
+{% set key, label, value, longest = field %}{% set value = value|neat(label) %}
 {% if editing and longest %}{# without a longest length: fixed, only shown #}
 <div class="ad-box"><dt><label for="edit-{{ key }}">{{ label }}</label></dt>
     <dd class="field">
@@ -57,7 +57,7 @@
             <div class="ad-split"><div class="ad-side">
             <h4 class="ad-group">{{ 'Property' if section.slug == 'property-mooe' else 'Supply' }} Details</h4>
             <dl class="ad-rows">
-                {% for label, value in official %}{{ row(label, value or '—') }}{% endfor %}
+                {% for label, value in official %}{{ row(label, value|neat(label) or '—') }}{% endfor %}
             </dl>
             </div><div class="ad-side">
             {% if others %}

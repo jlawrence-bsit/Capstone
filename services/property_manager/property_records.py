@@ -24,6 +24,7 @@ from database.connection import db
 from database.models import AdminActivityLog, PropertyRecord, utcnow
 from services.lab_custodian import asset_imports, it_assets
 from services.shared import audit, filtering, listing, sheets, tables
+from services.shared.neat_text import neat, of_column
 from services.shared.sheets import Column
 
 ImportError_ = it_assets.ImportError_
@@ -373,7 +374,8 @@ class View:
         for key, dated in self.columns:
             counted = {value: counts[key][value] for value in every[key]}
             self.options[f"c_{key}"] = filtering.found("All", counted, self.chosen[key], blank="Blank", reverse=dated,
-                                                       key=(lambda v: v) if dated else _natural)
+                                                       key=(lambda v: v) if dated else _natural,
+                                                       text=str if dated else of_column(found.headers[key]))
 
     @staticmethod
     def _values(value, dated):
@@ -723,7 +725,7 @@ def edit(section, record, form, user):
             continue
         clean = it_assets.clean_long if is_long(key) else it_assets.clean_text
         new = clean(form[f"c_{key}"])
-        if new == clean(old):
+        if new in (clean(old), clean(neat(old, name))):  # as the form showed it: not a change
             continue
         if len(new) > longest:
             problems.append(f"{name} can have at most {longest:,} characters.")
