@@ -1,0 +1,65 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+{% from "lab_custodian/_maintenance.html" import problems_notice %}
+
+{# Add Laboratory: its name, and which of the PCs and Macs in no laboratory go in it (none has to be chosen). The list is the one of
+   Add Maintenance (lab_custodian/maintenance_pick.js); its search and filters work on the page. Context: values, pcs, chosen, most. #}
+{% block title %}Add Laboratory{% endblock %}
+{% block page_heading %}Laboratory Management{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
+        <div class="page-head-text"><h2>Add Laboratory</h2></div>
+    </header>
+    {{ problems_notice(problems) }}
+    <form method="post" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if problems }} aria-label="Add Laboratory">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <section class="schedule-panel" aria-labelledby="sec-lab">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-lab">Laboratory</h3></div></div>
+            <div class="panel-body mt-form">
+                <div class="field"><label for="lab-name">Name <span class="form-required">*</span></label><input type="text" id="lab-name" name="name" value="{{ values.name }}" maxlength="150" required autocomplete="off"></div>
+            </div>
+        </section>
+        <section class="schedule-panel" aria-labelledby="sec-pcs">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-pcs">Unassigned PCs</h3></div>
+                {% if pcs %}<p class="mt-about" data-pick-count role="status">{{ chosen|length }} of {{ most }} selected</p>{% endif %}</div>
+            <div class="panel-body">
+                {% if pcs %}
+                {{ m.table_filter('the unassigned PCs') }}
+                <div class="table-wrap mt-pick">
+                    <table class="event-table schedule-table mt-table card-table" data-filter-table data-pick-table data-pick-most="{{ most }}">
+                        <thead><tr>
+                            <th class="pick-cell" data-no-filter><input type="checkbox" data-pick-all aria-label="Select the PCs shown, up to {{ most }}"></th>
+                            <th class="mt-number" data-no-filter>Property Code</th><th class="mt-item" data-no-filter>Description</th><th>Type</th><th>Acquisition Date</th>
+                        </tr></thead>
+                        <tbody>{% for pc in pcs %}
+                            <tr>
+                                <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ pc.asset.asset_id }}"{{ ' checked' if pc.asset.asset_id in chosen }} aria-label="Select property {{ pc.asset.property_number }}"></td>
+                                <td data-label="Property Code"><strong class="asset-number">{{ pc.asset.property_number }}</strong></td>
+                                <td data-label="Description" class="mt-item"><span class="mt-clip">{{ pc.asset.description|neat('description') or '—' }}</span></td>
+                                <td data-label="Type">{{ 'Mac' if pc.mac else 'PC' }}</td>
+                                <td data-label="Acquisition Date">{{ pc.day.strftime('%m/%d/%Y') if pc.day else pc.asset.acquisition_year or '—' }}</td>
+                            </tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                <div data-find-none hidden>{{ m.no_match('PCs', searched=True) }}</div>
+                {% else %}
+                {% call m.empty_state('monitor', 'No Unassigned PCs') %}{% endcall %}
+                {% endif %}
+            </div>
+        </section>
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ url_for('records.laboratories') }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Add Laboratory</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
+<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>
+<script src="{{ url_for('static', filename='lab_custodian/maintenance_pick.js') }}" defer></script>
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

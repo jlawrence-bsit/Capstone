@@ -19,7 +19,7 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
-from services.lab_custodian import asset_imports, serviceable_life_reminders
+from services.lab_custodian import asset_imports, pc_distribution, serviceable_life_reminders
 from services.lab_custodian import serviceable_life_items as life_items
 from services.lab_custodian import serviceable_life_settings as life_rules
 from services.lab_custodian import it_assets as asset_rules
@@ -187,15 +187,11 @@ def _stations_context(lab):
     )
 
 
-def _lab_form(lab=None, values=None, problems=(), status=200):
+def _lab_form(lab, values=None, problems=(), status=200):
     return _no_store((render_template(
         "lab_custodian/laboratory_form.html", nav="laboratories", lab=lab, problems=problems,
-        imported=_imported_file(lab), **(_stations_context(lab) if lab else {}),
-        values=values or ({"name": lab.name, "room": lab.room or "", "building": lab.building or "",
-                           "columns": rules.columns_text(rules.columns_of(lab))}
-                          if lab else {"name": "", "room": "", "building": "", "columns": rules.columns_text(rules.SLOTS)}),
-        version=rules.version(lab) if lab else "", most_columns=rules.MOST_COLUMNS,
-        max_mb=asset_rules.MAX_FILE_BYTES // (1024 * 1024),
+        imported=_imported_file(lab), **_stations_context(lab), values=values or {"name": lab.name},
+        version=rules.version(lab), max_mb=asset_rules.MAX_FILE_BYTES // (1024 * 1024),
     ), status))
 
 
@@ -222,64 +218,49 @@ def _plan_problems(plan):
     return ["Nothing was saved."] + shown
 
 
+def _add_form(name="", chosen=(), problems=(), status=200):
+    return _no_store((render_template(
+        "lab_custodian/laboratory_add.html", nav="laboratories", values={"name": name}, chosen=set(chosen),
+        problems=problems, pcs=pc_distribution.unassigned(), most=pc_distribution.CAPACITY), status))
+
+
 @records_bp.route("/laboratories/new", methods=["GET", "POST"])
 @lab_custodian_required
 def add_laboratory():
+    """A new laboratory: its name, and the PCs and Macs chosen for it among those in no laboratory."""
     if request.method == "GET":
-        return _lab_form()
+        return _add_form()
     values = rules.lab_values(request.form)
+    chosen = {int(value) for value in request.form.getlist("asset") if value.isdecimal() and len(value) < 10}
     problems = rules.lab_problems(values)
+    if len(chosen) > pc_distribution.CAPACITY:
+        problems.append(f"A laboratory can have at most {pc_distribution.CAPACITY} PCs.")
     if problems:
-        return _lab_form(None, values, problems, 400)
-    name, table = _chosen_file()
-    if name is None and table is not None:
-        return _lab_form(None, values, [table], 400)
-    if name is not None:
-        # With its stations file: its contents were shown on the form when it was chosen, so Confirm Import saves the
-        # laboratory with its stations (one a PC row) at once. A file that cannot be imported changes nothing.
-        new = {"name": values["name"], "room": values["room"], "building": values["building"]}
-        plan = rules.plan_import(table, rules.file_mapping(table["headers"]), None, new)
-        if plan.errors:
+        return _add_form(values["name"], chosen, problems, 400)
+    try:
+        lab = pc_distribution.create(values["name"], chosen, current_user)
+        if lab is None:
             db.session.rollback()
-            return _lab_form(None, values, _plan_problems(plan), 400)
-        try:
-            notes = rules.apply_import(plan, current_user)  # one import, one log entry
-            audit.log_event(rules.IMPORT_ACTION, category="USER", remarks=f"Imported “{name}” as the new laboratory "
-                            f"{values['name']}: {rules.import_summary(plan)}{notes}")
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
-            return _lab_form(None, values, [f"There is already a laboratory named “{values['name']}”."], 409)
-        except Exception:  # noqa: BLE001
-            db.session.rollback()
-            current_app.logger.exception("Unable to add a laboratory from its stations file.")
-            return _lab_form(None, values, ["Unable to import the file. Nothing was saved. Please try again."], 500)
-        lab = Laboratory.query.filter(func.lower(Laboratory.name) == values["name"].lower()).first()
-        rules.keep_lab_file(lab.lab_id, name, table["body"])
-        transfer_history.imported("Laboratory Management", name, table["body"], plan.total, plan.count("add"), plan.count("update"),
-                                  plan.unchanged, len(plan.skipped))
-        count = len(lab.stations)
-        flash(f"{lab.name} added with {count} PC{'s' if count != 1 else ''}.", "success")
-        return redirect(url_for("records.laboratory", lab_id=lab.lab_id))
-    lab = Laboratory(name=values["name"], room=values["room"] or None, building=values["building"] or None,
-                     updated_by=current_user.id, station_columns=[])
-    db.session.add(lab)
-    db.session.flush()
-    added = []
-    where = f" ({rules.place_text(lab)})" if rules.place_text(lab) else ""
-    audit.log_event(rules.LAB_CREATED, category="USER",
-                    remarks=f"Laboratory {lab.name}{where} added with {len(added)} station{'s' if len(added) != 1 else ''}")
-    if not _saved("a new laboratory"):
-        return _lab_form(None, values, (), 500)
-    flash(f"{lab.name} added.", "success")
-    return redirect(url_for("records.laboratory", lab_id=lab.lab_id))
+            return _add_form(values["name"], chosen, ["Some of the selected PCs are no longer unassigned. Check the list and save again."], 409)
+        lab_id = lab.lab_id
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return _add_form(values["name"], chosen, [f"There is already a laboratory named “{values['name']}”."], 409)
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to add a laboratory.")
+        return _add_form(values["name"], chosen, ["Unable to save the laboratory. Nothing was saved. Please try again."], 500)
+    serviceable_life_reminders.refresh(current_user)
+    flash(f"{values['name']} added" + (f" with {len(chosen)} PC{'s' if len(chosen) != 1 else ''}." if chosen else "."), "success")
+    return redirect(url_for("records.laboratory", lab_id=lab_id))
 
 
 @records_bp.route("/laboratories/new/count", methods=["POST"])
 @lab_custodian_required
 def count_lab_stations():
-    """A chosen stations file read at once for Add Laboratory (nothing kept): its number of stations, for Number of
-    Stations, and its columns and rows, shown under it."""
+    """A chosen stations file read at once for Edit Laboratory (nothing kept): its number of stations, and its columns and rows,
+    shown under it."""
     storage = request.files.get("file")
     if storage is None or not storage.filename:
         return jsonify(error="Choose the Excel or CSV file."), 400
@@ -315,13 +296,11 @@ def edit_laboratory(lab_id):
         flash("This laboratory was changed by someone else while you were editing. Check the values and save again.", "warning")
         return _lab_form(_get_lab(lab_id), values, (), 409)
     changed = []
-    for key, label in (("name", "Name"), ("room", "Room"), ("building", "Building")):
-        old, new = getattr(lab, key) or "", values[key]
-        if old != new:
-            audit.log_event(rules.LAB_UPDATED, category="USER",
-                            remarks=rules.lab_remark(lab, f"{label} changed from “{old}” to “{new}”"))
-            setattr(lab, key, new or None)
-            changed.append(key)
+    if lab.name != values["name"]:
+        audit.log_event(rules.LAB_UPDATED, category="USER",
+                        remarks=rules.lab_remark(lab, f"Name changed from “{lab.name}” to “{values['name']}”"))
+        lab.name = values["name"]
+        changed.append("name")
     # Renaming it changes no item's Location or Assigned To: those stay as imported in IT Equipment Management.
     summary = ""
     if name is not None:
@@ -488,9 +467,9 @@ def _sheet_columns(headings):
 
 
 def _lab_sheet(lab, headings, rows):
-    """A laboratory's sheet: its name and room on top ("Room 202" as it is; "202" as "Room: 202"), then its table."""
-    room = lab.room if (lab.room or "").lower().startswith("room") else f"Room: {lab.room or '—'}"
-    return lab.name, _sheet_columns(headings), rows, [lab.name, room]
+    """A laboratory's sheet: its name on top, and its room when it has one ("Room 202" as it is; "202" as "Room: 202"), then its table."""
+    room = lab.room if (lab.room or "").lower().startswith("room") else f"Room: {lab.room}"
+    return lab.name, _sheet_columns(headings), rows, [lab.name, *([room] if lab.room else [])]
 
 
 @records_bp.route("/laboratories/export")

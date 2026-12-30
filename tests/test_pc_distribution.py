@@ -277,15 +277,61 @@ def test_a_place_left_empty_is_used_again(empty):
     assert rules.waiting() == {_asset("ZZ-PC-7").asset_id} and list(_labs()) == ["Laboratory 1"]
 
 
+def _add(client, name, numbers=()):
+    """Add Laboratory with the PCs of these Property Numbers ticked."""
+    form = client.get("/my/laboratories/new").get_data(as_text=True)
+    return client.post("/my/laboratories/new", data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', form)[1], "name": name,
+                                                     "asset": [_asset(n).asset_id for n in numbers]})
+
+
+def test_a_laboratory_is_added_with_the_chosen_unassigned_pcs(empty, monkeypatch):
+    from database.models import Laboratory
+    from services.shared import audit
+    logged = []
+    monkeypatch.setattr(audit, "log_event", lambda action, *args, **kw: logged.append(kw.get("remarks") or ""))
+    _confirm(empty, _upload(empty, _xlsx([["Property No.", "Description", "Serial No.", "Acquisition Date"], *_pcs(1, 45, "2023"),
+                                          ["ZZ-MAC-1", "IMAC 24", "ZZSNMAC1", "2024"], ["ZZ-MAC-2", "IMAC 24", "ZZSNMAC2", "2024"],
+                                          ["ZZ-PRN-1", "PRINTER (EPSON)", "ZZSNPRN1", "2024"]])))
+    ticked = lambda page: re.findall(r'name="asset" value="(\d+)" checked', page)
+    page = empty.get("/my/laboratories/new").get_data(as_text=True)
+    assert "ZZ-PC-45" in page and "ZZ-PRN-1" not in page and "0 of 40 selected" in page and not ticked(page)
+    assert page.count('data-label="Type">Mac<') == 2 and page.count('data-label="Type">PC<') >= 45
+    # Too many, or a name in use: nothing is saved, and the ticks stay.
+    numbers = [f"ZZ-PC-{n}" for n in range(1, 42)]
+    sent = _add(empty, "Design Studio", numbers)
+    assert sent.status_code == 400 and "at most 40 PCs" in sent.get_data(as_text=True) and len(ticked(sent.get_data(as_text=True))) == 41
+    assert _add(empty, "Design Studio", ["ZZ-MAC-1", "ZZ-MAC-2"]).status_code == 302
+    assert _add(empty, "design studio", ["ZZ-PC-1"]).status_code == 400 and _asset("ZZ-PC-1").station_id is None
+    assert _asset("ZZ-MAC-1").location == "Design Studio" and _where("ZZ-MAC-2") == [("Design Studio", "2")]
+    assert _add(empty, "Room of 10", numbers[:10]).status_code == 302
+    lab = Laboratory.query.filter_by(name="Room of 10").one()
+    assert len(lab.stations) == 10 and {_asset(n).location for n in numbers[:10]} == {"Room of 10"}
+    said = [activity_text._asset_changed(r, None) for r in logged if r.startswith("Location of 10 ")]
+    assert len(said) == 1 and said[0].startswith("The location of 10 PCs was changed to “Room of 10”, the new laboratory.")
+    assert "Laboratory Room of 10 added with 10 stations" in logged
+    page = empty.get("/my/laboratories/new").get_data(as_text=True)
+    assert "ZZ-MAC-1" not in page and ">ZZ-PC-1<" not in page and ">ZZ-PC-11<" in page  # only those still unassigned
+    # One assigned meanwhile, or not a PC: refused, nothing is added.
+    assert _add(empty, "Another", ["ZZ-PC-1", "ZZ-PC-11"]).status_code == 409 and _add(empty, "Another", ["ZZ-PRN-1"]).status_code == 409
+    assert Laboratory.query.filter_by(name="Another").count() == 0 and _asset("ZZ-PC-11").station_id is None
+    # A laboratory with only Macs is one for Macs, whatever its name: the other PCs fill the other one.
+    places, left = rules._plan([_asset(f"ZZ-PC-{n}") for n in range(11, 46)], rules._every_lab())
+    assert [(name, len(pcs)) for _, name, pcs in places] == [("Room of 10", 30)] and len(left) == 5
+
+
 def _lab_file(client, rows, lab=None, name="Laboratory 9"):
     """A laboratory's own file (its checklist), as the custodian imports it."""
     import io
-    url = f"/my/laboratories/{lab.lab_id}/edit" if lab else "/my/laboratories/new"
+    if lab is None:  # added empty, then its file on Edit
+        from database.models import Laboratory
+        assert _add(client, name).status_code == 302
+        lab = Laboratory.query.filter_by(name=name).one()
+    url = f"/my/laboratories/{lab.lab_id}/edit"
     html = client.get(url).get_data(as_text=True)
     body = _xlsx([["PC #", "PROPERTY NUMBER", "SYSTEM UNIT", "MONITOR", "ISSUES"], *rows])
     version = re.search(r'name="version" value="([^"]*)"', html)
-    sent = client.post(url, data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', html)[1], "name": lab.name if lab else name,
-                                  "room": "", "building": "", "version": version[1] if version else "",
+    sent = client.post(url, data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', html)[1], "name": lab.name,
+                                  "version": version[1] if version else "",
                                   "file": (io.BytesIO(body), "lab.xlsx")}, content_type="multipart/form-data")
     assert sent.status_code == 302, re.findall(r"<li>.*?</li>", sent.get_data(as_text=True))
 

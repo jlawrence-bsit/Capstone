@@ -6,7 +6,8 @@ the laboratories with fewer than CAPACITY PCs are filled first (Laboratory 1, 2,
 (Laboratory 5, 6, ...), each only when there are at least ENOUGH PCs for it. The PCs left over, the newest, go on waiting.
 Macs are apart: they only go to a Mac laboratory (Mac Laboratory, Mac Laboratory 2, ...) and the other PCs never do. The first
 one is made for any number of Macs; it is filled, and the next ones are made, as above. A PC that already is in a laboratory never moves, and a laboratory that already has more than
-CAPACITY keeps all of them. A PC is an asset whose description starts as a system unit's (laboratories.slot_for).
+CAPACITY keeps all of them. Add Laboratory is the other way: a person chooses which of the PCs in no laboratory (unassigned) go in the new
+one (create). A laboratory with only Macs in it is one for Macs too, whatever its name. A PC is an asset whose description starts as a system unit's (laboratories.slot_for).
 
 A station filled here remembers its PC in details[MARK]. When a laboratory's own file later says where that PC really
 is, the file is followed: the PC leaves the place it was given here (settle), and a PC that loses its place to the file
@@ -15,6 +16,8 @@ gets another one. Places given by a person or a file are never touched.
 import json
 import re
 from collections import Counter
+from dataclasses import dataclass
+from datetime import date
 from itertools import islice
 
 from sqlalchemy import text
@@ -146,10 +149,12 @@ def _macs(found):
 def _plan(pcs, every):
     """Where the waiting PCs `pcs` go, given in the order they are placed, with the laboratories `every`:
     ([(laboratory or None, its name, its PCs)], [the PCs that go on waiting])."""
-    macs, places, left = _macs(pcs), [], []
+    units = {lab: [a for s in lab.stations for a in s.assets if a.station_slot == SYSTEM_UNIT] for lab in every}
+    macs, places, left = _macs([*pcs, *(a for found in units.values() for a in found)]), [], []
+    for_macs = {lab for lab in every if is_mac_lab(lab.name) or (units[lab] and all(a.asset_id in macs for a in units[lab]))}
     for mac, share, names in ((False, share_out, new_lab_names), (True, share_out_macs, new_mac_lab_names)):
         queue = [a for a in pcs if (a.asset_id in macs) == mac]
-        here = [lab for lab in every if is_mac_lab(lab.name) == mac]
+        here = [lab for lab in every if (lab in for_macs) == mac]
         given, new = share(len(queue), [sum(not _blank(s) for s in lab.stations) for lab in here])
         new_names = names([lab.name for lab in every], len(new))
         queue = iter(queue)
@@ -158,6 +163,27 @@ def _plan(pcs, every):
                 places.append((lab, name, list(islice(queue, count))))
         left += queue
     return places, left
+
+
+def _new_lab(name, user):
+    lab = Laboratory(name=name, updated_by=user.id, station_columns=labs.saved_columns(labs.SLOTS, station=HEADING))
+    db.session.add(lab)
+    db.session.flush()
+    return lab
+
+
+def _fill(lab, pcs, user, serial_key=None):
+    """Put these PCs in a laboratory: at its free stations first, then at new ones. Returns the stations."""
+    stations = [s for s in lab.stations if _blank(s)][:len(pcs)]
+    last = max([s.position for s in lab.stations] or [0])
+    for n, name in enumerate(next_pc_names([s.name for s in lab.stations], len(pcs) - len(stations)), 1):
+        station = LabStation(lab=lab, name=name, position=last + n, updated_by=user.id, details={})
+        db.session.add(station)
+        stations.append(station)
+    for asset, station in zip(pcs, stations):
+        _seat(asset, station, serial_key)
+    labs.touch(lab, user)
+    return stations
 
 
 def distribute(found, user, dates=None, source=None):
@@ -174,21 +200,9 @@ def distribute(found, user, dates=None, source=None):
         return []
     places, note = [], f"; from the import of “{source}”" if source else ""
     for lab, lab_name, pcs in _plan(waiting, _every_lab())[0]:
-        count, is_new, queue = len(pcs), lab is None, iter(pcs)
-        if is_new:
-            lab = Laboratory(name=lab_name, updated_by=user.id, station_columns=labs.saved_columns(labs.SLOTS, station=HEADING))
-            db.session.add(lab)
-            db.session.flush()
-        serial_key = None if is_new else _serial_key(lab)
-        stations = [] if is_new else [s for s in lab.stations if _blank(s)][:count]
-        last = max([s.position for s in lab.stations] or [0])
-        for n, name in enumerate(next_pc_names([s.name for s in lab.stations], count - len(stations)), 1):
-            station = LabStation(lab=lab, name=name, position=last + n, updated_by=user.id, details={})
-            db.session.add(station)
-            stations.append(station)
-        for station in stations:
-            _seat(next(queue), station, serial_key)
-        labs.touch(lab, user)
+        count, is_new = len(pcs), lab is None
+        lab = lab or _new_lab(lab_name, user)
+        stations = _fill(lab, pcs, user, None if is_new else _serial_key(lab))
         if is_new:
             audit.log_event(labs.LAB_CREATED, category="USER",
                             remarks=f"Laboratory {lab.name} added with {count} station{'s' if count != 1 else ''}{note}")
@@ -235,6 +249,57 @@ def _taken_out():
         if m := _TAKEN.search(remarks or ""):
             out[m[1]] = when
     return out
+
+
+@dataclass
+class Unassigned:
+    asset: ItAsset
+    mac: bool
+    day: date | None  # its full acquisition date, when a file has it
+
+
+def unassigned():
+    """Every PC in no laboratory, oldest first, for Add Laboratory: those waiting, and those a person took out of one."""
+    found = [a for a in ItAsset.query.filter(ItAsset.station_id.is_(None)).populate_existing() if labs.slot_for(a) == SYSTEM_UNIT]
+    inside = labs.asset_numbers_in_labs() if found else ()
+    found = [a for a in found if a.property_number not in inside]
+    if not found:
+        return []
+    dates, macs = _imports_of(found)[1], _macs(found)
+    return [Unassigned(a, a.asset_id in macs, dates.get(a.asset_id)) for a in sorted(found, key=lambda a: age_key(a, dates))]
+
+
+def create(name, ids, user):
+    """Add a laboratory with the PCs `ids` a person chose, oldest first, and make it their Location. Returns it, or None when one of them is
+    not unassigned any more. The caller has checked the name and how many (CAPACITY), and commits."""
+    _lock()
+    labs.forget_records()
+    pcs = [pc.asset for pc in unassigned() if pc.asset.asset_id in ids] if ids else []
+    if len(pcs) != len(ids):
+        return None
+    lab = _new_lab(name, user)
+    if pcs:
+        _fill(lab, pcs, user)
+    else:
+        lab.station_columns = []  # its own file, imported later, brings them
+    count = len(pcs)
+    audit.log_event(labs.LAB_CREATED, category="USER", remarks=f"Laboratory {lab.name} added with {count} station{'s' if count != 1 else ''}")
+    _move(lab.name, [a for a in pcs if a.location != lab.name], user, "assigned to the new laboratory")
+    db.session.flush()
+    labs.forget_records()
+    return lab
+
+
+def _move(name, moved, user, why):
+    """Make `name` the Location of these assets: one Activity Log entry, with what it was."""
+    if not moved:
+        return
+    was = Counter(asset.location or "blank" for asset in moved).most_common()
+    before = ", ".join(f"{old} ({count})" for old, count in was[:5]) + (f" and {len(was) - 5} more" if len(was) > 5 else "")
+    for asset in moved:
+        asset.location, asset.updated_at, asset.updated_by = name, labs.now(), user.id
+    audit.log_event(assets.EDIT_ACTIONS["location"], category="USER", remarks=(
+        f"Location of {len(moved)} equipment item{'s' if len(moved) != 1 else ''} changed to “{name}”; {why}; before: {before}"))
 
 
 def assets_of(record):
@@ -292,14 +357,7 @@ def locate(record, user):
         if len(names) == 1 and (pc or column) and asset.location != (name := names.pop()):
             changed.setdefault(name, []).append(asset)
     for name in sorted(changed):
-        was = Counter(asset.location or "blank" for asset in changed[name]).most_common()
-        before = ", ".join(f"{old} ({count})" for old, count in was[:5]) + (f" and {len(was) - 5} more" if len(was) > 5 else "")
-        for asset in changed[name]:
-            asset.location, asset.updated_at, asset.updated_by = name, labs.now(), user.id
-        count = len(changed[name])
-        audit.log_event(assets.EDIT_ACTIONS["location"], category="USER", remarks=(
-            f"Location of {count} equipment item{'s' if count != 1 else ''} changed to “{name}”; "
-            f"from the import of “{record.file_name}”; before: {before}"))
+        _move(name, changed[name], user, f"from the import of “{record.file_name}”")
     db.session.flush()
     return {asset.asset_id for group in changed.values() for asset in group}
 

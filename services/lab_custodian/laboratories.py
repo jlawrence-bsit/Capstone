@@ -180,9 +180,7 @@ def labs_query(filters):
 
 # ------------------------------------------------------------------ laboratories
 def lab_values(form):
-    return {"name": assets.clean_text(form.get("name", "")), "room": assets.clean_text(form.get("room", "")),
-            "building": assets.clean_text(form.get("building", "")),
-            "columns": str(form.get("columns", ""))[:2000]}
+    return {"name": assets.clean_text(form.get("name", ""))}
 
 
 def lab_problems(values, lab=None):
@@ -193,10 +191,6 @@ def lab_problems(values, lab=None):
         problems.append(f"The name can have at most {NAME_LONGEST} characters.")
     elif name_taken(values["name"], lab):
         problems.append(f"There is already a laboratory named “{values['name']}”.")
-    if len(values["room"]) > ROOM_LONGEST:
-        problems.append(f"Room can have at most {ROOM_LONGEST} characters.")
-    if len(values.get("building", "")) > ROOM_LONGEST:
-        problems.append(f"Building can have at most {ROOM_LONGEST} characters.")
     return problems
 
 
@@ -205,11 +199,6 @@ def name_taken(name, lab=None):
     if lab is not None:
         query = query.filter(Laboratory.lab_id != lab.lab_id)
     return db.session.query(query.exists()).scalar()
-
-
-def place_text(lab):
-    """Where a laboratory is: "Room 301 · Main Building", either one, or ""."""
-    return " · ".join(part for part in (getattr(lab, "room", None), getattr(lab, "building", None)) if part)
 
 
 def pc_name(name):

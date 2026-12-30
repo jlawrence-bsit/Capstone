@@ -1,8 +1,8 @@
-/* Add and Edit Laboratory (templates/lab_custodian/laboratory_form.html): the stations file, chosen or dropped on its side
+/* Edit Laboratory (templates/lab_custodian/laboratory_form.html): the stations file, chosen or dropped on its side
    of the panel. The chosen file is read at once (records.count_lab_stations reads it and keeps
    nothing): it is listed in the PC File row (name, size, its number of PCs, × to remove it) with its
-   rows under it, and the button becomes Confirm Import: the laboratory is saved with its stations at once. On Edit
-   the laboratory's own records are shown under the field until a file is chosen. */
+   rows under it, and the button becomes Confirm Import: the laboratory is saved with its stations at once.
+   The laboratory's own records are shown under the field until a file is chosen. */
 (function () {
     "use strict";
     var input = document.querySelector("[data-lab-file]");
@@ -18,7 +18,6 @@
     var current = document.querySelector("[data-lab-current]");
     var imported = document.querySelector("[data-lab-imported]");  // the file last imported (Edit), with Replace or Choose File
     var replace = document.querySelector("[data-lab-replace]");
-    var count = document.querySelector("[data-lab-count]");  // Add: the number of stations of the chosen file
     replace.addEventListener("click", function () { input.click(); });
     var maxBytes = (parseInt(input.getAttribute("data-max-mb"), 10) || 10) * 1024 * 1024;
     var label = submit.textContent;
@@ -45,7 +44,6 @@
         list.innerHTML = "";
         list.hidden = !file;
         imported.hidden = !!file;
-        if (count) count.textContent = file && /^\d/.test(stations) ? parseInt(stations, 10) : "—";
         submit.textContent = file ? "Confirm Import" : label;
         if (current) current.hidden = !!file;
         submit.setAttribute("data-loading-text", file ? "Importing..." : "Saving...");

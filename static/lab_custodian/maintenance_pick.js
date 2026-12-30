@@ -29,8 +29,9 @@
     show();
 })();
 
-/* The items of a maintenance schedule: ticks stay while the list is searched or filtered (static/js/table_filter.js).
-   The box in the heading ticks only the rows that are shown. */
+/* The items of a maintenance schedule, and the PCs of a new laboratory (laboratory_add.html): ticks stay while the list is searched
+   or filtered (static/js/table_filter.js). The box in the heading ticks only the rows that are shown. With data-pick-most on the
+   table no more than that many can be ticked: "all" stops there, and the other boxes are off until one is taken out. */
 (function () {
     "use strict";
     var table = document.querySelector("[data-pick-table]");
@@ -38,16 +39,27 @@
     var all = table.querySelector("[data-pick-all]"), count = document.querySelector("[data-pick-count]");
     var boxes = Array.prototype.slice.call(table.querySelectorAll("input[name=asset]"));
 
+    var most = Number(table.getAttribute("data-pick-most")) || Infinity;
+
+    function chosen() { return boxes.filter(function (box) { return box.checked; }).length; }
     function shown() { return boxes.filter(function (box) { return !box.closest("tr").hidden; }); }
     function refresh() {
         var rows = shown(), ticked = rows.filter(function (box) { return box.checked; }).length;
         boxes.forEach(function (box) { box.closest("tr").classList.toggle("is-selected", box.checked); });
-        all.checked = ticked > 0 && ticked === rows.length;
-        all.indeterminate = ticked > 0 && ticked < rows.length;
-        count.textContent = boxes.filter(function (box) { return box.checked; }).length.toLocaleString("en-US") + " selected";
+        var total = chosen(), full = total >= most;
+        boxes.forEach(function (box) { box.disabled = full && !box.checked; });
+        all.checked = ticked > 0 && (ticked === rows.length || full);
+        all.indeterminate = ticked > 0 && !all.checked;
+        count.textContent = total.toLocaleString("en-US") + (most < Infinity ? " of " + most : "") + " selected";
     }
     table.addEventListener("change", function (event) {
-        if (event.target === all) shown().forEach(function (box) { box.checked = all.checked; });
+        if (event.target === all) {
+            var left = all.checked ? most - chosen() : 0;
+            shown().forEach(function (box) {
+                if (!all.checked) box.checked = false;
+                else if (!box.checked && left > 0) { box.checked = true; left--; }
+            });
+        }
         refresh();
     });
     // Another filter shows other rows: what "all" stands for changes.

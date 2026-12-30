@@ -188,35 +188,25 @@ def test_the_laboratory_page_has_no_import_or_add_station(app, custodian):
     assert "data-asset-upload" not in listing and "Add Laboratory" in listing and "Export" in listing
 
 
-def test_a_laboratory_is_added_with_its_stations_read_from_a_file(app, custodian, audit_entries):
-    """Add Laboratory with Import: one station per PC row, saved at once with Confirm Import."""
+def _token(client):
+    return re.search(r'name="csrf_token" value="([^"]+)"', client.get("/my/laboratories/new").get_data(as_text=True)).group(1)
+
+
+def test_add_laboratory_has_only_the_name_and_the_unassigned_pcs(app, custodian, audit_entries):
     from database.models import Laboratory
     form = custodian.get("/my/laboratories/new").get_data(as_text=True)
-    assert 'name="file"' in form and 'name="stations"' not in form and 'name="columns"' not in form
-    token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
-    rows = [["PC No.", "Monitor", "Headset"], ["PC-01", "", ""], ["PC-02", "", ""], ["PC-03", "", "NOT-AN-ASSET-9"]]
-    response = custodian.post("/my/laboratories/new", data={
-        "csrf_token": token, "name": "ZZ Test Lab", "room": "301", "building": "Annex", "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")},
-        content_type="multipart/form-data")
-    # Confirm Import: saved at once (the file's contents were shown on the form), then the new laboratory's page
-    assert response.status_code == 302 and re.search(r"/laboratories/\d+$", response.headers["Location"])
+    assert 'name="name"' in form and "Unassigned PCs" in form
+    assert not any(f'name="{gone}"' in form for gone in ("file", "room", "building", "stations", "columns"))
+    response = custodian.post("/my/laboratories/new", data={"csrf_token": _token(custodian), "name": "ZZ Test Lab"})
+    assert response.status_code == 302 and re.search(r"/laboratories/\d+$", response.headers["Location"])  # no PC has to be chosen
     with app.app_context():  # rolled back: nothing kept
         assert Laboratory.query.filter_by(name="ZZ Test Lab").count() == 0
-    # a file without a Station column changes nothing and says why
-    response = custodian.post("/my/laboratories/new", data={
-        "csrf_token": token, "name": "ZZ Test Lab", "file": (io.BytesIO(_xlsx([["Monitor"], ["X"]])), "lab.xlsx")},
-        content_type="multipart/form-data")
-    assert response.status_code == 400 and "Nothing was saved" in response.get_data(as_text=True)
-    # without a file: the laboratory alone; the name is still checked first
-    response = custodian.post("/my/laboratories/new", data={"csrf_token": token, "name": "", "room": ""})
+    response = custodian.post("/my/laboratories/new", data={"csrf_token": _token(custodian), "name": ""})
     assert response.status_code == 400
 
 
 def test_the_number_of_stations_is_counted_from_the_file(custodian):
-    form = custodian.get("/my/laboratories/new").get_data(as_text=True)
-    assert "Number of Stations" not in form and 'name="room"' in form and 'name="building"' in form
-    assert "data-count-url" in form  # the stations are counted from the chosen file
-    token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
+    token = _token(custodian)
 
     def count(rows):
         return custodian.post("/my/laboratories/new/count", data={
@@ -229,9 +219,7 @@ def test_the_number_of_stations_is_counted_from_the_file(custodian):
 
 
 def test_a_chosen_file_is_read_and_shown_at_once(custodian):
-    form = custodian.get("/my/laboratories/new").get_data(as_text=True)
-    assert "data-lab-preview" in form and "one row per PC" not in form
-    token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
+    token = _token(custodian)
     rows = [["", "PC #", "Issues"], [None, "1", "NO ISSUE"], [None, "2", "MISSING 1 RAM"]]
     result = custodian.post("/my/laboratories/new/count", data={
         "csrf_token": token, "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")}, content_type="multipart/form-data").get_json()
@@ -251,12 +239,13 @@ def test_the_edit_page_shows_the_records_under_the_file_field(app, custodian, au
         lab_id, name, count = lab.lab_id, lab.name, len(lab.stations)
     form = custodian.get(f"/my/laboratories/{lab_id}/edit").get_data(as_text=True)
     assert 'name="columns"' not in form and "Station Columns" not in form
-    assert 'name="file"' in form and "data-lab-current" in form
+    assert 'name="file"' in form and "data-lab-current" in form and "data-count-url" in form and "data-lab-preview" in form
+    assert 'name="room"' not in form and 'name="building"' not in form
     assert form.index('name="file"') < form.index("data-lab-current")
     assert form.count("<tr>") >= count + 1 if count else "No PC Records Found" in form
     token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
     version = re.search(r'name="version" value="([^"]*)"', form).group(1)
-    base = {"csrf_token": token, "version": version, "name": name, "room": "", "building": ""}
+    base = {"csrf_token": token, "version": version, "name": name}
     rows = [["PC #", "CLEAN"], ["ZZ-EDIT-1", "YES"]]
     done = custodian.post(f"/my/laboratories/{lab_id}/edit", data={**base, "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")},
                           content_type="multipart/form-data")
@@ -356,8 +345,7 @@ def test_the_export_has_the_serial_number_and_its_property_number(monkeypatch):
 
 
 def test_a_chosen_file_is_shown_without_property_numbers_until_imported(custodian):
-    form = custodian.get("/my/laboratories/new").get_data(as_text=True)
-    token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
+    token = _token(custodian)
     rows = [["PC #", "PROPERTY NUMBER", "CLEAN"], ["1", "ZZ-SERIAL-1", "YES"]]
     result = custodian.post("/my/laboratories/new/count", data={
         "csrf_token": token, "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")}, content_type="multipart/form-data").get_json()
