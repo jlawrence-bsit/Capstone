@@ -43,7 +43,7 @@
                             <td data-label="Serviceable Life">{{ years('life_' ~ r.id, r.life, r.saved_life, 'Serviceable life of ' ~ r.name ~ ' in years', 1, max_years, 'years') }}</td>
                             <td data-label="Reminder">{{ years('remind_' ~ r.id, r.remind, r.saved_remind, 'Reminder for ' ~ r.name ~ ', years before the end', 0, max_years - 1, 'years before') }}</td>
                             <td class="col-actions"><div class="row-actions">
-                                <button type="{{ 'submit' if r.id else 'button' }}" class="schedule-btn schedule-btn-danger btn-icon-delete" title="{{ 'Delete' if r.id else 'PCs are always included' }}" aria-label="Delete {{ r.name }}"{% if r.id %} form="serviceable-delete-{{ r.id }}"{% else %} disabled{% endif %}>{{ m.icon('trash', 15) }}</button>
+                                <button type="{{ 'button' if r.always else 'submit' }}" class="schedule-btn schedule-btn-danger btn-icon-delete" title="{{ 'PCs are always included' if r.always else 'Delete' }}" aria-label="Delete {{ r.name }}"{% if r.always %} disabled{% else %} form="serviceable-delete-{{ r.id }}"{% endif %}>{{ m.icon('trash', 15) }}</button>
                             </div></td>
                         </tr>
                         {% endfor %}
@@ -69,7 +69,7 @@
             <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-dirty-save data-loading-text="Saving...">Save Changes</button>
         </div>
     </form>
-    {% for r in rows if r.id %}
+    {% for r in rows if not r.always %}
     <form method="post" id="serviceable-delete-{{ r.id }}" action="{{ url_for('records.delete_serviceable_life_item', item_id=r.id) }}" hidden
           data-confirm="&ldquo;{{ r.name }}&rdquo; will no longer have a serviceable life. Its records stay." data-confirm-title="Delete item?" data-confirm-label="Delete">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

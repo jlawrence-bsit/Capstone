@@ -17,7 +17,7 @@
         <div class="panel-body"><div class="ad-split"><div class="ad-side">
             <dl class="ad-rows">
                 {{ row('Description', asset.description|neat('description') or '—') }}
-                {{ row('Maintenance', rules.kind_of(upkeep.schedule.name) if upkeep.schedule else '—') }}
+                {{ row('Maintenance', rules.name_for(asset, upkeep.schedule) if upkeep.schedule else '—') }}
                 {{ row('Interval', rules.every(upkeep.schedule.interval_months) if upkeep.schedule else '—') }}
             </dl>
         </div><div class="ad-side">

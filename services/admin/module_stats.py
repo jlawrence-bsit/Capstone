@@ -18,7 +18,7 @@ from database.models import (
     ProgramEvent,
 )
 from services.property_manager import delivery
-from services.lab_custodian import it_assets, laboratories
+from services.lab_custodian import it_assets, laboratories, serviceable_life_items
 from services.procurement_officer import proposals
 from services.lab_custodian import serviceable_life_reminders as serviceable
 
@@ -64,14 +64,15 @@ def laboratory():
     on = it_assets.today()
     total = _count(ItAsset.query)
     pcs = ItAsset.query.filter(laboratories.pcs_in_labs())  # serviceable life counts only the PCs in a laboratory
-    A, first = ItAsset.acquisition_year, on.year - it_assets.serviceable_life_years()  # acquired in `first`: ends this year
-    life = {
-        "within": _count(pcs.filter(A > first + 1, A <= on.year)),  # 2 years or more left
-        "ending": _count(pcs.filter(A >= first, A <= first + 1)),  # ends this year or next
-        "beyond": _count(pcs.filter(A < first)),  # serviceable life passed: Beyond Serviceable Life
-        "unknown": _count(pcs.filter(A.is_(None) | (A > on.year))),
-    }
-    due = {year: count for year, count in serviceable.years_due(on).items() if year < 10000}  # the PCs (serviceable_life_items.split)
+    A, life, rules = ItAsset.acquisition_year, dict.fromkeys(("within", "ending", "beyond", "unknown"), 0), serviceable_life_items.pc_rules()
+    for rule in rules:  # the Windows PCs and the Mac PCs, each with their years
+        mine, first = pcs.filter(serviceable_life_items.pcs_of(rule.item_id)), on.year - rule.life  # acquired in `first`: ends this year
+        life["within"] += _count(mine.filter(A > first + 1, A <= on.year))  # 2 years or more left
+        life["ending"] += _count(mine.filter(A >= first, A <= first + 1))  # ends this year or next
+        life["beyond"] += _count(mine.filter(A < first))  # serviceable life passed: Beyond Serviceable Life
+        life["unknown"] += _count(mine.filter(A.is_(None) | (A > on.year)))
+    due = {ref: count for ref, count in serviceable.years_due(on).items() if serviceable_life_items.is_pcs(ref)}
+    years, reminds = {rule.life for rule in rules}, {rule.remind for rule in rules}
     reminded = sum(count for year, count in due.items() if serviceable.years_left(year, on) >= 0)
     return {
         "assets": total,
@@ -80,6 +81,6 @@ def laboratory():
         "stations": db.session.query(func.count(LabStation.station_id)).scalar() or 0,
         "life": life,
         "reminded": reminded,
-        "serviceable_life_years": it_assets.serviceable_life_years(),
-        "reminder_years": it_assets.reminder_years(),
+        "life_years": f"{rules[0].life} years" if len(years) == 1 else ", ".join(f"{rule.name} {rule.life} years" for rule in rules),
+        "reminder_years": rules[0].remind if len(reminds) == 1 else None,
     }

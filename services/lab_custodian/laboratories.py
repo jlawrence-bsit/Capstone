@@ -520,6 +520,8 @@ def forget_numbers():
 
 def forget_records():
     """After IT assets were added in this request: what names them, and which are in a laboratory, is read again."""
+    from services.lab_custodian import serviceable_life_items
+    serviceable_life_items.forget()  # which PCs are Macs, too
     if has_app_context():
         for kept in ("_asset_codes", "_imported_serials", "_lab_asset_numbers", "_lab_states", "_serviceable_life_members"):
             g.pop(kept, None)

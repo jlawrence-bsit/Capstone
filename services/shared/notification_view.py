@@ -129,7 +129,7 @@ def _acquisition_year(ref):
     rule, year = serviceable_life_items.split(ref)
     if rule is None:  # the item was removed from Serviceable Life
         return None
-    what, name = ("Items", rule.name) if rule.item_id else ("PCs", "Laboratory PCs")
+    what, name = ("PCs", f"Laboratory {rule.name}s") if serviceable_life_items.is_pcs(ref) else ("Items", rule.name)
     return {**_concern("Acquired", str(year), what, f"{name} acquired in {year}"),
             "url": url_for("records.serviceable_life_items", year=ref), "action": f"View {what if what == 'PCs' else 'items'}", "icon": "monitor"}
 

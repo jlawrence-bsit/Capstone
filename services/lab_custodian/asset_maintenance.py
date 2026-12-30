@@ -180,8 +180,26 @@ def kinds():
     return dict(sorted(found.items(), key=lambda pair: pair[0].lower()))
 
 
+def name_for(asset, schedule):
+    """The name of the schedule an item is on. A Mac that is still on one made before for all the PCs ("PC Cleaning"): Mac PC."""
+    from services.lab_custodian import serviceable_life_items
+    kind = kind_of(schedule.name)
+    old = kind == laboratories.WINDOWS_PC != schedule.name
+    return laboratories.MAC_PC if old and asset.asset_id in serviceable_life_items.macs() else kind
+
+
 def _item_kinds():
-    return {kind: AssetMaintenance.schedule_id.in_(ids) for kind, ids in kinds().items()}
+    """{kind: query condition}, for the filter. The PCs by what they are, whichever of their schedules they are on: a Mac is never
+    among the Windows PCs."""
+    from services.lab_custodian import serviceable_life_items
+    found = kinds()
+    pcs = [id_ for kind in (laboratories.WINDOWS_PC, laboratories.MAC_PC) for id_ in found.pop(kind, ())]
+    found = {kind: AssetMaintenance.schedule_id.in_(ids) for kind, ids in found.items()}
+    if pcs:
+        on, macs = AssetMaintenance.schedule_id.in_(pcs), serviceable_life_items.macs()
+        found[laboratories.WINDOWS_PC] = on & ItAsset.asset_id.notin_(macs)
+        found[laboratories.MAC_PC] = on & ItAsset.asset_id.in_(macs)
+    return dict(sorted(found.items(), key=lambda pair: pair[0].lower()))
 
 
 def _items():

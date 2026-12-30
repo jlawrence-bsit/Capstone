@@ -65,10 +65,10 @@
             <div class="mod-tiles">
                 {{ tile('monitor', 'navy', 'IT Equipment', lb.assets, lb.placed ~ ' found in laboratories') }}
                 {{ tile('building', 'teal', 'Laboratories', lb.labs, lb.stations ~ (' PC' if lb.stations == 1 else ' PCs')) }}
-                {{ tile('bell', 'amber' if lb.reminded else 'teal', 'Serviceable Life Reminders', lb.reminded, 'PCs with ' ~ lb.reminder_years ~ ' years left or less') }}
+                {{ tile('bell', 'amber' if lb.reminded else 'teal', 'Serviceable Life Reminders', lb.reminded, 'PCs with ' ~ lb.reminder_years ~ ' years left or less' if lb.reminder_years is not none else 'PCs near the end of it') }}
             </div>
             <div class="mod-section">
-                <p class="mod-title">PC Serviceable Life Monitoring <span>{{ lb.serviceable_life_years }} years</span></p>
+                <p class="mod-title">PC Serviceable Life Monitoring <span>{{ lb.life_years }}</span></p>
                 {{ stack([('done', 'Within Serviceable Life', lb.life.within), ('partial', 'Ending Soon', lb.life.ending), ('over', 'Beyond Serviceable Life', lb.life.beyond), ('pending', 'No Valid Date', lb.life.unknown)], 'Laboratory PCs by serviceable life') }}
             </div>
         {% else %}

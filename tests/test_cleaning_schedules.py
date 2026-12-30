@@ -539,6 +539,24 @@ def test_the_schedules_made_before_become_one_for_each_equipment(clean):
     assert "data-dirty-now" not in clean.get("/my/maintenance/scheduling").get_data(as_text=True)
 
 
+def test_a_mac_is_never_among_the_windows_pcs_even_on_the_schedule_made_before(clean):
+    _confirm(clean, _upload(clean, _xlsx(MIXED)))
+    _place(clean)
+    _before([("PC Cleaning", -1, ["ZZ-PC-1", "ZZ-PC-2", "ZZ-PC-3", "ZZ-MAC-1"]), ("Air Conditioner Cleaning", 6, ["ZZ-AC-1"])])
+
+    def listed(kind):
+        page = clean.get("/my/maintenance", query_string={"kind": kind}).get_data(as_text=True)
+        return page, set(re.findall(r'class="asset-number">([^<]+)<', page))
+    page, windows = listed("Windows PC")
+    assert windows == {"ZZ-PC-1", "ZZ-PC-2", "ZZ-PC-3"} and listed("Mac PC")[1] == {"ZZ-MAC-1"} and listed("Air Conditioner")[1] == {"ZZ-AC-1"}
+    assert 'value="Mac PC"' in page and _on("ZZ-MAC-1") == "PC Cleaning"  # nothing was saved
+    for number, name in (("ZZ-MAC-1", "Mac PC"), ("ZZ-PC-1", "Windows PC")):
+        asset = _asset(number).asset_id
+        assert f">{name}</a>" in clean.get(f"/my/maintenance/items/{asset}").get_data(as_text=True)
+        assert f"<p>{name} · Every week</p>" in clean.get(f"/my/maintenance/record?asset={asset}").get_data(as_text=True)
+    assert clean.get("/my/maintenance/export?kind=Mac+PC").status_code == 200
+
+
 def test_an_import_brings_the_schedules_made_before_up_to_date(clean):
     from database.models import MaintenanceSchedule
     _confirm(clean, _upload(clean, _xlsx(MIXED)))

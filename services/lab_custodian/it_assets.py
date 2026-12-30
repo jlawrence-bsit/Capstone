@@ -28,7 +28,7 @@ from zoneinfo import ZoneInfo
 from flask import current_app
 from openpyxl import load_workbook
 from openpyxl.utils import column_index_from_string
-from sqlalchemy import func
+from sqlalchemy import func, or_
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, SystemColor
@@ -198,7 +198,7 @@ def _settings():
 
 
 def serviceable_life_years():
-    """Years of serviceable life of the PCs from the acquisition year. (The other items: serviceable_life_items.)"""
+    """Years of serviceable life of the Windows PCs from the acquisition year. (The Mac PCs and the other items: serviceable_life_items.)"""
     row = _settings()
     years = getattr(row, "serviceable_life_years", None)
     return years if years and 1 <= years <= MAX_SERVICEABLE_LIFE_YEARS else DEFAULT_SERVICEABLE_LIFE_YEARS
@@ -281,14 +281,15 @@ def _serviceable_filter(choice, on):
         return left < 0 if choice == "beyond" else left == int(choice)
 
     others = [asset for asset, (item_id, year) in serviceable_life_items.members().items() if chosen(item_id, year)] if lives else []
-    return _pc_filter(choice, on, pcs()) | ItAsset.asset_id.in_(others) if others else _pc_filter(choice, on, pcs())
+    found = or_(*(_pc_filter(choice, on, pcs() & serviceable_life_items.pcs_of(rule.item_id), rule.life) for rule in serviceable_life_items.pc_rules()))
+    return found | ItAsset.asset_id.in_(others) if others else found
 
 
-def _pc_filter(choice, on, pcs):
+def _pc_filter(choice, on, pcs, life):
     A = ItAsset.acquisition_year
     if choice == "unknown":
         return pcs & (A.is_(None) | (A > on.year))
-    first = on.year - serviceable_life_years()  # acquired in this year: ends this year
+    first = on.year - life  # acquired in this year: ends this year
     return pcs & (A < first if choice == "beyond" else A == first + int(choice))
 
 

@@ -94,7 +94,7 @@ def _serviceable_life(item):
     year, count = item.reference_id, serviceable.count_of(item.reference_id)
     if not count or not serviceable.is_due(year, it_assets.today()):  # gone, or no longer due after a settings change
         return None
-    return {"urgency": "upcoming", "view": "View PCs" if year < 10000 else "View items", **serviceable.popup(year, count, it_assets.today())}
+    return {"urgency": "upcoming", "view": "View PCs" if serviceable.serviceable_life_items.is_pcs(year) else "View items", **serviceable.popup(year, count, it_assets.today())}
 
 
 def _maintenance(item):

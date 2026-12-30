@@ -131,9 +131,9 @@ def serviceable_life_items(year):
     on = asset_rules.today()
     left = serviceable_life_reminders.years_left(ref, on)
     return _no_store(render_template(
-        "lab_custodian/serviceable_life_items.html", nav="laboratories", year=year, items=items, left=left, item=rule.name if rule.item_id else None,
+        "lab_custodian/serviceable_life_items.html", nav="laboratories", year=year, items=items, left=left, item=None if life_items.is_pcs(ref) else rule.name, pcs=rule.name + "s",
         left_text=serviceable_life_reminders.left_text(left), life=rule.life, due=serviceable_life_reminders.is_due(ref, on),
-        places=rules.places([a.property_number for a in items]) if items and not rule.item_id else {}))
+        places=rules.places([a.property_number for a in items]) if items and life_items.is_pcs(ref) else {}))
 
 
 def _file_view(table):

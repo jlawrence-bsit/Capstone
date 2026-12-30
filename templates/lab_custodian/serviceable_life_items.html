@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/maintenance.css') }}">
 {% endblock %}
-{% block title %}{{ item or 'PCs' }} Acquired in {{ year }} · Laboratory Management{% endblock %}
+{% block title %}{{ item or pcs }} Acquired in {{ year }} · Laboratory Management{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
 
 {% block content %}
@@ -18,7 +18,7 @@
 <div class="schedule-page event-compact record-view asset-page asset-detail">
     <header class="page-head">
         {{ m.back_button(url_for('records.serviceable_life_settings'), 'Serviceable Life') }}
-        <div class="page-head-text"><h2>{{ item ~ ' · ' if item else 'PCs ' }}Acquired in {{ year }}</h2></div>
+        <div class="page-head-text"><h2>{{ item ~ ' · ' if item else pcs ~ ' ' }}Acquired in {{ year }}</h2></div>
     </header>
     <section class="schedule-panel{{ (' is-due-today' if left <= 0 else ' is-due-soon') if marked }}" aria-labelledby="sec-life">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-life">Serviceable Life</h3></div></div>
@@ -30,15 +30,15 @@
         </div><div class="ad-side">
             <dl class="ad-rows">
                 <div><dt>{{ 'Ends' if left >= 0 else 'Ended' }}</dt><dd>{{ year + life }}{% if marked and left <= 0 %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ left_text }}</span>{% else %} ({{ left_text|lower }}){% endif %}</dd></div>
-                {{ row('Quantity' if item else 'PCs in Laboratories', '{:,}'.format(items|length)) }}
+                {{ row('Quantity' if item else pcs ~ ' in Laboratories', '{:,}'.format(items|length)) }}
             </dl>
         </div></div></div>
     </section>
     <section class="schedule-panel asset-panel" aria-labelledby="sec-items">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ 'Items' if item else 'PCs' }}</h3></div></div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ 'Items' if item else pcs }}</h3></div></div>
         <div class="panel-body">
             {% if items %}
-            {{ m.table_filter('the items' if item else 'the PCs') }}
+            {{ m.table_filter('the items' if item else 'the ' ~ pcs) }}
             <div class="table-wrap">
                 <table class="event-table schedule-table mt-table card-table" data-filter-table>
                     <thead><tr><th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th>{% if item %}<th>Location</th><th>Condition</th>{% else %}<th>Laboratory</th><th data-no-filter>PC</th><th>Condition</th><th class="col-actions" data-no-filter>Actions</th>{% endif %}</tr></thead>
@@ -66,9 +66,9 @@
                     </tbody>
                 </table>
             </div>
-            <div data-find-none hidden>{% call m.empty_state('search', 'No matching ' ~ ('items' if item else 'PCs')) %}Try another search or filter.{% endcall %}</div>
+            <div data-find-none hidden>{% call m.empty_state('search', 'No matching ' ~ ('items' if item else pcs)) %}Try another search or filter.{% endcall %}</div>
             {% else %}
-            {% if item %}{% call m.empty_state('check', 'No items left') %}{% endcall %}{% else %}{% call m.empty_state('check', 'No PCs left') %}No PC acquired in {{ year }} is in a laboratory.{% endcall %}{% endif %}
+            {% if item %}{% call m.empty_state('check', 'No items left') %}{% endcall %}{% else %}{% call m.empty_state('check', 'No ' ~ pcs ~ ' left') %}No {{ pcs[:-1] }} acquired in {{ year }} is in a laboratory.{% endcall %}{% endif %}
             {% endif %}
         </div>
     </section>

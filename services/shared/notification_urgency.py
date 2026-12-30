@@ -197,7 +197,7 @@ def _serviceable_life_ending(item, now):
 
     year = item.reference_id
     if not year or not serviceable.count_of(year):
-        return _state(RESOLVED, note="" if not year else "No PC of this acquisition year is in a laboratory." if year < 10000
+        return _state(RESOLVED, note="" if not year else "No PC of this acquisition year is in a laboratory." if serviceable.serviceable_life_items.is_pcs(year)
                       else "No item of this acquisition year is left.")
     today = now.astimezone(MANILA).date()
     if not serviceable.is_due(year, today):  # the serviceable life setting was lengthened: not due yet

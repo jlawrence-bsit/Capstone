@@ -15,15 +15,13 @@ notification is deleted. Safe to run often: the deduplication key is unique. Run
 from collections import Counter
 
 from flask import current_app
-from sqlalchemy import func
-
 from database.connection import db
 from database.models import ItAsset, Notification
 from services.lab_custodian import it_assets, laboratories, serviceable_life_items
 from services.shared import notification_service
 
 TRIGGER = "SERVICEABLE_LIFE_ENDING"
-REFERENCE_TYPE = "IT_ASSET_YEAR"  # reference_id: the item and the acquisition year (serviceable_life_items.split); for the PCs just the year
+REFERENCE_TYPE = "IT_ASSET_YEAR"  # reference_id: the item and the acquisition year (serviceable_life_items.split); for the Windows PCs just the year
 POSITION = "Laboratory Custodian"
 FOLLOW_UP = "Assessment of their condition is required for replacement or disposal."
 
@@ -62,14 +60,17 @@ def years_due(on):
 
 
 def _pcs_due(on):
-    last = on.year - it_assets.serviceable_life_years() + it_assets.reminder_years()
+    rules = {rule.item_id: rule for rule in serviceable_life_items.pc_rules()}
+    last = max(on.year - rule.life + rule.remind for rule in rules.values())
     # Which assets are in a laboratory takes longer to find out: only when an asset is old enough.
     if ItAsset.query.filter(ItAsset.acquisition_year <= last).first() is None:
         return {}
-    rows = (db.session.query(ItAsset.acquisition_year, func.count(ItAsset.asset_id))
-            .filter(ItAsset.acquisition_year.isnot(None), ItAsset.acquisition_year <= last, laboratories.pcs_in_labs())
-            .group_by(ItAsset.acquisition_year).all())
-    return {year: count for year, count in rows if count}
+    rows = (db.session.query(ItAsset.acquisition_year, ItAsset.asset_id)
+            .filter(ItAsset.acquisition_year.isnot(None), ItAsset.acquisition_year <= last, laboratories.pcs_in_labs()).all())
+    macs = serviceable_life_items.macs() if rows else ()
+    found = Counter((serviceable_life_items.MAC_ID if asset in macs else serviceable_life_items.WINDOWS_ID, year) for year, asset in rows)
+    return {serviceable_life_items.ref_of(item_id, year): count for (item_id, year), count in found.items()
+            if year + rules[item_id].life - on.year <= rules[item_id].remind}
 
 
 _attention = {"count": None, "text": ""}  # the last count, for the pages (attention)
@@ -96,7 +97,7 @@ def attention(fresh=False):
         return {"count": _attention["count"] or 0, "text": _attention["text"]}
     parts = [f"{near:,} near the end of {'its' if near == 1 else 'their'} serviceable life"] if near else []
     parts += [f"{beyond:,} beyond serviceable life"] if beyond else []
-    _attention.update(count=near + beyond, text=("Items: " if max(due) > 9999 else "PCs: ") + ", ".join(parts) if parts else "")
+    _attention.update(count=near + beyond, text=("PCs: " if all(map(serviceable_life_items.is_pcs, due)) else "Items: ") + ", ".join(parts) if parts else "")
     return dict(_attention)
 
 
@@ -114,7 +115,7 @@ def text(ref, count, on):
     left, (rule, year) = years_left(ref, on), serviceable_life_items.split(ref)
     life, s = rule.life, "s" if count != 1 else ""
     ends = year + life
-    items = f"{count:,} item{s} ({rule.name})" if rule.item_id else f"{count:,} laboratory PC{s}"
+    items = f"{count:,} laboratory {rule.name}{s}" if serviceable_life_items.is_pcs(ref) else f"{count:,} item{s} ({rule.name})"
     if left > 0:
         title = f"Serviceable life ending in {left} year{'s' if left != 1 else ''}: {items} acquired in {year}"
         state = f"will reach the end of their {life}-year serviceable life in {ends} ({left_text(left).lower()})"
@@ -131,7 +132,8 @@ def popup(ref, count, on):
     """The pop-up of one item and acquisition year (services/shared/notification_popups.py), in the layout of the other pop-ups:
     heading, what to do, and the details with the status beside the last one."""
     left, (rule, year) = years_left(ref, on), serviceable_life_items.split(ref)
-    life, one, what = rule.life, count == 1, "item" if rule.item_id else "laboratory PC"
+    pcs = serviceable_life_items.is_pcs(ref)
+    life, one, what = rule.life, count == 1, f"laboratory {rule.name}" if pcs else "item"
     these, their = (f"This {what}", "its") if one else (f"These {what}s", "their")
     if left > 0:
         heading = f"Serviceable life ending in {left} year{'s' if left != 1 else ''}"
@@ -143,7 +145,7 @@ def popup(ref, count, on):
         heading = "Beyond serviceable life"
         state = f"{'is' if one else 'are'} beyond {their} serviceable life"
     return {"heading": heading, "body": f"{these} {state}. {FOLLOW_UP.replace('their', their)}",
-            "rows": [*([["Item", rule.name], ["Items affected", f"{count:,}"]] if rule.item_id else [["PCs affected", f"{count:,}"]]), ["Acquired in", str(year)],
+            "rows": [*([[f"{rule.name}s affected", f"{count:,}"]] if pcs else [["Item", rule.name], ["Items affected", f"{count:,}"]]), ["Acquired in", str(year)],
                      ["Serviceable life", f"{life} year{'s' if life != 1 else ''}"],
                      ["Ends in" if left >= 0 else "Ended in", str(year + life), left_text(left).replace(" left", " remaining")]]}
 

@@ -166,7 +166,7 @@ def export_maintenance():
     def row(found):
         asset, item, plan, last = found
         return {"number": asset.property_number, "description": asset.description, "place": asset.location, "condition": asset.condition,
-                "name": rules.kind_of(plan.name), "every": rules.every(plan.interval_months), "last": last, "due": item.next_due,
+                "name": rules.name_for(asset, plan), "every": rules.every(plan.interval_months), "last": last, "due": item.next_due,
                 "status": rules.STATUSES[rules.status_of(item.next_due, interval=plan.interval_months)]}
     filters = rules.list_filters(request.args)
     return _export("it-maintenance", "IT Maintenance", columns, rules.items_query(filters), row, url_for("records.maintenance"),

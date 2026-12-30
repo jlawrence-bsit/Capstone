@@ -34,7 +34,7 @@
             <h4 class="ad-group">Schedule</h4>
             <dl class="ad-rows">
                 <div><dt>Status</dt><dd>{{ status_pill(rules, upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}</dd></div>
-                <div><dt>Maintenance</dt><dd>{% if upkeep.schedule %}<a href="{{ url_for('records.maintenance', schedule=upkeep.schedule.schedule_id) }}">{{ rules.kind_of(upkeep.schedule.name) }}</a>{% else %}—{% endif %}</dd></div>
+                <div><dt>Maintenance</dt><dd>{% if upkeep.schedule %}<a href="{{ url_for('records.maintenance', schedule=upkeep.schedule.schedule_id) }}">{{ rules.name_for(asset, upkeep.schedule) }}</a>{% else %}—{% endif %}</dd></div>
                 {{ row('Interval', rules.every(upkeep.schedule.interval_months) if upkeep.schedule else '—') }}
                 {{ due_rows(rules, upkeep.next_due, with_status=true) }}
                 {% if counted and counted[2] %}<div><dt>Past Dates</dt><dd><a href="{{ url_for('records.maintenance_dates', asset_id=asset.asset_id, origin=origin if origin != 'asset' else none, back=back) }}">{{ '{:,}'.format(counted[2]|length) }} without a record</a>, last on {{ rules.day_text(counted[2][0]) }}</dd></div>{% endif %}
@@ -74,7 +74,7 @@
                             <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
                             <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
                             {% if located %}<td data-label="Location">{{ asset.location|neat('location') or '—' }}</td>{% endif %}
-                            {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ rules.kind_of(schedule.name) }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
+                            {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ rules.name_for(asset, schedule) }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
                             <td data-label="Last Maintenance">{{ rules.day_text(last) or 'None yet' }}</td>
                             <td data-label="Next Due"><div>{{ due(rules, item.next_due if item else none) }}</div></td>
                         </tr>{% endfor %}
@@ -101,7 +101,7 @@
                             <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
                             <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
                             {% if located %}<td data-label="Location">{{ asset.location|neat('location') or '—' }}</td>{% endif %}
-                            {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ rules.kind_of(schedule.name) }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
+                            {% if show_schedule %}<td data-label="Schedule"><div>{% if schedule %}{{ rules.name_for(asset, schedule) }}<span class="cell-time">{{ rules.every(schedule.interval_months) }}</span>{% else %}—{% endif %}</div></td>{% endif %}
                             <td data-label="Next Due"><div data-next-due>{{ due(rules, item.next_due if item else none) }}</div></td>
                             <td data-label="Condition After"><input type="text" name="condition_{{ id }}" value="{{ form.get('condition_' ~ id, '') }}" maxlength="100" autocomplete="off" placeholder="{{ asset.condition|neat('condition') or 'Condition' }}" aria-required="true" aria-label="Condition after, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>
                             <td data-label="Remarks"><input type="text" name="remarks_{{ id }}" value="{{ form.get('remarks_' ~ id, '') }}" maxlength="4000" autocomplete="off" placeholder="Findings" aria-label="Remarks, property {{ asset.property_number }}"{{ ' disabled' if done }}></td>

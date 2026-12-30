@@ -134,7 +134,7 @@ def test_the_changes_are_in_the_activity_logs(world):
     assert settings.save({0: (life, remind)}, None, None) is False  # nothing changed
     assert settings.save({0: (life + 1, remind)}, None, None) is True
     assert it_assets.serviceable_life_years() == life + 1
-    assert last() == f"The PC serviceable life was changed from {life} years to {life + 1} years."
+    assert last() == f"The Windows PC serviceable life was changed from {life} years to {life + 1} years."
     rule = _add("Zzwidget", 5, 2)
     assert last() == "“Zzwidget” was added to Serviceable Life, with a serviceable life of 5 years and a reminder 2 years before the end."
     settings.save({rule.item_id: (7, 1)}, None, None)
@@ -142,6 +142,55 @@ def test_the_changes_are_in_the_activity_logs(world):
                       "from 2 years to 1 year before the end.")
     assert settings.remove(rule.item_id) == "Zzwidget" and settings.remove(rule.item_id) is None
     assert last() == "“Zzwidget” was removed from Serviceable Life."
+
+
+def test_the_mac_pcs_have_years_of_their_own(world):
+    from database.models import Laboratory, LabStation, ServiceableLifeItem
+    from services.admin import module_stats
+    from services.lab_custodian import laboratories
+    ServiceableLifeItem.query.filter_by(name="Mac PC").delete()
+    before = module_stats.laboratory()["life"]
+    lab = Laboratory(name="ZZ Life Lab")
+    world.session.add(lab)
+    stations = [LabStation(name=f"PC {n}", position=n) for n in (1, 2)]
+    lab.stations.extend(stations)
+    world.session.flush()
+    windows = _asset(world, "ZZ-LIFE-7", "CPU (ACER)", station_id=stations[0].station_id)
+    mac = _asset(world, "ZZ-LIFE-8", "iMac 24-inch", station_id=stations[1].station_id)
+    laboratories.forget_records()
+    on, life, remind = date(2026, 6, 1), it_assets.serviceable_life_years(), it_assets.reminder_years()
+    refs = items.ref_of(items.WINDOWS_ID, 2020), items.ref_of(items.MAC_ID, 2020)
+    assert refs[0] == 2020 and all(map(items.is_pcs, refs))
+    assert [(r.name, r.life) for r in items.rules()[:2]] == [("Windows PC", life), ("Mac PC", life)]  # the same until it is saved
+    assert it_assets.serviceable_life(mac, on)["ends"] == it_assets.serviceable_life(windows, on)["ends"] == 2020 + life
+
+    rows, _, errors = _send(life_0=6, remind_0=2, life_90000=life, remind_90000=remind)
+    assert not errors and settings.save(rows, None, None)  # only the Windows PCs change: the Mac PCs keep the years they had
+    assert (items.pc_rule().life, items.mac_rule().life) == (6, life)
+    assert settings.save({items.MAC_ID: (10, 3)}, None, None) and (items.pc_rule().life, items.mac_rule()[2:]) == (6, (10, 3))
+    assert it_assets.serviceable_life(mac, on)["ends"] == 2030 and it_assets.serviceable_life(windows, on)["ends"] == 2026
+    assert ServiceableLifeItem.query.filter_by(name="Mac PC").count() == 1 and "Mac PC" not in {r.name for r in items.added()}
+
+    def shown(choice):
+        return {a.asset_id for a in it_assets.assets_query(it_assets.list_filters(MultiDict({"serviceable": choice, "q": "ZZ-LIFE-"})), on)}
+    assert shown("0") == {windows.asset_id} and shown("4") == {mac.asset_id}
+    listed = {y["ref"]: (y["item"], y["ends"]) for y in settings.inventory(on)}
+    assert listed[refs[0]] == ("Windows PC", 2026) and listed[refs[1]] == ("Mac PC", 2030)
+    due = serviceable.years_due(on)
+    assert refs[0] in due and refs[1] not in due and serviceable.years_due(date(2027, 6, 1))[refs[1]] == 1
+    assert serviceable.text(refs[1], 1, date(2027, 6, 1))[0] == "Serviceable life ending in 3 years: 1 laboratory Mac PC acquired in 2020"
+    assert serviceable.popup(refs[1], 2, date(2027, 6, 1))["rows"][0] == ["Mac PCs affected", "2"]
+    stats = module_stats.laboratory()
+    assert stats["life_years"] == "Windows PC 6 years, Mac PC 10 years" and sum(stats["life"].values()) == sum(before.values()) + 2
+
+    saved = ServiceableLifeItem.query.filter_by(name="Mac PC").one()
+    assert settings.remove(saved.item_id) is None and settings.remove(items.MAC_ID) is None  # always included
+    for typed in ("Mac", "iMac", "Windows PC", "computers"):
+        assert "already in the list" in _send(new_item=typed, life_new=5, remind_new=2)[2]["new_item"]
+    from database.models import AdminActivityLog
+    from services.shared import activity_text
+    entry = AdminActivityLog.query.filter_by(action=settings.ACTION).order_by(AdminActivityLog.id.desc()).first()
+    assert activity_text.RENDERERS[settings.ACTION](entry.remarks, None).startswith("The Mac PC serviceable life was changed from")
 
 
 def test_without_the_table_the_pcs_go_on(world, monkeypatch):
@@ -159,7 +208,7 @@ def test_the_page_opens_from_a_button_in_laboratory_management(app):
     assert 'href="/my/laboratories/serviceable-life"' in listed
     page = custodian.get("/my/laboratories/serviceable-life")
     html = page.get_data(as_text=True)
-    assert page.status_code == 200 and "<strong>PC</strong>" in html
+    assert page.status_code == 200 and "<strong>Windows PC</strong>" in html and "<strong>Mac PC</strong>" in html
     token = re.search(r'name="csrf_token" value="([^"]+)"', html)[1]
     refused = custodian.post("/my/laboratories/serviceable-life", data={"csrf_token": token, "life_0": "0", "remind_0": "0"})
     assert refused.status_code == 400 and "Enter 1 to 30 years." in refused.get_data(as_text=True)
