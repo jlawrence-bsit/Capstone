@@ -54,13 +54,23 @@ def _chosen():
 
 
 def _back(ids=()):
-    """Where the form was opened from: the asset's page, or the list with its search and filters."""
-    if request.values.get("origin") == "asset" and len(ids) == 1:
+    """Where the form was opened from: the item's page (that of IT Maintenance or of IT Equipment Management), or the list with
+    its search and filters."""
+    origin, back = request.values.get("origin"), request.values.get("back", "")
+    if origin == "asset" and len(ids) == 1:
         return url_for("records.it_asset_details", asset_id=ids[0])
-    back = request.values.get("back", "")
+    if origin == "maintenance" and len(ids) == 1:
+        return url_for("records.maintenance_item", asset_id=ids[0], back=back or None)
     if back and not back.startswith(("/", "http")):
         return url_for("records.maintenance") + f"?{back}"
     return url_for("records.maintenance", schedule=request.values.get("plan", type=int) or None)
+
+
+def _item_page(asset):
+    """The Back of a page about one item: {back_url, back_label}."""
+    if request.args.get("origin") == "maintenance":
+        return {"back_url": _back([asset.asset_id]), "back_label": "IT Maintenance"}
+    return {"back_url": url_for("records.it_asset_details", asset_id=asset.asset_id), "back_label": "Equipment Details"}
 
 
 def _solved(ids):
@@ -113,12 +123,21 @@ def set_up_cleaning():
     return redirect(url_for("records.maintenance"))
 
 
+@records_bp.route("/maintenance/items/<int:asset_id>")
+@lab_custodian_required
+def maintenance_item(asset_id):
+    """An item opened from the list: only its maintenance."""
+    asset = db.session.get(ItAsset, asset_id) or abort(404)
+    return _render("maintenance_item", asset=asset, upkeep=rules.of(asset), counted=cleaning_schedules.dates_of(asset),
+                   back_url=_back(), back_query=request.args.get("back", ""))
+
+
 @records_bp.route("/maintenance/items/<int:asset_id>/dates")
 @lab_custodian_required
 def maintenance_dates(asset_id):
     asset = db.session.get(ItAsset, asset_id) or abort(404)
     return _render("maintenance_dates", asset=asset, upkeep=rules.of(asset), counted=cleaning_schedules.dates_of(asset),
-                   pagination=listing.page_of(cleaning_schedules.timeline(asset)))
+                   pagination=listing.page_of(cleaning_schedules.timeline(asset)), **_item_page(asset))
 
 
 def _export(name, title, columns, query, row, back, used, page="IT Maintenance"):
@@ -300,12 +319,13 @@ def delete_maintenance_schedule(schedule_id):
 @lab_custodian_required
 def maintenance_records():
     filters = rules.record_filters(request.args)
+    asset = db.session.get(ItAsset, filters["asset"]) if filters["asset"] else None
     pagination = listing.page_of(rules.records_query(filters))
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _render("_maintenance_records_results" if partial else "maintenance_records", pagination=pagination, filters=filters,
                        has_filters=any(filters[k] for k in ("q", "schedule", "by", "from", "to", "asset")),
                        options=rules.record_options(filters),
-                       asset=db.session.get(ItAsset, filters["asset"]) if filters["asset"] else None)
+                       asset=asset, **(_item_page(asset) if asset else {}))
     response.headers["Vary"] = "X-Requested-With"
     return response
 

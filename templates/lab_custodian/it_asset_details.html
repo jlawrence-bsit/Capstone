@@ -1,7 +1,7 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row, edit_row %}
-{% from "lab_custodian/_maintenance.html" import due_rows, status_pill %}
+{% from "lab_custodian/_maintenance.html" import upkeep_panel %}
 
 {# One asset, in panels one under another: its property information, with its condition and
    serviceable life, and its laboratory record, each value on its own line. In the first two, what the records say is on the left and what the custodian
@@ -140,36 +140,7 @@
     {#- Its maintenance (IT Maintenance): the same on View and Edit; kept there, not on this form. Not shown
         for an asset that has no schedule and was never maintained. -#}
     {% if upkeep.schedule or upkeep.total %}
-    <section class="schedule-panel {{ maint.mark_class(upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}" aria-labelledby="sec-maintenance">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-maintenance">Maintenance</h3></div>
-            {% if not editing %}<div class="panel-actions">
-                {% if upkeep.total %}<a class="schedule-btn" href="{{ url_for('records.maintenance_records', asset=asset.asset_id) }}">{{ m.icon('clock', 15) }} History ({{ upkeep.total }})</a>{% endif %}
-                {% if not upkeep.unplaced %}<a class="schedule-btn" href="{{ url_for('records.assign_maintenance', asset=asset.asset_id, origin='asset') }}">{{ m.icon('calendar-days', 15) }} {{ 'Change Schedule' if upkeep.schedule else 'Set Schedule' }}</a>{% endif %}
-                <a class="schedule-btn" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, origin='asset') }}">{{ m.icon('wrench', 15) }} Record Maintenance</a>
-            </div>{% endif %}
-        </div>
-        <div class="panel-body">
-            <div class="ad-split"><div class="ad-side">
-            <h4 class="ad-group">Schedule</h4>
-            <dl class="ad-rows">
-                <div><dt>Status</dt><dd>{{ status_pill(maint, upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}</dd></div>
-                <div><dt>Maintenance</dt><dd>{% if upkeep.schedule %}<a href="{{ url_for('records.maintenance', schedule=upkeep.schedule.schedule_id) }}">{{ upkeep.schedule.name }}</a>{% else %}—{% endif %}</dd></div>
-                {{ row('Interval', maint.every(upkeep.schedule.interval_months) if upkeep.schedule else '—') }}
-                {{ due_rows(maint, upkeep.next_due, with_status=true) }}
-                {% if counted and counted[2] %}<div><dt>Past Dates</dt><dd><a href="{{ url_for('records.maintenance_dates', asset_id=asset.asset_id) }}">{{ '{:,}'.format(counted[2]|length) }} without a record</a>, last on {{ maint.day_text(counted[2][0]) }}</dd></div>{% endif %}
-            </dl>
-            </div><div class="ad-side">
-            <h4 class="ad-group">Latest Maintenance</h4>
-            <dl class="ad-rows">
-                {{ row('Date Done', maint.day_text(upkeep.last.done_on) if upkeep.last else '—') }}
-                {{ row('Performed By', upkeep.last.performed_by if upkeep.last else '—') }}
-                {{ row('Condition', (upkeep.last.condition if upkeep.last else '')|neat or '—') }}
-                {{ row('Work Done', upkeep.last.work_done if upkeep.last else '—') }}
-                {{ row('Remarks', (upkeep.last.remarks if upkeep.last else '')|neat or '—') }}
-            </dl>
-            </div></div>
-        </div>
-    </section>
+    {{ upkeep_panel(maint, asset, upkeep, counted, editing) }}
     {% endif %}
     {% if editing %}
         <div class="form-actions">

@@ -379,6 +379,27 @@ def test_the_main_page_lists_every_item_with_its_own_filters(clean):
     assert clean.get("/my/maintenance/export?status=overdue").status_code == 200
 
 
+def test_an_item_opened_from_it_maintenance_shows_only_its_maintenance(clean):
+    _confirm(clean, _upload(clean, _xlsx(FILE)))
+    aircon = _asset("ZZ-AC-1").asset_id
+    listed = clean.get("/my/maintenance?q=floor").get_data(as_text=True)
+    assert f'data-open="/my/maintenance/items/{aircon}?back=q%3Dfloor"' in listed
+    url = f"/my/maintenance/items/{aircon}?back=q%3Dfloor"
+    page = clean.get(url).get_data(as_text=True)
+    assert re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', page) == ["Maintenance"] and "Property Information" not in page
+    assert "Latest Maintenance" in page and "Past Dates" in page and 'href="/my/maintenance?q=floor"' in page
+    # Its buttons come back to it.
+    sent = {"asset": aircon, "origin": "maintenance", "back": "q=floor"}
+    for path in ("/my/maintenance/record", "/my/maintenance/assign", f"/my/maintenance/items/{aircon}/dates", "/my/maintenance/records"):
+        assert f'href="{url}"' in clean.get(path, query_string=sent).get_data(as_text=True), path
+    saved = _post(clean, "/my/maintenance/record", listed=aircon, done_on=it_assets.today().isoformat(), work_done="Cleaned", condition="Good", **sent)
+    assert saved.location.endswith(url)
+    assert "History (1)" in clean.get(url).get_data(as_text=True)
+    full = clean.get(f"/my/it-assets/{aircon}").get_data(as_text=True)  # in IT Equipment Management: everything
+    assert "Property Information" in full and "Latest Maintenance" in full
+    assert clean.get("/my/maintenance/items/999999999").status_code == 404
+
+
 # ------------------------------------------------------------------ only assigned PCs, by acquisition date, Macs apart
 MIXED = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-2", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-3", "CPU (HP)", "03/06/2025"],
          ["ZZ-MAC-1", "iMac 24-inch", "03/06/2025"], ["ZZ-AC-1", "FLOOR MOUNTED (4.0HP) DAIKIN", "02/10/2023"], ["ZZ-AC-2", "FLOOR MOUNTED (4.0HP) DAIKIN", "02/18/2025"]]
