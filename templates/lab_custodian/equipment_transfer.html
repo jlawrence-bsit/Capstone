@@ -41,7 +41,7 @@
         <div class="panel-body">
             <div class="table-wrap">
                 <table class="event-table schedule-table mt-table card-table" data-fit>
-                    <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th><th>Accountable Person</th><th>Condition</th><th>Previous PC Number</th>{% if numbered %}<th>New PC Number</th>{% endif %}</tr></thead>
+                    <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th><th>Accountable Person</th><th>Condition</th>{% set had_pc = transfer.items|selectattr('from_pc')|list %}{% if had_pc %}<th>Previous PC Number</th>{% endif %}{% if numbered %}<th>New PC Number</th>{% endif %}</tr></thead>
                     <tbody>{% for item in transfer.items %}
                         {% set open_url = url_for('records.it_asset_details', asset_id=item.asset_id) if item.asset_id %}
                         <tr{% if open_url %} data-open="{{ open_url }}"{% endif %}>
@@ -49,7 +49,7 @@
                             <td data-label="Description" class="mt-item"><span class="mt-clip">{{ item.description|neat('description') or '—' }}</span></td>
                             <td data-label="Accountable Person">{{ item.accountable_person|neat('accountable_person') or '—' }}</td>
                             <td data-label="Condition">{{ item.condition|neat('condition') or '—' }}</td>
-                            <td data-label="Previous PC Number">{{ item.from_pc or '—' }}</td>
+                            {% if had_pc %}<td data-label="Previous PC Number">{{ item.from_pc or '—' }}</td>{% endif %}
                             {% if numbered %}<td data-label="New PC Number">{{ item.to_pc or '—' }}</td>{% endif %}
                         </tr>{% endfor %}
                     </tbody>

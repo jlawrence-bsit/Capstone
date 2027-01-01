@@ -969,6 +969,7 @@ RENDERERS = {
     "LAB_STATION_VALUE_UPDATED": _station_value,
     "LAB_STATION_ASSET_ASSIGNED": _station_asset_assigned,
     "LAB_STATION_ASSET_REMOVED": _station_asset_removed,
+    "LAB_ITEM_ASSIGNED": _as_written,
     "PROCUREMENT_DELIVERY_RESTORED": _delivery_archive("restored from the Archive"),
     "PROCUREMENT_DELIVERY_PURGED": _delivery_archive("permanently deleted"),
     "PROCUREMENT_DELIVERY_REVERSED": _delivery_reversed,

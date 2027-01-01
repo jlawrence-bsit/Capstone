@@ -48,12 +48,12 @@
             <div class="panel-body">
                 <div class="table-wrap mt-chosen">
                     <table class="event-table schedule-table mt-table card-table" data-fit>
-                        <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th><th>PC Number</th><th>Accountable Person</th><th>Condition</th></tr></thead>
+                        <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th>{% set at_pc = items|selectattr('station')|list %}{% if at_pc %}<th>PC Number</th>{% endif %}<th>Accountable Person</th><th>Condition</th></tr></thead>
                         <tbody>{% for asset, station in items %}
                             <tr>
                                 <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
                                 <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
-                                <td data-label="PC Number">{{ station.name }}</td>
+                                {% if at_pc %}<td data-label="PC Number">{{ station.name if station else '—' }}</td>{% endif %}
                                 <td data-label="Accountable Person">{{ asset.accountable_person|neat('accountable_person') or '—' }}</td>
                                 <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
                             </tr>{% endfor %}

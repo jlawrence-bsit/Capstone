@@ -339,9 +339,11 @@ UNMATCHED = "Unmatched"
 
 
 def place_is_fixed(asset, record):
-    """Whether the Location of an item is not typed on its Edit page: it is in a laboratory (record: its station_record), or it is a PC.
-    Transfer, or the assignment of the PCs, changes it. Any other item (an air conditioner of an office) has no other way to change it."""
-    return record is not None or slot_for(asset) == "system_unit"
+    """Whether the Location of an item is not typed on its Edit page: it is in a laboratory (record: its station_record, or assigned to one:
+    laboratory_items), or it is a PC. Transfer, or the assignment of the PCs, changes it. Any other item (an air conditioner of an office)
+    has no other way to change it."""
+    from services.lab_custodian import laboratory_items
+    return record is not None or slot_for(asset) == "system_unit" or laboratory_items.lab_of(asset) is not None
 
 
 def station_record(asset, station_id=None, lab_id=None):
@@ -819,13 +821,17 @@ def is_set(asset):
 
 def free_assets(station=None):
     """The choices of each slot of a station: {slot: [asset, ...]}, only computer equipment of that kind (read from the
-    description) that is at no station, plus what is in that slot now, by Property Number."""
-    from services.lab_custodian import equipment_disposal
+    description) that is at no station, plus what is in that slot now, by Property Number. One assigned to another laboratory is
+    left out: Transfer moves it."""
+    from services.lab_custodian import equipment_disposal, laboratory_items
+    elsewhere = set().union(*(held for lab_id, held in laboratory_items.numbers().items() if station is None or lab_id != station.lab_id))
     query = ItAsset.query.filter(equipment_disposal.in_use()).filter(or_(ItAsset.station_id.is_(None),
                                      ItAsset.station_id == (station.station_id if station else -1)))
     found = query.order_by(func.lower(ItAsset.property_number)).limit(5000).all()
     choices = {key: [] for key, _ in (item_columns(station.lab) if station else SLOTS)}
     for asset in found:
+        if asset.property_number in elsewhere:
+            continue
         for key in choices:
             if (_kept(asset, station, key) or (asset.station_id is None and fits(asset, key))) \
                     and len(choices[key]) < 1000:
@@ -888,7 +894,9 @@ def take_asset(asset, user, note="", log=True):
 def place_asset(asset, station, slot, user, log=True):
     """Put an asset at a station (it is free by now); logged unless imported. Its own fields (Location, Assigned To, ...) stay as
     imported in IT Equipment Management: the laboratory never changes them."""
+    from services.lab_custodian import laboratory_items
     from services.shared import audit
+    laboratory_items.take(asset)  # at a PC from now on
     asset.station, asset.station_slot = station, slot
     if log:
         audit.log_event(ASSET_PLACED, category="USER",

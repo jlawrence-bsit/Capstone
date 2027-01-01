@@ -159,6 +159,7 @@ def take_out(asset, station, user):
 def condemn(asset_ids, user, assessment=None):
     """Condemn these items with their assessment (form_values; form_problems has none); one that cannot be (reason_of), or already is, is left out. Returns the items condemned."""
     from services.lab_custodian import laboratories as labs
+    from services.lab_custodian import laboratory_items
     from services.lab_custodian.pc_distribution import STORAGE
     if not ready():
         return []
@@ -169,12 +170,15 @@ def condemn(asset_ids, user, assessment=None):
     if not found:
         return []
     places, records = labs.places([a.property_number for a in found]), []
+    assigned = laboratory_items.labs_of([a.asset_id for a in found])
     for asset in found:
         here = [(lab, station) for lab, station, _ in places.get(asset.property_number, ())]
         here.sort(key=lambda pair: pair[1].station_id != asset.station_id)  # where it was put comes first
-        where = f"{here[0][0].name}, {labs.pc_name(here[0][1].name)}" if here else asset.location
+        where = f"{here[0][0].name}, {labs.pc_name(here[0][1].name)}" if here else assigned[asset.asset_id].name if asset.asset_id in assigned else asset.location
         kept = {"places": [take_out(asset, station, user) for _, station in here]} if here else {}
-        if here and labs.is_pc(asset) and asset.location != STORAGE:  # a PC in no laboratory
+        if asset.asset_id in assigned:
+            laboratory_items.take(asset)
+        if (here and labs.is_pc(asset) or asset.asset_id in assigned) and asset.location != STORAGE:  # in no laboratory any more
             kept["location"], asset.location = asset.location, STORAGE
         if assessment:
             kept["assessment"] = {key: value for key, value in assessment.items() if value}

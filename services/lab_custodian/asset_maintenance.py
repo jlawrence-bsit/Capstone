@@ -94,7 +94,8 @@ def day_text(day):
 # ------------------------------------------------------------------ where the items are
 def _lab_items():
     """[(laboratory id, name, the Property Numbers in it)], by the two links of Laboratory Management: put at a station,
-    or named by a station's serial number. Kept for the rest of the request."""
+    or named by a station's serial number; and those assigned to it (laboratory_items). Kept for the rest of the request."""
+    from services.lab_custodian import laboratory_items
     cached = getattr(g, "_maintenance_labs", None) if has_app_context() else None
     if cached is not None:
         return cached
@@ -106,7 +107,8 @@ def _lab_items():
             at.append(({laboratories.plain_serial(laboratories.detail_of(s, k)) for k in keys} - {""}, s.assets, s.name))
         serials[lab.lab_id] = set().union(*(found for found, _, _ in at[len(at) - len(lab.stations):]))
     matched = laboratories.match_serials({s for found in serials.values() for s in found})
-    result = [(lab.lab_id, lab.name, {matched[s] for s in serials[lab.lab_id] if s in matched}
+    others = laboratory_items.numbers()
+    result = [(lab.lab_id, lab.name, others.get(lab.lab_id, set()) | {matched[s] for s in serials[lab.lab_id] if s in matched}
                | {a.property_number for s in lab.stations for a in s.assets}) for lab in labs]
     if has_app_context():
         g._maintenance_labs = result

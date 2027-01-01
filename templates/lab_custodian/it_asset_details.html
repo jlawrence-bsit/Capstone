@@ -71,6 +71,7 @@
         </div>
         {% if not condemned and not editing %}
         <div class="page-head-actions">
+            {% if assignable %}<a class="schedule-btn btn-plain" href="{{ url_for('records.assign_to_laboratory', asset_id=asset.asset_id, back=back_query or none, **origin) }}" aria-label="Assign property {{ asset.property_number }} to a laboratory">{{ m.icon('building', 15) }} Assign to Laboratory</a>{% endif %}
             {% if transferable %}<a class="schedule-btn btn-plain" href="{{ url_for('records.transfer_equipment', asset=asset.asset_id, opened='item', back=back_query or none, **origin) }}" aria-label="Transfer property {{ asset.property_number }}">{{ m.icon('move', 15) }} Transfer</a>{% endif %}
             {% if condemnable %}{{ condemn_button(asset.asset_id, asset.property_number, back=back_query or none, origin=origin, text=true) }}{% endif %}
             <a class="schedule-btn btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back_query or None, **origin) }}" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }} Edit</a>
@@ -166,6 +167,13 @@
         <div class="panel-body">
 {{ laboratory_rows() }}
         </div>
+    </section>
+    {% elif assigned_lab %}{# not at a PC: an air conditioner, a printer, ... #}
+    <section class="schedule-panel" aria-labelledby="sec-laboratory">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div>
+            {% if not editing %}<div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=assigned_lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a></div>{% endif %}
+        </div>
+        <div class="panel-body"><dl class="ad-rows"><div><dt>Name</dt><dd><a href="{{ url_for('records.laboratory', lab_id=assigned_lab.lab_id) }}">{{ assigned_lab.name|neat }}</a></dd></div></dl></div>
     </section>
     {% endif %}
     {#- Its maintenance (IT Maintenance): the same on View and Edit; kept there, not on this form. Not shown

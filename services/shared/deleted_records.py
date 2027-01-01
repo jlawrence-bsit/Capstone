@@ -93,16 +93,17 @@ def label(row):
 
 # ------------------------------------------------------------------ keeping (just before the record is deleted)
 def keep_laboratory(lab, user):
-    """Its PCs, the items at them, and its table as the page showed it."""
-    from services.lab_custodian import laboratories
+    """Its PCs, the items at them, the other items assigned to it, and its table as the page showed it."""
+    from services.lab_custodian import laboratories, laboratory_items
     if not ready():
         return False
     headings, rows = laboratories.export_lab(lab)
+    others = [asset.asset_id for asset in laboratory_items.items_in(lab)]
     data = {"laboratory": _row(lab), "stations": [_row(station) for station in lab.stations],
             "items": [[asset.asset_id, station.station_id, asset.station_slot] for station in lab.stations for asset in station.assets],
-            "headings": [heading for _, heading in headings], "rows": [[str(row.get(key) or "") for key, _ in headings] for row in rows]}
+            "others": others, "headings": [heading for _, heading in headings], "rows": [[str(row.get(key) or "") for key, _ in headings] for row in rows]}
     place = [value for value in (lab.room, lab.building) if value]
-    _keep(LABORATORY, lab.name, " · ".join([*place, _many(len(lab.stations), "PC")]), " ".join(place), data, lab.created_at, user)
+    _keep(LABORATORY, lab.name, " · ".join([*place, _many(len(lab.stations), "PC"), *([_many(len(others), "other item")] if others else [])]), " ".join(place), data, lab.created_at, user)
     return True
 
 
@@ -148,7 +149,7 @@ def _elsewhere(count, where):
 
 
 def _restore_laboratory(row, user):
-    from services.lab_custodian import laboratories, pc_distribution
+    from services.lab_custodian import laboratories, laboratory_items, pc_distribution
     kept = row.data["laboratory"]
     if laboratories.name_taken(kept["name"]):
         raise ArchiveError(f"There is already a laboratory named “{kept['name']}”. Rename that one first, then restore this.")
@@ -163,9 +164,18 @@ def _restore_laboratory(row, user):
             away += 1
         elif station is not None:
             laboratories.place_asset(asset, station, slot, user)
+    others = _in_use(row.data.get("others") or []) if laboratory_items.ready() else []
+    busy = laboratory_items.labs_of([asset.asset_id for asset in others])
+    moved = 0
+    for asset in others:
+        if asset.station_id is not None or asset.asset_id in busy:
+            moved += 1
+        else:
+            laboratory_items.put(asset, lab, user)
+            asset.location = lab.name
     if given and laboratories.serial_columns(lab):
         pc_distribution.settle(given, stations.values(), user)
-    return _elsewhere(away, "at another PC")
+    return " ".join(filter(None, (_elsewhere(away, "at another PC"), _elsewhere(moved, "in another laboratory"))))
 
 
 def _restore_schedule(row, user):

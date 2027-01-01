@@ -18,7 +18,7 @@ from database.models import (
     ProgramEvent,
 )
 from services.property_manager import delivery
-from services.lab_custodian import equipment_disposal, it_assets, laboratories, serviceable_life_items
+from services.lab_custodian import equipment_disposal, it_assets, laboratories, laboratory_items, serviceable_life_items
 from services.procurement_officer import proposals
 from services.lab_custodian import serviceable_life_reminders as serviceable
 
@@ -82,7 +82,7 @@ def laboratory():
     reminded = sum(count for year, count in due.items() if serviceable.years_left(year, on) >= 0)
     return {
         "assets": total,
-        "placed": len(laboratories.asset_numbers_in_labs()),
+        "placed": len(laboratories.asset_numbers_in_labs() | laboratory_items.every_number()),
         "labs": _count(Laboratory.query),
         "stations": db.session.query(func.count(LabStation.station_id)).filter(laboratories.occupied()).scalar() or 0,
         "life": life,

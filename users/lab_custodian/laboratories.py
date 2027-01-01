@@ -18,7 +18,7 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
-from services.lab_custodian import asset_imports, cleaning_schedules, equipment_disposal, equipment_transfers, pc_distribution, serviceable_life_reminders
+from services.lab_custodian import asset_imports, cleaning_schedules, equipment_disposal, equipment_transfers, laboratory_items, pc_distribution, serviceable_life_reminders
 from services.lab_custodian import serviceable_life_items as life_items
 from services.lab_custodian import serviceable_life_settings as life_rules
 from services.lab_custodian import it_assets as asset_rules
@@ -26,7 +26,7 @@ from services.lab_custodian import laboratories as rules
 from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
-from .it_assets import _no_store, lab_custodian_required
+from .it_assets import _get_asset, _no_store, _origin, lab_custodian_required
 
 
 def _get_lab(lab_id, lock=False, full=False):
@@ -251,6 +251,7 @@ def _free_equipment(station_ids, what):
 def laboratory(lab_id):
     lab = _get_lab(lab_id, full=True)
     return _no_store(render_template("lab_custodian/laboratory.html", nav="laboratories", lab=lab, pcs=rules.pc_count(lab), transferable=equipment_transfers.transferable(lab),
+                                     others=laboratory_items.items_in(lab), can_transfer=equipment_transfers.ready(),
                                      **_stations_context(lab)))
 
 
@@ -268,6 +269,43 @@ def delete_lab_station(station_id):
         flash(f"{name} deleted from {lab.name}."
               + (f" {freed} item{'s were' if freed != 1 else ' was'} taken off it." if freed else ""), "success")
     return redirect(url_for("records.laboratory", lab_id=lab_id))
+
+
+# ------------------------------------------------------------------ an item that is not a PC
+@records_bp.route("/it-assets/<int:asset_id>/assign", methods=["GET", "POST"])
+@lab_custodian_required
+def assign_to_laboratory(asset_id):
+    """Assign an item that is not a PC (an air conditioner, a printer, ...) to a laboratory, from its page."""
+    asset, origin, back = _get_asset(asset_id), _origin(), request.values.get("back", "")
+    kept = {**(origin[0] if origin else {}), **({"back": back} if back else {})}
+    page = "records.maintenance_item" if kept.get("origin") == "maintenance" else "records.it_asset_details"
+    item_url = url_for(page, asset_id=asset_id, **{key: value for key, value in kept.items() if key != "origin"})
+    if equipment_disposal.of(asset) or not laboratory_items.can_assign(asset, rules.station_record(asset)):
+        return redirect(item_url)
+    problem, status, chosen = None, 200, request.form.get("lab_id", type=int)
+    if request.method == "POST":
+        if not chosen:
+            problem, status = "Choose the laboratory.", 400
+        else:
+            try:
+                _, lab = laboratory_items.assign(asset_id, chosen, current_user)
+                name = lab.name
+                db.session.commit()
+            except (laboratory_items.AssignError, IntegrityError) as error:  # the second: assigned at the same moment
+                db.session.rollback()
+                problem, status = str(error) if isinstance(error, laboratory_items.AssignError) else "This item was just assigned by someone else.", 409
+            except Exception:  # noqa: BLE001
+                db.session.rollback()
+                current_app.logger.exception("Unable to assign item %s to a laboratory.", asset_id)
+                problem, status = "Unable to save the assignment. Nothing was changed. Please try again.", 500
+            else:
+                flash(f"Assigned to {name}.", "success")
+                return redirect(item_url)
+    in_maintenance = kept.get("origin") == "maintenance"
+    return _no_store((render_template(
+        "lab_custodian/laboratory_assign.html", nav="maintenance" if in_maintenance else "laboratories" if origin else "it_assets",
+        panel="IT Maintenance" if in_maintenance else "Laboratory Management" if origin else "IT Equipment Management",
+        asset=asset, labs=laboratory_items.choices(), chosen=chosen, problems=[problem] if problem else [], kept=kept, back_url=item_url), status))
 
 
 # ------------------------------------------------------------------ one station

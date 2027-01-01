@@ -18,7 +18,7 @@ from sqlalchemy import func, or_, text
 
 from database.connection import db
 from database.models import EquipmentTransfer, EquipmentTransferItem, ItAsset, Laboratory, LabStation, utcnow
-from services.lab_custodian import equipment_disposal, it_assets, pc_distribution
+from services.lab_custodian import equipment_disposal, it_assets, laboratory_items, pc_distribution
 from services.lab_custodian import laboratories as labs
 from services.shared import audit, listing
 from services.shared.archive import actor_name
@@ -32,7 +32,7 @@ MOST = 200  # PCs or items transferred at once
 NAME_LONGEST, REASON_LONGEST = 150, 1000
 TEXTS = (("released_by", "Released By", NAME_LONGEST, True), ("received_by", "Received By", NAME_LONGEST, True),
          ("approved_by", "Approved By", NAME_LONGEST, False), ("reason", "Reason for Transfer", REASON_LONGEST, True))
-Item = namedtuple("Item", "asset station")
+Item = namedtuple("Item", "asset station")  # station: None for an item of the laboratory that is at no PC (laboratory_items)
 _READY = []
 
 
@@ -72,6 +72,8 @@ def can_transfer(station):
 
 
 def _order(item):
+    if item.station is None:  # after those at a PC
+        return float("inf"), 0, True, item.asset.property_number.lower()
     return item.station.position, item.station.station_id, not labs.is_pc(item.asset), item.asset.station_slot or ""
 
 
@@ -89,11 +91,14 @@ def items_of(asset_ids, lab_id=None):
     gone = equipment_disposal.ids()
     assets = [a for a in ItAsset.query.filter(ItAsset.asset_id.in_(asset_ids)) if a.asset_id not in gone] if asset_ids else []
     places, found, lab = labs.places([a.property_number for a in assets]) if assets else {}, [], None
+    assigned = laboratory_items.labs_of([a.asset_id for a in assets])
     for asset in assets:
-        here = [(place, station) for place, station, _ in places.get(asset.property_number, ())
-                if (lab is None or place is lab) and lab_id in (None, place.lab_id)]
+        every = [(place, station) for place, station, _ in places.get(asset.property_number, ())]
+        if not every and asset.asset_id in assigned:
+            every = [(assigned[asset.asset_id], None)]
+        here = [(place, station) for place, station in every if (lab is None or place is lab) and lab_id in (None, place.lab_id)]
         if here:
-            here.sort(key=lambda pair: pair[1].station_id != asset.station_id)  # where it was put comes first
+            here.sort(key=lambda pair: pair[1] and pair[1].station_id != asset.station_id)  # where it was put comes first
             lab = here[0][0]
             found.append(Item(asset, here[0][1]))
     return lab, sorted(found, key=_order)
@@ -152,7 +157,7 @@ def _next_number():
 
 
 def _put(items, lab, user):
-    """Put items that were taken off their PCs in a laboratory. Returns {asset id: its new station}."""
+    """Put items that were taken out of their laboratory in another one. Returns {asset id: its new station, None for one at no PC}."""
     pcs = [item for item in items if labs.is_pc(item.asset)]
     stations = pc_distribution.seat([item.asset for item in pcs], lab, user)
     placed = {item.asset.asset_id: station for item, station in zip(pcs, stations)}
@@ -160,6 +165,10 @@ def _put(items, lab, user):
     for item in items:
         asset = item.asset
         if asset.asset_id in placed:
+            continue
+        if item.station is None:
+            laboratory_items.put(asset, lab, user)
+            placed[asset.asset_id] = None
             continue
         slot = item.slot or labs.slot_in(asset, labs.item_columns(lab))
         label = labs.SLOT_LABEL.get(slot, slot and labs.label_of(lab, slot))
@@ -205,18 +214,20 @@ def transfer(asset_ids, lab_id, values, user, acquired_on=lambda asset: None):
         lines[asset.asset_id] = EquipmentTransferItem(
             asset_id=asset.asset_id, property_number=asset.property_number, description=asset.description,
             acquired=str(acquired_on(asset) or asset.acquisition_year or asset.acquisition_date_text or "")[:50] or None, acquisition_cost=asset.acquisition_cost,
-            condition=asset.condition, accountable_person=asset.accountable_person, from_pc=station.name)
+            condition=asset.condition, accountable_person=asset.accountable_person, from_pc=station.name if station else None)
         taken.append(_Taken(asset, station, asset.station_slot))
         for _, place, _ in places.get(asset.property_number, ()):
             equipment_disposal.take_out(asset, place, user)
+        laboratory_items.take(asset)
     db.session.flush()
     for _, station, _ in taken:
-        db.session.expire(station, ["assets"])
+        if station is not None:
+            db.session.expire(station, ["assets"])
     if to:
         for id_, station in _put(taken, to, user).items():
-            lines[id_].to_pc = station.name
+            lines[id_].to_pc = station.name if station else None
     else:
-        for asset, station, slot in taken:  # taken out by a person: it does not wait to be assigned (pc_distribution.waiting)
+        for asset, station, slot in (one for one in taken if one.station is not None):  # taken out by a person: it does not wait to be assigned (pc_distribution.waiting)
             audit.log_event(labs.ASSET_TAKEN, category="USER", remarks=labs.station_remark(
                 station, f"{labs.asset_label(asset)} removed from {labs.label_of(lab, slot) if slot else labs.STATION_LABEL}; moved to {STORAGE}"))
     for asset, _, _ in taken:

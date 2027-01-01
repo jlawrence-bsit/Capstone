@@ -2097,6 +2097,20 @@ class Laboratory(db.Model):
     )
 
 
+class LaboratoryItem(db.Model):
+    """An item of a laboratory that is at no PC: an air conditioner, a printer, ... (services/lab_custodian/laboratory_items.py). Added by
+    migrations/manual/46_laboratory_items.sql."""
+
+    __tablename__ = "laboratory_items"
+
+    asset_id = db.Column(db.BigInteger, db.ForeignKey("it_assets.asset_id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    lab_id = db.Column(db.BigInteger, db.ForeignKey("laboratories.lab_id", ondelete="CASCADE"), nullable=False)
+    assigned_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    assigned_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+
+    __table_args__ = (Index("idx_laboratory_items_lab", "lab_id"),)
+
+
 class LabStation(db.Model):
     """One computer station of a laboratory (PC-01, PC-02, ...) and its condition."""
 

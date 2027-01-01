@@ -699,8 +699,8 @@ def _placed_by_system(asset, inside):
 
 
 def _numbers_in_labs():
-    from services.lab_custodian import laboratories
-    return laboratories.asset_numbers_in_labs()
+    from services.lab_custodian import laboratories, laboratory_items
+    return laboratories.asset_numbers_in_labs() | laboratory_items.every_number()
 
 
 def _kept_values(row, places, known):
