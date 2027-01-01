@@ -182,12 +182,21 @@ def kind_of(name):
     return {"PC": laboratories.WINDOWS_PC, "Mac": laboratories.MAC_PC}.get(plain, plain)
 
 
+_FIRST = (laboratories.WINDOWS_PC, laboratories.MAC_PC, "Printer", "Air Conditioner")
+
+
+def kind_order(name):
+    """The sort key of the kinds of equipment: the computers, the printers, the air conditioners, then those that were added, by name."""
+    kind = kind_of(name)
+    return _FIRST.index(kind) if kind in _FIRST else len(_FIRST), name.lower()
+
+
 def kinds():
-    """{kind: the ids of its schedules}, in alphabetical order."""
+    """{kind: the ids of its schedules}, in the order of kind_order."""
     found = {}
     for id_, name in db.session.query(MaintenanceSchedule.schedule_id, MaintenanceSchedule.name):
         found.setdefault(kind_of(name), []).append(id_)
-    return dict(sorted(found.items(), key=lambda pair: pair[0].lower()))
+    return dict(sorted(found.items(), key=lambda pair: kind_order(pair[0])))
 
 
 def name_for(asset, schedule):
@@ -209,7 +218,7 @@ def _item_kinds():
         on, macs = AssetMaintenance.schedule_id.in_(pcs), serviceable_life_items.macs()
         found[laboratories.WINDOWS_PC] = on & ItAsset.asset_id.notin_(macs)
         found[laboratories.MAC_PC] = on & ItAsset.asset_id.in_(macs)
-    return dict(sorted(found.items(), key=lambda pair: pair[0].lower()))
+    return dict(sorted(found.items(), key=lambda pair: kind_order(pair[0])))
 
 
 def _items():
@@ -481,7 +490,7 @@ def assign(ids, schedule, next_due, user):
 
 # ------------------------------------------------------------------ schedules
 def schedule_choices():
-    return MaintenanceSchedule.query.order_by(func.lower(MaintenanceSchedule.name)).all()
+    return sorted(MaintenanceSchedule.query, key=lambda schedule: kind_order(schedule.name))
 
 
 def weeks_ready():

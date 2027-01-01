@@ -120,10 +120,10 @@ def _missing(found):
 
 
 def plan():
-    """[(name, interval, whether it is saved as it is shown)] of the schedules, by name."""
+    """[(name, interval, whether it is saved as it is shown)] of the schedules, in the order of rules.kind_order."""
     found = schedules()
     rows = [(name, s.interval_months, not _old(s)) for name, s in found.items()] + [(name, n, False) for name, n in _missing(found).items()]
-    return sorted(rows, key=lambda row: row[0].lower())
+    return sorted(rows, key=lambda row: rules.kind_order(row[0]))
 
 
 def _members(names):
