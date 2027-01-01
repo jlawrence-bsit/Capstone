@@ -20,6 +20,9 @@
         <input type="hidden" name="back" value="{{ back_query }}">
         <input type="hidden" name="origin" value="{{ origin }}">
         <input type="hidden" name="plan" value="{{ plan_id or '' }}">
+        {% if not each %}
+        {{ chosen_items(rules, items, 'Item Maintained' if items|length == 1 else 'Items Maintained (' ~ items|length ~ ')', show_schedule=plans|length > 1) }}
+        {% endif %}
         <section class="schedule-panel" aria-labelledby="sec-done">
             <div class="panel-header"><div class="panel-heading"><h3 id="sec-done">Maintenance Details</h3></div></div>
             <div class="panel-body mt-form">
@@ -30,7 +33,6 @@
             </div>
         </section>
         {% if not each %}
-        {{ chosen_items(rules, items, 'Item Maintained' if items|length == 1 else 'Items Maintained (' ~ items|length ~ ')', show_schedule=plans|length > 1) }}
         <div class="form-actions">
             <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
             <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Save Record</button>

@@ -229,7 +229,7 @@ def test_ticked_items_share_one_record_form_and_record_is_for_its_item_only(clea
         page = clean.get("/my/maintenance/record", query_string={"asset": ids}).get_data(as_text=True)
         return page, re.search(r'<input[^>]* name="condition"[^>]*>', page)[0]
     page, field = shown(one, two)
-    assert "Items Maintained (2)" in page and page.count(">Save Record<") == 1 and "Mark as Done" not in page and 'name="listed"' not in page
+    assert page.index("Items Maintained (2)") < page.index("Maintenance Details") and page.count(">Save Record<") == 1 and "Mark as Done" not in page and 'name="listed"' not in page
     assert 'placeholder="GC"' in field and 'placeholder="Enter the condition"' in shown(one, two, three)[1]  # not all have the same one
     sent = {"done_on": today.isoformat(), "work_done": "Cleaned", "remarks": "Dusty fans"}
     refused = _post(clean, "/my/maintenance/record", asset=[one, two], **sent)
