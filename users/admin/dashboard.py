@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta
 
 from flask import current_app, render_template
 from sqlalchemy import func, or_, text
+from sqlalchemy.orm import joinedload
 
 from auth.authentication import admin_required
 from config import STATUS_APPROVED
@@ -85,6 +86,7 @@ def dashboard():
 
     recent_activity = (
         db.session.query(AdminActivityLog)
+        .options(joinedload(AdminActivityLog.administrator), joinedload(AdminActivityLog.target_user))
         .filter(AdminActivityLog.action.notin_(QUIET_ACTIONS))
         .filter(AdminActivityLog.category.notin_(ACTIVITY_HIDDEN))
         .filter(AdminActivityLog.action.notin_(audit.SECURITY_ALERT_ACTIONS))

@@ -19,6 +19,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import joinedload
 
 from account import account_bp
 from users.admin import admin_bp
@@ -29,7 +30,6 @@ from auth.temp_accounts import ensure_temp_accounts  # TEMPORARY: remove before 
 from config import DEFAULT_SYSTEM_NAME, Config
 from database.connection import db, migrate
 from database.models import (
-    SystemColor,
     User,
     ProgramEvent,
     ProcurementActivity,
@@ -50,6 +50,7 @@ from services.shared.notification_service import as_utc, unread_count
 from services.procurement_officer.event_reminders import process_reminders, start_background_reminders
 from services.shared import positions as positions_service
 from services.shared.positions import ensure_default_positions, position_color
+from services.shared.system_settings import system_settings
 from extensions import limiter
 from users.procurement_officer import procurement_bp
 from users.property_manager.delivery_acquisition import MAX_UPLOAD_REQUEST_BYTES
@@ -125,7 +126,7 @@ RETRY_DELAYS_MINUTES = (
 
 def get_system_theme():
     """Retrieve the currently saved global appearance settings."""
-    settings = db.session.get(SystemColor, 1)
+    settings = system_settings()
 
     if not settings:
         return DEFAULT_THEME.copy()
@@ -774,6 +775,8 @@ def create_app(config_class=Config) -> Flask:
     @app.before_request
     def _module_access():
         """Module Access: a part of the system can be closed, or shown without saving anything."""
+        if request.endpoint == "static":  # stylesheets, scripts and images are no module: no need to ask who is signed in
+            return None
         module = module_access.module_of(request.path, (getattr(current_user, "position", "") or "").strip())
         if module is None or current_user.is_authenticated and current_user.is_super_admin:
             return None
@@ -831,7 +834,9 @@ def create_app(config_class=Config) -> Flask:
 
     @login_manager.user_loader
     def load_user(user_id):
-        user = db.session.get(User, int(user_id))
+        # The account, its status and its password record in one question to the database: asked on every page.
+        user = db.session.get(User, int(user_id), options=(
+            joinedload(User.account_status_record), joinedload(User.authentication_record)))
 
         if not user or not user.is_approved:
             return None

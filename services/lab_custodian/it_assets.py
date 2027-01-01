@@ -31,7 +31,8 @@ from openpyxl.utils import column_index_from_string
 from sqlalchemy import func, or_
 
 from database.connection import db
-from database.models import ItAsset, ItAssetImport, SystemColor
+from database.models import ItAsset, ItAssetImport
+from services.shared.system_settings import system_settings
 from services.shared import tables
 from services.shared.filtering import any_of, count, equals, found, is_id, listed, picked, picks
 from services.shared.neat_text import neat, of_column
@@ -193,21 +194,15 @@ def today():
 
 
 # ------------------------------------------------------------------ serviceable life
-def _settings():
-    return db.session.get(SystemColor, 1)  # the identity map keeps it for the rest of the request
-
-
 def serviceable_life_years():
     """Years of serviceable life of the Windows PCs from the acquisition year. (The Mac PCs and the other items: serviceable_life_items.)"""
-    row = _settings()
-    years = getattr(row, "serviceable_life_years", None)
+    years = getattr(system_settings(), "serviceable_life_years", None)
     return years if years and 1 <= years <= MAX_SERVICEABLE_LIFE_YEARS else DEFAULT_SERVICEABLE_LIFE_YEARS
 
 
 def reminder_years():
     """The Laboratory Custodian is reminded once this many years (or fewer) of the serviceable life are left."""
-    row = _settings()
-    years = getattr(row, "serviceable_life_reminder_years", None)
+    years = getattr(system_settings(), "serviceable_life_reminder_years", None)
     years = DEFAULT_REMINDER_YEARS if years is None or years < 0 else years
     return min(years, serviceable_life_years() - 1)
 
