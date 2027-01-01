@@ -79,6 +79,14 @@ def _neat(text, person):
     return "".join(out).strip()
 
 
+GOOD_CONDITION, GOOD_SHORT = "Good Condition", ("gc", "g.c.", "g.c")
+
+
+def good_condition(value):
+    """A condition as it is called everywhere: GC, as many files write it, is Good Condition."""
+    return GOOD_CONDITION if isinstance(value, str) and value.strip().lower() in GOOD_SHORT else value
+
+
 def of_column(column):
     """neat() for the values of one column."""
     return lambda value: neat(value, column)
@@ -91,6 +99,8 @@ def neat(value, column=""):
     name = re.sub(r"[^a-z0-9]+", "", str(column or "").lower().replace("#", "no"))
     if _CODE_COLUMN.search(name):
         return value
+    if "condition" in name or name == "status":
+        value = good_condition(value)
     if name in ("unit", "units", "uom", "unitofmeasure", "unitofissue"):
         return _capital(value.strip())
     return _neat(value, name in _PEOPLE or "accountable" in name)

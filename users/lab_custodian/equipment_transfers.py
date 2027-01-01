@@ -12,6 +12,7 @@ from database.models import EquipmentTransfer
 from services.lab_custodian import asset_imports, cleaning_schedules, it_assets, serviceable_life_reminders
 from services.lab_custodian import equipment_transfers as rules
 from services.shared import audit, listing, record_print, sheets, transfer_history
+from services.shared.neat_text import good_condition
 from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
@@ -52,7 +53,7 @@ def export_equipment_transfers():
     filters = rules.list_filters(request.args)
     found = rules.transfers_query(filters).limit(sheets.EXPORT_ROWS + 1).all() if rules.ready() else []
     rows = [{"report": t.report_number, "day": t.transferred_on, "number": i.property_number, "description": i.description, "acquired": i.acquired,
-             "cost": i.acquisition_cost, "accountable": i.accountable_person, "condition": i.condition, "from": t.from_place, "from_pc": i.from_pc,
+             "cost": i.acquisition_cost, "accountable": i.accountable_person, "condition": good_condition(i.condition), "from": t.from_place, "from_pc": i.from_pc,
              "to": t.to_place, "to_pc": i.to_pc, "reason": t.reason, "released": t.released_by, "received": t.received_by,
              "approved": t.approved_by, "by": t.created_by_name} for t in found for i in t.items]
     if len(rows) > sheets.EXPORT_ROWS:

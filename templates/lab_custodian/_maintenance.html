@@ -50,7 +50,7 @@
             <dl class="ad-rows">
                 {{ row('Date Done', rules.day_text(upkeep.last.done_on) if upkeep.last else '—') }}
                 {{ row('Performed By', upkeep.last.performed_by if upkeep.last else '—') }}
-                {{ row('Condition', (upkeep.last.condition if upkeep.last else '')|neat or '—') }}
+                {{ row('Condition', (upkeep.last.condition if upkeep.last else '')|neat('condition') or '—') }}
                 {{ row('Work Done', upkeep.last.work_done if upkeep.last else '—') }}
                 {{ row('Remarks', (upkeep.last.remarks if upkeep.last else '')|neat or '—') }}
             </dl>

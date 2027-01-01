@@ -462,12 +462,12 @@ def test_the_list_has_the_condition_and_not_the_accountable_person(world):
     head = ["Property No.", "Accountable Person", "2026 Inventory Condition"]
     _confirm(world, _upload(world, _xlsx([head, ["ZZ-T-1", "ANA CRUZ", "GC"], ["ZZ-T-2", "ANA CRUZ", None]])))
     page = world.get("/my/it-assets").get_data(as_text=True)
-    assert _cells(page, "Condition") == {"ZZ-T-1": "GC", "ZZ-T-2": "—"} and 'data-label="Accountable Person"' not in page
+    assert _cells(page, "Condition") == {"ZZ-T-1": "Good Condition", "ZZ-T-2": "—"} and 'data-label="Accountable Person"' not in page
     assert re.search(r'data-more="[^"]*ANA CRUZ', page) and _asset("ZZ-T-1").accountable_person == "ANA CRUZ"
     # A file without both: the saved ones stay, and nothing is made up for an item that has none.
     _confirm(world, _upload(world, _xlsx([["Property No.", "Office"], ["ZZ-T-1", "x"], ["ZZ-T-3", "x"]])))
     page = world.get("/my/it-assets").get_data(as_text=True)
-    assert _cells(page, "Condition") == {"ZZ-T-1": "GC", "ZZ-T-3": "—"} and re.search(r'data-more="[^"]*ANA CRUZ', page)
+    assert _cells(page, "Condition") == {"ZZ-T-1": "Good Condition", "ZZ-T-3": "—"} and re.search(r'data-more="[^"]*ANA CRUZ', page)
     assert _asset("ZZ-T-3").condition is None
 
 
@@ -577,9 +577,9 @@ def test_a_detail_blank_in_the_newest_import_is_blank_on_the_assets_page(world, 
         world.post(details + "/edit", data=form | new)
         return form["condition"], form["location"]
 
-    assert re.search(r"<dt>Condition</dt><dd>GC</dd>", world.get(details).get_data(as_text=True))
-    assert save(location="") == ("GC", "") and _asset("ZZ-T-1").location == "Room-old"  # left blank: it is kept
-    assert save(location="Room-old", condition="") == ("GC", "")  # typed again: from now on it is shown
+    assert re.search(r"<dt>Condition</dt><dd>Good Condition</dd>", world.get(details).get_data(as_text=True))
+    assert save(location="") == ("Good Condition", "") and _asset("ZZ-T-1").location == "Room-old" and _asset("ZZ-T-1").condition == "GC"  # left blank: it is kept
+    assert save(location="Room-old", condition="") == ("Good Condition", "")  # typed again: from now on it is shown
     assert "Room-old" in world.get("/my/it-assets").get_data(as_text=True) and _asset("ZZ-T-1").condition is None
     assert save(location="") == ("", "Room-old") and _asset("ZZ-T-1").location is None  # shown and then cleared: erased
 
