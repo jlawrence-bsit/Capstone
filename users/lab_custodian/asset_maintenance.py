@@ -81,8 +81,8 @@ def _item_page(asset):
 
 def _history_link():
     """What the links of an item's own Maintenance History keep: where it was opened from."""
-    kept = {key: request.values.get(key) for key in ("back", "opened") if request.values.get(key)}
-    return {"origin": "maintenance" if _from_item() else "asset", **kept}
+    back = request.values.get("back")
+    return {"origin": "maintenance" if _from_item() else "asset", **({"back": back} if back else {})}
 
 
 def _history_page(asset):
@@ -156,8 +156,7 @@ def maintenance_item(asset_id):
 def maintenance_item_history(asset_id):
     """The maintenance history of one item, on a page of its own. Maintenance History (maintenance_records) has that of every item."""
     asset = db.session.get(ItAsset, asset_id) or abort(404)
-    back = {"back_url": maintenance_list(), "back_label": "IT Maintenance"} if request.args.get("opened") == "list" and _from_item() else {
-        **_item_page(asset), "back_label": "Equipment Details"}
+    back = {**_item_page(asset), "back_label": "Equipment Details"}
     return _render("maintenance_item_history", asset=asset, kept=_history_link(),
                    pagination=listing.page_of(rules.records_query(rules.record_filters(MultiDict({"asset": asset_id})))), **_history_page(asset), **back)
 

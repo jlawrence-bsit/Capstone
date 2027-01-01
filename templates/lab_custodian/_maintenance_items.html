@@ -46,7 +46,6 @@
                 <td data-label="Status">{{ status_pill(rules, next_due, interval=schedule.interval_months) }}</td>
                 <td class="col-actions"><div class="row-actions">
                     <a class="schedule-btn mt-one{{ ' schedule-btn-primary' if rules.mark_class(next_due, interval=schedule.interval_months) }}" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, back=back or None, notice=request.args.get('notice')) }}" title="Record maintenance of this item" aria-label="Record maintenance of property {{ asset.property_number }}">{{ m.icon('wrench', 15) }} Record</a>
-                    <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.maintenance_item_history', asset_id=asset.asset_id, origin='maintenance', opened='list', back=back or none) }}" title="Maintenance History" aria-label="Maintenance history of property {{ asset.property_number }}">{{ m.icon('clock', 15) }}</a>
                 </div></td>
             </tr>
             {% endfor %}

@@ -494,7 +494,7 @@ def test_each_item_has_its_own_history_besides_the_one_of_all(clean):
     _confirm(clean, _upload(clean, _xlsx(MIXED)))
     one, two = _asset("ZZ-AC-1").asset_id, _asset("ZZ-AC-2").asset_id
     say = lambda url: clean.get(url).get_data(as_text=True)
-    assert all(f"/my/maintenance/items/{i}/history" in say("/my/maintenance?q=floor") for i in (one, two))  # from its row
+    assert "/history" not in say("/my/maintenance?q=floor") and f"/my/maintenance/items/{one}/history" in say(f"/my/maintenance/items/{one}")  # from its page
     for id_, work in ((one, "Filter cleaned"), (two, "Freon recharged")):
         _post(clean, "/my/maintenance/record", asset=id_, listed=id_, done_on=it_assets.today().isoformat(), work_done=work, condition="Good")
     mine = say(f"/my/maintenance/items/{one}/history?origin=asset")
@@ -502,8 +502,7 @@ def test_each_item_has_its_own_history_besides_the_one_of_all(clean):
     assert re.search(r'href="/my/it-assets"\s+class="sidebar-link active"', mine) and f'href="/my/it-assets/{one}"' in mine  # stays where the item is
     both = say("/my/maintenance/records?q=ZZ-AC")
     assert "Filter cleaned" in both and "Freon recharged" in both  # the central one
-    listed = say(f"/my/maintenance/items/{one}/history?origin=maintenance&opened=list&back=q%3Dfloor")
-    assert 'href="/my/maintenance?q=floor"' in listed
+    assert f'href="/my/maintenance/items/{one}?back=q%3Dfloor"' in say(f"/my/maintenance/items/{one}/history?origin=maintenance&back=q%3Dfloor")
     link = re.search(r'data-open="(/my/maintenance/records/\d+)([^"]*)"', mine)
     record = say(link[1] + link[2].replace("&amp;", "&"))
     assert f"/my/maintenance/items/{one}/history" in record and re.search(r'href="/my/it-assets"\s+class="sidebar-link active"', record)
