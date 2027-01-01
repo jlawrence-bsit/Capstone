@@ -100,16 +100,28 @@ def _lab_items():
         return cached
     labs = Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets)).order_by(
         laboratories._natural(Laboratory.name), Laboratory.lab_id).all()
-    serials = {}
+    serials, at = {}, []  # at: (the serial numbers and the assets of a station, its PC Number)
     for lab in labs:
         keys = laboratories.serial_columns(lab)
-        serials[lab.lab_id] = {laboratories.plain_serial(laboratories.detail_of(s, k)) for s in lab.stations for k in keys} - {""}
+        for s in lab.stations:
+            at.append(({laboratories.plain_serial(laboratories.detail_of(s, k)) for k in keys} - {""}, s.assets, s.name))
+        serials[lab.lab_id] = set().union(*(found for found, _, _ in at[len(at) - len(lab.stations):]))
     matched = laboratories.match_serials({s for found in serials.values() for s in found})
     result = [(lab.lab_id, lab.name, {matched[s] for s in serials[lab.lab_id] if s in matched}
                | {a.property_number for s in lab.stations for a in s.assets}) for lab in labs]
     if has_app_context():
         g._maintenance_labs = result
+        g._maintenance_pcs = numbers = {}
+        for found, assets, name in at:
+            for number in {matched[s] for s in found if s in matched} | {a.property_number for a in assets}:
+                numbers.setdefault(number, name)
     return result
+
+
+def pc_numbers():
+    """{Property Number: its PC Number in its laboratory}. An item at no PC (an air conditioner) is not in it."""
+    _lab_items()
+    return g._maintenance_pcs
 
 
 def any_location():

@@ -163,6 +163,8 @@
   .mt-items th:nth-last-child(4) { width: 11.5% !important; }
   .mt-items th:nth-last-child(5) { width: 10% !important; }
   .mt-items th:nth-last-child(6):not(.mt-item) { width: 8.5% !important; }
+  .mt-items th:nth-last-child(7):not(.mt-item, .mt-number, .pick-cell) { width: 8.5% !important; }  /* Location, before PC Number */
+  .mt-items th.mt-pc.mt-pc { width: 6.5% !important; }
 
   /* The actions that stay in view take the shade of their row. */
   :is(.asset-file-table, .imports-table, .mt-items) tbody tr:hover > td.col-actions { background: #f8fafd; }

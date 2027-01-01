@@ -100,7 +100,7 @@ def maintenance():
     chosen = db.session.get(MaintenanceSchedule, filters["schedule"]) if filters["schedule"] else None  # from a link to one schedule
     return _live("maintenance", "_maintenance_items", pagination=pagination, filters=filters, has_filters=any(filters.values()),
                  kind=filters["kind"] or (rules.kind_of(chosen.name) if chosen else ""),
-                 without=cleaning_schedules.waiting(), located=rules.any_location(), options=rules.item_options(filters))
+                 without=cleaning_schedules.waiting(), located=rules.any_location(), pc_numbers=rules.pc_numbers(), options=rules.item_options(filters))
 
 
 @records_bp.route("/maintenance/<int:schedule_id>")
@@ -162,13 +162,15 @@ def export_maintenance():
                Column("last", "Last Maintenance", "date", width=18), Column("due", "Next Due", "date", width=16), Column("status", "Status", width=14)]
     if rules.any_location():
         columns.insert(2, Column("place", "Location", width=22))
+    pcs, filters = rules.pc_numbers(), rules.list_filters(request.args)
+    if any(asset.property_number in pcs for asset, *_ in rules.items_query(filters).limit(sheets.MAX_ROWS)):
+        columns.insert(next(at for at, column in enumerate(columns) if column.key == "condition"), Column("pc", "PC Number", width=14))
 
     def row(found):
         asset, item, plan, last = found
-        return {"number": asset.property_number, "description": asset.description, "place": asset.location, "condition": asset.condition,
-                "name": rules.name_for(asset, plan), "every": rules.every(plan.interval_months), "last": last, "due": item.next_due,
+        return {"number": asset.property_number, "description": asset.description, "place": asset.location, "pc": pcs.get(asset.property_number),
+                "condition": asset.condition, "name": rules.name_for(asset, plan), "every": rules.every(plan.interval_months), "last": last, "due": item.next_due,
                 "status": rules.STATUSES[rules.status_of(item.next_due, interval=plan.interval_months)]}
-    filters = rules.list_filters(request.args)
     return _export("it-maintenance", "IT Maintenance", columns, rules.items_query(filters), row, url_for("records.maintenance"),
                    lambda: transfer_history.used(filters, rules.item_options(filters)))
 

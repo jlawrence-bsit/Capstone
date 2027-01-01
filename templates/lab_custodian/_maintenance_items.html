@@ -3,6 +3,7 @@
 {% from "lab_custodian/_maintenance.html" import status_pill, due %}
 {% set back = request.query_string.decode('latin-1') %}
 {% if pagination.items %}
+{% set numbered = pagination.items|map(attribute=0)|map(attribute='property_number')|select('in', pc_numbers)|first is defined %}
 {% set total = '{:,}'.format(pagination.total) ~ ' item' ~ ('s' if pagination.total != 1) %}
 <form method="get" action="{{ url_for('records.record_maintenance') }}" id="maintenance-bulk" class="bulk-bar" data-bulk-form aria-label="Actions for the selected items">
     <input type="hidden" name="back" value="{{ back }}">
@@ -19,8 +20,9 @@
             <tr>
                 <th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every item on this page"></th>
                 <th class="mt-number">Property Number</th>
-                <th class="mt-item">Description</th>
+                <th class="mt-item" data-yields>Description</th>
                 {% if located %}<th>Location</th>{% endif %}
+                {% if numbered %}<th class="mt-pc">PC Number</th>{% endif %}
                 <th>Condition</th>
                 <th>Last Maintenance</th>
                 <th>Next Due</th>
@@ -37,6 +39,7 @@
                 <td data-label="Property Number"><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ asset.property_number }}</strong></a></td>
                 <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
                 {% if located %}<td data-label="Location">{{ asset.location|neat('location') or '—' }}</td>{% endif %}
+                {% if numbered %}<td data-label="PC Number">{{ pc_numbers.get(asset.property_number, '—') }}</td>{% endif %}
                 <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
                 <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>
                 <td data-label="Next Due"><div>{{ due(rules, next_due, with_status=true) }}</div></td>

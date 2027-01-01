@@ -400,6 +400,31 @@ def test_the_main_page_lists_every_item_with_its_own_filters(clean):
     assert clean.get("/my/maintenance/export?status=overdue").status_code == 200
 
 
+def test_the_list_and_its_export_show_the_pc_number(clean):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    _confirm(clean, _upload(clean, _xlsx([*FILE, ["ZZ-PC-2", "CPU (HP)", "2024"]])))
+    _place(clean)
+
+    def shown(query=""):
+        page = clean.get(f"/my/maintenance{query}").get_data(as_text=True)
+        numbers = re.findall(r'class="asset-number">([^<]+)<', page)
+        return page, dict(zip(numbers, re.findall(r'data-label="PC Number">([^<]*)<', page)))
+    expected = {f"ZZ-PC-{n}": _asset(f"ZZ-PC-{n}").station.name for n in (1, 2)}
+    page, found = shown()
+    assert ">PC Number</th>" in page and found == {**expected, "ZZ-AC-1": "—", "ZZ-PR-1": "—"}
+    assert shown("?kind=Windows+PC")[1] == expected
+    assert "PC Number" not in shown("?kind=Printer")[0]  # no PC in the list: no empty column
+
+    def exported(kind):
+        sheet = load_workbook(BytesIO(clean.get(f"/my/maintenance/export?kind={kind}").data)).worksheets[0]
+        rows = [[str(c) for c in row] for row in sheet.iter_rows(values_only=True)]
+        at = next(i for i, row in enumerate(rows) if "Property Number" in row)
+        return [dict(zip(rows[at], row)) for row in rows[at + 1:]]
+    assert {row["Property Number"]: row["PC Number"] for row in exported("Windows+PC") if row["Property Number"].startswith("ZZ")} == expected
+    assert "PC Number" not in exported("Printer")[0]
+
+
 def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_panel(clean):
     _confirm(clean, _upload(clean, _xlsx(FILE)))
     aircon = _asset("ZZ-AC-1").asset_id

@@ -21,7 +21,7 @@
     [/\b(status|condition|severity|type|state|progress|interval)\b/i, 130],
     [/\bid$|^(no\.?|qty|quantity|items?|rows|pcs|pc (#|no\.?)|size|unit|times|total|count|order|added|skipped|removed|active|pending|records|average|slowest|opened|failed)$/i, 100]
   ];
-  var LEAST = 120, CLOSE = 100, GAP = 32, TEXT = 260, TEXT_LEAST = 220, TEXT_SHORT = 170, TEXT_MOST = 420, EXTRA_ACTIONS = 36, CLOSER = 18;
+  var LEAST = 120, CLOSE = 100, GAP = 32, TEXT = 260, TEXT_LEAST = 220, TEXT_SHORT = 170, TEXT_MOST = 420, EXTRA_ACTIONS = 36, CLOSER = 18, YIELDS = 110;
   var wide = window.matchMedia("(min-width: 761px)");
   var known = {};  // list -> what its columns need
 
@@ -160,10 +160,17 @@
     function sum(list) { return list.reduce(function (a, b) { return a + b; }, 0); }
     var widths = share(columns, room), near = false;
     if (table.matches("[data-fit]") && sum(widths) > room + 1) {
-      var closer = share(columns.map(function (c) {
-        return c.pick ? c : Object.assign({}, c, { heading: c.heading - CLOSER, word: c.word - CLOSER, value: c.value - CLOSER, least: 84 });
-      }), room);
-      if (sum(closer) <= room + 1) { widths = closer; near = true; }
+      // Then, on a small screen, short columns only get what they need and the text of a data-yields column is cut sooner.
+      near = [84, 0].some(function (least) {
+        var closer = share(columns.map(function (c, i) {
+          var value = c.value - CLOSER;
+          if (!least && heads[i].hasAttribute("data-yields")) value = Math.min(value, YIELDS);
+          return c.pick ? c : Object.assign({}, c, { heading: c.heading - CLOSER, word: c.word - CLOSER, value: value, least: least });
+        }), room);
+        if (sum(closer) > room + 1) return false;
+        widths = closer;
+        return true;
+      });
     }
     var total = Math.max(room, sum(widths));
     var shares = widths.map(function (w) { return (w / total * 100).toFixed(3) + "%"; }), key = Math.round(total) + (near ? "c" : "") + ":" + shares.join();
