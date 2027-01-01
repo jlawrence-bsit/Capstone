@@ -1,7 +1,7 @@
 """Laboratory Custodian: Laboratories.
 
-The list of computer laboratories (live search, sort and pages), one laboratory with its stations, adding, editing and
-deleting a laboratory, adding and removing stations, and one station: its name and the IT assets at it
+The list of computer laboratories (live search, sort and pages), one laboratory with its stations, adding and
+deleting a laboratory, removing stations, and one station: its name and the IT assets at it
 (System Unit, Monitor, Keyboard, Mouse, UPS). A station's condition follows its items (services.lab_custodian.laboratories).
 The list can be exported to Excel (one sheet per laboratory, one row per station) and the same kind of file imported again: a preview first,
 then Confirm Import; it adds and updates, keeps saved values for blank cells and never deletes.
@@ -151,17 +151,6 @@ def _file_view(table):
             "rows": [[row[i] for i in kept] for row in every[:PREVIEW_SHOWN]], "total": len(every)}
 
 
-def _imported_file(lab):
-    """The file a laboratory was last imported from: {name, size}, or None. (Its pages show the saved records, which can
-    be edited after the import; the kept file says which columns they have, services/lab_custodian/laboratories.py shown_columns.)"""
-    if lab is None:
-        return None
-    path, name = rules.lab_file(lab.lab_id), rules.imported_file(lab)
-    if path is None:
-        return {"name": name, "size": 0} if name else None
-    return {"name": name or f"{lab.name}{path.suffix}", "size": path.stat().st_size}
-
-
 def _stations_context(lab):
     """What the stations table of a laboratory needs (templates/lab_custodian/_lab_stations.html)."""
     columns = rules.shown_columns(lab)
@@ -187,16 +176,8 @@ def _stations_context(lab):
     )
 
 
-def _lab_form(lab, values=None, problems=(), status=200):
-    return _no_store((render_template(
-        "lab_custodian/laboratory_form.html", nav="laboratories", lab=lab, problems=problems,
-        imported=_imported_file(lab), **_stations_context(lab), values=values or {"name": lab.name},
-        version=rules.version(lab), max_mb=asset_rules.MAX_FILE_BYTES // (1024 * 1024),
-    ), status))
-
-
 def _chosen_file():
-    """The stations file chosen on the laboratory form: (name, table), (None, None) without one, or (None, problem)."""
+    """The stations file sent for a laboratory: (name, table), (None, None) without one, or (None, problem)."""
     storage = request.files.get("file")
     if storage is None or not storage.filename:
         return None, None
@@ -267,7 +248,7 @@ def add_laboratory():
 @records_bp.route("/laboratories/new/count", methods=["POST"])
 @lab_custodian_required
 def count_lab_stations():
-    """A chosen stations file read at once for Edit Laboratory (nothing kept): its number of stations, and its columns and rows,
+    """A chosen stations file read at once (nothing kept): its number of stations, and its columns and rows,
     shown under it."""
     storage = request.files.get("file")
     if storage is None or not storage.filename:
@@ -289,55 +270,34 @@ def count_lab_stations():
 @lab_custodian_required
 @cleaning_schedules.follows_laboratories
 def edit_laboratory(lab_id):
-    lab = _get_lab(lab_id, full=True)
+    """A laboratory has no Edit page: its address opens the laboratory, whose name stays as it was added. What is sent to it is
+    a stations file, imported into the laboratory; one that cannot be imported changes nothing."""
+    lab, page = _get_lab(lab_id, lock=request.method == "POST"), redirect(url_for("records.laboratory", lab_id=lab_id))
     if request.method == "GET":
-        return _lab_form(lab)
-    values = rules.lab_values(request.form)
-    problems = rules.lab_problems(values, lab)
-    if problems:
-        return _lab_form(lab, values, problems, 400)
+        return page
     name, table = _chosen_file()
-    if name is None and table is not None:
-        return _lab_form(lab, values, [table], 400)
-    lab = _get_lab(lab_id, lock=True)
-    if request.form.get("version") != rules.version(lab):
+    if name is None:
         db.session.rollback()
-        flash("This laboratory was changed by someone else while you were editing. Check the values and save again.", "warning")
-        return _lab_form(_get_lab(lab_id), values, (), 409)
-    changed = []
-    if lab.name != values["name"]:
-        audit.log_event(rules.LAB_UPDATED, category="USER",
-                        remarks=rules.lab_remark(lab, f"Name changed from “{lab.name}” to “{values['name']}”"))
-        lab.name = values["name"]
-        changed.append("name")
-    # Renaming it changes no item's Location or Assigned To: those stay as imported in IT Equipment Management.
-    summary = ""
-    if name is not None:
-        # The chosen stations file (shown on the form in place of its records): imported into this laboratory, as
-        # with Import on its page. A file that cannot be imported changes nothing, not even the fields above.
-        db.session.flush()
-        plan = rules.plan_import(table, rules.file_mapping(table["headers"]), lab)
-        if plan.errors:
-            db.session.rollback()
-            return _lab_form(_get_lab(lab_id, full=True), values, _plan_problems(plan), 400)
-        if plan.entries:
-            summary = rules.import_summary(plan)
-            notes = rules.apply_import(plan, current_user)  # one import, one log entry
-            audit.log_event(rules.IMPORT_ACTION, category="USER",
-                            remarks=f"Imported “{name}” into {lab.name}: {summary}{notes}")
-            changed.append("stations")
-    if changed:
-        rules.touch(lab, current_user)
-        if not _saved(f"laboratory {lab_id}"):
-            return _lab_form(_get_lab(lab_id, full=True), values, (), 500)
-        if summary:
-            rules.keep_lab_file(lab_id, name, table["body"])
-            transfer_history.imported("Laboratory Management", name, table["body"], plan.total, plan.count("add"), plan.count("update"),
-                                      plan.unchanged, len(plan.skipped))
-        flash(f"{lab.name} updated" + (f": {summary}." if summary else "."), "success")
-    else:
+        flash(table or "Choose the Excel or CSV file.", "error")
+        return page
+    plan = rules.plan_import(table, rules.file_mapping(table["headers"]), lab)
+    if plan.errors:
+        db.session.rollback()
+        flash(" ".join(_plan_problems(plan)), "error")
+        return page
+    if not plan.entries:
         flash("No changes to save.", "info")
-    return redirect(url_for("records.laboratory", lab_id=lab_id))
+        return page
+    summary = rules.import_summary(plan)
+    notes = rules.apply_import(plan, current_user)  # one import, one log entry
+    audit.log_event(rules.IMPORT_ACTION, category="USER", remarks=f"Imported “{name}” into {lab.name}: {summary}{notes}")
+    rules.touch(lab, current_user)
+    if _saved(f"laboratory {lab_id}"):
+        rules.keep_lab_file(lab_id, name, table["body"])
+        transfer_history.imported("Laboratory Management", name, table["body"], plan.total, plan.count("add"), plan.count("update"),
+                                  plan.unchanged, len(plan.skipped))
+        flash(f"{lab.name} updated: {summary}.", "success")
+    return page
 
 
 @records_bp.route("/laboratories/<int:lab_id>/delete", methods=["POST"])

@@ -327,16 +327,14 @@ def test_a_laboratory_is_added_with_the_chosen_unassigned_pcs(empty, monkeypatch
 def _lab_file(client, rows, lab=None, name="Laboratory 9"):
     """A laboratory's own file (its checklist), as the custodian imports it."""
     import io
-    if lab is None:  # added empty, then its file on Edit
+    if lab is None:  # added empty, then its file
         from database.models import Laboratory
         assert _add(client, name).status_code == 302
         lab = Laboratory.query.filter_by(name=name).one()
     url = f"/my/laboratories/{lab.lab_id}/edit"
-    html = client.get(url).get_data(as_text=True)
+    html = client.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
     body = _xlsx([["PC #", "PROPERTY NUMBER", "SYSTEM UNIT", "MONITOR", "ISSUES"], *rows])
-    version = re.search(r'name="version" value="([^"]*)"', html)
-    sent = client.post(url, data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', html)[1], "name": lab.name,
-                                  "version": version[1] if version else "",
+    sent = client.post(url, data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', html)[1],
                                   "file": (io.BytesIO(body), "lab.xlsx")}, content_type="multipart/form-data")
     assert sent.status_code == 302, re.findall(r"<li>.*?</li>", sent.get_data(as_text=True))
 

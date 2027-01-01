@@ -58,8 +58,8 @@
                             <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
                             <td class="col-actions"><div class="row-actions">
                                 {% if station %}
-                                {#- A station that is the record of one asset changes with its laboratory's file; the others on their own page. -#}
-                                <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_laboratory', lab_id=lab.lab_id) if is_record else url_for('records.lab_station', station_id=station.station_id) }}" title="{{ 'Edit laboratory' if is_record else 'Edit PC' }}" aria-label="Edit {{ lab.name if is_record else station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>
+                                {#- As in the laboratory's table: the record of an IT asset opens that asset's Edit page, any other its own. -#}
+                                <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, lab=lab.lab_id, station=station.station_id) if is_record else url_for('records.lab_station', station_id=station.station_id) }}" title="Edit PC" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>
                                 {% endif %}
                             </div></td>
                             {% endif %}

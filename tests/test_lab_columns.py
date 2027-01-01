@@ -172,7 +172,7 @@ def custodian(app, monkeypatch):
 
 
 def test_the_laboratory_page_has_no_import_or_add_station(app, custodian):
-    """A laboratory's stations come from its file, chosen in Edit Laboratory: its page has no Import or Add Station,
+    """A laboratory's stations come from the PCs assigned to it or its file: its page has no Import or Add Station,
     and their pages are gone."""
     from database.models import Laboratory
     with app.app_context():
@@ -228,34 +228,28 @@ def test_a_chosen_file_is_read_and_shown_at_once(custodian):
     assert result["rows"] == [["1", "NO ISSUE"], ["2", "MISSING 1 RAM"]]
 
 
-def test_the_edit_page_shows_the_records_under_the_file_field(app, custodian, audit_entries):
-    """Edit Laboratory: no Station Columns field; the stations file field, with the laboratory's records under it. A
-    chosen file is imported into the laboratory on save; one that cannot be imported changes nothing."""
-    from database.models import Laboratory
+def test_a_laboratory_has_no_edit_page_and_its_name_stays(app, custodian, audit_entries):
+    """Its old address opens the laboratory. A file sent to it is imported, without changing the name; one that cannot be
+    imported changes nothing."""
+    from database.models import LabStation, Laboratory
     with app.app_context():
         lab = Laboratory.query.order_by(Laboratory.lab_id).first()
         if lab is None:
             pytest.skip("no laboratory in the database")
-        lab_id, name, count = lab.lab_id, lab.name, len(lab.stations)
-    form = custodian.get(f"/my/laboratories/{lab_id}/edit").get_data(as_text=True)
-    assert 'name="columns"' not in form and "Station Columns" not in form
-    assert 'name="file"' in form and "data-lab-current" in form and "data-count-url" in form and "data-lab-preview" in form
-    assert 'name="room"' not in form and 'name="building"' not in form
-    assert form.index('name="file"') < form.index("data-lab-current")
-    assert form.count("<tr>") >= count + 1 if count else "No PC Records Found" in form
-    token = re.search(r'name="csrf_token" value="([^"]+)"', form).group(1)
-    version = re.search(r'name="version" value="([^"]*)"', form).group(1)
-    base = {"csrf_token": token, "version": version, "name": name}
-    rows = [["PC #", "CLEAN"], ["ZZ-EDIT-1", "YES"]]
-    done = custodian.post(f"/my/laboratories/{lab_id}/edit", data={**base, "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")},
-                          content_type="multipart/form-data")
-    assert done.status_code == 302 and done.headers["Location"].endswith(f"/laboratories/{lab_id}")
-    bad = custodian.post(f"/my/laboratories/{lab_id}/edit", data={**base, "file": (io.BytesIO(_xlsx([["CLEAN"], ["YES"]])), "lab.xlsx")},
-                         content_type="multipart/form-data")
-    assert bad.status_code == 400 and "Nothing was saved" in bad.get_data(as_text=True)
-    with app.app_context():  # rolled back: nothing kept
-        from database.models import LabStation
-        assert LabStation.query.filter_by(name="ZZ-EDIT-1").count() == 0
+        lab_id, name = lab.lab_id, lab.name
+    old = custodian.get(f"/my/laboratories/{lab_id}/edit")
+    assert old.status_code == 302 and old.headers["Location"].endswith(f"/my/laboratories/{lab_id}")
+    for page in (f"/my/laboratories/{lab_id}", "/my/laboratories"):
+        assert f"/laboratories/{lab_id}/edit" not in custodian.get(page).get_data(as_text=True)
+    token = _token(custodian)
+    for rows in ([["CLEAN"], ["YES"]], [["PC #", "CLEAN"], ["ZZ-EDIT-1", "YES"]]):
+        with app.app_context():
+            assert LabStation.query.filter_by(lab_id=lab_id, name="ZZ-EDIT-1").count() == 0
+        sent = custodian.post(f"/my/laboratories/{lab_id}/edit", data={"csrf_token": token, "name": "ZZ Renamed", "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")},
+                              content_type="multipart/form-data")
+        assert sent.status_code == 302 and sent.headers["Location"].endswith(f"/laboratories/{lab_id}")
+    with app.app_context():
+        assert Laboratory.query.filter_by(lab_id=lab_id).one().name == name
 
 
 def test_the_pc_number_and_property_number_cannot_be_edited(app, custodian, audit_entries):

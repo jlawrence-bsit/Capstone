@@ -10,7 +10,7 @@
 
   /* ---- Which cells are cut off ---- */
   function cutOff(cell) {
-    var parts = [cell].concat(Array.from(cell.querySelectorAll(":not(svg, svg *, input, select, textarea, button)"))), found = "";
+    var parts = [cell].concat(Array.from(cell.querySelectorAll(":not(svg, svg *, input, select, textarea, button, .visually-hidden)"))), found = "";
     for (var i = 0; i < parts.length; i++) {
       var part = parts[i];
       if (!part.clientWidth) continue;  // plain inline text: its cell answers for it

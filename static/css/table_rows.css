@@ -138,10 +138,9 @@
   .mt-records th:nth-child(4) { width: 17% !important; }
   .mt-records th:nth-child(5) { width: 12% !important; }
   .mt-records th:nth-child(6) { width: 13% !important; }
-  .lab-table th:nth-child(1) { width: 38% !important; }
-  .lab-table th:nth-child(2) { width: 18% !important; }
-  .lab-table th:nth-child(3) { width: 24% !important; }
-  .lab-table th:nth-child(4) { width: 20% !important; }
+  .lab-table th:nth-child(1) { width: 46% !important; }
+  .lab-table th:nth-child(2) { width: 22% !important; }
+  .lab-table th:nth-child(3) { width: 32% !important; }
   .asset-table.asset-table.asset-table.asset-table[data-csrf] { table-layout: fixed; width: 100% !important; min-width: 2274px !important; }  /* All IT assets */
   .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(1) { width: 8.80% !important; }
   .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(2) { width: 5.63% !important; }
@@ -198,6 +197,7 @@
   }
 
   /* Shortened (set by table_rows.js): it can be opened */
+  :where(td :has(> .visually-hidden)) { position: relative; }  /* a label for screen readers stays in its cell: it never makes the page longer */
   td.is-cut { cursor: pointer; }
   td.is-cut:hover { text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
   td.is-cut:focus-visible { outline: 2px solid var(--theme-primary, #000034); outline-offset: -3px; border-radius: 6px; }
