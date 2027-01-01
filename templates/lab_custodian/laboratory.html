@@ -42,21 +42,11 @@
     <section class="schedule-panel" aria-labelledby="sec-laboratory">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div></div>
         <div class="panel-body">
-            <div class="ad-split"><div class="ad-side">
-            <h4 class="ad-group">Laboratory Details</h4>
             <dl class="ad-rows">
-                {{ row('Name', lab.name) }}
-                {% if lab.room %}{{ row('Room', lab.room|neat) }}{% endif %}
-                {% if lab.building %}{{ row('Building', lab.building|neat) }}{% endif %}
-            </dl>
-            </div><div class="ad-side">
-            <h4 class="ad-group">PC Records</h4>
-            <dl class="ad-rows">
+                {{ row('Lab Name', lab.name) }}
                 {{ row('PCs', lab.stations|length) }}
-                {% if imported %}{{ row('PC File', imported.name) }}{% endif %}
                 {{ row('Last Updated', lab.updated_at|display_datetime) }}
             </dl>
-            </div></div>
         </div>
     </section>
     <section class="schedule-panel asset-panel" aria-labelledby="sec-stations">

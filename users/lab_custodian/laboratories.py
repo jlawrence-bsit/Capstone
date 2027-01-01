@@ -377,7 +377,7 @@ def _free_equipment(station_ids, what):
 def laboratory(lab_id):
     lab = _get_lab(lab_id, full=True)
     return _no_store(render_template("lab_custodian/laboratory.html", nav="laboratories", lab=lab,
-                                     imported=_imported_file(lab), **_stations_context(lab)))
+                                     **_stations_context(lab)))
 
 
 @records_bp.route("/laboratories/stations/<int:station_id>/delete", methods=["POST"])

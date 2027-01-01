@@ -416,6 +416,12 @@ def test_the_list_and_its_export_show_the_pc_number(clean):
     assert shown("?kind=Windows+PC")[1] == expected
     assert "PC Number" not in shown("?kind=Printer")[0]  # no PC in the list: no empty column
 
+    pair = "&".join(f"asset={_asset(number).asset_id}" for number in expected)  # the form of the ticked items, and that of a notification
+    for form in (pair, f"plan={_item('ZZ-PC-1').schedule_id}&whole=1"):
+        page = clean.get(f"/my/maintenance/record?{form}").get_data(as_text=True)
+        assert sorted(re.findall(r'data-label="PC Number">([^<]*)<', page)) == sorted(expected.values()), form
+    assert "PC Number" not in clean.get(f"/my/maintenance/record?asset={_asset('ZZ-AC-1').asset_id}").get_data(as_text=True)
+
     def exported(kind):
         sheet = load_workbook(BytesIO(clean.get(f"/my/maintenance/export?kind={kind}").data)).worksheets[0]
         rows = [[str(c) for c in row] for row in sheet.iter_rows(values_only=True)]
