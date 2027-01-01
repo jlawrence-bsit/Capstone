@@ -362,7 +362,8 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
                         **{key: rules.detail_of(station, key) if key in text
                            else current[key].property_number if key in current else "" for key, _ in columns}}
     components = rules.components_of(station.lab)
-    parts = [{**rules.component(station, key), "key": key, "label": label, "choices": rules.status_choices(key, [station])} for key, label in components]
+    parts = [{**rules.component(station, key), "key": key, "label": label, "choices": rules.status_choices(key, [station])} for key, label in components
+             if not rules.built_in(station, key)]
     overall = rules.pc_status(station, components)
     return _no_store((render_template(
         "lab_custodian/lab_station.html", nav="laboratories", station=station, lab=station.lab, slots=columns,

@@ -4,7 +4,7 @@ from clients import app  # noqa: F401 - fixture
 from services.lab_custodian import equipment_disposal, equipment_transfers, laboratories as labs, pc_distribution
 from test_equipment_transfers import USER, _asset, _form, _lab, world  # noqa: F401 - fixture
 
-WELL = {"monitor": "Working", "keyboard": "Working", "mouse": "Working", "ups": "Not Applicable"}
+GIVEN = {"monitor": "Working", "keyboard": "Working", "mouse": "Working", "ups": "For Repair"}
 
 
 def _state(lab):
@@ -21,10 +21,10 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
     assert [name for name, _ in labs.part_groups([{"key": key} for key, _ in parts])] == ["Main Components", "Internal Parts", "Cables"]
     assert {"Motherboard", "Memory (RAM)", "Power Cable", "Display Cable"} <= {label for _, label in parts}
     assert {labs.component(station, key)["status"] for key, _ in parts} == {"Working"} and station.details == {}  # filled in by itself
-    assert labs.pc_status(station) == "Complete"
-    assert labs.apply_statuses(station, WELL, USER) == 1 and labs.apply_statuses(station, WELL, USER) == 0
-    assert station.details == {labs.STATUS: {"ups": "Not Applicable"}}
     assert labs.pc_status(station) == "Complete" and _state(lab) == {"clear"}
+    assert labs.apply_statuses(station, GIVEN, USER) == 1 and labs.apply_statuses(station, GIVEN, USER) == 0
+    assert station.details == {labs.STATUS: {"ups": "For Repair"}}
+    assert labs.pc_status(station) == "With Issues" and _state(lab) == {"issue"}
     labs.apply_statuses(station, {"mouse": "Not Working"}, USER)
     assert labs.pc_status(station) == "With Issues" and _state(lab) == {"issue"}
     labs.apply_statuses(station, {"keyboard": "Missing"}, USER)
@@ -32,8 +32,8 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
     labs.apply_statuses(station, {"cable_display": "Not Working"}, USER, issues={"cable_display": "No signal"})
     headings, (row,) = labs.export_lab(lab)
     assert ("pc_status", "PC Status") in headings and (row["pc_status"], row["c:keyboard"], row["c:system_unit"]) == ("Incomplete", "Missing", "ZZ Lab 1-1")
-    assert row["pc_issues"] == "Keyboard: Missing; Mouse: Not Working; Display Cable: Not Working (No signal)"
-    labs.apply_statuses(station, dict.fromkeys([*WELL, "cable_display"], "Working"), USER)
+    assert row["pc_issues"] == "Keyboard: Missing; Mouse: Not Working; UPS: For Repair; Display Cable: Not Working (No signal)"
+    labs.apply_statuses(station, dict.fromkeys([*GIVEN, "cable_display"], "Working"), USER)
     assert station.details == {} and labs.pc_status(station) == "Complete"
     pc.condition = None  # nothing is known of the unit: its status can be chosen
     assert not labs.component(station, "system_unit")["fixed"]
@@ -46,10 +46,11 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
 
 def test_only_the_statuses_that_fit_a_component(world, monkeypatch):  # noqa: F811
     from services.shared import audit
-    (_, (pc,)), (_, (imac,)) = _lab(world, "ZZ Lab 1", 1), _lab(world, "ZZ Mac Laboratory", 1, "iMac 24-inch")
+    _, (pc,) = _lab(world, "ZZ Lab 1", 1)
     assert {key for key, _ in labs.components_of(pc.station.lab)} == set(labs._CHOICES)  # each one was thought of
-    assert labs.status_choices("keyboard") == ("Working", "Not Working", "Missing") and "Not Applicable" in labs.status_choices("ups")
-    assert "Not Applicable" not in labs.status_choices("monitor", [pc.station]) and "Not Applicable" in labs.status_choices("monitor", [imac.station])
+    assert labs.status_choices("keyboard") == ("Working", "Not Working", "Missing") and "For Repair" in labs.status_choices("ups")
+    pc.station.details = {labs.STATUS: {"ups": "Not Applicable"}}  # a status there was before
+    assert labs.component(pc.station, "ups")["status"] == "Working" and "Not Applicable" not in labs.status_choices("ups", [pc.station])
     pc.station.details = {labs.STATUS: {"mouse": "For Repair"}}  # given before: still a choice, so the page can be saved
     assert "For Repair" in labs.status_choices("mouse", [pc.station])
     entries = []
@@ -63,7 +64,8 @@ def test_only_the_statuses_that_fit_a_component(world, monkeypatch):  # noqa: F8
 def test_what_is_built_in_or_written_in_the_file(world):  # noqa: F811
     _, (imac,) = _lab(world, "ZZ Mac Laboratory", 1, "iMac 24-inch")
     found = {key: labs.component(imac.station, key)["status"] for key in ("monitor", "cable_display", "cable_monitor", "keyboard")}
-    assert found == {"monitor": "Not Applicable", "cable_display": "Not Applicable", "cable_monitor": "Not Applicable", "keyboard": "Working"}
+    assert found == {"monitor": "", "cable_display": "", "cable_monitor": "", "keyboard": "Working"}
+    assert labs.built_in(imac.station, "monitor") and labs.component(imac.station, "monitor")["fixed"] and labs.pc_status(imac.station) == "Complete"
     _, (pc,) = _lab(world, "ZZ Lab 1", 1)
     pc.station.details = {"monitor": "Borrowed"}
     assert labs.component(pc.station, "monitor")["status"] == "" and not labs.status_problems({"monitor": ""}, [pc.station], {})
@@ -102,14 +104,14 @@ def test_several_pcs_are_updated_at_once(world, monkeypatch):  # noqa: F811
 def test_the_statuses_go_with_the_pc(world):  # noqa: F811
     (one, (pc, condemned)), (two, _) = _lab(world, "ZZ Lab 1", 2), _lab(world, "ZZ Lab 2", 1)
     left, other = pc.station, condemned.station
-    labs.apply_statuses(left, WELL, USER)
-    labs.apply_statuses(other, WELL, USER)
+    labs.apply_statuses(left, GIVEN, USER)
+    labs.apply_statuses(other, GIVEN, USER)
     equipment_transfers.transfer([pc.asset_id], one.lab_id, _form(two), USER)
-    assert pc.station.lab is two and pc.station.details[labs.STATUS] == {"ups": "Not Applicable"} and left.details == {}
+    assert pc.station.lab is two and pc.station.details[labs.STATUS] == {"ups": "For Repair"} and left.details == {}
     assert labs.vacant(left) and labs.pc_status(left) is None
     condemned.condition = "Unserviceable"
     assert equipment_disposal.condemn([condemned.asset_id], USER) == [condemned] and other.details == {}
-    other.details = {labs.STATUS: WELL}  # left behind by any other way out: not a PC, and not of the next one
+    other.details = {labs.STATUS: GIVEN}  # left behind by any other way out: not a PC, and not of the next one
     world.session.flush()
     world.session.expire(other, ["assets"])
     assert labs.vacant(other) and world.session.query(labs.LabStation).filter(labs.occupied(), labs.LabStation.lab_id == one.lab_id).count() == 0

@@ -85,16 +85,15 @@ def item_state(condition):
 # lab_stations.details, as {STATUS: {component: status}}; only what is not as usual (_usual_status) needs to be kept.
 # The issue of one that is Not Working is beside it, as {component + ISSUE: text}.
 STATUS, ISSUE, ISSUE_LONGEST = "_status", ".issue", 200
-WORKING, FOR_REPAIR, NOT_WORKING, MISSING, NOT_APPLICABLE = "Working", "For Repair", "Not Working", "Missing", "Not Applicable"
-STATUSES = (WORKING, FOR_REPAIR, NOT_WORKING, MISSING, NOT_APPLICABLE)
+WORKING, FOR_REPAIR, NOT_WORKING, MISSING = "Working", "For Repair", "Not Working", "Missing"
+STATUSES = (WORKING, FOR_REPAIR, NOT_WORKING, MISSING)
 COMPLETE, WITH_ISSUES, INCOMPLETE = "Complete", "With Issues", "Incomplete"  # of the whole PC (pc_status)
 _STATUS_STATE = {WORKING: 1, FOR_REPAIR: 2, NOT_WORKING: 3, MISSING: 3}
 
 
-_CHOICES = {  # only what makes sense for each: one that is replaced, not repaired, is never For Repair; only what a PC can do without is Not Applicable
+_CHOICES = {  # only what makes sense for each: one that is replaced, not repaired, is never For Repair
     "system_unit": (WORKING, FOR_REPAIR, NOT_WORKING),  # the PC itself: it is there
-    "ups": STATUSES, "part_graphics": STATUSES,
-    **dict.fromkeys(("monitor", "part_motherboard", "part_power_supply"), (WORKING, FOR_REPAIR, NOT_WORKING, MISSING)),
+    **dict.fromkeys(("monitor", "ups", "part_motherboard", "part_graphics", "part_power_supply"), STATUSES),
     **dict.fromkeys(("keyboard", "mouse", "part_processor", "part_memory", "part_storage", "part_fan", "cable_power", "cable_monitor", "cable_display"),
                     (WORKING, NOT_WORKING, MISSING)),
 }
@@ -102,10 +101,10 @@ _CHOICES = {  # only what makes sense for each: one that is replaced, not repair
 
 def status_choices(key, stations=()):
     """The statuses a component can be given (_CHOICES; a column of a laboratory's own file: any). stations: the PCs it is chosen for;
-    what one of them has now, or usually has (Not Applicable: the monitor of an iMac), is a choice too."""
+    what one of them has now is a choice too."""
     allowed = set(_CHOICES.get(key, STATUSES))
     for station in stations:
-        allowed |= {component(station, key)["status"], _usual_status(station, key, slots_of(station))}
+        allowed.add(component(station, key)["status"])
     return tuple(status for status in STATUSES if status in allowed)
 
 
@@ -121,7 +120,7 @@ OTHER_PARTS = {
     "Cables": (("cable_power", "Power Cable"), ("cable_monitor", "Monitor Power Cable"), ("cable_display", "Display Cable")),
 }
 _PART_LABEL = {key: label for parts in OTHER_PARTS.values() for key, label in parts}
-_ALL_IN_ONE = re.compile(r"\bi-?mac\b|\ball[- ]in[- ]one\b|\baio\b", re.I)  # the screen is part of the unit, so these are not there:
+_ALL_IN_ONE = re.compile(r"\bi-?mac\b|\ball[- ]in[- ]one\b|\baio\b", re.I)  # the screen is part of the unit, so a PC like that does not have these:
 _BUILT_IN = ("monitor", "cable_monitor", "cable_display")
 
 
@@ -140,27 +139,30 @@ def part_groups(parts):
     return [(name, found) for name in (MAIN_PARTS, *OTHER_PARTS) if (found := [p for p in parts if group.get(p["key"], MAIN_PARTS) == name])]
 
 
-def _usual_status(station, key, here):
-    """The status of a component nobody gave one: Working, or Not Applicable for what is built in the unit. "": the laboratory's file
-    said something else about it, which is shown instead."""
-    if detail_of(station, key):
-        return ""
+def built_in(station, key):
+    """Whether a PC has no such component of its own: the screen of an iMac, and its cables, are part of the unit."""
+    here = slots_of(station)
     unit = here.get("system_unit")
-    return NOT_APPLICABLE if key in _BUILT_IN and unit is not None and _ALL_IN_ONE.search(unit.description or "") else WORKING
+    return key in _BUILT_IN and key not in here and unit is not None and bool(_ALL_IN_ONE.search(unit.description or ""))
+
+
+def _usual_status(station, key):
+    """The status of a component nobody gave one: Working. "": the laboratory's file said something else about it, which is shown instead."""
+    return "" if detail_of(station, key) else WORKING
 
 
 def component(station, key):
     """What one component of a PC is like: {item: the IT asset recorded there or None, status, state: as item_state, fixed: whether the
     status cannot be chosen, issue: what is wrong when it is Not Working}. The condition of a recorded item, once it has one, is its status; ""
-    at a number without a PC."""
+    at a number without a PC, and of what is built in (built_in)."""
     here = slots_of(station)
     item = here.get(key)
     if item is not None and (state := item_state(item.condition)):
         return {"item": item, "status": STATUSES[state - 1], "state": state, "fixed": True, "issue": ""}
-    if vacant(station):
+    if vacant(station) or built_in(station, key):
         return {"item": None, "status": "", "state": 0, "fixed": True, "issue": ""}
     kept = (station.details or {}).get(STATUS) or {}
-    status = kept.get(key) or _usual_status(station, key, here)
+    status = kept[key] if kept.get(key) in STATUSES else _usual_status(station, key)
     return {"item": item, "status": status, "state": _STATUS_STATE.get(status, 0), "fixed": False,
             "issue": kept.get(key + ISSUE, "") if status == NOT_WORKING else ""}
 
@@ -1048,7 +1050,7 @@ def status_problems(statuses, stations, issues):
 def apply_statuses(station, statuses, user, log=True, issues=None):
     """Save the statuses of a PC's components (status_values) and their issues (status_issues). Returns the number of changes, each logged unless `log` is False."""
     from services.shared import audit
-    kept, here, changes = dict((station.details or {}).get(STATUS) or {}), slots_of(station), 0
+    kept, changes = dict((station.details or {}).get(STATUS) or {}), 0
     for key, new in statuses.items():
         part = component(station, key)
         old, was = part["status"], part["issue"]
@@ -1057,7 +1059,7 @@ def apply_statuses(station, statuses, user, log=True, issues=None):
             kept.pop(name, None)
         if issue:
             kept[key + ISSUE] = issue
-        if new and new != _usual_status(station, key, here):
+        if new and new != _usual_status(station, key):
             kept[key] = new
         if (old, was) != (new, issue):
             if log:
