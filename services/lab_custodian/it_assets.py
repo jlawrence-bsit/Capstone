@@ -28,14 +28,14 @@ from zoneinfo import ZoneInfo
 from flask import current_app
 from openpyxl import load_workbook
 from openpyxl.utils import column_index_from_string
-from sqlalchemy import case, func, literal_column, or_
+from sqlalchemy import func, or_
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport
 from services.shared.system_settings import system_settings
 from services.shared import page_cache, tables
 from services.shared.filtering import any_of, count, equals, found, is_id, listed, picked, picks
-from services.shared.neat_text import GOOD_CONDITION, GOOD_SHORT, good_condition, neat, of_column
+from services.shared.neat_text import neat, of_column
 from services.shared.search import best_first, matches_any
 
 MANILA = ZoneInfo("Asia/Manila")
@@ -301,7 +301,7 @@ def list_filters(args):
         "q": args.get("q", "").strip()[:100],
         "office": picked(args, "office"),
         "location": picked(args, "location"),
-        "condition": picked(args, "condition", longest=100, read=good_condition),
+        "condition": picked(args, "condition", longest=100),
         "accountable": picked(args, "accountable"),
         "serviceable": picked(args, "serviceable", serviceable_choices()),
         # The acquisition years (one from a serviceable life reminder's "View items").
@@ -314,10 +314,7 @@ def has_filters(filters):
     return any(filters.get(k) for k in ("q", *_COLUMNS, "serviceable", "acquired"))
 
 
-# The condition in a query, with GC as Good Condition (good_condition): one choice in the filters. Written out, not as parameters: it is grouped by.
-CONDITION = case((func.lower(func.btrim(ItAsset.condition)).in_([literal_column(f"'{short}'") for short in GOOD_SHORT]),
-                  literal_column(f"'{GOOD_CONDITION}'")), else_=ItAsset.condition)
-_COLUMNS = {"office": ItAsset.office, "location": ItAsset.location, "condition": CONDITION,
+_COLUMNS = {"office": ItAsset.office, "location": ItAsset.location, "condition": ItAsset.condition,
             "accountable": ItAsset.accountable_person}  # filters whose choices are the values in use
 
 
@@ -350,7 +347,7 @@ def filter_options(filters, on=None):
     return {
         "office": found("All Offices", n["office"], filters["office"], "No Office", text=neat),
         "location": found("All Locations", n["location"], filters["location"], "No Location", text=neat),
-        "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=of_column("condition")),
+        "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
         "accountable": found("Accountable Person", n["accountable"], filters["accountable"], "No Accountable Person", text=of_column("accountable_person")),
         "serviceable": [choice for choice in listed("All Serviceable Life", serviceable, n["serviceable"])  # only those some asset has
                   if len(choice) == 2 or choice[2] or choice[0] in picks(filters["serviceable"])],
@@ -371,7 +368,7 @@ def assets_query(filters, on=None):
         "cost_low": (A.acquisition_cost.asc().nulls_last(), func.lower(A.property_number)),
         "accountable": (func.lower(A.accountable_person).asc().nulls_last(), func.lower(A.property_number)),
         "location": (func.lower(A.location).asc().nulls_last(), func.lower(A.property_number)),
-        "condition": (func.lower(CONDITION).asc().nulls_last(), func.lower(A.property_number)),
+        "condition": (func.lower(A.condition).asc().nulls_last(), func.lower(A.property_number)),
     }[filters["sort"]]
     return query.order_by(*order)
 
@@ -996,8 +993,6 @@ def edit_values(form):
             continue
         raw = form[f.key]
         values[f.key] = clean_long(raw) if f.kind == "long" else clean_text(raw)
-        if f.key == "condition":
-            values[f.key] = good_condition(values[f.key])
     return values
 
 

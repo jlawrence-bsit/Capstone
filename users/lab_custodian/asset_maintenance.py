@@ -17,7 +17,6 @@ from services.lab_custodian import asset_maintenance as rules
 from services.shared import audit, deleted_records, listing, notification_view, sheets, transfer_history
 from services.lab_custodian import cleaning_schedules, equipment_disposal, it_assets, maintenance_reminders
 from services.lab_custodian import maintenance_scheduling as scheduling
-from services.shared.neat_text import good_condition
 from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
@@ -196,7 +195,7 @@ def export_maintenance():
     def row(found):
         asset, item, plan, last = found
         return {"number": asset.property_number, "description": asset.description, "place": asset.location, "pc": pcs.get(asset.property_number),
-                "condition": good_condition(asset.condition), "name": rules.name_for(asset, plan), "every": rules.every(plan.interval_months), "last": last, "due": item.next_due,
+                "condition": asset.condition, "name": rules.name_for(asset, plan), "every": rules.every(plan.interval_months), "last": last, "due": item.next_due,
                 "status": rules.STATUSES[rules.status_of(item.next_due, interval=plan.interval_months)]}
     return _export("it-maintenance", "IT Maintenance", columns, rules.items_query(filters), row, url_for("records.maintenance"),
                    lambda: transfer_history.used(filters, rules.item_options(filters)))
@@ -366,7 +365,7 @@ def export_maintenance_records():
     filters = rules.record_filters(request.args)
     return _export("maintenance-records", "Maintenance Records", columns, rules.records_query(filters),
                    lambda r: {"done": r.done_on, "number": r.asset.property_number, "description": r.asset.description,
-                              "schedule": r.schedule_name, "due": r.due_on, "work": r.work_done, "condition": good_condition(r.condition),
+                              "schedule": r.schedule_name, "due": r.due_on, "work": r.work_done, "condition": r.condition,
                               "by": r.performed_by, "remarks": r.remarks, "recorded": r.recorded_by_name},
                    url_for("records.maintenance_records"),
                    lambda: transfer_history.used(filters, rules.record_options(filters), "Date Done"), "Maintenance History")

@@ -18,13 +18,6 @@ def test_one_style_and_codes_stay(written, shown):
     assert neat(written) == shown and neat(neat(written)) == shown
 
 
-@pytest.mark.parametrize("written, column, shown", [
-    ("GC", "condition", "Good Condition"), (" gc ", "Condition", "Good Condition"), ("G.C.", "2025 Condition", "Good Condition"), ("GC", "Status", "Good Condition"),
-    ("GC", "Supplier", "GC"), ("GC 24 inch", "condition", "GC 24 inch"), ("for repair", "condition", "For Repair")])
-def test_gc_is_good_condition(written, column, shown):
-    assert neat(written, column) == shown
-
-
 def test_the_column_tells_people_and_codes():
     assert neat("ANA M. DELA CRUZ III", "Accountable Person") == neat("ana m. dela cruz iii", "assigned_to") == "Ana M. Dela Cruz III"
     assert neat("ABCDEF", "Serial No.") == neat("ABCDEF", "Property Code") == "ABCDEF" and neat("PCS", "Unit") == "Pcs"

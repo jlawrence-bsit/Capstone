@@ -154,7 +154,7 @@
             <h4 class="ad-group{{ ' ad-group-next' if kept }}">Current Status</h4>
             <dl class="ad-rows">
                 {# The serviceable life and warranty are counted from the asset's own dates, whatever imports list it since. #}
-                {% if editing %}{{ edit_row('condition', fields['condition'].label, values.condition|neat('condition'), 100) }}{% else %}{{ row('Condition', values.condition|neat('condition') or '—') }}{% endif %}
+                {% if editing %}{{ edit_row('condition', fields['condition'].label, values.condition|neat, 100) }}{% else %}{{ row('Condition', values.condition|neat or '—') }}{% endif %}
                 {% if life %}{# PCs and the items added in Serviceable Life #}
                 {{ row('Serviceable Life', life.label) }}
                 {{ row('Remaining', life.remaining or life.problem or '—') }}

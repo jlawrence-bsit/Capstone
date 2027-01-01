@@ -18,13 +18,13 @@ from database.models import AdminActivityLog, AssetMaintenance, ItAsset, Mainten
 from services.shared import audit, deleted_records, listing, page_cache
 from services.lab_custodian import it_assets, laboratories
 from services.shared.filtering import any_of, count, equals, found, is_id, listed, picked, picks
-from services.shared.neat_text import good_condition, neat, of_column
+from services.shared.neat_text import neat
 from services.shared.search import best_first, matches_any
 
 SOON_DAYS = 30
 MAX_INTERVAL = 60  # weeks or months
 UNITS = {"weeks": "Weeks", "months": "Months"}
-CONDITIONS = ("Good Condition", "For Repair", "For Condemn")  # offered for the condition after a maintenance; any other can be typed
+CONDITIONS = ("GC", "For Repair", "For Condemn")  # GC as the imported files write it; offered for the condition after a maintenance; any other can be typed
 MAX_ITEMS = 2000  # items in one form: all of a maintenance can be recorded together
 LONGEST = 4000
 MONITORED = {"overdue": "Overdue", "soon": "Due Soon", "ok": "Up to Date"}  # the items on a schedule
@@ -140,7 +140,7 @@ def list_filters(args):
         "kind": picked(args, "kind", longest=150, read=kind_of),  # an old link says PC
         "schedule": args.get("schedule", type=int),  # one schedule, from a link to it
         "lab": picked(args, "lab", is_id),
-        "condition": picked(args, "condition", longest=100, read=good_condition),
+        "condition": picked(args, "condition", longest=100),
     }
 
 
@@ -243,7 +243,7 @@ def _item_conditions(filters, on):
         of_kind = _item_kinds()
         used["kind"] = any_of(lambda kind: of_kind.get(kind, false()), filters["kind"])
     if filters["condition"]:
-        used["condition"] = equals(it_assets.CONDITION, filters["condition"])
+        used["condition"] = equals(A.condition, filters["condition"])
     if filters["lab"]:
         inside = _item_labs()
         used["lab"] = any_of(lambda lab: inside.get(lab, false()), filters["lab"])
@@ -253,12 +253,12 @@ def _item_conditions(filters, on):
 def item_options(filters):
     """The choices of the dropdowns of the list, with the items each one has. A laboratory without any item is left out."""
     A, on, of_kind = ItAsset, it_assets.today(), _item_kinds()
-    n = count(_items(), _item_conditions(filters, on), {"status": _status_conditions(on), "kind": of_kind, "condition": it_assets.CONDITION,
+    n = count(_items(), _item_conditions(filters, on), {"status": _status_conditions(on), "kind": of_kind, "condition": A.condition,
                                                         "lab": _item_labs()})
     labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or str(lab_id) in picks(filters["lab"])}
     return {"status": listed("All Statuses", ITEM_STATES, n["status"]),
             "kind": listed("All Equipment", [kind for kind in of_kind if n["kind"].get(kind) or kind in picks(filters["kind"])], n["kind"]),
-            "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=of_column("condition")),
+            "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
             "lab": listed("All Laboratories", labs, n["lab"])}
 
 
@@ -353,7 +353,7 @@ def record_values(form, only=None):
     row = f"_{only}" if only else ""
     clean, lines = it_assets.clean_text, it_assets.clean_long
     return {"done_on": form.get("done_on", "").strip(),
-            "work_done": lines(form.get("work_done")), "condition": good_condition(clean(form.get(f"condition{row}"))),
+            "work_done": lines(form.get("work_done")), "condition": clean(form.get(f"condition{row}")),
             "remarks": lines(form.get(f"remarks{row}"))}
 
 
@@ -377,14 +377,14 @@ def record_problems(values):
 
 
 def save_records(ids, values, user):
-    """One record for each item, its next due date and its condition (the same one in other capitals, or Good Condition for GC, is no change). Performed By is the user who records it.
+    """One record for each item, its next due date and its condition (the same one typed in other capitals is no change). Performed By is the user who records it.
     The caller commits."""
     assets, items = lock(ids)
     done = date.fromisoformat(values["done_on"])
     before = _latest(ids)
     for asset in assets:
         item, condition = items.get(asset.asset_id), values["condition"]
-        if good_condition(condition).lower() == good_condition(asset.condition or "").lower():
+        if condition.lower() == (asset.condition or "").lower():
             condition = asset.condition
         db.session.add(MaintenanceRecord(
             asset_id=asset.asset_id, done_on=done, due_on=item.next_due if item else None,

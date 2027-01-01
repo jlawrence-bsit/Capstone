@@ -4,7 +4,6 @@ import re
 from datetime import date, timedelta
 
 import pytest
-from werkzeug.datastructures import MultiDict
 
 from clients import app  # noqa: F401 - fixture
 from services.lab_custodian import asset_maintenance, it_assets
@@ -231,7 +230,7 @@ def test_ticked_items_share_one_record_form_and_record_is_for_its_item_only(clea
         return page, re.search(r'<input[^>]* name="condition"[^>]*>', page)[0]
     page, field = shown(one, two)
     assert page.index("Items Maintained (2)") < page.index("Maintenance Details") and page.count(">Save Record<") == 1 and "Mark as Done" not in page and 'name="listed"' not in page
-    assert 'placeholder="Good Condition"' in field and 'placeholder="Select or enter the condition"' in shown(one, two, three)[1]  # not all have the same one
+    assert 'placeholder="GC"' in field and 'placeholder="Select or enter the condition"' in shown(one, two, three)[1]  # not all have the same one
     sent = {"done_on": today.isoformat(), "work_done": "Cleaned", "remarks": "Dusty fans"}
     refused = _post(clean, "/my/maintenance/record", asset=[one, two], **sent)
     assert refused.status_code == 400 and "Items Maintained (2)" in refused.get_data(as_text=True) and MaintenanceRecord.query.count() == 0
@@ -250,29 +249,20 @@ def test_ticked_items_share_one_record_form_and_record_is_for_its_item_only(clea
 def test_the_condition_after_is_required_and_the_field_shows_the_present_one(clean):
     from database.connection import db
     from database.models import MaintenanceRecord
-    _confirm(clean, _upload(clean, _xlsx([HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-2", "CPU (ACER)", "05/01/2023"]])))
+    _confirm(clean, _upload(clean, _xlsx([HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"]])))
     _place(clean)
     pc = _asset("ZZ-PC-1").asset_id
     field = lambda: re.search(r'<input[^>]* name="condition"[^>]*>', clean.get(f"/my/maintenance/record?asset={pc}").get_data(as_text=True))[0]
     assert " required" in field() and 'placeholder="Select or enter the condition"' in field()  # it has none yet
     _asset("ZZ-PC-1").condition = "GC"
     db.session.commit()
-    assert 'placeholder="Good Condition"' in field() and 'value=""' in field() and 'data-choices="Good Condition|For Repair|For Condemn"' in field()
+    assert 'placeholder="GC"' in field() and 'value=""' in field() and 'data-choices="GC|For Repair|For Condemn"' in field()
     assert [it_assets.condition_state(one) for one in asset_maintenance.CONDITIONS] == [1, 2, 3]  # an item For Condemn can be condemned
     sent = {"asset": pc, "listed": pc, "done_on": it_assets.today().isoformat(), "work_done": "Cleaned"}
     refused = _post(clean, "/my/maintenance/record", **sent)
     assert refused.status_code == 400 and "Enter the condition after the maintenance." in refused.get_data(as_text=True)
     assert _post(clean, "/my/maintenance/record", **sent, condition="gc", remarks="Fan replaced").status_code == 302
     assert (MaintenanceRecord.query.filter_by(asset_id=pc).one().condition, _asset("ZZ-PC-1").condition) == ("GC", "GC")
-    _asset("ZZ-PC-2").condition = "Good Condition"  # picked from the list: one choice with GC
-    db.session.commit()
-    for filters, query, options in ((it_assets.list_filters, it_assets.assets_query, it_assets.filter_options),
-                                    (asset_maintenance.list_filters, asset_maintenance.items_query, asset_maintenance.item_options)):
-        for chosen in ("Good Condition", "GC"):
-            used = filters(MultiDict({"condition": chosen}))
-            assert query(used).count() == 2
-        names = [choice[1] for choice in options(used)["condition"]]
-        assert names.count("Good Condition") == 1 and "GC" not in names
     latest = clean.get(f"/my/maintenance/items/{pc}").get_data(as_text=True).split(">Latest Maintenance<")[1]
     assert re.search(r"<dt>Remarks</dt><dd>\s*Fan replaced", latest)
     record = MaintenanceRecord.query.filter_by(asset_id=pc).one()
@@ -484,7 +474,7 @@ def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_p
     assert in_panel(form) and f'href="{url}"' in form
     fields = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)">', form.split("asset-edit-form")[1]))
     edited = clean.post(f"/my/it-assets/{aircon}/edit", data={**fields, "condition": "GC"})
-    assert edited.location.endswith(url) and _asset("ZZ-AC-1").condition == "Good Condition"
+    assert edited.location.endswith(url) and _asset("ZZ-AC-1").condition == "GC"
     saved = _post(clean, "/my/maintenance/record", listed=aircon, done_on=it_assets.today().isoformat(), work_done="Cleaned", condition="Good", **sent)
     assert saved.location.endswith(url)
     assert "Maintenance History (1)" in clean.get(url).get_data(as_text=True)

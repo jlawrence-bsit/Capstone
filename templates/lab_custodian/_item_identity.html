@@ -14,7 +14,7 @@
             <dl class="ad-rows">
                 {% if place %}{{ row('Location', asset.location|neat('location') or '—') }}{% if pc %}{{ row('PC Number', pc) }}{% endif %}{% endif %}
                 {% if asset.accountable_person %}{{ row('Accountable Person', asset.accountable_person|neat('accountable_person')) }}{% endif %}
-                {{ row('Condition', asset.condition|neat('condition') or '—') }}
+                {{ row('Condition', asset.condition|neat or '—') }}
                 {% if life %}{{ row('Serviceable Life', life.label) }}{% endif %}
             </dl>
         </div></div></div>

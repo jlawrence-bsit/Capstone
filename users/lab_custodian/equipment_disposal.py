@@ -11,7 +11,6 @@ from services.lab_custodian import equipment_disposal as rules
 from services.lab_custodian import it_assets, maintenance_reminders, serviceable_life_reminders
 from services.shared import audit, listing, sheets, transfer_history
 from services.shared.activity_text import MANILA
-from services.shared.neat_text import good_condition
 from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
@@ -45,7 +44,7 @@ def export_equipment_disposal():
                Column("assessed", "Date of Assessment", "date", width=18), Column("assessor", "Assessed By", width=28), Column("findings", "Findings", "long", width=44),
                Column("method", "Recommended Disposal", width=26), Column("approved", "Approved By", width=28)]
     rows = [{"number": a.property_number, "description": a.description, "acquired": a.acquisition_year or a.acquisition_date_text, "cost": a.acquisition_cost,
-             "accountable": a.accountable_person, "place": c.previous_location, "condition": good_condition(a.condition), "reason": c.reason,
+             "accountable": a.accountable_person, "place": c.previous_location, "condition": a.condition, "reason": c.reason,
              "day": c.condemned_at.astimezone(MANILA).date(), "by": c.condemned_by_name,
              "assessed": listing.iso_date(c.assessment.get("assessed_on", "")), "assessor": c.assessment.get("assessed_by"), "findings": c.assessment.get("findings"),
              "method": c.assessment.get("method"), "approved": c.assessment.get("approved_by")} for c, a in found]
