@@ -1,0 +1,44 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# The maintenance history of one item: its own records only. Context: users/lab_custodian/asset_maintenance.py maintenance_item_history. #}
+{% block page_heading %}{{ panel }}{% endblock %}
+{% block title %}{{ asset.property_number }} · Maintenance History{% endblock %}
+{% block content %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(back_url, back_label) }}
+        <div class="page-head-text"><h2>{{ asset.property_number }}</h2>{% if asset.description %}<p>{{ asset.description|neat('description') }}</p>{% endif %}</div>
+    </header>
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-records">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-records">Maintenance History</h3></div>
+            {% if pagination.items %}<div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.export_maintenance_records', asset=asset.asset_id) }}" title="Download the history of this item as an Excel file">{{ m.icon('download', 15) }} Export</a></div>{% endif %}
+        </div>
+        <div class="panel-body">
+            {% if pagination.items %}
+            <p class="asset-total">{{ '{:,}'.format(pagination.total) }} record{{ 's' if pagination.total != 1 }}</p>
+            <div class="table-wrap">
+                <table class="event-table schedule-table mt-table card-table">
+                    <thead><tr><th>Date Done</th><th>Performed By</th><th>Condition</th><th class="mt-work">Work Done</th><th>Remarks</th></tr></thead>
+                    <tbody>{% for r in pagination.items %}
+                        {% set open_url = url_for('records.maintenance_record', record_id=r.record_id, history=1, **kept) %}
+                        <tr data-open="{{ open_url }}">
+                            <td data-label="Date Done"><a class="nowrap row-link" href="{{ open_url }}">{{ rules.day_text(r.done_on) }}</a></td>
+                            <td data-label="Performed By">{{ r.performed_by }}</td>
+                            <td data-label="Condition">{{ r.condition|neat('condition') or '—' }}</td>
+                            <td data-label="Work Done" class="mt-work"><span class="mt-clip">{{ r.work_done }}</span></td>
+                            <td data-label="Remarks"><span class="mt-clip">{{ r.remarks|neat or '—' }}</span></td>
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {{ m.pager(pagination, 'records.maintenance_item_history', 'Pages of records', within={'asset_id': asset.asset_id}) }}
+            {% else %}
+            {% call m.empty_state('clipboard-list', 'No maintenance history yet') %}{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

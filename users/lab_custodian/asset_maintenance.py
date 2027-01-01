@@ -9,12 +9,13 @@ from urllib.parse import urlencode
 from flask import abort, current_app, flash, get_flashed_messages, get_template_attribute, jsonify, redirect, render_template, request, url_for
 from flask_login import current_user
 from sqlalchemy.exc import IntegrityError
+from werkzeug.datastructures import MultiDict
 
 from database.connection import db
 from database.models import ItAsset, MaintenanceRecord, MaintenanceSchedule
 from services.lab_custodian import asset_maintenance as rules
 from services.shared import audit, deleted_records, listing, notification_view, sheets, transfer_history
-from services.lab_custodian import cleaning_schedules, it_assets, maintenance_reminders
+from services.lab_custodian import cleaning_schedules, equipment_disposal, it_assets, maintenance_reminders
 from services.lab_custodian import maintenance_scheduling as scheduling
 from services.shared.sheets import Column
 
@@ -78,6 +79,21 @@ def _item_page(asset):
     return {"back_url": url_for("records.it_asset_details", asset_id=asset.asset_id), "back_label": "Equipment Details"}
 
 
+def _history_link():
+    """What the links of an item's own Maintenance History keep: where it was opened from."""
+    kept = {key: request.values.get(key) for key in ("back", "opened") if request.values.get(key)}
+    return {"origin": "maintenance" if _from_item() else "asset", **kept}
+
+
+def _history_page(asset):
+    """An item's own history stays in the panel it was opened from: {nav, panel}."""
+    if _from_item():
+        return {"nav": NAV, "panel": "IT Maintenance"}
+    if equipment_disposal.of(asset):
+        return {"nav": "equipment_disposal", "panel": equipment_disposal.PANEL}
+    return {"nav": "it_assets", "panel": "IT Equipment Management"}
+
+
 def _solved(ids):
     """After saving: the page of what was maintained. Opened from a notification, its Back returns to that notification."""
     url, notice = _back(ids), notification_view.notice_back()
@@ -133,6 +149,17 @@ def set_up_cleaning():
 def maintenance_item(asset_id):
     """An item opened from the list: the same page as in IT Equipment Management, inside this panel."""
     return render_asset(_get_asset(asset_id))
+
+
+@records_bp.route("/maintenance/items/<int:asset_id>/history")
+@lab_custodian_required
+def maintenance_item_history(asset_id):
+    """The maintenance history of one item, on a page of its own. Maintenance History (maintenance_records) has that of every item."""
+    asset = db.session.get(ItAsset, asset_id) or abort(404)
+    back = {"back_url": maintenance_list(), "back_label": "IT Maintenance"} if request.args.get("opened") == "list" and _from_item() else {
+        **_item_page(asset), "back_label": "Equipment Details"}
+    return _render("maintenance_item_history", asset=asset, kept=_history_link(),
+                   pagination=listing.page_of(rules.records_query(rules.record_filters(MultiDict({"asset": asset_id})))), **_history_page(asset), **back)
 
 
 @records_bp.route("/maintenance/items/<int:asset_id>/dates")
@@ -315,14 +342,15 @@ def edit_maintenance_schedule(schedule_id=None):
 @records_bp.route("/maintenance/records")
 @lab_custodian_required
 def maintenance_records():
+    """The maintenance history of every item. That of one item is a page of its own (maintenance_item_history)."""
     filters = rules.record_filters(request.args)
-    asset = db.session.get(ItAsset, filters["asset"]) if filters["asset"] else None
+    if filters["asset"]:  # an old address
+        return redirect(url_for("records.maintenance_item_history", asset_id=filters["asset"], **_history_link()))
     pagination = listing.page_of(rules.records_query(filters))
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _render("_maintenance_records_results" if partial else "maintenance_records", pagination=pagination, filters=filters,
-                       has_filters=any(filters[k] for k in ("q", "schedule", "by", "from", "to")) or bool(filters["asset"] and not asset),
-                       options=rules.record_options(filters),
-                       nav=NAV if _from_item() else HISTORY, from_item=_from_item(), asset=asset, **(_item_page(asset) if asset else {}))
+                       has_filters=any(filters[k] for k in ("q", "schedule", "by", "from", "to")),
+                       options=rules.record_options(filters), nav=HISTORY)
     response.headers["Vary"] = "X-Requested-With"
     return response
 
@@ -352,15 +380,23 @@ def _get_record(record_id):
 @lab_custodian_required
 def maintenance_record(record_id):
     record, from_item = _get_record(record_id), _from_item()
+    if request.args.get("history"):  # opened from the history of its item
+        link = _history_link()
+        return _render("maintenance_record", from_item=from_item, record=record, kept={**link, "history": 1}, **_history_page(record.asset),
+                       back_url=url_for("records.maintenance_item_history", asset_id=record.asset_id, **link), back_label="Maintenance History",
+                       item_url=_item_page(record.asset)["back_url"])
     back = _item_page(record.asset) if from_item else {"back_url": url_for("records.maintenance_records"), "back_label": "Maintenance History"}
-    return _render("maintenance_record", nav=NAV if from_item else HISTORY, from_item=from_item, record=record, **back)
+    return _render("maintenance_record", nav=NAV if from_item else HISTORY, from_item=from_item, record=record, panel="IT Maintenance" if from_item else "Maintenance History",
+                   kept={"origin": "maintenance", "back": request.args.get("back", "")} if from_item else {},
+                   item_url=back["back_url"] if from_item else url_for("records.it_asset_details", asset_id=record.asset_id), **back)
 
 
 @records_bp.route("/maintenance/records/<int:record_id>/delete", methods=["POST"])
 @lab_custodian_required
 def delete_maintenance_record(record_id):
     record = _get_record(record_id)
-    back = _back([record.asset_id]) if _from_item() else url_for("records.maintenance_records")
+    back = url_for("records.maintenance_item_history", asset_id=record.asset_id, **_history_link()) if request.form.get("history") else (
+        _back([record.asset_id]) if _from_item() else url_for("records.maintenance_records"))
     kept = rules.delete_record(record, current_user)
     if _saved("the deletion of a maintenance record"):
         flash("Maintenance record moved to the Archive." if kept else "Maintenance record deleted.", "success")

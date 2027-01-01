@@ -464,7 +464,7 @@ def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_p
     assert "Latest Maintenance" in page and "Past Dates" in page and 'href="/my/maintenance?q=floor"' in page
     # Its buttons come back to it.
     sent = {"asset": aircon, "origin": "maintenance", "back": "q=floor"}
-    for path in ("/my/maintenance/record", "/my/maintenance/assign", f"/my/maintenance/items/{aircon}/dates", "/my/maintenance/records"):
+    for path in ("/my/maintenance/record", "/my/maintenance/assign", f"/my/maintenance/items/{aircon}/dates", f"/my/maintenance/items/{aircon}/history"):
         assert f'href="{url}"' in clean.get(path, query_string=sent).get_data(as_text=True), path
         assert in_panel(clean.get(path, query_string=sent).get_data(as_text=True)), path
     edit = f"/my/it-assets/{aircon}/edit?back=q%3Dfloor&origin=maintenance"
@@ -476,9 +476,9 @@ def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_p
     assert edited.location.endswith(url) and _asset("ZZ-AC-1").condition == "GC"
     saved = _post(clean, "/my/maintenance/record", listed=aircon, done_on=it_assets.today().isoformat(), work_done="Cleaned", condition="Good", **sent)
     assert saved.location.endswith(url)
-    assert "View Maintenance Records (1)" in clean.get(url).get_data(as_text=True)
+    assert "Maintenance History (1)" in clean.get(url).get_data(as_text=True)
     kept = "?origin=maintenance&back=q%3Dfloor"
-    for path in ("/my/maintenance/records", f"/my/maintenance/items/{aircon}/dates"):  # a record opened from there stays in the panel
+    for path in (f"/my/maintenance/items/{aircon}/dates",):  # a record opened from there stays in the panel
         link = re.search(r'data-open="(/my/maintenance/records/\d+)([^"]*)"', clean.get(path, query_string=sent).get_data(as_text=True))
         assert link[2].replace("&amp;", "&") == kept
     record = clean.get(link[1] + kept).get_data(as_text=True)
@@ -488,6 +488,28 @@ def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_p
     full = clean.get(f"/my/it-assets/{aircon}").get_data(as_text=True)  # in IT Equipment Management: everything
     assert "Property Information" in full and "Latest Maintenance" in full
     assert clean.get("/my/maintenance/items/999999999").status_code == 404
+
+
+def test_each_item_has_its_own_history_besides_the_one_of_all(clean):
+    _confirm(clean, _upload(clean, _xlsx(MIXED)))
+    one, two = _asset("ZZ-AC-1").asset_id, _asset("ZZ-AC-2").asset_id
+    say = lambda url: clean.get(url).get_data(as_text=True)
+    assert all(f"/my/maintenance/items/{i}/history" in say("/my/maintenance?q=floor") for i in (one, two))  # from its row
+    for id_, work in ((one, "Filter cleaned"), (two, "Freon recharged")):
+        _post(clean, "/my/maintenance/record", asset=id_, listed=id_, done_on=it_assets.today().isoformat(), work_done=work, condition="Good")
+    mine = say(f"/my/maintenance/items/{one}/history?origin=asset")
+    assert "Filter cleaned" in mine and "Freon recharged" not in mine and "ZZ-AC-2" not in mine
+    assert re.search(r'href="/my/it-assets"\s+class="sidebar-link active"', mine) and f'href="/my/it-assets/{one}"' in mine  # stays where the item is
+    both = say("/my/maintenance/records?q=ZZ-AC")
+    assert "Filter cleaned" in both and "Freon recharged" in both  # the central one
+    listed = say(f"/my/maintenance/items/{one}/history?origin=maintenance&opened=list&back=q%3Dfloor")
+    assert 'href="/my/maintenance?q=floor"' in listed
+    link = re.search(r'data-open="(/my/maintenance/records/\d+)([^"]*)"', mine)
+    record = say(link[1] + link[2].replace("&amp;", "&"))
+    assert f"/my/maintenance/items/{one}/history" in record and re.search(r'href="/my/it-assets"\s+class="sidebar-link active"', record)
+    gone = _post(clean, link[1] + "/delete", origin="asset", history=1)
+    assert f"/my/maintenance/items/{one}/history" in gone.location and "No maintenance history yet" in say(gone.location)
+    assert clean.get("/my/maintenance/items/999999999/history").status_code == 404
 
 
 # ------------------------------------------------------------------ only assigned PCs, Macs apart
@@ -509,8 +531,8 @@ def test_a_pc_has_maintenance_only_while_it_is_in_a_laboratory(clean):
     assert _on("ZZ-PC-1") == _on("ZZ-PC-2") == "Windows PC" and _on("ZZ-PC-3") == "Windows PC"
     assert _on("ZZ-MAC-1") == "Mac PC"  # never with the common PCs
     view, edit = (clean.get(f"/my/it-assets/{pc}{page}").get_data(as_text=True) for page in ("", "/edit"))  # the buttons are on View only
-    assert all(words in view and words not in edit for words in ("View Laboratory", "View Maintenance Records"))
-    assert "No maintenance history yet" in clean.get(f"/my/maintenance/records?asset={pc}").get_data(as_text=True)
+    assert all(words in view and words not in edit for words in ("View Laboratory", f"/my/maintenance/items/{pc}/history"))
+    assert "No maintenance history yet" in clean.get(f"/my/maintenance/records?asset={pc}", follow_redirects=True).get_data(as_text=True)
     done = it_assets.today()
     _post(clean, "/my/maintenance/record", asset=pc, listed=pc, done_on=done.isoformat(), work_done="Cleaned", condition="Good")
 
@@ -521,7 +543,7 @@ def test_a_pc_has_maintenance_only_while_it_is_in_a_laboratory(clean):
     assert {s.name for s in MaintenanceSchedule.query} == set(rules.DEFAULTS)
     assert MaintenanceRecord.query.filter_by(asset_id=pc).count() == 1
     page = clean.get(f"/my/it-assets/{pc}").get_data(as_text=True)
-    assert "View Maintenance Records (1)" in page and "Set Schedule" not in page
+    assert "Maintenance History (1)" in page and "Set Schedule" not in page
 
     _place(clean)  # back in one: due again from its last maintenance
     assert _on("ZZ-PC-1") == "Windows PC" and _item("ZZ-PC-1").next_due == done + timedelta(weeks=1)
