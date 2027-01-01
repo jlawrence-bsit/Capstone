@@ -42,6 +42,19 @@ def test_the_pages_show_it_and_the_record_keeps_the_files_own(world):
     assert _asset("ZZ-T-1").location == "Room 9"
 
 
+def test_the_location_of_a_pc_is_not_typed(world):
+    from database.connection import db
+    head = ["Property No.", "Description", "Location", "Condition"]
+    _confirm(world, _upload(world, _xlsx([head, ["ZZ-T-1", "CPU (ACER)", "COM LAB", "Good"]])))
+    asset, before = _asset("ZZ-T-1"), _asset("ZZ-T-1").location
+    edit = world.get(f"/my/it-assets/{asset.asset_id}/edit").get_data(as_text=True)
+    assert 'name="location"' not in edit and 'name="condition"' in edit and ">Location<" in edit  # shown, not a field
+    form = {n: re.search(rf'name="{n}"[^>]*value="([^"]*)"', edit)[1] for n in ("csrf_token", "version")}
+    world.post(f"/my/it-assets/{asset.asset_id}/edit", data=form | {"location": "Room 9", "condition": "For Repair"})
+    db.session.expire_all()
+    assert (_asset("ZZ-T-1").location, _asset("ZZ-T-1").condition) == (before, "For Repair")
+
+
 def test_a_proposals_tables_and_a_kept_file_are_in_the_same_style(app):
     from flask import render_template
     cell = lambda text: {"text": text, "number": False, "rows": 1, "columns": 1}

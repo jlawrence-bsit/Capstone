@@ -134,7 +134,7 @@
             {% if kept %}
             <h4 class="ad-group">Assignment</h4>
             <dl class="ad-rows">
-                {% for key in kept %}{% if editing and key != 'accountable_person' %}{{ edit_row(key, fields[key].label, values[key]|neat(key)) }}{% else %}{{ fact(key) }}{% endif %}{% endfor %}
+                {% for key in kept %}{% if editing and key != 'accountable_person' and not (key == 'location' and place_fixed) %}{{ edit_row(key, fields[key].label, values[key]|neat(key)) }}{% else %}{{ fact(key) }}{% endif %}{% endfor %}
             </dl>
             {% endif %}
             <h4 class="ad-group{{ ' ad-group-next' if kept }}">Current Status</h4>

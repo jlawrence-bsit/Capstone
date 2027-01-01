@@ -282,7 +282,7 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
     return _no_store((render_template(
         "lab_custodian/it_asset_details.html", nav="equipment_disposal" if condemned else "maintenance" if _in_maintenance() else "laboratories" if origin else "it_assets", asset=asset, editing=editing,
         origin=origin[0] if origin else {}, in_maintenance=not condemned and _in_maintenance(),
-        condemned=condemned, condemnable=equipment_disposal.reasons([asset]), transferable=bool(lab_record) and equipment_transfers.ready(),
+        condemned=condemned, condemnable=equipment_disposal.reasons([asset]), transferable=bool(lab_record) and equipment_transfers.ready(), place_fixed=lab_rules.place_is_fixed(asset, lab_record),
         panel=equipment_disposal.PANEL if condemned else "IT Maintenance" if _in_maintenance() else "Laboratory Management" if origin else "IT Equipment Management",
         back_label=equipment_disposal.PANEL if condemned else origin[2] if origin else "IT Equipment Management",
         blank=blank, others=others, is_old=rules.is_old_number, detail_label=rules.detail_label,
@@ -318,6 +318,8 @@ def edit_it_asset(asset_id):
         return render_asset(asset, editing=True)
 
     values = rules.edit_values(request.form)
+    if "location" in values and lab_rules.place_is_fixed(asset, lab_rules.station_record(asset)):
+        del values["location"]
     record = lab_rules.station_record(asset, request.form.get("station_id", type=int)) if request.form.get("station_id") else None
     fields = [(key, heading, old) for key, heading, old, editable in record["fields"] if editable] if record else []
     lab_values = {key: rules.clean_text(request.form[f"detail:{key}"]) for key, _, _ in fields

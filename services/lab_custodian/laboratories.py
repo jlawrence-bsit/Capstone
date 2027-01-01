@@ -338,6 +338,12 @@ _SERIAL_IN_TEXT = re.compile(r"(?:\bserial\s*(?:no\.?|number|num\.?|#)?|\bs/n)\s
 UNMATCHED = "Unmatched"
 
 
+def place_is_fixed(asset, record):
+    """Whether the Location of an item is not typed on its Edit page: it is in a laboratory (record: its station_record), or it is a PC.
+    Transfer, or the assignment of the PCs, changes it. Any other item (an air conditioner of an office) has no other way to change it."""
+    return record is not None or slot_for(asset) == "system_unit"
+
+
 def station_record(asset, station_id=None, lab_id=None):
     """The laboratory record of an IT asset: {lab, station, others, fields}, or None when no station has it. A station has
     it when the asset is put there, or when its serial number column (serial_columns) names the asset, by its serial
