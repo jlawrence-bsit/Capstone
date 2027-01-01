@@ -8,28 +8,13 @@ from flask_login import current_user
 
 from database.connection import db
 from services.lab_custodian import equipment_disposal as rules
-from services.lab_custodian import maintenance_reminders, serviceable_life_reminders
+from services.lab_custodian import it_assets, maintenance_reminders, serviceable_life_reminders
 from services.shared import audit, listing, sheets, transfer_history
 from services.shared.activity_text import MANILA
 from services.shared.sheets import Column
 
 from users.shared.records_blueprint import records_bp
 from .it_assets import _back_to_list, _get_asset, _no_store, _origin, lab_custodian_required, render_asset
-
-
-def _saved(what):
-    """Commit, or roll back and say so. Returns True when saved."""
-    try:
-        db.session.commit()
-    except Exception:  # noqa: BLE001
-        db.session.rollback()
-        rules.forget()
-        current_app.logger.exception("Unable to save %s.", what)
-        flash("Unable to save the changes. Nothing was changed. Please try again.", "error")
-        return False
-    serviceable_life_reminders.refresh(current_user)
-    maintenance_reminders.refresh(current_user)
-    return True
 
 
 @records_bp.route("/equipment-disposal")
@@ -55,10 +40,14 @@ def export_equipment_disposal():
         return redirect(url_for("records.equipment_disposal"))
     columns = [Column("number", "Property Number", width=22), Column("description", "Description", "long", width=44), Column("acquired", "Acquisition Date", width=16),
                Column("cost", "Acquisition Cost", "money", width=18), Column("accountable", "Accountable Person", width=28), Column("place", "Previous Location", width=28),
-               Column("condition", "Condition", width=18), Column("reason", "Reason", width=36), Column("day", "Date Condemned", "date", width=16), Column("by", "Condemned By", width=28)]
+               Column("condition", "Condition", width=18), Column("reason", "Reason", width=36), Column("day", "Date Condemned", "date", width=16), Column("by", "Condemned By", width=28),
+               Column("assessed", "Date of Assessment", "date", width=18), Column("assessor", "Assessed By", width=28), Column("findings", "Findings", "long", width=44),
+               Column("method", "Recommended Disposal", width=26), Column("approved", "Approved By", width=28)]
     rows = [{"number": a.property_number, "description": a.description, "acquired": a.acquisition_year or a.acquisition_date_text, "cost": a.acquisition_cost,
              "accountable": a.accountable_person, "place": c.previous_location, "condition": a.condition, "reason": c.reason,
-             "day": c.condemned_at.astimezone(MANILA).date(), "by": c.condemned_by_name} for c, a in found]
+             "day": c.condemned_at.astimezone(MANILA).date(), "by": c.condemned_by_name,
+             "assessed": listing.iso_date(c.assessment.get("assessed_on", "")), "assessor": c.assessment.get("assessed_by"), "findings": c.assessment.get("findings"),
+             "method": c.assessment.get("method"), "approved": c.assessment.get("approved_by")} for c, a in found]
     body = sheets.workbook("Equipment Disposal", columns, rows)
     audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"condemned equipment (XLSX), {len(rows)} record(s)")
     db.session.commit()
@@ -72,24 +61,51 @@ def condemned_item(asset_id):
     return render_asset(_get_asset(asset_id))
 
 
-@records_bp.route("/equipment-disposal/condemn", methods=["POST"])
+def _opened_from(items, year):
+    """(hidden fields that keep where the form was opened from, the Back address, its name, the address after saving)."""
+    if year:
+        page = url_for("records.serviceable_life_items", year=year)
+        return {"year": year}, page, "Serviceable Life", page
+    origin, back = _origin(), request.values.get("back", "")
+    kept, list_url = {**(origin[0] if origin else {}), **({"back": back} if back else {})}, origin[1] if origin else _back_to_list()
+    if request.values.get("opened") != "item" or len(items) != 1:
+        return kept, list_url, origin[2] if origin else "IT Equipment Management", list_url
+    query = {key: value for key, value in kept.items() if key != "origin"}
+    page = "records.maintenance_item" if kept.get("origin") == "maintenance" else "records.it_asset_details"
+    return {"opened": "item", **kept}, url_for(page, asset_id=items[0][0].asset_id, **query), "Equipment Details", list_url
+
+
+@records_bp.route("/equipment-disposal/condemn", methods=["GET", "POST"])
 @lab_custodian_required
 def condemn_equipment():
-    """Condemn one item (its list or its page), or the PCs ticked on a Serviceable Life page (year), and return there."""
-    chosen = {int(i) for i in request.form.getlist("asset") if i.isascii() and i.isdigit() and len(i) < 18}
-    year, origin = request.form.get("year", type=int), _origin()
-    back = url_for("records.serviceable_life_items", year=year) if year else origin[1] if origin else _back_to_list()
-    try:
-        done = [asset.property_number for asset in rules.condemn(chosen, current_user)]
-    except Exception:  # noqa: BLE001
-        db.session.rollback()
-        rules.forget()
-        current_app.logger.exception("Unable to condemn equipment.")
-        flash("Unable to save the changes. Nothing was changed. Please try again.", "error")
-        return redirect(back)
-    if not done:
-        db.session.rollback()
+    """The assessment form of one item (from its list or its page), or of the PCs ticked on a Serviceable Life page (year), which share it."""
+    chosen = list(dict.fromkeys(int(i) for i in request.values.getlist("asset") if i.isascii() and i.isdigit() and len(i) < 18))
+    items = rules.to_assess(chosen)
+    kept, back_url, back_label, after = _opened_from(items, request.values.get("year", type=int))
+    if not items:
         flash("No item was condemned. Only equipment for repair and PCs at the end of their serviceable life can be.", "warning")
-    elif _saved("a condemnation"):
-        flash(f"Property {done[0]} condemned." if len(done) == 1 else f"{len(done)} items condemned.", "success")
-    return redirect(back)
+        return redirect(after)
+    values, problems, status = {"assessed_on": it_assets.today().isoformat(), "assessed_by": "", "findings": "", "method": "", "approved_by": ""}, [], 200
+    if request.method == "POST":
+        values = rules.form_values(request.form)
+        problems, status = rules.form_problems(values), 400
+        if not problems:
+            try:
+                done = [asset.property_number for asset in rules.condemn(chosen, current_user, values)]
+                db.session.commit()
+            except Exception:  # noqa: BLE001
+                db.session.rollback()
+                rules.forget()
+                current_app.logger.exception("Unable to condemn equipment.")
+                problems, status = ["Unable to save the changes. Nothing was changed. Please try again."], 500
+                items = rules.to_assess(chosen)
+            else:
+                serviceable_life_reminders.refresh(current_user)
+                maintenance_reminders.refresh(current_user)
+                flash(f"Property {done[0]} condemned." if len(done) == 1 else f"{len(done)} items condemned.", "success")
+                return redirect(after)
+    nav, panel = (("maintenance", "IT Maintenance") if kept.get("origin") == "maintenance" else
+                  ("laboratories", "Laboratory Management") if kept.keys() & {"year", "lab", "station"} else ("it_assets", "IT Equipment Management"))
+    return _no_store((render_template(
+        "lab_custodian/condemn_form.html", nav=nav, panel=panel, items=items, values=values, problems=problems, kept=kept, back_url=back_url, back_label=back_label,
+        today=it_assets.today().isoformat(), methods=rules.METHODS, name_longest=rules.NAME_LONGEST, findings_longest=rules.FINDINGS_LONGEST), status))

@@ -110,6 +110,28 @@ def test_a_pc_named_by_its_serial_number(world):
     assert "ZZ-C-1" not in labs.asset_numbers_in_labs()
 
 
+def _form(**changed):
+    return rules.form_values({"assessed_on": it_assets.today().isoformat(), "assessed_by": " ZZ  Technician ", "findings": "Mainboard is burnt", "method": "Donation",
+                              "approved_by": "", **changed})
+
+
+def test_the_assessment_form(world):
+    from datetime import timedelta
+    good, tomorrow = _form(), (it_assets.today() + timedelta(days=1)).isoformat()
+    assert good["assessed_by"] == "ZZ Technician" and rules.form_problems(good) == []
+    for changed in ({"assessed_on": ""}, {"assessed_on": tomorrow}, {"assessed_on": "0026-01-01"}, {"assessed_by": " "}, {"findings": ""},
+                    {"method": ""}, {"method": "Throw away"}, {"findings": "x" * 1001}, {"approved_by": "x" * 151}):
+        assert len(rules.form_problems(_form(**changed))) == 1, changed
+    broken, fine = _asset(world, "ZZ-C-1", "CPU (ACER)", "For Repair"), _asset(world, "ZZ-C-2", "CPU (ACER)")
+    _lab(world, broken, fine)
+    assert rules.to_assess([fine.asset_id, broken.asset_id]) == [(broken, "For Repair", "ZZ Laboratory, PC 1")]
+    rules.condemn([broken.asset_id], USER, good)
+    world.session.flush()
+    world.session.expire_all()
+    kept = rules.of(broken).assessment
+    assert (kept["assessed_by"], kept["method"], "approved_by" in kept) == ("ZZ Technician", "Donation", False)
+
+
 def test_an_item_that_is_not_a_pc_keeps_its_location(world):
     printer = _asset(world, "ZZ-C-3", "PRINTER (EPSON)", "For Repair", location="Registrar")
     rules.condemn({printer.asset_id}, USER)

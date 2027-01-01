@@ -5,7 +5,7 @@ life (reasons). It is then in this panel only: it leaves the list of IT Equipmen
 for another PC) and its maintenance schedule, and it has no serviceable life reminder any more. Its record, its history and its
 condition stay as they are, also when another file lists it again. Condemning is final: a condemned item cannot be restored.
 
-The reason and the place are kept in condemned_equipment. Every function changes the session only: the caller commits. Until
+The reason, the place and the assessment form (form_values) are kept in condemned_equipment. Every function changes the session only: the caller commits. Until
 migrations/manual/44_condemned_equipment.sql is run nothing can be condemned.
 """
 from flask import g, has_app_context
@@ -13,7 +13,7 @@ from sqlalchemy import func, text
 
 from database.connection import db
 from database.models import AssetMaintenance, CondemnedEquipment, ItAsset, utcnow
-from services.shared import audit
+from services.shared import audit, listing
 from services.shared.archive import actor_name
 from services.shared.filtering import any_of, count, listed, picked
 from services.shared.search import best_first, matches_any
@@ -22,6 +22,8 @@ PANEL = "Equipment Disposal"
 CONDEMNED = "EQUIPMENT_CONDEMNED"
 REPAIR, UNSERVICEABLE, LIFE_ENDED = REASONS = ("For Repair", "Unserviceable", "End of Serviceable Life")
 MOST = 500  # items condemned at once
+METHODS = ("Public Auction", "Donation", "Transfer to Another Agency", "Reuse of Parts", "Destruction")  # Recommended Disposal
+NAME_LONGEST, FINDINGS_LONGEST = 150, 1000
 _READY = []
 
 
@@ -82,6 +84,44 @@ def reasons_by_id(asset_ids):
     return reasons(ItAsset.query.filter(ItAsset.asset_id.in_(asset_ids))) if asset_ids and ready() else {}
 
 
+# ------------------------------------------------------------------ the assessment form
+def to_assess(asset_ids):
+    """[(item, its reason)] of these items that can be condemned, by property number."""
+    from services.lab_custodian import laboratories as labs
+    wanted = set(list(asset_ids)[:MOST])
+    found = ItAsset.query.filter(ItAsset.asset_id.in_(wanted)).order_by(func.lower(ItAsset.property_number)).all() if wanted else []
+    why, places = reasons(found), labs.places([a.property_number for a in found]) if found else {}
+    return [(a, why[a.asset_id], next((f"{lab.name}, {labs.pc_name(station.name)}" for lab, station, _ in places.get(a.property_number, ())), a.location))
+            for a in found if a.asset_id in why]
+
+
+def form_values(form):
+    from services.lab_custodian import it_assets
+    clean = it_assets.clean_text
+    return {"assessed_on": form.get("assessed_on", "").strip(), "assessed_by": clean(form.get("assessed_by")), "findings": it_assets.clean_long(form.get("findings")),
+            "method": form.get("method", "").strip(), "approved_by": clean(form.get("approved_by"))}
+
+
+def form_problems(values):
+    from services.lab_custodian import it_assets
+    problems, day = [], listing.iso_date(values["assessed_on"])
+    if day is None:
+        problems.append("Choose the date of assessment.")
+    elif day > it_assets.today():
+        problems.append("The date of assessment cannot be in the future.")
+    elif day.year < 1990:
+        problems.append("Check the year of the date of assessment.")
+    for key, label, longest, needed in (("assessed_by", "Assessed By", NAME_LONGEST, True), ("findings", "Findings", FINDINGS_LONGEST, True),
+                                        ("approved_by", "Approved By", NAME_LONGEST, False)):
+        if needed and not values[key]:
+            problems.append(f"Enter {label}.")
+        elif len(values[key]) > longest:
+            problems.append(f"{label} can have at most {longest:,} characters.")
+    if values["method"] not in METHODS:
+        problems.append("Choose the recommended disposal.")
+    return problems
+
+
 # ------------------------------------------------------------------ condemning
 def _locked(asset_ids):
     return (ItAsset.query.filter(ItAsset.asset_id.in_(asset_ids)).order_by(ItAsset.asset_id)
@@ -115,8 +155,8 @@ def take_out(asset, station, user):
     return place
 
 
-def condemn(asset_ids, user):
-    """Condemn these items; one that cannot be (reason_of), or already is, is left out. Returns the items condemned."""
+def condemn(asset_ids, user, assessment=None):
+    """Condemn these items with their assessment (form_values; form_problems has none); one that cannot be (reason_of), or already is, is left out. Returns the items condemned."""
     from services.lab_custodian import laboratories as labs
     from services.lab_custodian.pc_distribution import STORAGE
     if not ready():
@@ -135,11 +175,14 @@ def condemn(asset_ids, user):
         kept = {"places": [take_out(asset, station, user) for _, station in here]} if here else {}
         if here and labs.is_pc(asset) and asset.location != STORAGE:  # a PC in no laboratory
             kept["location"], asset.location = asset.location, STORAGE
+        if assessment:
+            kept["assessment"] = {key: value for key, value in assessment.items() if value}
         asset.updated_at, asset.updated_by = utcnow(), user.id
         records.append(CondemnedEquipment(asset_id=asset.asset_id, reason=why[asset.asset_id], previous_location=(where or "")[:255] or None,
                                           place=kept, condemned_at=utcnow(), condemned_by=user.id, condemned_by_name=actor_name(user)))
         audit.log_event(CONDEMNED, category="USER", remarks=(
-            f"Property {asset.property_number} was condemned. Reason: {why[asset.asset_id]}." + (f" Previous location: {where}." if where else "")))
+            f"Property {asset.property_number} was condemned. Reason: {why[asset.asset_id]}." + (f" Previous location: {where}." if where else "")
+            + (f" Assessed by {assessment['assessed_by']}. Recommended disposal: {assessment['method']}." if assessment else "")))
     AssetMaintenance.query.filter(AssetMaintenance.asset_id.in_([a.asset_id for a in found])).delete(synchronize_session="fetch")
     db.session.add_all(records)
     db.session.flush()

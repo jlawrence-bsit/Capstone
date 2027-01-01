@@ -98,13 +98,23 @@
     {% if condemned %}
     <section class="schedule-panel" aria-labelledby="sec-condemned">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-condemned">Condemnation</h3></div></div>
+        {% set assessed = condemned.assessment %}
         <div class="panel-body"><div class="ad-split"><div class="ad-side">
             <dl class="ad-rows">
                 {{ row('Reason', condemned.reason) }}
                 {{ row('Previous Location', condemned.previous_location|neat('location') or '—') }}
+                {% if assessed %}
+                {{ row('Findings', assessed.findings) }}
+                {{ row('Recommended Disposal', assessed.method) }}
+                {% endif %}
             </dl>
         </div><div class="ad-side">
             <dl class="ad-rows">
+                {% if assessed %}
+                {{ row('Date of Assessment', range_date_label(assessed.assessed_on)) }}
+                {{ row('Assessed By', assessed.assessed_by) }}
+                {{ row('Approved By', assessed.approved_by or '—') }}
+                {% endif %}
                 {{ row('Date Condemned', condemned.condemned_at|log_date) }}
                 {{ row('Condemned By', condemned.condemned_by_name) }}
             </dl>

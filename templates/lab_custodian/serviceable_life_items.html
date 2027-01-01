@@ -41,14 +41,13 @@
             {% if items %}
             {{ m.table_filter('the items' if item else 'the ' ~ pcs) }}
             {% if condemnable %}
-            <form method="post" action="{{ url_for('records.condemn_equipment') }}" id="condemn-bulk" class="bulk-bar" data-bulk-form aria-label="Actions for the selected PCs">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <form method="get" action="{{ url_for('records.condemn_equipment') }}" id="condemn-bulk" class="bulk-bar" data-bulk-form aria-label="Actions for the selected PCs">
                 <input type="hidden" name="year" value="{{ ref }}">
                 {% set total = '{:,} {}'.format(items|length, pcs if items|length != 1 else pcs[:-1]) %}
                 <p class="bulk-count" data-bulk-count data-bulk-idle-text="{{ total }}" role="status">{{ total }}</p>
                 <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
                 <div class="bulk-group" data-bulk-active hidden>
-                    <button type="submit" class="schedule-btn schedule-btn-primary" data-bulk-confirm="{records} will be moved to Equipment Disposal. This cannot be undone." data-bulk-title="Condemn Equipment?" data-bulk-label="Condemn">{{ m.icon('ban', 15) }}Condemn</button>
+                    <button type="submit" class="schedule-btn schedule-btn-primary">{{ m.icon('ban', 15) }}Condemn</button>
                 </div>
             </form>
             {% endif %}

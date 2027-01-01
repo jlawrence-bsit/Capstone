@@ -1,12 +1,6 @@
 {% import "shared/macros.html" as m %}
-{# Condemn, for an item that can be (services/lab_custodian/equipment_disposal.py reasons): an icon in a row of a list, or a button with its name (text)
-   on the page of the item. back, origin: where it returns to. #}
+{# Condemn, for an item that can be (services/lab_custodian/equipment_disposal.py reasons): opens its assessment form (condemn_form.html). An icon in a row of
+   a list, or a button with its name (text) on the page of the item. back, origin: where it returns to. #}
 {% macro condemn_button(asset_id, number, back=none, origin={}, text=false) -%}
-<form method="post" action="{{ url_for('records.condemn_equipment') }}" data-confirm="Property {{ number }} will be moved to Equipment Disposal. This cannot be undone." data-confirm-title="Condemn Equipment?" data-confirm-label="Condemn">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="asset" value="{{ asset_id }}">
-    {% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}
-    {% for key, value in origin.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
-    <button type="submit" class="schedule-btn btn-plain{{ ' btn-icon' if not text }}" title="Condemn" aria-label="Condemn property {{ number }}">{{ m.icon('ban', 15) }}{{ ' Condemn' if text }}</button>
-</form>
+<a class="schedule-btn btn-plain{{ ' btn-icon' if not text }}" href="{{ url_for('records.condemn_equipment', asset=asset_id, opened='item' if text else none, back=back or none, **origin) }}" title="Condemn" aria-label="Condemn property {{ number }}">{{ m.icon('ban', 15) }}{{ ' Condemn' if text }}</a>
 {%- endmacro %}

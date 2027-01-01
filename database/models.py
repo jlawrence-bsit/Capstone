@@ -542,8 +542,8 @@ class ServiceableLifeItem(db.Model):
 
 
 class CondemnedEquipment(db.Model):
-    """An item of the IT equipment that was condemned (services/lab_custodian/equipment_disposal.py): why, when, by whom and where it was. `place`: what
-    puts it back there when it is restored. Added by migrations/manual/44_condemned_equipment.sql."""
+    """An item of the IT equipment that was condemned (services/lab_custodian/equipment_disposal.py): why, when, by whom and where it was. `place`: its
+    place in a laboratory, and under "assessment" the assessment form (equipment_disposal.form_values). Added by migrations/manual/44_condemned_equipment.sql."""
 
     __tablename__ = "condemned_equipment"
 
@@ -560,6 +560,11 @@ class CondemnedEquipment(db.Model):
         CheckConstraint("jsonb_typeof(place) = 'object'", name="ck_condemned_equipment_place"),
         db.Index("idx_condemned_equipment_date", condemned_at.desc()),
     )
+
+    @property
+    def assessment(self):
+        """The assessment form; {} for an item condemned before there was one."""
+        return (self.place or {}).get("assessment") or {}
 
 
 class EquipmentTransfer(db.Model):

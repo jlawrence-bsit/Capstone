@@ -1,0 +1,66 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+{% from "lab_custodian/_maintenance.html" import problems_notice %}
+
+{# The assessment of equipment before it is condemned; several items share one. Context: users/lab_custodian/equipment_disposal.py condemn_equipment. #}
+{% block title %}Condemn Equipment{% endblock %}
+{% block page_heading %}{{ panel }}{% endblock %}
+
+{% macro name_field(key, label, required=true) -%}
+<div class="field"><label for="cd-{{ key }}">{{ label }}{% if required %} <span class="form-required">*</span>{% endif %}</label><input type="text" id="cd-{{ key }}" name="{{ key }}" value="{{ values[key] }}" maxlength="{{ name_longest }}"{{ ' required' if required }} autocomplete="off" placeholder="Full name"></div>
+{%- endmacro %}
+
+{% block content %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(back_url, back_label) }}
+        <div class="page-head-text"><h2>Condemn Equipment</h2></div>
+    </header>
+    {{ problems_notice(problems) }}
+    <form method="post" action="{{ url_for('records.condemn_equipment') }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if problems }} aria-label="Condemn equipment" data-confirm="{{ 'Property ' ~ items[0][0].property_number if items|length == 1 else items|length ~ ' items' }} will be moved to Equipment Disposal. This cannot be undone." data-confirm-title="Condemn Equipment?" data-confirm-label="Condemn">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for key, value in kept.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        {% for asset, _, _ in items %}<input type="hidden" name="asset" value="{{ asset.asset_id }}">{% endfor %}
+        <section class="schedule-panel" aria-labelledby="sec-items">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ 'Item to Condemn' if items|length == 1 else 'Items to Condemn (' ~ items|length ~ ')' }}</h3></div></div>
+            <div class="panel-body">
+                <div class="table-wrap mt-chosen">
+                    <table class="event-table schedule-table mt-table card-table" data-fit>
+                        <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th><th>Acquisition Date</th><th>Location</th><th>Reason</th></tr></thead>
+                        <tbody>{% for asset, reason, place in items %}
+                            <tr>
+                                <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
+                                <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
+                                <td data-label="Acquisition Date">{{ asset.acquisition_year or asset.acquisition_date_text or '—' }}</td>
+                                <td data-label="Location">{{ place|neat('location') or '—' }}</td>
+                                <td data-label="Reason">{{ reason }}</td>
+                            </tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+        <section class="schedule-panel" aria-labelledby="sec-assessment">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-assessment">Assessment</h3></div></div>
+            <div class="panel-body mt-form">
+                <div class="field"><label id="cd-day">Date of Assessment <span class="form-required">*</span></label>{{ m.date_field('assessed_on', values.assessed_on, 'cd-day', max=today, required=True) }}</div>
+                {{ name_field('assessed_by', 'Assessed By') }}
+                {{ name_field('approved_by', 'Approved By', false) }}
+                <div class="field is-wide"><label for="cd-findings">Findings <span class="form-required">*</span></label><textarea id="cd-findings" name="findings" rows="3" maxlength="{{ findings_longest }}" required placeholder="Defects found and why the equipment can no longer be used">{{ values.findings }}</textarea></div>
+                <div class="field"><label for="cd-method">Recommended Disposal <span class="form-required">*</span></label>
+                    <select id="cd-method" name="method" data-menu required aria-label="Recommended Disposal">
+                        <option value="">Select a disposal</option>
+                        {% for method in methods %}<option value="{{ method }}"{{ ' selected' if method == values.method }}>{{ method }}</option>{% endfor %}
+                    </select></div>
+            </div>
+        </section>
+        <div class="form-actions">
+            <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
+            <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Condemn</button>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}
