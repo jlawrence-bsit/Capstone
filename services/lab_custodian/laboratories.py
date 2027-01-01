@@ -84,7 +84,8 @@ def item_state(condition):
 # The components of a PC (its Monitor, Keyboard, ...) have a status, not an item picked for each. It is kept with the station, in
 # lab_stations.details, as {STATUS: {component: status}}; only what is not as usual (_usual_status) needs to be kept.
 # The issue of one that is Not Working is beside it, as {component + ISSUE: text}.
-STATUS, ISSUE, ISSUE_LONGEST = "_status", ".issue", 200
+# AUTO: the condition the PC was given because of its internal parts, and the one it had before (_follow_parts).
+STATUS, ISSUE, ISSUE_LONGEST, AUTO = "_status", ".issue", 200, ".condition"
 WORKING, FOR_REPAIR, NOT_WORKING, MISSING = "Working", "For Repair", "Not Working", "Missing"
 STATUSES = (WORKING, FOR_REPAIR, NOT_WORKING, MISSING)
 COMPLETE, WITH_ISSUES, INCOMPLETE = "Complete", "With Issues", "Incomplete"  # of the whole PC (pc_status)
@@ -119,6 +120,7 @@ OTHER_PARTS = {
                        ("part_storage", "Storage Drive"), ("part_graphics", "Graphics Card"), ("part_power_supply", "Power Supply"), ("part_fan", "Cooling Fan")),
     "Cables": (("cable_power", "Power Cable"), ("cable_monitor", "Monitor Power Cable"), ("cable_display", "Display Cable")),
 }
+_INTERNAL = tuple(key for key, _ in OTHER_PARTS["Internal Parts"])  # these decide the condition of the PC (_follow_parts)
 _PART_LABEL = {key: label for parts in OTHER_PARTS.values() for key, label in parts}
 _ALL_IN_ONE = re.compile(r"\bi-?mac\b|\ball[- ]in[- ]one\b|\baio\b", re.I)  # the screen is part of the unit, so a PC like that does not have these:
 _BUILT_IN = ("monitor", "cable_monitor", "cable_display")
@@ -157,11 +159,13 @@ def component(station, key):
     at a number without a PC, and of what is built in (built_in)."""
     here = slots_of(station)
     item = here.get(key)
-    if item is not None and (state := item_state(item.condition)):
+    kept = (station.details or {}).get(STATUS) or {}
+    # The unit whose status was chosen here, and gave the PC its condition (_follow_parts): still to be chosen.
+    chosen = key == "system_unit" and key in kept and AUTO in kept and item is not None and kept[AUTO][0] == item.condition
+    if item is not None and not chosen and (state := item_state(item.condition)):
         return {"item": item, "status": STATUSES[state - 1], "state": state, "fixed": True, "issue": ""}
     if vacant(station) or built_in(station, key):
         return {"item": None, "status": "", "state": 0, "fixed": True, "issue": ""}
-    kept = (station.details or {}).get(STATUS) or {}
     status = kept[key] if kept.get(key) in STATUSES else _usual_status(station, key)
     return {"item": item, "status": status, "state": _STATUS_STATE.get(status, 0), "fixed": False,
             "issue": kept.get(key + ISSUE, "") if status == NOT_WORKING else ""}
@@ -1047,10 +1051,44 @@ def status_problems(statuses, stations, issues):
     return problems
 
 
+def parts_condition(station):
+    """The condition the internal parts of a PC ask for: For Condemn when its motherboard is not working, For Repair when another
+    part, or the unit as a whole, has an issue, "" when all are fine. What can just be replaced (mouse, monitor, a cable) does not count, nor a PC
+    without a graphics card of its own."""
+    found = {key: component(station, key)["status"] for key in _INTERNAL}
+    if found["part_motherboard"] == NOT_WORKING:
+        return "For Condemn"
+    unit = component(station, "system_unit")
+    if not unit["fixed"] and unit["status"] in (FOR_REPAIR, NOT_WORKING):
+        return FOR_REPAIR
+    return FOR_REPAIR if any(status in (FOR_REPAIR, NOT_WORKING) or status == MISSING and key != "part_graphics" for key, status in found.items()) else ""
+
+
+def _follow_parts(station, kept, user):
+    """Give the PC the condition its internal parts ask for, unless the one it has is as bad already. What was set here is
+    remembered in `kept` (AUTO: [the condition set, the one before]), so that the one before comes back once the parts are fine; a condition
+    given by a person since then stays. Logged as on the PC's own Edit page."""
+    from services.lab_custodian import asset_maintenance
+    unit, auto = slots_of(station).get("system_unit"), kept.pop(AUTO, None)
+    if unit is None:
+        return
+    db.session.flush()
+    db.session.refresh(unit, ["condition"], with_for_update=True)
+    now = unit.condition or ""
+    before = auto[1] if auto and auto[0] == now else now
+    asked = parts_condition(station)
+    new = asked if asked and item_state(asked) > item_state(before) else before
+    if new != before:
+        kept[AUTO] = [new, before]
+    if new != now:
+        asset_maintenance.set_condition(unit, new, user)
+
+
 def apply_statuses(station, statuses, user, log=True, issues=None):
-    """Save the statuses of a PC's components (status_values) and their issues (status_issues). Returns the number of changes, each logged unless `log` is False."""
+    """Save the statuses of a PC's components (status_values) and their issues (status_issues). Returns the number of changes, each logged unless `log` is False.
+    The condition of the PC follows its internal parts when one of them changes (_follow_parts)."""
     from services.shared import audit
-    kept, changes = dict((station.details or {}).get(STATUS) or {}), 0
+    kept, changes, internal = dict((station.details or {}).get(STATUS) or {}), 0, False
     for key, new in statuses.items():
         part = component(station, key)
         old, was = part["status"], part["issue"]
@@ -1067,8 +1105,13 @@ def apply_statuses(station, statuses, user, log=True, issues=None):
                     station, f"{label_of(station.lab, key)} changed from “{status_text(old, was) or detail_of(station, key)}” "
                              f"to “{status_text(new, issue) or detail_of(station, key)}”"))
             changes += 1
+            internal = internal or (key in (*_INTERNAL, "system_unit") and old != new)
     if changes:
-        station.details = {**without_status(station.details), **({STATUS: kept} if kept else {})}
+        keep = lambda: {**without_status(station.details), **({STATUS: dict(kept)} if kept else {})}
+        station.details = keep()
+        if internal:
+            _follow_parts(station, kept, user)
+            station.details = keep()
         touch(station, user)
     return changes
 
@@ -1193,6 +1236,7 @@ def export_lab(lab):
     headings.append(("station", station_label(lab)))
     headings += [(f"c:{key}", shown_heading(label, "Serial Number") if key in serials else label) for key, label in columns]
     parts = components_of(lab)
+    headings += [("pc_condition", "Condition")] if parts and "condition" not in {_plain(label) for _, label in columns} else []
     headings += [("pc_status", "PC Status"), ("pc_issues", "Components With Issues")] if parts else []
     headings += [(f"life:{key}", shown_heading(label, "Serviceable Life")) for key, label in columns if key in serials]
     matched = match_serials(detail_of(s, key) for s in lab.stations for key in serials) if serials else {}
@@ -1209,6 +1253,7 @@ def export_lab(lab):
                 if number in found:
                     row[f"life:{key}"] = life_text(assets.serviceable_life(found[number]))
         if parts:
+            row["pc_condition"] = unit.condition or "" if (unit := here.get("system_unit")) else ""
             row["pc_status"] = pc_status(station, parts) or ""
             row["pc_issues"] = "; ".join(f"{label}: {status}" for label, status in part_issues(station, parts))
         rows.append(row)

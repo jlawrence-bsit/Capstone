@@ -22,13 +22,14 @@
             <div class="panel-body">
                 <div class="table-wrap mt-chosen">
                     <table class="event-table schedule-table mt-table card-table" data-fit>
-                        <thead><tr><th>PC Number</th><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th><th data-whole>PC Status</th></tr></thead>
+                        <thead><tr><th>PC Number</th><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th><th data-whole>Condition</th><th data-whole>PC Status</th></tr></thead>
                         <tbody>{% for station in stations %}
                             {% set unit, overall = units[station.station_id], pc_statuses[station.station_id] %}
                             <tr>
                                 <td data-label="PC Number">{{ station.name }}</td>
                                 <td data-label="Property Number"><strong class="asset-number">{{ unit.property_number if unit else '—' }}</strong></td>
                                 <td data-label="Description" class="mt-item"><span class="mt-clip">{{ (unit.description|neat('description') if unit) or '—' }}</span></td>
+                                <td data-label="Condition">{{ status_mark(unit.condition|neat('condition'), item_state(unit.condition)) if unit and unit.condition else '—' }}</td>
                                 <td data-label="PC Status">{{ status_mark(overall, pc_states.get(overall, 0)) }}</td>
                             </tr>{% endfor %}
                         </tbody>

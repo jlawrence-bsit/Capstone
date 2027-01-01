@@ -395,7 +395,7 @@ def save_records(ids, values, user):
             item.next_due = next_date(max(done, before.get(asset.asset_id) or done), item.schedule.interval_months)
             item.updated_at, item.updated_by = utcnow(), user.id
         if condition:
-            _set_condition(asset, condition, user)
+            set_condition(asset, condition, user)
     if assets:
         audit.log_event("ASSET_MAINTENANCE_RECORDED", category="USER", remarks=
                         f"Maintenance done on {day_text(done)} by {user.full_name} was recorded for {_items_text(assets)}")
@@ -420,7 +420,7 @@ def _condition_before(record):
     return None
 
 
-def _set_condition(asset, condition, user):
+def set_condition(asset, condition, user):
     """Logged as on the asset's own Edit page: the inventory reads these entries."""
     for f, old, new in it_assets.apply_edit(asset, {"condition": condition}, user):
         audit.log_event(it_assets.EDIT_ACTIONS[f.key], category="USER", remarks=it_assets.edit_remark(asset, f, old, new))
@@ -442,7 +442,7 @@ def delete_record(record, user):
     before = None if newer.first() or (asset.condition or "") != (record.condition or "") else _condition_before(record)
     if before is not None:
         change["condition"] = before
-        _set_condition(asset, before, user)
+        set_condition(asset, before, user)
     kept = deleted_records.keep_record(record, change, user)
     db.session.delete(record)
     audit.log_event("ASSET_MAINTENANCE_DELETED", category="USER", remarks=
@@ -459,7 +459,7 @@ def redo_record(record, change, user):
         item.next_due = date.fromisoformat(change["due"]) if same else max(item.next_due, next_date(record.done_on, item.schedule.interval_months))
         item.updated_at, item.updated_by = utcnow(), user.id
     if change["condition"] is not None and (asset.condition or "") == change["condition"]:
-        _set_condition(asset, record.condition, user)
+        set_condition(asset, record.condition, user)
 
 
 def assign(ids, schedule, next_due, user):

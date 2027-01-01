@@ -28,7 +28,7 @@
                             {% if transferable %}<th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every PC shown"></th>{% endif %}
                             {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Property Number')|heading }}</th>{% endfor %}
                             <th class="col-station">{{ station_label|heading }}</th>
-                            {% if components %}<th>PC Status</th>{% endif %}
+                            {% if components %}<th>Condition</th><th>PC Status</th>{% endif %}
                             {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number')|heading }}</th>{% else %}<th{{ ' data-whole' if key == 'system_unit' }}>{{ label|heading }}</th>{% endif %}{% endfor %}
                             {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Serviceable Life')|heading }}</th>{% endfor %}
                             <th class="col-actions station-actions">Actions</th>
@@ -54,7 +54,8 @@
                             <td data-label="{{ shown_heading(label, 'Property Number')|heading }}"{% if not number %} class="muted"{% endif %}>{{ number or ('Unmatched' if detail_of(station, key) else '') }}</td>
                             {% endfor %}
                             <td data-label="{{ station_label|heading }}" class="col-code col-station"><a class="asset-number row-link" href="{{ view_url }}" aria-label="{{ station.name|pc_name }}">{{ station.name }}</a></td>
-                            {% if components %}{% set overall = pc_statuses[station.station_id] %}<td data-label="PC Status">{{ status_mark(overall, pc_states.get(overall, 0)) if overall else '—' }}
+                            {% if components %}{% set overall = pc_statuses[station.station_id] %}{% set unit = here.get('system_unit') %}<td data-label="Condition">{{ status_mark(unit.condition|neat('condition'), item_state(unit.condition)) if unit and unit.condition else '—' }}</td>
+                            <td data-label="PC Status">{{ status_mark(overall, pc_states.get(overall, 0)) if overall else '—' }}
                                 {%- set others = part_issues[station.station_id] %}{% if others %}<span class="part-issue" title="{% for part, status in others %}{{ part }}: {{ status }}{{ ', ' if not loop.last }}{% endfor %}">{{ others[0][0] }}{% if others|length > 1 %} +{{ others|length - 1 }}{% endif %}</span>{% endif %}</td>{% endif %}
                             {% for key, label in slots %}
                             {% set asset = here.get(key) %}
@@ -62,7 +63,7 @@
                             {% set bad = not fits(asset, key) %}
                             {#- The item's own condition (IT Equipment Management) as a dot: green Serviceable (GC, ...), amber For
                                 Repair, red Unserviceable. Pointing at the cell shows the description and condition. -#}
-                            {% set state = component(station, key).state %}
+                            {% set state = component(station, key).state if not (components and key == 'system_unit') else 0 %}{# in its Condition column #}
                             <td data-label="{{ label|heading }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}"
                                 data-tip="{{ ('Not a ' ~ label ~ ' · ') if bad }}{{ asset.description|neat('description') or 'No description' }}{{ (' · Condition: ' ~ asset.condition|neat('condition')) if asset.condition }}">
                                 <a class="station-asset" href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id) }}">

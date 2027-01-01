@@ -8,6 +8,7 @@ from IT Equipment Management, and go in a laboratory there or in Add Laboratory.
 The rules live in services/lab_custodian/laboratories.py.
 """
 import re
+from collections import Counter
 
 from flask import abort, current_app, flash, redirect, render_template, request, url_for
 from flask_login import current_user
@@ -46,6 +47,11 @@ def _get_station(station_id, lock=False):
     if station is None:
         abort(404)
     return station
+
+
+def _conditions(stations):
+    """{station id: the condition of its PC}."""
+    return {s.station_id: unit.condition or "" for s in stations if (unit := rules.slots_of(s).get("system_unit"))}
 
 
 def _saved(what):
@@ -150,13 +156,14 @@ def _stations_context(lab):
     # Stations with an item of the wrong kind in a slot (put there before only computer equipment was allowed).
     wrong = [s.name for s in lab.stations if any(not rules.fits(a, k) for k, a in rules.slots_of(s).items())]
     # Which marks the stations table uses, for its key: 2 For Repair, 3 Unserviceable.
-    marks = {rules.item_state(a.condition) for s in lab.stations for a in s.assets}
+    parts = rules.components_of(lab)  # the condition of a PC is in words there
+    marks = {rules.item_state(a.condition) for s in lab.stations for a in s.assets if not (parts and a.station_slot == "system_unit")}
     return dict(
         # The file's Remarks and Condition columns are on a PC's View and Edit pages only.
         slots=[(key, label) for key, label in columns if not asset_imports.off_table(label)], slots_of=rules.slots_of,
         item_slots=items, detail_of=rules.detail_of, station_label=rules.station_label(lab),
         serial_keys=serials, matched=matched, record_assets=rules.record_assets(lab, matched, asset_ids), lives=lives, shown_heading=rules.shown_heading, plain_serial=rules.plain_serial,
-        component=rules.component, components=(parts := rules.components_of(lab)), part_keys=set(dict(parts)), pc_states=rules.PC_STATUS_STATE,
+        component=rules.component, components=parts, part_keys=set(dict(parts)), pc_states=rules.PC_STATUS_STATE, item_state=rules.item_state,
         pc_statuses={s.station_id: rules.pc_status(s, parts) for s in lab.stations} if parts else {},
         # the parts with an issue that have no column of their own
         part_issues={s.station_id: rules.part_issues(s, [part for part in parts if part[0] not in dict(columns)]) for s in lab.stations} if parts else {},
@@ -338,13 +345,16 @@ def pc_components(lab_id):
             problems.append("Choose the status of at least one component.")
         status = 400
         if not problems:
-            changed = len(rules.apply_statuses_to(stations, statuses, current_user, issues))
+            before = _conditions(stations)
+            changed, now = len(rules.apply_statuses_to(stations, statuses, current_user, issues)), _conditions(stations)
+            told = Counter(now[pc] for pc in now if now[pc] != before[pc])
             if _saved(f"the components of PCs of laboratory {lab_id}"):
-                flash(f"{changed} PC{'s' if changed != 1 else ''} updated." if changed else "No changes to save.", "success" if changed else "info")
+                flash(" ".join([f"{changed} PC{'s' if changed != 1 else ''} updated."] + [
+                    f"Condition of {count} PC{'s' if count != 1 else ''} is now {condition or 'blank'}." for condition, count in told.items()]) if changed else "No changes to save.", "success" if changed else "info")
             return redirect(back_url)
     return _no_store((render_template(
         "lab_custodian/pc_components.html", nav="laboratories", lab=lab, stations=stations, problems=problems, chosen=statuses, issues=issues, back_url=back_url,
-        units={s.station_id: rules.slots_of(s).get("system_unit") for s in stations}, pc_states=rules.PC_STATUS_STATE,
+        units={s.station_id: rules.slots_of(s).get("system_unit") for s in stations}, pc_states=rules.PC_STATUS_STATE, item_state=rules.item_state,
         pc_statuses={s.station_id: rules.pc_status(s, parts) for s in stations}, tidy_heading=rules.tidy_heading,
         groups=rules.part_groups([{"key": key, "label": label, "choices": rules.status_choices(key, stations)} for key, label in components])), status))
 
@@ -415,7 +425,9 @@ def lab_station(station_id):
         flash("This PC was changed by someone else while you were editing. Check the values and save again.", "warning")
         return _station_page(_get_station(station_id), values, (), 409)
     try:
+        before = _conditions([station])
         changes = rules.apply_station(station, values, chosen, current_user) + rules.apply_statuses(station, statuses, current_user, issues=issues)
+        now = _conditions([station])
         db.session.commit()
         serviceable_life_reminders.refresh(current_user)
     except Exception:  # noqa: BLE001
@@ -423,7 +435,8 @@ def lab_station(station_id):
         current_app.logger.exception("Unable to update station %s.", station_id)
         flash("Unable to save the changes. Nothing was changed. Please try again.", "error")
         return _station_page(_get_station(station_id), values, (), 500)
-    flash(f"{station.name} updated." if changes else "No changes to save.", "success" if changes else "info")
+    told = f" Condition is now {now.get(station_id) or 'blank'}." if now != before else ""
+    flash(f"{rules.pc_name(station.name)} updated.{told}" if changes else "No changes to save.", "success" if changes else "info")
     return redirect(url_for("records.view_lab_station", station_id=station.station_id))
 
 

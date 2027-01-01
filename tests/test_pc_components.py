@@ -95,7 +95,8 @@ def test_several_pcs_are_updated_at_once(world, monkeypatch):  # noqa: F811
     monkeypatch.setattr(audit, "log_event", lambda action, **more: entries.append((action, more["remarks"])))
     assert labs.apply_statuses_to(stations, {"system_unit": "For Repair", "monitor": "For Repair", "ups": "Working"}, USER) == stations
     assert [s.details[labs.STATUS] for s in stations] == [{"monitor": "For Repair"}, {"mouse": "Missing", "monitor": "For Repair"},
-                                                          {"system_unit": "For Repair", "monitor": "For Repair"}]  # not chosen: as it was
+                                                          {"system_unit": "For Repair", "monitor": "For Repair", labs.AUTO: ["For Repair", ""]}]  # not chosen: as it was
+    assert [pc.condition for pc in pcs] == ["Good", "For Repair", "For Repair"] and entries.pop(0)[0] == "IT_ASSET_CONDITION_UPDATED"
     (action, entry), = entries  # one, not one for each PC
     assert action == labs.COMPONENTS_UPDATED and "components of 3 PCs of ZZ Lab 1" in entry and entry.endswith("PC Number: 1, 2, 3.") and _as_written(entry, None)
     assert labs.apply_statuses_to(stations, {"monitor": "For Repair"}, USER) == []
@@ -120,3 +121,41 @@ def test_the_statuses_go_with_the_pc(world):  # noqa: F811
     new2 = _asset(world, "ZZ-NEW-2")
     pc_distribution.seat([new2], one, USER)
     assert {new.station, new2.station} == {left, other} and labs.STATUS not in left.details and labs.STATUS not in other.details
+
+
+def test_the_condition_follows_the_internal_parts(world):  # noqa: F811
+    _, (pc,) = _lab(world, "ZZ Lab 1", 1)
+    pc.condition, station = "GC", pc.station
+    def given(**statuses):
+        labs.apply_statuses(station, statuses, USER, issues=dict.fromkeys(statuses, "Broken"))
+        return pc.condition, labs.pc_status(station)
+    assert given(mouse="Not Working", monitor="For Repair", ups="Not Working", cable_power="Not Working") == ("GC", "With Issues")
+    assert given(keyboard="Missing") == ("GC", "Incomplete") and given(part_graphics="Missing") == ("GC", "Incomplete")
+    assert given(**dict.fromkeys(("mouse", "monitor", "ups", "cable_power", "keyboard", "part_graphics"), "Working")) == ("GC", "Complete")
+    assert given(part_memory="Not Working") == ("For Repair", "With Issues")
+    assert given(part_motherboard="Not Working") == ("For Condemn", "With Issues")
+    assert given(part_motherboard="Working") == ("For Repair", "With Issues")
+    assert given(part_memory="Working") == ("GC", "Complete") and station.details == {}  # as it was before
+    given(part_storage="Missing")
+    assert pc.condition == "For Repair"
+    pc.condition = "Serviceable"  # changed by a person since
+    assert given(mouse="Not Working")[0] == "Serviceable" and given(part_storage="Working", mouse="Working")[0] == "Serviceable"
+    pc.condition = "Unserviceable"  # as bad already: its own words stay
+    assert given(part_motherboard="Not Working")[0] == "Unserviceable" and given(part_motherboard="Working")[0] == "Unserviceable"
+
+
+def test_the_condition_of_a_pc_without_one(world):  # noqa: F811
+    (one, (pc,)), (two, _) = _lab(world, "ZZ Lab 1", 1), _lab(world, "ZZ Lab 2", 1)
+    pc.condition = None
+    labs.apply_statuses(pc.station, {"system_unit": "Not Working"}, USER, issues={"system_unit": "No power"})
+    unit = labs.component(pc.station, "system_unit")
+    assert pc.condition == "For Repair" and not unit["fixed"] and (unit["status"], unit["issue"]) == ("Not Working", "No power")
+    equipment_transfers.transfer([pc.asset_id], one.lab_id, _form(two), USER)  # what was set goes with the PC
+    assert labs.export_lab(two)[1][-1]["pc_condition"] == "For Repair" and ("pc_condition", "Condition") in labs.export_lab(two)[0]
+    labs.apply_statuses(pc.station, {"system_unit": "Working"}, USER)
+    assert pc.condition == "" or pc.condition is None
+    assert pc.station.details.get(labs.STATUS) is None
+    labs.apply_statuses(pc.station, {"part_fan": "Not Working"}, USER, issues={"part_fan": "Noisy"})
+    assert pc.condition == "For Repair" and labs.component(pc.station, "system_unit")["fixed"]  # the unit follows its parts
+    labs.apply_statuses(pc.station, {"part_fan": "Working"}, USER)
+    assert not pc.condition
