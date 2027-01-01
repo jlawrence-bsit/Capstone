@@ -14,10 +14,12 @@
         var all = boxes();
         var picked = all.filter(function (box) { return box.checked; }).length;
 
+        var shown = all.filter(function (box) { return !box.closest("tr").hidden; }).length;
+
         all.forEach(function (box) { box.closest("tr").classList.toggle("is-selected", box.checked); });
         document.querySelectorAll("[data-bulk-all]").forEach(function (box) {
-            box.checked = picked > 0 && picked === all.length;
-            box.indeterminate = picked > 0 && picked < all.length;
+            box.checked = picked > 0 && picked >= shown;
+            box.indeterminate = picked > 0 && picked < shown;
         });
         var count = form.querySelector("[data-bulk-count]");
         count.textContent = picked ? picked + " selected" : count.getAttribute("data-bulk-idle-text");
@@ -29,7 +31,7 @@
     document.addEventListener("change", function (event) {
         if (event.target.matches("[data-bulk-all]")) {
             var on = event.target.checked;
-            boxes().forEach(function (box) { box.checked = on; });
+            boxes().forEach(function (box) { box.checked = on && !box.closest("tr").hidden; });  // not the rows a filter hides
         } else if (!event.target.matches("[data-bulk-item]")) {
             return;
         }

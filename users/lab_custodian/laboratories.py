@@ -18,7 +18,7 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
-from services.lab_custodian import asset_imports, cleaning_schedules, pc_distribution, serviceable_life_reminders
+from services.lab_custodian import asset_imports, cleaning_schedules, equipment_disposal, pc_distribution, serviceable_life_reminders
 from services.lab_custodian import serviceable_life_items as life_items
 from services.lab_custodian import serviceable_life_settings as life_rules
 from services.lab_custodian import it_assets as asset_rules
@@ -132,6 +132,7 @@ def serviceable_life_items(year):
     return _no_store(render_template(
         "lab_custodian/serviceable_life_items.html", nav="laboratories", year=year, items=items, left=left, item=None if life_items.is_pcs(ref) else rule.name, pcs=rule.name + "s",
         left_text=serviceable_life_reminders.left_text(left), life=rule.life, due=serviceable_life_reminders.is_due(ref, on),
+        condemnable=equipment_disposal.reasons(items) if life_items.is_pcs(ref) else {}, ref=ref,
         places=rules.places([a.property_number for a in items]) if items and life_items.is_pcs(ref) else {}))
 
 

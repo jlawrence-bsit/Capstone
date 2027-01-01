@@ -157,7 +157,7 @@ def _restore_laboratory(row, user):
     stations = _write(LabStation, [{**values, "lab_id": lab.lab_id} for values in row.data["stations"]])
     items = {asset_id: (stations.get(station_id), slot) for asset_id, station_id, slot in row.data["items"]}
     away = 0
-    for asset in _locked(items):
+    for asset in _in_use(items):
         station, slot = items[asset.asset_id]
         if asset.station_id is not None:
             away += 1
@@ -175,7 +175,7 @@ def _restore_schedule(row, user):
         raise ArchiveError(f"There is already a maintenance named “{kept['name']}”. Delete that one in Scheduling first, then restore this.")
     schedule = _write(MaintenanceSchedule, [kept])[kept["schedule_id"]]
     due = {item["asset_id"]: date.fromisoformat(item["next_due"]) for item in row.data["items"]}
-    assets = _locked(due)
+    assets = _in_use(due)
     busy = {i for (i,) in db.session.query(AssetMaintenance.asset_id).filter(AssetMaintenance.asset_id.in_(due))} if due else set()
     # An item maintained while the schedule was in the Archive is due again from that maintenance.
     since = rules._latest(list(due), MaintenanceRecord.created_at > row.deleted_at) if due else {}
@@ -201,6 +201,12 @@ def _restore_record(row, user):
 def _locked(ids):
     return (ItAsset.query.filter(ItAsset.asset_id.in_(list(ids))).order_by(ItAsset.asset_id)
             .with_for_update().populate_existing().all()) if ids else []
+
+
+def _in_use(ids):
+    """_locked without the items condemned meanwhile: they stay in Equipment Disposal."""
+    from services.lab_custodian import equipment_disposal
+    return [asset for asset in _locked(ids) if asset.asset_id not in equipment_disposal.ids()]
 
 
 # ------------------------------------------------------------------ deleting permanently

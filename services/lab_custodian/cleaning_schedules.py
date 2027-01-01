@@ -24,7 +24,7 @@ from sqlalchemy import text
 from database.connection import db
 from database.models import AssetMaintenance, DeletedRecord, ItAsset, ItAssetImport, MaintenanceRecord, MaintenanceSchedule, utcnow
 from services.lab_custodian import asset_maintenance as rules
-from services.lab_custodian import it_assets, laboratories, pc_distribution, serviceable_life_items, serviceable_life_reminders
+from services.lab_custodian import equipment_disposal, it_assets, laboratories, pc_distribution, serviceable_life_items, serviceable_life_reminders
 from services.shared import audit, deleted_records
 from services.shared.archive import MAINTENANCE
 
@@ -132,7 +132,7 @@ def _members(names):
     from services.lab_custodian import asset_imports
     A, M, found = ItAsset, AssetMaintenance, {name: [] for name in names}
     rows = (db.session.query(A.asset_id, A.property_number, A.description, A.first_import_id, A.last_import_id, M.schedule_id)
-            .outerjoin(M, M.asset_id == A.asset_id).order_by(A.asset_id).all())
+            .outerjoin(M, M.asset_id == A.asset_id).filter(equipment_disposal.in_use()).order_by(A.asset_id).all())
     kinds, known = asset_imports.types_of(rows), {MAC, *(label for label, _ in serviceable_life_items.known_kinds())}
     words = [(serviceable_life_items._word(name), name) for name in sorted(names, key=len, reverse=True) if name not in known]
     pcs = [row for row in rows if kinds[row.asset_id] == serviceable_life_items.PC]

@@ -18,7 +18,7 @@ from database.models import (
     ProgramEvent,
 )
 from services.property_manager import delivery
-from services.lab_custodian import it_assets, laboratories, serviceable_life_items
+from services.lab_custodian import equipment_disposal, it_assets, laboratories, serviceable_life_items
 from services.procurement_officer import proposals
 from services.lab_custodian import serviceable_life_reminders as serviceable
 
@@ -62,7 +62,7 @@ def procurement():
 
 def laboratory():
     on = it_assets.today()
-    total = _count(ItAsset.query)
+    total = _count(ItAsset.query.filter(equipment_disposal.in_use()))
     pcs = ItAsset.query.filter(laboratories.pcs_in_labs())  # serviceable life counts only the PCs in a laboratory
     A, life, rules = ItAsset.acquisition_year, dict.fromkeys(("within", "ending", "beyond", "unknown"), 0), serviceable_life_items.pc_rules()
     for rule in rules:  # the Windows PCs and the Mac PCs, each with their years

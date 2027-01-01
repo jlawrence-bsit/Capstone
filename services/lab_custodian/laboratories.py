@@ -496,6 +496,7 @@ def asset_numbers_in_labs():
     cached = getattr(g, "_lab_asset_numbers", None) if has_app_context() else None
     if cached is not None:
         return cached
+    from services.lab_custodian import equipment_disposal
     numbers = {n for (n,) in db.session.query(ItAsset.property_number).filter(ItAsset.station_id.isnot(None))}
     serials = []
     # The stations and their assets in one go each: asked at every Laboratory Custodian sign-in, before the pop-ups.
@@ -505,6 +506,8 @@ def asset_numbers_in_labs():
         if keys:
             serials += [detail_of(station, key) for station in lab.stations for key in keys]
     numbers |= set(match_serials(s for s in serials if s).values())
+    if condemned := equipment_disposal.ids():  # one that a restored laboratory still names
+        numbers -= {n for (n,) in db.session.query(ItAsset.property_number).filter(ItAsset.asset_id.in_(condemned))}
     if has_app_context():
         g._lab_asset_numbers = numbers
     return numbers
@@ -519,8 +522,9 @@ def forget_numbers():
 
 def forget_records():
     """After IT assets were added in this request: what names them, and which are in a laboratory, is read again."""
-    from services.lab_custodian import serviceable_life_items
+    from services.lab_custodian import equipment_disposal, serviceable_life_items
     serviceable_life_items.forget()  # which PCs are Macs, too
+    equipment_disposal.forget()
     if has_app_context():
         for kept in ("_asset_codes", "_imported_serials", "_lab_asset_numbers", "_lab_states", "_serviceable_life_members"):
             g.pop(kept, None)
@@ -648,7 +652,8 @@ def asset_label(asset):
 
 
 def find_asset(number):
-    return ItAsset.query.filter(func.lower(ItAsset.property_number) == number.lower()).first()
+    from services.lab_custodian import equipment_disposal
+    return ItAsset.query.filter(func.lower(ItAsset.property_number) == number.lower(), equipment_disposal.in_use()).first()
 
 
 # The kind of a piece of equipment, read from the start of its description ("CPU (COOLER MASTER) MODEL ..."): the slot
@@ -786,7 +791,8 @@ def is_set(asset):
 def free_assets(station=None):
     """The choices of each slot of a station: {slot: [asset, ...]}, only computer equipment of that kind (read from the
     description) that is at no station, plus what is in that slot now, by Property Number."""
-    query = ItAsset.query.filter(or_(ItAsset.station_id.is_(None),
+    from services.lab_custodian import equipment_disposal
+    query = ItAsset.query.filter(equipment_disposal.in_use()).filter(or_(ItAsset.station_id.is_(None),
                                      ItAsset.station_id == (station.station_id if station else -1)))
     found = query.order_by(func.lower(ItAsset.property_number)).limit(5000).all()
     choices = {key: [] for key, _ in (item_columns(station.lab) if station else SLOTS)}

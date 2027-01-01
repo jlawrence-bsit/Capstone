@@ -1,0 +1,37 @@
+{# The condemned items (equipment_disposal.html); reloaded on its own when the search or the filter changes. #}
+{% import "shared/macros.html" as m %}
+{% set back = request.query_string.decode('latin-1') %}
+{% if pagination and pagination.items %}
+<p class="asset-total">{{ '{:,}'.format(pagination.total) }} equipment item{{ 's' if pagination.total != 1 }}</p>
+<div class="table-wrap">
+    <table class="event-table schedule-table mt-table card-table" data-fit>
+        <thead><tr>
+            <th class="mt-number" data-whole>Property Number</th>
+            <th class="mt-item" data-yields>Description</th>
+            <th>Previous Location</th>
+            <th>Reason</th>
+            <th>Date Condemned</th>
+            <th>Condemned By</th>
+        </tr></thead>
+        <tbody>
+            {% for record, asset in pagination.items %}
+            {% set open_url = url_for('records.condemned_item', asset_id=asset.asset_id, back=back or none) %}
+            <tr data-open="{{ open_url }}">
+                <td data-label="Property Number"><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ asset.property_number }}</strong></a></td>
+                <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
+                <td data-label="Previous Location">{{ record.previous_location|neat('location') or '—' }}</td>
+                <td data-label="Reason">{{ record.reason }}</td>
+                <td data-label="Date Condemned">{{ record.condemned_at|log_date }}</td>
+                <td data-label="Condemned By">{{ record.condemned_by_name }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{{ m.pager(pagination, 'records.equipment_disposal', 'Pages of condemned equipment') }}
+{% elif has_filters %}
+{{ m.no_match('equipment') }}
+{% else %}
+{% call m.empty_state('package-x', 'No Condemned Equipment Found') %}{% endcall %}
+{% endif %}
+{{ m.filter_counts(options) }}

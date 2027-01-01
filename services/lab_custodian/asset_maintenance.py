@@ -258,7 +258,8 @@ def items_query(filters=None, on=None, ids=None):
     query = (db.session.query(A, M, S, last.c.last).outerjoin(M, M.asset_id == A.asset_id)
              .outerjoin(S, S.schedule_id == M.schedule_id).outerjoin(last, last.c.asset_id == A.asset_id))
     if ids is not None:
-        return query.filter(A.asset_id.in_(ids)).order_by(*_by_laboratory())
+        from services.lab_custodian import equipment_disposal
+        return query.filter(A.asset_id.in_(ids), equipment_disposal.in_use()).order_by(*_by_laboratory())
     used = _item_conditions(filters, on or it_assets.today())
     return query.filter(M.schedule_id.isnot(None), *used.values()).order_by(*best_first(used), *_by_laboratory())
 

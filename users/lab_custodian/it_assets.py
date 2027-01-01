@@ -18,7 +18,7 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services.lab_custodian import asset_maintenance, cleaning_schedules, maintenance_reminders, pc_distribution, serviceable_life_reminders
+from services.lab_custodian import asset_maintenance, cleaning_schedules, equipment_disposal, maintenance_reminders, pc_distribution, serviceable_life_reminders
 from services.shared import audit, import_reply, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports as imports
 from services.lab_custodian import it_assets as rules
@@ -118,10 +118,16 @@ def it_assets():
     latest = None if request.args else imports.latest()
     if latest is None:
         return redirect(url_for("records.all_it_assets", **request.args.to_dict()))
-    record, shown = latest
+    record, shown = latest[0], _without_condemned(latest[1])
     return _no_store(render_template(
         "lab_custodian/it_assets_latest.html", nav="it_assets", record=record, columns=rules.LISTED,
-        shown=imports.add_facts(imports.standard_rows(record, imports.with_edits(record, shown))), **_assignment()))
+        shown=imports.add_facts(imports.standard_rows(record, imports.with_edits(record, shown))), condemnable=equipment_disposal.reasons_by_id(row["asset"] for row in shown["rows"]), **_assignment()))
+
+
+def _without_condemned(shown):
+    """The display of an import without its condemned items: they are in Equipment Disposal."""
+    condemned = equipment_disposal.ids()
+    return {**shown, "rows": [row for row in shown["rows"] if row["asset"] not in condemned]} if condemned else shown
 
 
 def _assignment():
@@ -175,7 +181,7 @@ def all_it_assets():
         "lab_custodian/_it_asset_results.html" if partial else "lab_custodian/it_assets.html",
         nav="it_assets", pagination=pagination, filters=filters, has_filters=rules.has_filters(filters),
         sorts=rules.SORTS, options=rules.filter_options(filters, on),
-        serviceable_life=lambda asset: rules.serviceable_life(asset, on),
+        serviceable_life=lambda asset: rules.serviceable_life(asset, on), condemnable=equipment_disposal.reasons(pagination.items),
         **({"waiting": pc_distribution.waiting()} if partial else _assignment()),
     ))
     response.headers["Vary"] = "X-Requested-With"
@@ -189,7 +195,7 @@ def export_latest_it_assets():
     latest = imports.latest()
     if latest is None:
         return redirect(url_for("records.export_it_assets"))
-    record, shown = latest[0], imports.with_edits(*latest)
+    shown = imports.with_edits(latest[0], _without_condemned(latest[1]))
     columns = [Column(str(n), header, "long" if any(len(r["cells"][n]) > 60 for r in shown["rows"]) else "text",
                       width=44 if any(len(r["cells"][n]) > 60 for r in shown["rows"]) else 22)
                for n, header in enumerate(shown["headers"])]
@@ -235,6 +241,12 @@ def maintenance_list():
     return url_for("records.maintenance") + (f"?{back}" if back and not back.startswith(("/", "http")) else "")
 
 
+def _disposal_list():
+    """Equipment Disposal with the search and filter it was left with (?back=), when the item was opened from there."""
+    back = request.values.get("back", "") if request.endpoint == "records.condemned_item" else ""
+    return url_for("records.equipment_disposal") + (f"?{back}" if back and not back.startswith(("/", "http")) else "")
+
+
 def _in_maintenance():
     """Whether the asset is shown inside IT Maintenance: its own page there, and Edit opened from it (?origin=maintenance)."""
     return request.endpoint == "records.maintenance_item" or request.values.get("origin") == "maintenance"
@@ -262,15 +274,17 @@ def _origin():
 
 
 def render_asset(asset, editing=False, values=None, problems=(), status=200, lab_values=None):
-    origin = _origin()
-    lab_record = lab_rules.station_record(asset, request.form.get("station_id", type=int) or request.values.get("station", type=int),
+    condemned = equipment_disposal.of(asset)
+    origin = None if condemned else _origin()
+    lab_record = None if condemned else lab_rules.station_record(asset, request.form.get("station_id", type=int) or request.values.get("station", type=int),
                                           request.values.get("lab", type=int))
     columns, blank, others = imports.listing(asset)  # Edit has the columns of the asset's newest import; blank there: blank here
     return _no_store((render_template(
-        "lab_custodian/it_asset_details.html", nav="maintenance" if _in_maintenance() else "laboratories" if origin else "it_assets", asset=asset, editing=editing,
-        origin=origin[0] if origin else {}, in_maintenance=_in_maintenance(),
-        panel="IT Maintenance" if _in_maintenance() else "Laboratory Management" if origin else "IT Equipment Management",
-        back_label=origin[2] if origin else "IT Equipment Management",
+        "lab_custodian/it_asset_details.html", nav="equipment_disposal" if condemned else "maintenance" if _in_maintenance() else "laboratories" if origin else "it_assets", asset=asset, editing=editing,
+        origin=origin[0] if origin else {}, in_maintenance=not condemned and _in_maintenance(),
+        condemned=condemned, condemnable=equipment_disposal.reasons([asset]),
+        panel=equipment_disposal.PANEL if condemned else "IT Maintenance" if _in_maintenance() else "Laboratory Management" if origin else "IT Equipment Management",
+        back_label=equipment_disposal.PANEL if condemned else origin[2] if origin else "IT Equipment Management",
         blank=blank, others=others, is_old=rules.is_old_number, detail_label=rules.detail_label,
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
         fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.serviceable_life(asset),
@@ -279,7 +293,7 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
         station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,
         this_year=rules.today().year,
         version=rules.version(asset), upkeep=asset_maintenance.of(asset), counted=cleaning_schedules.dates_of(asset), maint=asset_maintenance,
-        back_url=origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
+        back_url=_disposal_list() if condemned else origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
         from_list=request.values.get("opened") == "list", unsaved=values is not None or lab_values is not None,
     ), status))
 
@@ -296,6 +310,10 @@ def it_asset_details(asset_id):
 def edit_it_asset(asset_id):
     """Edit an asset and, with the same Save, the values of its laboratory record: both are saved, or neither."""
     asset = _get_asset(asset_id)
+    if equipment_disposal.of(asset):
+        if request.method == "POST":
+            flash("This item was condemned. Nothing was changed.", "warning")
+        return redirect(url_for("records.condemned_item", asset_id=asset_id))
     if request.method == "GET":
         return render_asset(asset, editing=True)
 

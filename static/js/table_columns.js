@@ -6,6 +6,7 @@
      cells are empty, and there is always the same space between two of them (GAP).
    - Long texts give way first when the page is narrow; what does not fit ends in "..." (table_rows.js).
      A table with data-fit first brings its columns closer together (.is-close).
+     The values of a data-whole column (its heading has it) are never cut.
      A table whose columns do not fit with these widths slides sideways, and its actions stay in view (.is-sliding).
    - The widths stay the same on every page of a list and while it is searched or filtered.
    The widths in css/tables.css and css/table_rows.css only stand until this has run. Phones show rows as cards: no widths.
@@ -83,7 +84,7 @@
       var action = cell.matches(".col-actions") || /^(actions?|review|view)$/i.test(text);
       var kind = KINDS.find(function (one) { return one[0].test(text); });
       // The copy has no space inside its cells: every column of every table gets the same.
-      return { pick: pick, action: action, hidden: !cell.getClientRects().length, heading: heading[at] + GAP, word: word[at] + GAP, value: value[at] + (pick ? 0 : GAP),
+      return { pick: pick, action: action, whole: cell.hasAttribute("data-whole"), hidden: !cell.getClientRects().length, heading: heading[at] + GAP, word: word[at] + GAP, value: value[at] + (pick ? 0 : GAP),
                least: pick ? 46 : action ? 100 : kind ? kind[1] : LEAST };
     });
   }
@@ -117,7 +118,7 @@
     // Columns with short values give their spare room, down to CLOSE, before the table slides for a few pixels.
     // (A small table in a narrow panel: down to what its texts need.)
     var floor = columns.length <= 5 ? 0 : CLOSE;
-    function closest(text) { return columns.map(function (c, i) { return fixed(c) ? wrapped[i] : Math.max(Math.min(c.least, floor), Math.min(c.value, text), c.word); }); }
+    function closest(text) { return columns.map(function (c, i) { return fixed(c) ? wrapped[i] : Math.max(Math.min(c.least, floor), c.whole ? c.value : Math.min(c.value, text), c.word); }); }
     var close = closest(TEXT_LEAST), short = closest(TEXT_SHORT);
     if (sum(close) > room && sum(short) <= room) close = short;  // long texts give a little more, so nothing is hidden behind the actions
     // It slides: a little, with headings on two lines and long texts cut, when that nearly fits; else with full widths.

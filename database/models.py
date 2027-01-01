@@ -541,6 +541,27 @@ class ServiceableLifeItem(db.Model):
     )
 
 
+class CondemnedEquipment(db.Model):
+    """An item of the IT equipment that was condemned (services/lab_custodian/equipment_disposal.py): why, when, by whom and where it was. `place`: what
+    puts it back there when it is restored. Added by migrations/manual/44_condemned_equipment.sql."""
+
+    __tablename__ = "condemned_equipment"
+
+    asset_id = db.Column(db.BigInteger, db.ForeignKey("it_assets.asset_id", ondelete="CASCADE"), primary_key=True, autoincrement=False)
+    reason = db.Column(db.String(150), nullable=False)
+    previous_location = db.Column(db.String(255))
+    place = db.Column(JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb"))
+    condemned_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    condemned_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    condemned_by_name = db.Column(db.String(255), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("btrim(reason) <> ''", name="ck_condemned_equipment_reason"),
+        CheckConstraint("jsonb_typeof(place) = 'object'", name="ck_condemned_equipment_place"),
+        db.Index("idx_condemned_equipment_date", condemned_at.desc()),
+    )
+
+
 class Department(db.Model):
     __tablename__ = "departments"
 

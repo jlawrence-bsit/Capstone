@@ -1,5 +1,6 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
+{% from "lab_custodian/_condemn.html" import condemn_button %}
 
 {# The main page of IT Equipment Management: the newest import, in the columns of the list (rules.LISTED); the other columns
    of its file are on the asset's View page, and found by the search. Each row opens its asset and has its Edit. Context: users/lab_custodian/it_assets.py (it_assets). #}
@@ -39,6 +40,7 @@
                             {% if row.asset %}
                             <div class="row-actions">
                                 <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=row.asset, opened='list') }}" title="Edit" aria-label="Edit property {{ row.number }}">{{ m.icon('edit', 15) }}</a>
+                                {% if row.asset in condemnable %}{{ condemn_button(row.asset, row.number, back=none) }}{% endif %}
                             </div>
                             {% else %}<span class="muted" title="{{ row.note }}">Not connected</span>{% endif %}
                         </td>

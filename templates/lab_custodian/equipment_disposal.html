@@ -1,0 +1,36 @@
+{% extends "lab_custodian/base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# The condemned equipment, the latest first. Context: users/lab_custodian/equipment_disposal.py. #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/maintenance.css') }}">
+{% endblock %}
+{% block title %}Equipment Disposal{% endblock %}
+{% block page_heading %}Equipment Disposal{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+<section class="schedule-panel asset-panel">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Condemned Equipment</h3></div>
+        <div class="panel-actions">
+            <a class="schedule-btn" href="{{ url_for('records.export_equipment_disposal') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
+        </div>
+    </div>
+    <div class="panel-body">
+        {% call m.filter_bar(url_for('records.equipment_disposal'), 'Filter condemned equipment', has_filters, q=filters.q, search='property number, property codes, description, accountable person, previous location, reason or who condemned it', results='disposal-results', empty=not (pagination and pagination.items)) %}
+            {{ m.select_filter('reason', options.reason, filters.reason, 'Filter by Reason') }}
+        {% endcall %}
+        <div id="disposal-results" class="live-results" aria-live="polite">
+            {% include "lab_custodian/_equipment_disposal_results.html" %}
+        </div>
+    </div>
+</section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

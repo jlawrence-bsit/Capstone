@@ -183,6 +183,8 @@ ACTION_LABELS = {
     "ASSET_MAINTENANCE_RESTORED": "Maintenance record restored",
     "ASSET_MAINTENANCE_PURGED": "Maintenance record permanently deleted",
     "SERVICEABLE_LIFE_SETTINGS_UPDATED": "Serviceable life settings updated",
+    "EQUIPMENT_CONDEMNED": "Equipment condemned",
+    "EQUIPMENT_CONDEMNATION_REVERSED": "Condemned equipment restored",
     # Laboratories (Laboratory Custodian)
     "LAB_IMPORTED": "Laboratories file imported",
     "LAB_CREATED": "Laboratory added",
@@ -343,6 +345,10 @@ ACTION_FILTER = {
             "MAINTENANCE_SCHEDULE_CREATED", "MAINTENANCE_SCHEDULE_UPDATED", "MAINTENANCE_SCHEDULE_DELETED",
             "MAINTENANCE_SCHEDULE_PURGED"),
         "Restored from the Archive": ("ASSET_MAINTENANCE_RESTORED", "MAINTENANCE_SCHEDULE_RESTORED"),
+    },
+    "Equipment Disposal": {
+        "Equipment condemned": ("EQUIPMENT_CONDEMNED",),
+        "Condemned equipment restored": ("EQUIPMENT_CONDEMNATION_REVERSED",),
     },
     "Laboratory Management": {
         "Laboratories file imported": ("LAB_IMPORTED",),

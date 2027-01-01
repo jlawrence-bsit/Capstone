@@ -26,7 +26,7 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import AdminActivityLog as Log
 from database.models import ItAsset, ItAssetImport, Laboratory, LabStation
-from services.lab_custodian import asset_imports
+from services.lab_custodian import asset_imports, equipment_disposal
 from services.lab_custodian import it_assets as assets
 from services.lab_custodian import laboratories as labs
 from services.shared import audit
@@ -234,7 +234,7 @@ def waiting():
     lists it again."""
     A, R = ItAsset, ItAssetImport
     found = [a for a in db.session.query(A.asset_id, A.property_number, A.description, R.imported_at)
-             .outerjoin(R, R.import_id == A.last_import_id).filter(A.station_id.is_(None)) if labs.slot_for(a) == SYSTEM_UNIT]
+             .outerjoin(R, R.import_id == A.last_import_id).filter(A.station_id.is_(None), equipment_disposal.in_use()) if labs.slot_for(a) == SYSTEM_UNIT]
     inside = labs.asset_numbers_in_labs() if found else ()
     found = [a for a in found if a.property_number not in inside]
     taken = _taken_out() if found else {}
@@ -260,7 +260,7 @@ class Unassigned:
 
 def unassigned():
     """Every PC in no laboratory, oldest first, for Add Laboratory: those waiting, and those a person took out of one."""
-    found = [a for a in ItAsset.query.filter(ItAsset.station_id.is_(None)).populate_existing() if labs.slot_for(a) == SYSTEM_UNIT]
+    found = [a for a in ItAsset.query.filter(ItAsset.station_id.is_(None), equipment_disposal.in_use()).populate_existing() if labs.slot_for(a) == SYSTEM_UNIT]
     inside = labs.asset_numbers_in_labs() if found else ()
     found = [a for a in found if a.property_number not in inside]
     if not found:

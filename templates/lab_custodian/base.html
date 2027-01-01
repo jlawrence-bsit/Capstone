@@ -34,6 +34,14 @@
                 <span>IT Maintenance</span>
                 {{ m.attention_badge(maintenance_attention(), 'item', 'items') }}
             </a>
+            <a
+                href="{{ url_for('records.equipment_disposal') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'equipment_disposal' else '' }}"
+                {% if nav|default('') == 'equipment_disposal' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('package-x', 18) }}
+                <span>Equipment Disposal</span>
+            </a>
 
             {% set role_records %}
             <a

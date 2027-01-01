@@ -134,7 +134,7 @@ def _word(name):
 
 # ------------------------------------------------------------------ the assets
 def _find_members():
-    from services.lab_custodian import asset_imports, laboratories as labs
+    from services.lab_custodian import asset_imports, equipment_disposal, laboratories as labs
     items = added()
     if not items:
         return {}
@@ -142,7 +142,7 @@ def _find_members():
     kinds = {r.name: r.item_id for r in items if r.name in labels}
     words = [(_word(r.name), r.item_id) for r in sorted(items, key=lambda r: -len(r.name)) if r.name not in labels]
     A = ItAsset
-    rows = db.session.query(A.asset_id, A.description, A.station_slot, A.acquisition_year, A.first_import_id, A.last_import_id).all()
+    rows = db.session.query(A.asset_id, A.description, A.station_slot, A.acquisition_year, A.first_import_id, A.last_import_id).filter(equipment_disposal.in_use()).all()
     types = asset_imports.types_of(rows) if kinds else {}
     found = {}
     for row in rows:

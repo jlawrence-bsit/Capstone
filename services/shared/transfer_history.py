@@ -32,7 +32,7 @@ SUPER_ADMIN, ADMIN = "Super Administrator", "Administrator"
 FROM_LOGS = ["Source", "Activity Logs"]
 _SUFFIXES = (".xlsx", ".xls", ".csv", ".pdf")
 # What each filter of the exported lists is called.
-_LABELS = {"status": "Status", "office": "Office", "building": "Building", "state": "PC Condition", "condition": "Condition",
+_LABELS = {"status": "Status", "office": "Office", "building": "Building", "state": "PC Condition", "condition": "Condition", "reason": "Reason",
            "location": "Location", "lab": "Laboratory", "every": "Interval", "unit": "Weeks/Months", "schedule": "Maintenance", "kind": "Equipment", "by": "Performed By",
            "accountable": "Accountable Person", "serviceable": "Serviceable Life", "served": "Served", "year": "School Year", "semester": "Semester", "acquired": "Acquisition Year"}
 

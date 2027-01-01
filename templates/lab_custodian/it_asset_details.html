@@ -2,6 +2,7 @@
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row, edit_row %}
 {% from "lab_custodian/_maintenance.html" import upkeep_panel %}
+{% from "lab_custodian/_condemn.html" import condemn_button %}
 
 {# One asset, in panels one under another: its property information, with its condition and
    serviceable life, and its laboratory record, each value on its own line. In the first two, what the records say is on the left and what the custodian
@@ -68,8 +69,16 @@
         <div class="page-head-text">
             <h2>{{ 'Edit ' if editing }}{{ asset.property_number }}</h2>
         </div>
-        {% if not editing %}
+        {% if condemned %}
         <div class="page-head-actions">
+            <form method="post" action="{{ url_for('records.restore_equipment', asset_id=asset.asset_id) }}" data-confirm="Property {{ asset.property_number }} will return to IT Equipment Management." data-confirm-title="Restore Equipment?" data-confirm-label="Restore">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="schedule-btn btn-plain" data-loading-text="Restoring...">{{ m.icon('restore', 15) }} Restore</button>
+            </form>
+        </div>
+        {% elif not editing %}
+        <div class="page-head-actions">
+            {% if condemnable %}{{ condemn_button(asset.asset_id, asset.property_number, back=back_query or none, origin=origin, text=true) }}{% endif %}
             <a class="schedule-btn btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back_query or None, **origin) }}" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }} Edit</a>
         </div>
         {% endif %}
@@ -91,6 +100,22 @@
         <input type="hidden" name="back" value="{{ back_query }}">
         {% if from_list %}<input type="hidden" name="opened" value="list">{% endif %}
         {% for key, value in origin.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    {% endif %}
+    {% if condemned %}
+    <section class="schedule-panel" aria-labelledby="sec-condemned">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-condemned">Condemnation</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <dl class="ad-rows">
+                {{ row('Reason', condemned.reason) }}
+                {{ row('Previous Location', condemned.previous_location|neat('location') or '—') }}
+            </dl>
+        </div><div class="ad-side">
+            <dl class="ad-rows">
+                {{ row('Date Condemned', condemned.condemned_at|log_date) }}
+                {{ row('Condemned By', condemned.condemned_by_name) }}
+            </dl>
+        </div></div></div>
+    </section>
     {% endif %}
     <section class="schedule-panel" aria-labelledby="sec-property">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-property">Property Information</h3></div></div>
@@ -139,8 +164,8 @@
     {% endif %}
     {#- Its maintenance (IT Maintenance): the same on View and Edit; kept there, not on this form. Not shown
         for an asset that has no schedule and was never maintained. -#}
-    {% if upkeep.schedule or upkeep.total %}
-    {{ upkeep_panel(maint, asset, upkeep, counted, editing, 'maintenance' if in_maintenance else 'asset', back_query or none if in_maintenance else none) }}
+    {% if upkeep.schedule or upkeep.total %}{# a condemned item: what was done on it #}
+    {{ upkeep_panel(maint, asset, upkeep, counted, editing, 'maintenance' if in_maintenance else 'asset', back_query or none if in_maintenance else none, closed=condemned) }}
     {% endif %}
     {% if editing %}
         <div class="form-actions">

@@ -40,13 +40,26 @@
         <div class="panel-body">
             {% if items %}
             {{ m.table_filter('the items' if item else 'the ' ~ pcs) }}
+            {% if condemnable %}
+            <form method="post" action="{{ url_for('records.condemn_equipment') }}" id="condemn-bulk" class="bulk-bar" data-bulk-form aria-label="Actions for the selected PCs">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="year" value="{{ ref }}">
+                {% set total = '{:,} {}'.format(items|length, pcs if items|length != 1 else pcs[:-1]) %}
+                <p class="bulk-count" data-bulk-count data-bulk-idle-text="{{ total }}" role="status">{{ total }}</p>
+                <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
+                <div class="bulk-group" data-bulk-active hidden>
+                    <button type="submit" class="schedule-btn schedule-btn-primary" data-bulk-confirm="{records} will be moved to Equipment Disposal." data-bulk-title="Condemn Equipment?" data-bulk-label="Condemn">{{ m.icon('ban', 15) }}Condemn</button>
+                </div>
+            </form>
+            {% endif %}
             <div class="table-wrap">
                 <table class="event-table schedule-table mt-table card-table" data-filter-table>
-                    <thead><tr><th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th>{% if item %}<th>Location</th><th>Condition</th>{% else %}<th>Laboratory</th><th data-no-filter>PC</th><th>Condition</th><th class="col-actions" data-no-filter>Actions</th>{% endif %}</tr></thead>
+                    <thead><tr>{% if condemnable %}<th class="pick-cell" data-no-filter><input type="checkbox" data-bulk-all aria-label="Select every PC shown"></th>{% endif %}<th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th>{% if item %}<th>Location</th><th>Condition</th>{% else %}<th>Laboratory</th><th data-no-filter>PC</th><th>Condition</th><th class="col-actions" data-no-filter>Actions</th>{% endif %}</tr></thead>
                     <tbody>{% for asset in items %}
                         {% set lab, station, is_record = places.get(asset.property_number, [(none, none, false)])[0] %}
                         {% set open_url = url_for('records.it_asset_details', asset_id=asset.asset_id) %}
                         <tr data-open="{{ open_url }}">
+                            {% if condemnable %}<td class="pick-cell" data-label="Select">{% if asset.asset_id in condemnable %}<input type="checkbox" name="asset" value="{{ asset.asset_id }}" form="condemn-bulk" data-bulk-item aria-label="Select property {{ asset.property_number }}">{% endif %}</td>{% endif %}
                             <td data-label="Property Number"><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ asset.property_number }}</strong></a></td>
                             <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
                             {% if item %}
@@ -77,4 +90,5 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/table_filter.js') }}"></script>
-<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
+{% if condemnable %}<script src="{{ url_for('static', filename='js/bulk_select.js') }}"></script>{% endif %}{% endblock %}

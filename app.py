@@ -61,6 +61,7 @@ import users.shared.officer_records  # noqa: F401
 import users.lab_custodian.it_assets  # noqa: F401
 import users.lab_custodian.laboratories  # noqa: F401
 import users.lab_custodian.asset_maintenance  # noqa: F401
+import users.lab_custodian.equipment_disposal  # noqa: F401
 from services.shared import email_service
 
 

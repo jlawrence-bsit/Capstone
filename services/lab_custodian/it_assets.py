@@ -317,13 +317,19 @@ _COLUMNS = {"office": ItAsset.office, "location": ItAsset.location, "condition":
             "accountable": ItAsset.accountable_person}  # filters whose choices are the values in use
 
 
+def _every():
+    """The assets of the list: not the condemned ones, which are in Equipment Disposal."""
+    from services.lab_custodian import equipment_disposal
+    return ItAsset.query.select_from(ItAsset).filter(equipment_disposal.in_use())
+
+
 def _conditions(filters, on):
     """The filters in use: {name: query condition}."""
     A = ItAsset
     used = {key: equals(column, filters[key]) for key, column in _COLUMNS.items() if filters.get(key)}
     if filters["q"]:
         used["q"] = matches_any(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
-                            A.accountable_person, A.assigned_to, A.office, A.location, A.remarks, among=A.query)
+                            A.accountable_person, A.assigned_to, A.office, A.location, A.remarks, among=_every())
     if filters["serviceable"]:
         used["serviceable"] = any_of(lambda choice: _serviceable_filter(choice, on), filters["serviceable"])
     if filters.get("acquired"):
@@ -335,7 +341,7 @@ def filter_options(filters, on=None):
     """The choices of the list's dropdowns, with the assets each one has."""
     on = on or today()
     serviceable = serviceable_choices()
-    n = count(ItAsset.query.select_from(ItAsset), _conditions(filters, on), {
+    n = count(_every(), _conditions(filters, on), {
         **_COLUMNS, "serviceable": {key: _serviceable_filter(key, on) for key in serviceable}, "acquired": ItAsset.acquisition_year})
     return {
         "office": found("All Offices", n["office"], filters["office"], "No Office", text=neat),
@@ -351,7 +357,7 @@ def filter_options(filters, on=None):
 def assets_query(filters, on=None):
     A = ItAsset
     used = _conditions(filters, on or today())
-    query = A.query.filter(*used.values())
+    query = _every().filter(*used.values())
     order = {
         "property": (*best_first(used), func.lower(A.property_number).asc()),
         "description": (func.lower(A.description).asc().nulls_last(), func.lower(A.property_number)),
