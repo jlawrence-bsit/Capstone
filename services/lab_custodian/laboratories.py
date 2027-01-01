@@ -100,7 +100,7 @@ MAIN_PARTS = "Main Components"
 OTHER_PARTS = {
     "Internal Parts": (("part_motherboard", "Motherboard"), ("part_processor", "Processor"), ("part_memory", "Memory (RAM)"),
                        ("part_storage", "Storage Drive"), ("part_graphics", "Graphics Card"), ("part_power_supply", "Power Supply"), ("part_fan", "Cooling Fan")),
-    "Cables": (("cable_power", "Power Cable"), ("cable_monitor", "Monitor Power Cable"), ("cable_display", "Display Cable"), ("cable_network", "Network Cable")),
+    "Cables": (("cable_power", "Power Cable"), ("cable_monitor", "Monitor Power Cable"), ("cable_display", "Display Cable")),
 }
 _PART_LABEL = {key: label for parts in OTHER_PARTS.values() for key, label in parts}
 _ALL_IN_ONE = re.compile(r"\bi-?mac\b|\ball[- ]in[- ]one\b|\baio\b", re.I)  # the screen is part of the unit, so these are not there:

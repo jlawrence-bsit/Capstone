@@ -529,7 +529,7 @@ def test_the_view_of_an_item_is_that_of_the_panel_it_was_opened_from(clean):
         assert "ZZ-PC-1" in page and "CPU (Acer)" in page and "Acquisition Date" in page, url  # which item it is
     parts = lambda html: re.findall(r'<dt>(?:<(?:label|span)[^>]*>)?([^<]+)<', html.split('id="sec-components"')[1].split("</section>")[0])
     usual = ["System Unit", "Monitor", "Keyboard", "Mouse", "UPS", "Motherboard", "Processor", "Memory (RAM)", "Storage Drive", "Graphics Card",
-             "Power Supply", "Cooling Fan", "Power Cable", "Monitor Power Cable", "Display Cable", "Network Cable"]
+             "Power Supply", "Cooling Fan", "Power Cable", "Monitor Power Cable", "Display Cable"]
     station = f"/my/laboratories/stations/{pc.station_id}"
     assert parts(say(f"{station}/view")) == parts(say(station)) == usual  # every component, also those without an item
     assert all(f'href="{link}' in say(item) for link in (f"/my/laboratories/{lab}", f"/my/maintenance/items/{pc.asset_id}/history", "/my/maintenance/record?asset="))
@@ -550,7 +550,7 @@ def test_only_a_status_is_chosen_on_the_edit_page(clean):
     say = lambda page: clean.get(page).get_data(as_text=True)
     page = say(url)
     assert re.findall(r'<select[^>]* name="([^"]+)"', page) == [f"status_{key}" for key, _ in labs.components_of(pc.station.lab)]
-    assert page.count('<option value="Working" selected>') == 16 and "Not Checked" not in page  # nothing to choose when all is well
+    assert page.count('<option value="Working" selected>') == 15 and "Not Checked" not in page  # nothing to choose when all is well
     assert "Property Information" in page and "data-slot" not in page
     sent = lambda **more: _post(clean, url, version=re.search(r'name="version" value="([^"]*)"', say(url))[1], **more)
     refused = sent(status_monitor="Lost", status_mouse="Working")

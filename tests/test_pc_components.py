@@ -19,7 +19,7 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
     assert labs.component(station, "system_unit") == {"item": pc, "status": "Working", "state": 1, "fixed": True}
     parts = labs.components_of(lab)
     assert [name for name, _ in labs.part_groups([{"key": key} for key, _ in parts])] == ["Main Components", "Internal Parts", "Cables"]
-    assert {"Motherboard", "Memory (RAM)", "Power Cable", "Network Cable"} <= {label for _, label in parts}
+    assert {"Motherboard", "Memory (RAM)", "Power Cable", "Display Cable"} <= {label for _, label in parts}
     assert {labs.component(station, key)["status"] for key, _ in parts} == {"Working"} and station.details == {}  # filled in by itself
     assert labs.pc_status(station) == "Complete"
     assert labs.apply_statuses(station, WELL, USER) == 1 and labs.apply_statuses(station, WELL, USER) == 0
@@ -29,11 +29,11 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
     assert labs.pc_status(station) == "With Issues" and _state(lab) == {"issue"}
     labs.apply_statuses(station, {"keyboard": "Missing"}, USER)
     assert labs.pc_status(station) == "Incomplete" and _state(lab) == {"issue"}  # the PC itself works
-    labs.apply_statuses(station, {"cable_network": "Not Working"}, USER)
+    labs.apply_statuses(station, {"cable_display": "Not Working"}, USER)
     headings, (row,) = labs.export_lab(lab)
     assert ("pc_status", "PC Status") in headings and (row["pc_status"], row["c:keyboard"], row["c:system_unit"]) == ("Incomplete", "Missing", "ZZ Lab 1-1")
-    assert row["pc_issues"] == "Keyboard: Missing; Mouse: For Repair; Network Cable: Not Working"
-    labs.apply_statuses(station, dict.fromkeys([*WELL, "cable_network"], "Working"), USER)
+    assert row["pc_issues"] == "Keyboard: Missing; Mouse: For Repair; Display Cable: Not Working"
+    labs.apply_statuses(station, dict.fromkeys([*WELL, "cable_display"], "Working"), USER)
     assert station.details == {} and labs.pc_status(station) == "Complete"
     pc.condition = None  # nothing is known of the unit: its status can be chosen
     assert not labs.component(station, "system_unit")["fixed"]
