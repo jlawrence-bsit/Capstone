@@ -1,0 +1,31 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# The transfers of equipment, the latest first. Context: users/lab_custodian/equipment_transfers.py. #}
+{% block title %}Transfer Report{% endblock %}
+{% block page_heading %}Transfer Report{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+<section class="schedule-panel asset-panel">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Equipment Transfers</h3></div>
+        <div class="panel-actions">
+            <a class="schedule-btn" href="{{ url_for('records.export_equipment_transfers') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
+        </div>
+    </div>
+    <div class="panel-body">
+        {% call m.filter_bar(url_for('records.equipment_transfers'), 'Filter equipment transfers', has_filters, q=filters.q, search='report number, property number, description, location, reason or the people of the transfer', results='transfer-results', empty=not (pagination and pagination.items)) %}
+            {{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}
+            {{ m.date_range('from', filters['from']|string if filters['from'], 'to', filters['to']|string if filters['to'], 'Date Transferred') }}
+        {% endcall %}
+        <div id="transfer-results" class="live-results" aria-live="polite">
+            {% include "lab_custodian/_equipment_transfer_results.html" %}
+        </div>
+    </div>
+</section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

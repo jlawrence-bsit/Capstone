@@ -1,0 +1,63 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+{% from "shared/_record.html" import row %}
+
+{# One transfer: its details, who is accountable, and its items as they were on that day. #}
+{% block title %}{{ transfer.report_number }} · Transfer Report{% endblock %}
+{% block page_heading %}Transfer Report{% endblock %}
+
+{% block content %}
+{% set numbered = transfer.items|selectattr('to_pc')|first is defined %}
+<div class="schedule-page event-compact record-view asset-detail">
+    <header class="page-head">
+        {{ m.back_button(back_url, 'Transfer Report') }}
+        <div class="page-head-text"><h2>{{ transfer.report_number }}</h2></div>
+        <div class="page-head-actions">
+            <a class="schedule-btn" href="{{ url_for('records.equipment_transfer_form', transfer_id=transfer.transfer_id) }}" target="_blank" rel="noopener" title="Open the printable form, with the places for the signatures">{{ m.icon('file-text', 15) }} Accountability Form</a>
+        </div>
+    </header>
+    <section class="schedule-panel" aria-labelledby="sec-transfer">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-transfer">Equipment Transfer</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <h4 class="ad-group">Transfer Details</h4>
+            <dl class="ad-rows">
+                {{ row('Transferred From', transfer.from_place) }}
+                {{ row('Transferred To', transfer.to_place) }}
+                {{ row('Date of Transfer', transfer.transferred_on.strftime('%b %d, %Y')|replace(' 0', ' ')) }}
+                {{ row('Reason for Transfer', transfer.reason) }}
+            </dl>
+        </div><div class="ad-side">
+            <h4 class="ad-group">Accountability</h4>
+            <dl class="ad-rows">
+                {{ row('Released By', transfer.released_by) }}
+                {{ row('Received By', transfer.received_by) }}
+                {{ row('Approved By', transfer.approved_by or '—') }}
+                {{ row('Recorded', (transfer.created_at|display_datetime) ~ ' by ' ~ transfer.created_by_name) }}
+            </dl>
+        </div></div></div>
+    </section>
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-items">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">Items Transferred{{ ' (' ~ transfer.items|length ~ ')' if transfer.items|length > 1 }}</h3></div></div>
+        <div class="panel-body">
+            <div class="table-wrap">
+                <table class="event-table schedule-table mt-table card-table" data-fit>
+                    <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th><th>Accountable Person</th><th>Condition</th><th>Previous PC Number</th>{% if numbered %}<th>New PC Number</th>{% endif %}</tr></thead>
+                    <tbody>{% for item in transfer.items %}
+                        {% set open_url = url_for('records.it_asset_details', asset_id=item.asset_id) if item.asset_id %}
+                        <tr{% if open_url %} data-open="{{ open_url }}"{% endif %}>
+                            <td data-label="Property Number">{% if open_url %}<a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ item.property_number }}</strong></a>{% else %}<strong class="asset-number">{{ item.property_number }}</strong>{% endif %}</td>
+                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ item.description|neat('description') or '—' }}</span></td>
+                            <td data-label="Accountable Person">{{ item.accountable_person|neat('accountable_person') or '—' }}</td>
+                            <td data-label="Condition">{{ item.condition|neat('condition') or '—' }}</td>
+                            <td data-label="Previous PC Number">{{ item.from_pc or '—' }}</td>
+                            {% if numbered %}<td data-label="New PC Number">{{ item.to_pc or '—' }}</td>{% endif %}
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

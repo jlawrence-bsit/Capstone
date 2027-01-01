@@ -8,11 +8,22 @@
 
             {% if lab.stations %}
             {{ m.table_filter('the PCs') }}
+            {% if transferable %}
+            <form method="get" action="{{ url_for('records.transfer_equipment') }}" id="transfer-bulk" class="bulk-bar" data-bulk-form aria-label="Actions for the selected PCs">
+                {% set total = '{:,} PC{}'.format(pcs, 's' if pcs != 1) %}
+                <p class="bulk-count" data-bulk-count data-bulk-idle-text="{{ total }}" role="status">{{ total }}</p>
+                <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
+                <div class="bulk-group" data-bulk-active hidden>
+                    <button type="submit" class="schedule-btn schedule-btn-primary">{{ m.icon('move', 15) }}Transfer</button>
+                </div>
+            </form>
+            {% endif %}
             <p class="asset-total" data-find-count data-only-filtered data-noun="PC" aria-live="polite" hidden></p>
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table schedule-table asset-table station-table card-table" data-filter-table data-filter-skip="all">
                     <thead>
                         <tr>
+                            {% if transferable %}<th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every PC shown"></th>{% endif %}
                             {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Property Number')|heading }}</th>{% endfor %}
                             <th class="col-station">{{ station_label|heading }}</th>
                             {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number')|heading }}</th>{% else %}<th>{{ label|heading }}</th>{% endif %}{% endfor %}
@@ -33,6 +44,7 @@
                         {% set edit_url = url_for('records.lab_station', station_id=station.station_id, opened='list') %}
                         {% endif %}
                         <tr data-open="{{ view_url }}">
+                            {% if transferable %}<td class="pick-cell" data-label="Select">{% if station.station_id in transferable %}<input type="checkbox" name="pc" value="{{ station.station_id }}" form="transfer-bulk" data-bulk-item aria-label="Select {{ station.name|pc_name }}">{% endif %}</td>{% endif %}
                             {#- First: the Property Number matched by serial number from the IT Asset records. -#}
                             {% for key, label in slots if key in serial_keys %}
                             {% set number = matched.get(plain_serial(detail_of(station, key))) %}
@@ -64,6 +76,7 @@
                             {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Serviceable Life')|heading }}" class="asset-life-cell"><div class="asset-life">{{ serviceable(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}
                             <td class="col-actions">
                                 <div class="row-actions">
+                                    {% if station.station_id in transferable %}<a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.transfer_equipment', pc=station.station_id) }}" title="Transfer" aria-label="Transfer {{ station.name|pc_name }}">{{ m.icon('move', 15) }}</a>{% endif %}
                                     <a class="schedule-btn btn-icon btn-plain" href="{{ edit_url }}" title="Edit" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }}</a>
                                 </div>
                             </td>

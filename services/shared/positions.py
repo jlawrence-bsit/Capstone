@@ -22,7 +22,7 @@ NAVIGATION = {
     "Laboratory Custodian": (
         ("Inventory", (("monitor", "IT Equipment Management"), ("building", "Laboratory Management"), ("wrench", "IT Maintenance"),
                        ("package-x", "Equipment Disposal"))),
-        ("Records", (("clipboard-list", "Activity Logs"), ("clock", "Maintenance History"),
+        ("Records", (("clipboard-list", "Activity Logs"), ("clock", "Maintenance History"), ("move", "Transfer Report"),
                      ("transfer", "Import & Export History"), ("archive", "Archive"))),
         _ACCOUNT,
     ),

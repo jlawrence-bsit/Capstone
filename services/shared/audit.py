@@ -183,6 +183,7 @@ ACTION_LABELS = {
     "ASSET_MAINTENANCE_RESTORED": "Maintenance record restored",
     "ASSET_MAINTENANCE_PURGED": "Maintenance record permanently deleted",
     "SERVICEABLE_LIFE_SETTINGS_UPDATED": "Serviceable life settings updated",
+    "EQUIPMENT_TRANSFERRED": "Equipment transferred",
     "EQUIPMENT_CONDEMNED": "Equipment condemned",
     "EQUIPMENT_CONDEMNATION_REVERSED": "Condemned equipment restored",
     # Laboratories (Laboratory Custodian)
@@ -349,6 +350,9 @@ ACTION_FILTER = {
     "Equipment Disposal": {
         "Equipment condemned": ("EQUIPMENT_CONDEMNED",),
         "Condemned equipment restored": ("EQUIPMENT_CONDEMNATION_REVERSED",),
+    },
+    "Transfer Report": {
+        "Equipment transferred": ("EQUIPMENT_TRANSFERRED",),
     },
     "Laboratory Management": {
         "Laboratories file imported": ("LAB_IMPORTED",),

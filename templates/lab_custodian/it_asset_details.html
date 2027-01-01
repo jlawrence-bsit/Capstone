@@ -78,6 +78,7 @@
         </div>
         {% elif not editing %}
         <div class="page-head-actions">
+            {% if transferable %}<a class="schedule-btn btn-plain" href="{{ url_for('records.transfer_equipment', asset=asset.asset_id, opened='item', back=back_query or none, **origin) }}" aria-label="Transfer property {{ asset.property_number }}">{{ m.icon('move', 15) }} Transfer</a>{% endif %}
             {% if condemnable %}{{ condemn_button(asset.asset_id, asset.property_number, back=back_query or none, origin=origin, text=true) }}{% endif %}
             <a class="schedule-btn btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back_query or None, **origin) }}" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }} Edit</a>
         </div>

@@ -94,7 +94,7 @@ def _forget_all():
     laboratories.forget_records()
 
 
-def _take_out(asset, station, user):
+def take_out(asset, station, user):
     """Take a PC or another item off its place in a laboratory. Returns what restore() needs to put it back."""
     from services.lab_custodian import laboratories as labs
     from services.lab_custodian.pc_distribution import MARK
@@ -132,7 +132,7 @@ def condemn(asset_ids, user):
         here = [(lab, station) for lab, station, _ in places.get(asset.property_number, ())]
         here.sort(key=lambda pair: pair[1].station_id != asset.station_id)  # where it was put comes first
         where = f"{here[0][0].name}, {labs.pc_name(here[0][1].name)}" if here else asset.location
-        kept = {"places": [_take_out(asset, station, user) for _, station in here]} if here else {}
+        kept = {"places": [take_out(asset, station, user) for _, station in here]} if here else {}
         if here and labs.is_pc(asset) and asset.location != STORAGE:  # a PC in no laboratory
             kept["location"], asset.location = asset.location, STORAGE
         asset.updated_at, asset.updated_by = utcnow(), user.id

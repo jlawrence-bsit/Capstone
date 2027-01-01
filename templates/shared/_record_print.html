@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 {#- The page of a printable record (Export on a delivery or an event), printed or saved as PDF from the browser.
-    A record's template fills: title, area, doc_title, doc_code, archived_note, body, and the second and third signature
-    lines (sign_2, sign_3). Needs: logo_src, generated_at. Styles: static/css/record_print.css. -#}
+    A record's template fills: title, area, doc_title, doc_code, archived_note, body, and the signature lines
+    (sign_1, when it is not the one who prints it; sign_2, sign_3). Needs: logo_src, generated_at. Styles: static/css/record_print.css. -#}
 {%- set system = app_name or 'CCSFP Property Management System' -%}
 <html lang="en">
 <head>
@@ -37,11 +37,13 @@
   {% block body %}{% endblock %}
 
   <section class="signatures">
+    {% block sign_1 %}
     <div>
       <p>Prepared by:</p>
       <div class="line">{{ current_user.full_name if current_user.is_authenticated else '' }}</div>
       <div class="role">{{ current_user.position if current_user.is_authenticated else '' }}</div>
     </div>
+    {% endblock %}
     {% block sign_2 %}{% endblock %}
     {% block sign_3 %}
     <div>

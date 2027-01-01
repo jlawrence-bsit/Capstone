@@ -37,6 +37,7 @@ table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
 th, td { padding: 5px 6px; border: 1px solid #cfd7e2; text-align: left; vertical-align: top; }
 th { background: #eef2f7; font-size: 8.5pt; letter-spacing: .03em; text-transform: uppercase; }
 td.num, th.num { text-align: right; white-space: nowrap; }
+td.whole { white-space: nowrap; }
 td.c, th.c { text-align: center; }
 tfoot td { background: #f6f8fb; font-weight: 700; }
 tr { break-inside: avoid; }
@@ -52,6 +53,9 @@ thead { display: table-header-group; }
 .signatures p { margin: 0 0 30px; font-size: 9.5pt; }
 .signatures .line { padding-top: 4px; border-top: 1px solid #1b2433; text-align: center; font-weight: 700; min-height: 20px; }
 .signatures .role { color: #586579; font-size: 8.5pt; text-align: center; }
+
+.signatures .sign-date { margin-top: 12px; }
+.statement { margin: 2px 0 0; }
 
 .doc-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 22px; padding-top: 6px; border-top: 1px solid #cfd7e2; color: #6b778a; font-size: 8.5pt; }
 

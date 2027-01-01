@@ -18,7 +18,7 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services.lab_custodian import asset_maintenance, cleaning_schedules, equipment_disposal, maintenance_reminders, pc_distribution, serviceable_life_reminders
+from services.lab_custodian import asset_maintenance, cleaning_schedules, equipment_disposal, equipment_transfers, maintenance_reminders, pc_distribution, serviceable_life_reminders
 from services.shared import audit, import_reply, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports as imports
 from services.lab_custodian import it_assets as rules
@@ -282,7 +282,7 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
     return _no_store((render_template(
         "lab_custodian/it_asset_details.html", nav="equipment_disposal" if condemned else "maintenance" if _in_maintenance() else "laboratories" if origin else "it_assets", asset=asset, editing=editing,
         origin=origin[0] if origin else {}, in_maintenance=not condemned and _in_maintenance(),
-        condemned=condemned, condemnable=equipment_disposal.reasons([asset]),
+        condemned=condemned, condemnable=equipment_disposal.reasons([asset]), transferable=bool(lab_record) and equipment_transfers.ready(),
         panel=equipment_disposal.PANEL if condemned else "IT Maintenance" if _in_maintenance() else "Laboratory Management" if origin else "IT Equipment Management",
         back_label=equipment_disposal.PANEL if condemned else origin[2] if origin else "IT Equipment Management",
         blank=blank, others=others, is_old=rules.is_old_number, detail_label=rules.detail_label,

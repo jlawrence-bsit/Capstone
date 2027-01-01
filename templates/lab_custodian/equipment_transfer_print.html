@@ -1,0 +1,53 @@
+{% extends "shared/_record_print.html" %}
+{#- The accountability form of one transfer, to be signed. Context: users/lab_custodian/equipment_transfers.py equipment_transfer_form. -#}
+{%- macro signature(label, name) -%}
+    <div>
+      <p>{{ label }}:</p>
+      <div class="line">{{ name or '\u00a0' }}</div>
+      <div class="role">Signature over Printed Name</div>
+      <div class="role sign-date">Date: ____________________</div>
+    </div>
+{%- endmacro -%}
+{% block title %}{{ transfer.report_number }} Property Transfer Report{% endblock %}
+{% block area %}Laboratory Management{% endblock %}
+{% block doc_title %}Property Transfer Report{% endblock %}
+{% block doc_code %}{{ transfer.report_number }}{% endblock %}
+
+{% block body %}
+  <h2>Transfer Details</h2>
+  <dl class="facts">
+    <div><dt>Transferred From</dt><dd>{{ transfer.from_place }}</dd></div>
+    <div><dt>Transferred To</dt><dd>{{ transfer.to_place }}</dd></div>
+    <div><dt>Date of Transfer</dt><dd>{{ transfer.transferred_on.strftime('%B %d, %Y')|replace(' 0', ' ') }}</dd></div>
+    <div><dt>Recorded By</dt><dd>{{ transfer.created_by_name }}</dd></div>
+    <div class="wide"><dt>Reason for Transfer</dt><dd>{{ transfer.reason }}</dd></div>
+  </dl>
+
+  <h2>Equipment</h2>
+  <div class="table-scroll">
+  <table>
+    <thead><tr><th class="c">#</th><th>Property Number</th><th>Description</th><th>Date Acquired</th><th class="num">Amount</th><th>Condition</th><th>Accountable Person</th><th>PC Number</th></tr></thead>
+    <tbody>
+      {% for item in transfer.items %}
+      <tr>
+        <td class="c">{{ loop.index }}</td>
+        <td class="whole">{{ item.property_number }}</td>
+        <td>{{ item.description|neat('description') or '—' }}</td>
+        <td>{{ item.acquired or '—' }}</td>
+        <td class="num">{{ money(item.acquisition_cost) if item.acquisition_cost is not none else '—' }}</td>
+        <td>{{ item.condition|neat('condition') or '—' }}</td>
+        <td>{{ item.accountable_person|neat('accountable_person') or '—' }}</td>
+        <td>{{ item.from_pc or '—' }}{% if item.to_pc %} to {{ item.to_pc }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <h2>Acknowledgment of Accountability</h2>
+  <p class="statement">The receiving person acknowledges receipt of the equipment listed above in the condition stated, and accepts accountability for its proper use, care and safekeeping from the date of transfer.</p>
+{% endblock %}
+
+{% block sign_1 %}{{ signature('Released by', transfer.released_by) }}{% endblock %}
+{% block sign_2 %}{{ signature('Received by', transfer.received_by) }}{% endblock %}
+{% block sign_3 %}{{ signature('Approved by', transfer.approved_by) }}{% endblock %}

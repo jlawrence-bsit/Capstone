@@ -320,7 +320,7 @@ def test_a_laboratory_is_added_with_the_chosen_unassigned_pcs(empty, monkeypatch
     assert _add(empty, "Another", ["ZZ-PC-1", "ZZ-PC-11"]).status_code == 409 and _add(empty, "Another", ["ZZ-PRN-1"]).status_code == 409
     assert Laboratory.query.filter_by(name="Another").count() == 0 and _asset("ZZ-PC-11").station_id is None
     # A laboratory with only Macs is one for Macs, whatever its name: the other PCs fill the other one.
-    places, left = rules._plan([_asset(f"ZZ-PC-{n}") for n in range(11, 46)], rules._every_lab())
+    places, left = rules._plan([_asset(f"ZZ-PC-{n}") for n in range(11, 46)], rules.every_lab())
     assert [(name, len(pcs)) for _, name, pcs in places] == [("Room of 10", 30)] and len(left) == 5
 
 

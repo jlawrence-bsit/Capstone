@@ -562,6 +562,56 @@ class CondemnedEquipment(db.Model):
     )
 
 
+class EquipmentTransfer(db.Model):
+    """One transfer of equipment from a laboratory to another or to the Storage Room (services/lab_custodian/equipment_transfers.py), with who is
+    accountable for it. Added by migrations/manual/45_equipment_transfers.sql."""
+
+    __tablename__ = "equipment_transfers"
+
+    transfer_id = db.Column(db.BigInteger, primary_key=True)
+    report_number = db.Column(db.String(20), nullable=False, unique=True)
+    transferred_on = db.Column(db.Date, nullable=False)
+    from_place = db.Column(db.String(255), nullable=False)
+    to_place = db.Column(db.String(255), nullable=False)
+    reason = db.Column(db.Text, nullable=False)
+    released_by = db.Column(db.String(150), nullable=False)
+    received_by = db.Column(db.String(150), nullable=False)
+    approved_by = db.Column(db.String(150))
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_by_name = db.Column(db.String(255), nullable=False)
+
+    items = db.relationship("EquipmentTransferItem", back_populates="transfer", order_by="EquipmentTransferItem.transfer_item_id",
+                            cascade="all, delete-orphan", passive_deletes=True)
+
+    __table_args__ = (db.Index("idx_equipment_transfers_date", transferred_on.desc(), transfer_id.desc()),)
+
+
+class EquipmentTransferItem(db.Model):
+    """An item of a transfer, as it was on that day."""
+
+    __tablename__ = "equipment_transfer_items"
+
+    transfer_item_id = db.Column(db.BigInteger, primary_key=True)
+    transfer_id = db.Column(db.BigInteger, db.ForeignKey("equipment_transfers.transfer_id", ondelete="CASCADE"), nullable=False)
+    asset_id = db.Column(db.BigInteger, db.ForeignKey("it_assets.asset_id", ondelete="SET NULL"))
+    property_number = db.Column(db.String(255), nullable=False)
+    description = db.Column(db.Text)
+    acquired = db.Column(db.String(50))
+    acquisition_cost = db.Column(db.Numeric(14, 2))
+    condition = db.Column(db.String(255))
+    accountable_person = db.Column(db.String(255))
+    from_pc = db.Column(db.String(50))
+    to_pc = db.Column(db.String(50))
+
+    transfer = db.relationship("EquipmentTransfer", back_populates="items")
+
+    __table_args__ = (
+        db.Index("idx_equipment_transfer_items_transfer", "transfer_id"),
+        db.Index("idx_equipment_transfer_items_asset", "asset_id"),
+    )
+
+
 class Department(db.Model):
     __tablename__ = "departments"
 

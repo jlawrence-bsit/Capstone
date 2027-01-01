@@ -78,7 +78,7 @@ def laboratory():
         "assets": total,
         "placed": len(laboratories.asset_numbers_in_labs()),
         "labs": _count(Laboratory.query),
-        "stations": db.session.query(func.count(LabStation.station_id)).scalar() or 0,
+        "stations": db.session.query(func.count(LabStation.station_id)).filter(laboratories.occupied()).scalar() or 0,
         "life": life,
         "reminded": reminded,
         "life_years": f"{rules[0].life} years" if len(years) == 1 else ", ".join(f"{rule.name} {rule.life} years" for rule in rules),

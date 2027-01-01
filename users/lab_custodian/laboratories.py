@@ -18,7 +18,7 @@ from sqlalchemy.orm import selectinload
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
-from services.lab_custodian import asset_imports, cleaning_schedules, equipment_disposal, pc_distribution, serviceable_life_reminders
+from services.lab_custodian import asset_imports, cleaning_schedules, equipment_disposal, equipment_transfers, pc_distribution, serviceable_life_reminders
 from services.lab_custodian import serviceable_life_items as life_items
 from services.lab_custodian import serviceable_life_settings as life_rules
 from services.lab_custodian import it_assets as asset_rules
@@ -250,7 +250,7 @@ def _free_equipment(station_ids, what):
 @lab_custodian_required
 def laboratory(lab_id):
     lab = _get_lab(lab_id, full=True)
-    return _no_store(render_template("lab_custodian/laboratory.html", nav="laboratories", lab=lab,
+    return _no_store(render_template("lab_custodian/laboratory.html", nav="laboratories", lab=lab, pcs=rules.pc_count(lab), transferable=equipment_transfers.transferable(lab),
                                      **_stations_context(lab)))
 
 
@@ -292,6 +292,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         origin={"station": station.station_id},
         values=values,
         current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
+        can_transfer=not editing and equipment_transfers.can_transfer(station),
         condition=rules.station_condition(station), choices=rules.free_assets(station) if editing else {},
         editing=editing, from_list=request.values.get("opened") == "list",
         fits=rules.fits, wrong=[label for key, label in columns if key in current and not rules.fits(current[key], key)],

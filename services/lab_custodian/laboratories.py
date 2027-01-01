@@ -10,7 +10,8 @@ import re
 from datetime import datetime
 
 from flask import g, has_app_context
-from sqlalchemy import and_, false, func, or_
+from sqlalchemy import and_, cast, false, func, or_
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import selectinload
 
 from database.connection import db
@@ -139,9 +140,24 @@ def lab_states():
     return states
 
 
+def vacant(station):
+    """A PC number without a PC: nothing is at it and nothing is recorded (a key with _ is not a column: pc_distribution.MARK)."""
+    return not station.assets and not any(value for key, value in (station.details or {}).items() if not key.startswith("_"))
+
+
+def occupied():
+    """Query condition of a LabStation: not vacant()."""
+    return or_(LabStation.assets.any(), LabStation.details.op("-")("_placed") != cast({}, JSONB))
+
+
+def pc_count(lab):
+    """How many PCs a laboratory has, without its vacant PC numbers."""
+    return sum(not vacant(station) for station in lab.stations)
+
+
 def _all_labs():
     """(every laboratory with how many PCs it has, that number)."""
-    counts = db.session.query(LabStation.lab_id.label("lab_id"), func.count().label("stations")).group_by(LabStation.lab_id).subquery()
+    counts = db.session.query(LabStation.lab_id.label("lab_id"), func.count().label("stations")).filter(occupied()).group_by(LabStation.lab_id).subquery()
     stations = func.coalesce(counts.c.stations, 0)
     return db.session.query(Laboratory, stations).select_from(Laboratory).outerjoin(
         counts, counts.c.lab_id == Laboratory.lab_id), stations

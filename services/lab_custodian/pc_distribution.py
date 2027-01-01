@@ -95,11 +95,6 @@ def age_key(asset, dates=None):
 
 
 # ------------------------------------------------------------------ placing
-def _blank(station):
-    """A station with nothing at it and nothing recorded: a free place."""
-    return not station.assets and not any(value for key, value in (station.details or {}).items() if key != MARK)
-
-
 def _seat(asset, station, serial_key):
     """Put a PC at a station: named in the laboratory's serial number column when it has one (its file's way), else as its
     System Unit. Not logged one by one."""
@@ -117,12 +112,12 @@ def _serial_key(lab):
     return next(iter(labs.serial_columns(lab)), None)
 
 
-def _every_lab():
+def every_lab():
     return (Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets))
             .populate_existing().order_by(labs._natural(Laboratory.name), Laboratory.lab_id).all())
 
 
-def _lock():
+def lock():
     """Two imports at once take turns, so no laboratory is filled twice."""
     db.session.flush()
     db.session.execute(text("SELECT pg_advisory_xact_lock(hashtext('pc_distribution'))"))
@@ -146,16 +141,43 @@ def _macs(found):
     return macs | {a.asset_id for a in unsure if a.asset_id in named}
 
 
+def _units(every):
+    return {lab: [a for s in lab.stations for a in s.assets if a.station_slot == SYSTEM_UNIT] for lab in every}
+
+
+def _mac_labs(units, macs):
+    """The laboratories for Macs: named so, or with only Macs in them."""
+    return {lab for lab, found in units.items() if is_mac_lab(lab.name) or (found and all(a.asset_id in macs for a in found))}
+
+
+def room_for(pcs, every):
+    """({laboratory: (its PCs, whether `pcs` are of its kind)}, whether all of `pcs` are Macs). Macs and Windows PCs do not share a
+    laboratory; one without a PC takes either, unless it is named for Macs."""
+    units = _units(every)
+    macs = _macs([*pcs, *(a for found in units.values() for a in found)])
+    for_macs, kinds = _mac_labs(units, macs), {a.asset_id in macs for a in pcs}
+    fits = lambda lab: kinds <= {lab in for_macs} if lab in for_macs or labs.pc_count(lab) else len(kinds) < 2
+    return {lab: (labs.pc_count(lab), fits(lab)) for lab in every}, kinds == {True}
+
+
+def seat(pcs, lab, user):
+    """Put PCs a person chose in a laboratory: at its free PC numbers first, then at new ones. Returns their stations."""
+    stations = _fill(lab, pcs, user, _serial_key(lab)) if pcs else []
+    for station in stations:  # a place given by a person: settle leaves it
+        station.details = {key: value for key, value in station.details.items() if key != MARK}
+    return stations
+
+
 def _plan(pcs, every):
     """Where the waiting PCs `pcs` go, given in the order they are placed, with the laboratories `every`:
     ([(laboratory or None, its name, its PCs)], [the PCs that go on waiting])."""
-    units = {lab: [a for s in lab.stations for a in s.assets if a.station_slot == SYSTEM_UNIT] for lab in every}
+    units = _units(every)
     macs, places, left = _macs([*pcs, *(a for found in units.values() for a in found)]), [], []
-    for_macs = {lab for lab in every if is_mac_lab(lab.name) or (units[lab] and all(a.asset_id in macs for a in units[lab]))}
+    for_macs = _mac_labs(units, macs)
     for mac, share, names in ((False, share_out, new_lab_names), (True, share_out_macs, new_mac_lab_names)):
         queue = [a for a in pcs if (a.asset_id in macs) == mac]
         here = [lab for lab in every if (lab in for_macs) == mac]
-        given, new = share(len(queue), [sum(not _blank(s) for s in lab.stations) for lab in here])
+        given, new = share(len(queue), [labs.pc_count(lab) for lab in here])
         new_names = names([lab.name for lab in every], len(new))
         queue = iter(queue)
         for lab, name, count in [*((lab, lab.name, n) for lab, n in zip(here, given)), *((None, name, n) for name, n in zip(new_names, new))]:
@@ -174,7 +196,7 @@ def _new_lab(name, user):
 
 def _fill(lab, pcs, user, serial_key=None):
     """Put these PCs in a laboratory: at its free stations first, then at new ones. Returns the stations."""
-    stations = [s for s in lab.stations if _blank(s)][:len(pcs)]
+    stations = [s for s in lab.stations if labs.vacant(s)][:len(pcs)]
     last = max([s.position for s in lab.stations] or [0])
     for n, name in enumerate(next_pc_names([s.name for s in lab.stations], len(pcs) - len(stations)), 1):
         station = LabStation(lab=lab, name=name, position=last + n, updated_by=user.id, details={})
@@ -192,14 +214,14 @@ def distribute(found, user, dates=None, source=None):
     found = [asset for asset in found if labs.slot_for(asset) == SYSTEM_UNIT and asset.station_id is None]
     if not found:
         return []
-    _lock()
+    lock()
     labs.forget_records()
     inside = labs.asset_numbers_in_labs()
     waiting = sorted((a for a in found if a.property_number not in inside), key=lambda a: age_key(a, dates))
     if not waiting:
         return []
     places, note = [], f"; from the import of “{source}”" if source else ""
-    for lab, lab_name, pcs in _plan(waiting, _every_lab())[0]:
+    for lab, lab_name, pcs in _plan(waiting, every_lab())[0]:
         count, is_new = len(pcs), lab is None
         lab = lab or _new_lab(lab_name, user)
         stations = _fill(lab, pcs, user, None if is_new else _serial_key(lab))
@@ -272,7 +294,7 @@ def unassigned():
 def create(name, ids, user):
     """Add a laboratory with the PCs `ids` a person chose, oldest first, and make it their Location. Returns it, or None when one of them is
     not unassigned any more. The caller has checked the name and how many (CAPACITY), and commits."""
-    _lock()
+    lock()
     labs.forget_records()
     pcs = [pc.asset for pc in unassigned() if pc.asset.asset_id in ids] if ids else []
     if len(pcs) != len(ids):
@@ -310,7 +332,7 @@ def assets_of(record):
 def assign(user):
     """Give the waiting PCs a place (distribute), then their Location (locate). Returns the
     places. The caller commits."""
-    _lock()
+    lock()
     labs.forget_records()
     ids = waiting()
     found = ItAsset.query.filter(ItAsset.asset_id.in_(ids)).populate_existing().all() if ids else []
@@ -373,7 +395,7 @@ def _listed(places, left):
 def expected(ids):
     """For the pop-up that asks, where the waiting PCs `ids` would go now, by the rules of distribute(): {total, new: laboratories to create,
     labs: [[id, name, PCs, is new]], more: left out, left: PCs that go on waiting}. Nothing is saved."""
-    places, left = _plan(_waiting_pcs(ids), _every_lab())
+    places, left = _plan(_waiting_pcs(ids), every_lab())
     return _listed([[lab and lab.lab_id, name[:60], len(pcs), lab is None] for lab, name, pcs in places], len(left))
 
 
@@ -386,7 +408,7 @@ def expected_pcs():
     under "" those that go on waiting. Nothing is saved."""
     found = _waiting_pcs(waiting())
     dates = _imports_of(found)[1] if found else {}
-    places, left = _plan(sorted(found, key=lambda a: age_key(a, dates)), _every_lab())
+    places, left = _plan(sorted(found, key=lambda a: age_key(a, dates)), every_lab())
     say = lambda pcs: [[a.property_number, neat(a.description or "")] for a in pcs]
     return {**{name[:60]: say(pcs) for _, name, pcs in places}, "": say(left)}
 
@@ -395,7 +417,7 @@ def expected_pcs():
 def given_places():
     """{station: (its PC, whether it is there as its System Unit)} of the places given here that still hold, before a
     laboratory is restored."""
-    marked = [(lab, s) for lab in _every_lab() for s in lab.stations if (s.details or {}).get(MARK)]
+    marked = [(lab, s) for lab in every_lab() for s in lab.stations if (s.details or {}).get(MARK)]
     if not marked:
         return {}
     found = {str(a.asset_id): a for a in ItAsset.query.filter(ItAsset.asset_id.in_({int(s.details[MARK]) for _, s in marked}))}
@@ -419,7 +441,7 @@ def settle(given, told, user):
     place, or waits when there is none. Returns how many PCs changed place."""
     if not given:
         return 0
-    _lock()
+    lock()
     labs.forget_records()
     told, moved = set(told), {}
     changed = {station.lab: labs.serial_columns(station.lab) for station in told}
@@ -439,7 +461,7 @@ def settle(given, told, user):
     db.session.flush()
     for station in moved:
         db.session.expire(station, ["assets"])
-        if station not in told and _blank(station):
+        if station not in told and labs.vacant(station):
             station.lab.stations.remove(station)  # it was made for that PC only
     # The other PCs given a place in these laboratories are written in the file's way too (its serial number column).
     for station, (asset, as_unit) in given.items():

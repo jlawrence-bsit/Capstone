@@ -28,7 +28,7 @@
             <a class="schedule-btn" href="{{ url_for('records.export_laboratory', lab_id=lab.lab_id) }}" title="Download {{ lab.name }} and its PCs as an Excel file">{{ m.icon('download', 15) }} Export</a>
             {% set items = lab.stations|map(attribute='assets')|map('length')|sum %}
             <form method="post" action="{{ url_for('records.delete_laboratory', lab_id=lab.lab_id) }}"
-                  data-confirm="{{ lab.name }} and its {{ lab.stations|length }} PC{{ 's' if lab.stations|length != 1 }} will be {{ 'moved to the Archive' if keeps_deleted() else 'deleted' }}.{% if items %} Its {{ items }} item{{ 's' if items != 1 }} will be taken off the PCs and stay in IT Equipment Management.{% endif %}" data-confirm-title="Delete laboratory?" data-confirm-label="Delete">
+                  data-confirm="{{ lab.name }} and its {{ pcs }} PC{{ 's' if pcs != 1 }} will be {{ 'moved to the Archive' if keeps_deleted() else 'deleted' }}.{% if items %} Its {{ items }} item{{ 's' if items != 1 }} will be taken off the PCs and stay in IT Equipment Management.{% endif %}" data-confirm-title="Delete laboratory?" data-confirm-label="Delete">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 {{ m.delete_button('Delete ' ~ lab.name) }}
             </form>
@@ -43,7 +43,7 @@
         <div class="panel-body">
             <dl class="ad-rows">
                 {{ row('Laboratory Name', lab.name) }}
-                {{ row('PCs', lab.stations|length) }}
+                {{ row('PCs', pcs) }}
             </dl>
         </div>
     </section>
@@ -58,4 +58,5 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
-<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>
+{% if transferable %}<script src="{{ url_for('static', filename='js/bulk_select.js') }}"></script>{% endif %}{% endblock %}
