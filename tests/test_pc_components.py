@@ -159,3 +159,15 @@ def test_the_condition_of_a_pc_without_one(world):  # noqa: F811
     assert pc.condition == "For Repair" and labs.component(pc.station, "system_unit")["fixed"]  # the unit follows its parts
     labs.apply_statuses(pc.station, {"part_fan": "Working"}, USER)
     assert not pc.condition
+
+
+def test_the_fields_of_the_list_of_a_laboratory(world):  # noqa: F811
+    import re
+    from flask import render_template
+    from users.lab_custodian.laboratories import _stations_context
+    lab, (pc, other) = _lab(world, "ZZ Lab 1", 2)
+    labs.apply_statuses(pc.station, {"mouse": "Missing", "ups": "For Repair"}, USER)
+    page = render_template("lab_custodian/_lab_stations.html", lab=lab, pcs=2, transferable={pc.station_id}, **_stations_context(lab))
+    headings = [re.sub("<[^>]+>", "", th).strip() for th in re.findall(r"<th[ >].*?</th>", page, re.S)]
+    assert headings == ["", "PC", "Property Number", "Description", "Condition", "Status", "Action"]
+    assert "ZZ Lab 1-1" in page and "Mouse +1" in page and page.count('title="Transfer"') == 1 and 'title="Edit"' not in page

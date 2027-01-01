@@ -215,7 +215,7 @@ def test_deliveries_fill_the_laboratories_one_after_the_other(empty):
     from database.models import Laboratory
     for lab in Laboratory.query.all():
         html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
-        assert html.count('class="station-asset"') == 40 and "PC #" in html
+        assert html.count('class="asset-number row-link"') == 40 and "<th class=\"col-station\">PC</th>" in html
         assert empty.get(f"/my/laboratories/{lab.lab_id}/export").status_code == 200
 
 

@@ -144,30 +144,22 @@ def serviceable_life_items(year):
 
 def _stations_context(lab):
     """What the stations table of a laboratory needs (templates/lab_custodian/_lab_stations.html)."""
-    columns = rules.shown_columns(lab)
-    items = rules.item_columns(lab)
     # Serial numbers (its file's "Property Number") matched with the IT Asset records: their Property Numbers.
     serials = rules.serial_columns(lab)
     matched = rules.match_serials(rules.detail_of(s, key) for s in lab.stations for key in serials) if serials else {}
-    # The IT asset of each matched Property Number: its View button and its serviceable life.
     found = rules.assets_by_number(set(matched.values()))
-    asset_ids = {number: asset.asset_id for number, asset in found.items()}
-    lives = {number: asset_rules.serviceable_life(asset) for number, asset in found.items()}
-    # Stations with an item of the wrong kind in a slot (put there before only computer equipment was allowed).
-    wrong = [s.name for s in lab.stations if any(not rules.fits(a, k) for k, a in rules.slots_of(s).items())]
-    # Which marks the stations table uses, for its key: 2 For Repair, 3 Unserviceable.
-    parts = rules.components_of(lab)  # the condition of a PC is in words there
-    marks = {rules.item_state(a.condition) for s in lab.stations for a in s.assets if not (parts and a.station_slot == "system_unit")}
+    numbers = {s.station_id: matched.get(rules.plain_serial(rules.detail_of(s, key))) for s in lab.stations for key in serials}
+    parts = rules.components_of(lab)
     return dict(
-        # The file's Remarks and Condition columns are on a PC's View and Edit pages only.
-        slots=[(key, label) for key, label in columns if not asset_imports.off_table(label)], slots_of=rules.slots_of,
-        item_slots=items, detail_of=rules.detail_of, station_label=rules.station_label(lab),
-        serial_keys=serials, matched=matched, record_assets=rules.record_assets(lab, matched, asset_ids), lives=lives, shown_heading=rules.shown_heading, plain_serial=rules.plain_serial,
-        component=rules.component, components=parts, part_keys=set(dict(parts)), pc_states=rules.PC_STATUS_STATE, item_state=rules.item_state,
+        # The IT asset that is each PC: its system unit, or the one its file's serial number names.
+        units={s.station_id: rules.slots_of(s).get("system_unit") or found.get(numbers.get(s.station_id)) for s in lab.stations},
+        record_assets=rules.record_assets(lab, matched, {number: asset.asset_id for number, asset in found.items()}),
+        components=parts, pc_states=rules.PC_STATUS_STATE, item_state=rules.item_state,
         pc_statuses={s.station_id: rules.pc_status(s, parts) for s in lab.stations} if parts else {},
-        # the parts with an issue that have no column of their own
-        part_issues={s.station_id: rules.part_issues(s, [part for part in parts if part[0] not in dict(columns)]) for s in lab.stations} if parts else {},
-        is_set=rules.is_set, slot_label=dict(columns), fits=rules.fits, wrong=wrong, marks=marks,
+        # The unit itself is in the Condition column.
+        part_issues={s.station_id: rules.part_issues(s, [part for part in parts if part[0] != "system_unit"]) for s in lab.stations} if parts else {},
+        # Stations with an item of the wrong kind in a slot (put there before only computer equipment was allowed).
+        wrong=[s.name for s in lab.stations if any(not rules.fits(a, k) for k, a in rules.slots_of(s).items())],
     )
 
 

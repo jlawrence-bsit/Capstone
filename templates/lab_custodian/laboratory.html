@@ -1,11 +1,8 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 
-{# One laboratory: its stations, in the laboratory's own columns (slots: the usual System Unit, Monitor, ... or those of
-   its imported file). An item column shows the IT asset at each station (by Property Number, pointing at one shows its
-   description); a text column (CLEAN, ISSUES, ...) or a cell of the file that is not a Property Number shows what the
-   file says (detail_of). Each station's condition is worked out from its items' conditions. Laid out like an asset's page
-   (it_asset_details.html): the laboratory in two groups of fields, then its stations in a panel as wide as the page. #}
+{# One laboratory: its name, its PCs (what each one is, its condition and the status of its components as a whole; the rest is on the PC's
+   own page) and the other equipment assigned to it. Laid out like an asset's page (it_asset_details.html). #}
 {% macro row(label, value) -%}
 <div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
 {%- endmacro %}
@@ -36,7 +33,7 @@
     </header>
 
     {% if wrong %}
-    <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>{% if wrong|length == 1 %}{{ wrong[0]|pc_name }} has{% else %}{{ wrong|length }} PCs have{% endif %} an item of an incorrect type, marked in red.</span></div>
+    <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>{{ wrong|map('pc_name')|join(', ') }} {{ 'has' if wrong|length == 1 else 'have' }} an item of an incorrect type.</span></div>
     {% endif %}
     <section class="schedule-panel" aria-labelledby="sec-laboratory">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div></div>
@@ -48,7 +45,7 @@
         </div>
     </section>
     <section class="schedule-panel asset-panel" aria-labelledby="sec-stations">
-        {% include "lab_custodian/_lab_stations_head.html" %}
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-stations">PCs</h3></div></div>
         <div class="panel-body">
             {% include "lab_custodian/_lab_stations.html" %}
         </div>

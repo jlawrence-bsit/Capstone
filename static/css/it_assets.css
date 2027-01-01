@@ -114,22 +114,13 @@ a.asset-number:hover { text-decoration: underline; }
 .station-table th { white-space: nowrap; }
 .station-table td { vertical-align: middle; font-size: 12.5px; }
 .station-table td:first-child { padding-left: 14px; }
-.station-table .col-condition { min-width: 112px; }
 .station-table .col-actions { min-width: 0; width: 1%; }
 .station-table .col-station { width: 1%; padding-left: 16px; padding-right: 16px; text-align: left; }
-.station-table .station-asset { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); font-weight: 500; text-decoration: none; white-space: nowrap; }
-.station-table .station-asset svg { flex: 0 0 auto; }
 /* An item's condition when it needs attention, and the key under the table. */
 .cond-dot { display: inline-block; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; }
 .cond-dot.is-ok { background: #16a34a; }
 .cond-dot.is-repair { background: #f59e0b; }
 .cond-dot.is-bad { background: #dc2626; }
-.station-key { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; color: #64748b; font-size: 12px; }
-.station-head-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 18px; }
-.station-key > span { display: inline-flex; align-items: center; gap: 6px; }
-.station-key .is-wrong { color: #b42318; }
-.station-table .station-asset:hover, .station-table .station-asset:focus-visible { color: var(--ink); }
-.station-table .is-wrong-slot .station-asset { color: #b42318; font-weight: 600; }
 .asset-form .panel-subheader { border-top: 1px solid #edf0f4; }
 /* The components of a PC (lab_station.html): what each one is, and its status */
 .status-mark { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); white-space: nowrap; }
