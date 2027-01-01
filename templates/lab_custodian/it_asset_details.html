@@ -69,14 +69,7 @@
         <div class="page-head-text">
             <h2>{{ 'Edit ' if editing }}{{ asset.property_number }}</h2>
         </div>
-        {% if condemned %}
-        <div class="page-head-actions">
-            <form method="post" action="{{ url_for('records.restore_equipment', asset_id=asset.asset_id) }}" data-confirm="Property {{ asset.property_number }} will return to IT Equipment Management." data-confirm-title="Restore Equipment?" data-confirm-label="Restore">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="schedule-btn btn-plain" data-loading-text="Restoring...">{{ m.icon('restore', 15) }} Restore</button>
-            </form>
-        </div>
-        {% elif not editing %}
+        {% if not condemned and not editing %}
         <div class="page-head-actions">
             {% if transferable %}<a class="schedule-btn btn-plain" href="{{ url_for('records.transfer_equipment', asset=asset.asset_id, opened='item', back=back_query or none, **origin) }}" aria-label="Transfer property {{ asset.property_number }}">{{ m.icon('move', 15) }} Transfer</a>{% endif %}
             {% if condemnable %}{{ condemn_button(asset.asset_id, asset.property_number, back=back_query or none, origin=origin, text=true) }}{% endif %}

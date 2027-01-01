@@ -1,4 +1,4 @@
-"""Equipment Disposal (services/lab_custodian/equipment_disposal.py): which equipment can be condemned, what it leaves, and how it comes back.
+"""Equipment Disposal (services/lab_custodian/equipment_disposal.py): which equipment can be condemned, what it leaves, and that it stays condemned.
 Run against the configured database inside transactions that are rolled back: nothing is kept."""
 
 import re
@@ -71,7 +71,7 @@ def test_what_can_be_condemned(world):
         world.session.flush()
 
 
-def test_a_condemned_pc_leaves_everything_and_comes_back(world):
+def test_a_condemned_pc_leaves_everything_for_good(world):
     from database.models import AssetMaintenance
     old, good = _asset(world, "ZZ-C-1", "CPU (ACER)", left=-1), _asset(world, "ZZ-C-2", "CPU (ACER)")
     lab = _lab(world, old, good)
@@ -94,20 +94,6 @@ def test_a_condemned_pc_leaves_everything_and_comes_back(world):
     assert [asset for _, asset in rules.condemned_query(rules.list_filters({"q": "ZZ-C-1"}))] == [old]
     assert rules.condemned_query(rules.list_filters({"q": "ZZ-C-1", "reason": "For Repair"})).count() == 0
 
-    assert rules.restore(old.asset_id, USER) == (old, True)
-    assert old.station.name == "1" and old.location == "ZZ Laboratory" and on() == {old.asset_id, good.asset_id} and _listed("ZZ-C-1") == 1
-    assert rules.of(old) is None and rules.restore(old.asset_id, USER) is None
-
-
-def test_a_place_taken_meanwhile_stays_with_the_other_pc(world):
-    old, new = _asset(world, "ZZ-C-1", "CPU (ACER)", "For Repair"), _asset(world, "ZZ-C-2", "CPU (ACER)")
-    lab = _lab(world, old)
-    rules.condemn({old.asset_id}, USER)
-    labs.place_asset(new, lab.stations[0], "system_unit", USER, log=False)
-    world.session.flush()
-    assert rules.restore(old.asset_id, USER) == (old, False)
-    assert old.station_id is None and new.station_id == lab.stations[0].station_id and _listed("ZZ-C-1") == 1
-
 
 def test_a_pc_named_by_its_serial_number(world):
     from database.models import Laboratory, LabStation
@@ -122,7 +108,6 @@ def test_a_pc_named_by_its_serial_number(world):
     rules.condemn({asset.asset_id}, USER)
     assert rules.of(asset).previous_location == "ZZ File Lab, PC 7" and station.details == {"c_issues": "NO ISSUE"}
     assert "ZZ-C-1" not in labs.asset_numbers_in_labs()
-    assert rules.restore(asset.asset_id, USER)[1] and station.details["c_property_number"] == "ZZSNC0001"
 
 
 def test_an_item_that_is_not_a_pc_keeps_its_location(world):
@@ -130,7 +115,6 @@ def test_an_item_that_is_not_a_pc_keeps_its_location(world):
     rules.condemn({printer.asset_id}, USER)
     assert printer.location == "Registrar" == rules.of(printer).previous_location
     assert printer.asset_id not in life_items.members()
-    assert rules.restore(printer.asset_id, USER)[1]
 
 
 def test_the_pages(app, monkeypatch):
@@ -150,8 +134,7 @@ def test_the_pages(app, monkeypatch):
     assert client.post("/my/equipment-disposal/condemn", data={"asset": "0"}).status_code == 400  # no token
     sent = client.post("/my/equipment-disposal/condemn", data={"csrf_token": token, "asset": "999999999"})
     assert sent.status_code == 302 and sent.headers["Location"].endswith("/my/it-assets")
-    if taken:
-        assert client.post(f"/my/equipment-disposal/{taken}/restore", data={"csrf_token": token}).status_code == 302
+    assert client.post(f"/my/equipment-disposal/{taken or 1}/restore", data={"csrf_token": token}).status_code == 404  # condemning is final
     for other in ("Procurement Officer", "Supply and Property Officer"):
         assert client_for(app, other).get("/my/equipment-disposal").status_code in (302, 403, 404)
 

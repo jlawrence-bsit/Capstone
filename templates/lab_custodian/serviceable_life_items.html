@@ -48,7 +48,7 @@
                 <p class="bulk-count" data-bulk-count data-bulk-idle-text="{{ total }}" role="status">{{ total }}</p>
                 <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
                 <div class="bulk-group" data-bulk-active hidden>
-                    <button type="submit" class="schedule-btn schedule-btn-primary" data-bulk-confirm="{records} will be moved to Equipment Disposal." data-bulk-title="Condemn Equipment?" data-bulk-label="Condemn">{{ m.icon('ban', 15) }}Condemn</button>
+                    <button type="submit" class="schedule-btn schedule-btn-primary" data-bulk-confirm="{records} will be moved to Equipment Disposal. This cannot be undone." data-bulk-title="Condemn Equipment?" data-bulk-label="Condemn">{{ m.icon('ban', 15) }}Condemn</button>
                 </div>
             </form>
             {% endif %}

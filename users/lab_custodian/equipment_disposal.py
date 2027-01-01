@@ -1,6 +1,6 @@
 """Laboratory Custodian: Equipment Disposal.
 
-The condemned equipment (live search, filter, pages and Excel file), condemning items from the other pages, and restoring one. An item opens
+The condemned equipment (live search, filter, pages and Excel file), and condemning items from the other pages, which is final. An item opens
 on the same page as in IT Equipment Management, without Edit. The rules live in services/lab_custodian/equipment_disposal.py.
 """
 from flask import current_app, flash, redirect, render_template, request, url_for
@@ -93,24 +93,3 @@ def condemn_equipment():
     elif _saved("a condemnation"):
         flash(f"Property {done[0]} condemned." if len(done) == 1 else f"{len(done)} items condemned.", "success")
     return redirect(back)
-
-
-@records_bp.route("/equipment-disposal/<int:asset_id>/restore", methods=["POST"])
-@lab_custodian_required
-def restore_equipment(asset_id):
-    try:
-        restored = rules.restore(asset_id, current_user)
-    except Exception:  # noqa: BLE001
-        db.session.rollback()
-        rules.forget()
-        current_app.logger.exception("Unable to restore condemned equipment %s.", asset_id)
-        flash("Unable to save the changes. Nothing was changed. Please try again.", "error")
-        return redirect(url_for("records.condemned_item", asset_id=asset_id))
-    if restored is None:
-        db.session.rollback()
-        flash("This item is not condemned.", "info")
-        return redirect(url_for("records.equipment_disposal"))
-    number, home = restored[0].property_number, restored[1]
-    if _saved("a restored item"):
-        flash(f"Property {number} restored." + ("" if home else " Its previous PC is no longer free."), "success")
-    return redirect(url_for("records.equipment_disposal"))

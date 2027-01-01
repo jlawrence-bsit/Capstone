@@ -3,7 +3,7 @@
 An item can be condemned when its condition is For Repair or Unserviceable, or when it is a PC that reached the end of its serviceable
 life (reasons). It is then in this panel only: it leaves the list of IT Equipment Management, its PC in a laboratory (the PC number stays, free
 for another PC) and its maintenance schedule, and it has no serviceable life reminder any more. Its record, its history and its
-condition stay as they are, also when another file lists it again. restore() puts it back where it was, when that place is still free.
+condition stay as they are, also when another file lists it again. Condemning is final: a condemned item cannot be restored.
 
 The reason and the place are kept in condemned_equipment. Every function changes the session only: the caller commits. Until
 migrations/manual/44_condemned_equipment.sql is run nothing can be condemned.
@@ -12,14 +12,14 @@ from flask import g, has_app_context
 from sqlalchemy import func, text
 
 from database.connection import db
-from database.models import AssetMaintenance, CondemnedEquipment, ItAsset, LabStation, utcnow
+from database.models import AssetMaintenance, CondemnedEquipment, ItAsset, utcnow
 from services.shared import audit
 from services.shared.archive import actor_name
 from services.shared.filtering import any_of, count, listed, picked
 from services.shared.search import best_first, matches_any
 
 PANEL = "Equipment Disposal"
-CONDEMNED, RESTORED = "EQUIPMENT_CONDEMNED", "EQUIPMENT_CONDEMNATION_REVERSED"
+CONDEMNED = "EQUIPMENT_CONDEMNED"
 REPAIR, UNSERVICEABLE, LIFE_ENDED = REASONS = ("For Repair", "Unserviceable", "End of Serviceable Life")
 MOST = 500  # items condemned at once
 _READY = []
@@ -82,7 +82,7 @@ def reasons_by_id(asset_ids):
     return reasons(ItAsset.query.filter(ItAsset.asset_id.in_(asset_ids))) if asset_ids and ready() else {}
 
 
-# ------------------------------------------------------------------ condemning and restoring
+# ------------------------------------------------------------------ condemning
 def _locked(asset_ids):
     return (ItAsset.query.filter(ItAsset.asset_id.in_(asset_ids)).order_by(ItAsset.asset_id)
             .with_for_update().populate_existing().all())
@@ -95,7 +95,7 @@ def _forget_all():
 
 
 def take_out(asset, station, user):
-    """Take a PC or another item off its place in a laboratory. Returns what restore() needs to put it back."""
+    """Take a PC or another item off its place in a laboratory. Returns where it was."""
     from services.lab_custodian import laboratories as labs
     from services.lab_custodian.pc_distribution import MARK
     place = {"station": station.station_id}
@@ -145,53 +145,6 @@ def condemn(asset_ids, user):
     db.session.flush()
     _forget_all()
     return found
-
-
-def _put_back(asset, place, user):
-    """Put an item back at its PC, when that place is still free. Returns whether it was."""
-    from services.lab_custodian import laboratories as labs
-    station = LabStation.query.filter_by(station_id=place.get("station")).with_for_update().populate_existing().first()
-    if station is None:
-        return False
-    slot, serials = place.get("slot"), place.get("serials") or {}
-    taken = labs.slots_of(station)
-    if slot and (slot in taken or any(labs.detail_of(station, key) for key in labs.serial_columns(station.lab))):
-        return False
-    if serials and ("system_unit" in taken or any(labs.detail_of(station, key) for key in serials)):
-        return False
-    if serials:
-        station.details = {**(station.details or {}), **serials}
-        labs.touch(station.lab, user)
-    if slot:
-        labs.place_asset(asset, station, slot, user, log=False)
-    return bool(slot or serials)
-
-
-def restore(asset_id, user):
-    """Undo a condemnation: the item is in IT Equipment Management again, at its PC when that is still free (else it waits to be
-    assigned, as any PC in no laboratory), and on its maintenance schedule. Returns (the item, whether it is back in its place), or None."""
-    from services.lab_custodian import cleaning_schedules
-    if not ready():
-        return None
-    found = _locked([asset_id])
-    record = CondemnedEquipment.query.filter_by(asset_id=asset_id).with_for_update().first() if found else None
-    if record is None:
-        return None
-    asset, kept = found[0], record.place or {}
-    db.session.delete(record)
-    db.session.flush()
-    places = kept.get("places", ())
-    back = [_put_back(asset, place, user) for place in places]
-    if any(back) and "location" in kept:
-        asset.location = kept["location"]
-    asset.updated_at, asset.updated_by = utcnow(), user.id
-    db.session.flush()
-    _forget_all()
-    cleaning_schedules.set_up(user, {asset.asset_id})
-    home = not places or any(back)
-    audit.log_event(RESTORED, category="USER", remarks=(
-        f"The condemnation of property {asset.property_number} was reversed." + ("" if home else " Its previous PC is no longer free.")))
-    return asset, home
 
 
 # ------------------------------------------------------------------ the list
