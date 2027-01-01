@@ -86,7 +86,7 @@
 
   /* Imported tables (IT assets, Property and MOOE, Supplies): each column is as wide as what it holds and the description
      takes the room that is left, so the table scrolls sideways only when its columns really do not fit. */
-  :is(.asset-changes-table, .asset-table):not(.station-table, .lab-preview-table) {
+  :is(.asset-changes-table, .asset-table):not(.station-table) {
     --cell-widest: 170px;
     --cell-widest-text: 170px;
     width: 100% !important;
@@ -98,7 +98,7 @@
 
   /* Too many columns for the page (nine or more): they are given room instead of being squeezed together, and the table
      slides sideways. Tables with fewer columns are not touched, so they have no slide bar. */
-  :is(.asset-changes-table, .asset-table):not(.station-table, .lab-preview-table):has(> thead > tr > th:nth-child(9)) {
+  :is(.asset-changes-table, .asset-table):not(.station-table):has(> thead > tr > th:nth-child(9)) {
     --cell-widest: 260px;
     --cell-widest-text: 340px;
     width: max-content !important;

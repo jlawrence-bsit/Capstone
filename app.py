@@ -77,9 +77,6 @@ LARGE_UPLOADS = {
     "superadmin.upload_backup": 512 * 1024 * 1024,
     "records.import_it_assets": asset_imports.MAX_FILE_BYTES + 1024 * 1024,
     "property.import_records": asset_imports.MAX_FILE_BYTES + 1024 * 1024,
-    "records.add_laboratory": it_assets.MAX_FILE_BYTES + 1024 * 1024,
-    "records.count_lab_stations": it_assets.MAX_FILE_BYTES + 1024 * 1024,
-    "records.edit_laboratory": it_assets.MAX_FILE_BYTES + 1024 * 1024,
 }
 login_manager = LoginManager()
 login_manager.login_view = "auth.login"

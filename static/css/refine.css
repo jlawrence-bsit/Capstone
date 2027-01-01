@@ -574,7 +574,6 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
 .hl-channel,
 .hl-icon,
 .bk-step-icon,
-.lab-imported,
 .upload-queue li {
   border-radius: var(--radius) !important;
 }

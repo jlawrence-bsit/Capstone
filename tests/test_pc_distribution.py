@@ -324,19 +324,17 @@ def test_a_laboratory_is_added_with_the_chosen_unassigned_pcs(empty, monkeypatch
     assert [(name, len(pcs)) for _, name, pcs in places] == [("Room of 10", 30)] and len(left) == 5
 
 
-def _lab_file(client, rows, lab=None, name="Laboratory 9"):
-    """A laboratory's own file (its checklist), as the custodian imports it."""
-    import io
-    if lab is None:  # added empty, then its file
-        from database.models import Laboratory
-        assert _add(client, name).status_code == 302
-        lab = Laboratory.query.filter_by(name=name).one()
-    url = f"/my/laboratories/{lab.lab_id}/edit"
-    html = client.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
-    body = _xlsx([["PC #", "PROPERTY NUMBER", "SYSTEM UNIT", "MONITOR", "ISSUES"], *rows])
-    sent = client.post(url, data={"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', html)[1],
-                                  "file": (io.BytesIO(body), "lab.xlsx")}, content_type="multipart/form-data")
-    assert sent.status_code == 302, re.findall(r"<li>.*?</li>", sent.get_data(as_text=True))
+def _filled_before(count, name="Laboratory 9"):
+    """A laboratory that was filled from its own file (its checklist) when that could be imported: its PCs 1 to `count`, by serial number."""
+    from database.connection import db
+    from database.models import Laboratory, LabStation
+    columns = [("c_property_number", "PROPERTY NUMBER"), ("c_system_unit", "SYSTEM UNIT"), ("c_issues", "ISSUES")]
+    lab = Laboratory(name=name, station_columns=labs.saved_columns(columns, {key for key, _ in columns}, "PC #"))
+    db.session.add(lab)
+    for n in range(1, count + 1):
+        db.session.add(LabStation(lab=lab, name=str(n), position=n, details={
+            "c_property_number": f"ZZSNPC{n:04d}", "c_system_unit": "GOOD", "c_issues": "NO ISSUE"}))
+    db.session.flush()
 
 
 def _everyone_once(numbers):
@@ -345,35 +343,11 @@ def _everyone_once(numbers):
     assert {n: len(p) for n, p in found.items()} == {n: 1 for n in numbers}
 
 
-@pytest.fixture
-def kept_files(tmp_path, monkeypatch):
-    monkeypatch.setattr(labs, "keep_lab_file", lambda *args: None)
-
-
-def test_a_laboratorys_own_file_is_followed(empty, kept_files):
-    from database.models import Laboratory
+def test_a_laboratory_filled_from_its_file_keeps_its_pcs(empty):
     _room("Laboratory 1", "Laboratory 2")
-    _import(empty, _pcs(1, 60, "2023"))
-    numbers = [f"ZZ-PC-{n}" for n in range(1, 61)]
-    lab = Laboratory.query.filter_by(name="Laboratory 1").one()
-    # its checklist: PC 1 to 35 are other PCs than the ones placed there, some of them from Laboratory 2
-    _lab_file(empty, [[n, f"ZZSNPC{n + 20:04d}", "GOOD", "OK", "NO ISSUE"] for n in range(1, 36)], lab)
-    assert _where("ZZ-PC-55") == [("Laboratory 1", "35")] and _where("ZZ-PC-21") == [("Laboratory 1", "1")]
-    _everyone_once(numbers)
-    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 20}
-    html = empty.get(f"/my/laboratories/{lab.lab_id}").get_data(as_text=True)
-    assert "Unmatched" not in html and html.count(">Good<") == 35 and html.count(">System Unit<") == 1
-    # the next delivery goes on in the way of that file: named by the serial number
-    _import(empty, _pcs(200, 20, "2024"))
-    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 40, "Laboratory 2": 40}
-    _everyone_once(numbers + [f"ZZ-PC-{n}" for n in range(200, 220)])
-
-
-def test_a_new_laboratory_from_its_file_takes_its_pcs(empty, kept_files):
-    _room("Laboratory 1", "Laboratory 2")
-    _import(empty, _pcs(1, 45, "2023"))
-    _lab_file(empty, [[n, f"ZZSNPC{n:04d}", "GOOD", "OK", "NO ISSUE"] for n in range(1, 11)])
-    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 30, "Laboratory 2": 5, "Laboratory 9": 10}
+    _filled_before(10)
+    _import(empty, _pcs(1, 45, "2023"))  # PC 1 to 10 are in it already
+    assert {name: len(pcs) for name, pcs in _labs().items()} == {"Laboratory 1": 35, "Laboratory 2": 0, "Laboratory 9": 10}
     _everyone_once([f"ZZ-PC-{n}" for n in range(1, 46)])
     # PCs that come after are written the way of the laboratory they go to, and its page shows them matched
     _import(empty, _pcs(60, 50, "2024"))
@@ -386,7 +360,7 @@ def test_a_new_laboratory_from_its_file_takes_its_pcs(empty, kept_files):
     assert (station.name, station.details["c_property_number"]) == ("15", "ZZSNPC0109") and station.assets == []
 
 
-def test_a_pc_that_a_person_placed_never_moves(empty, kept_files):
+def test_a_pc_that_a_person_placed_never_moves(empty):
     from database.connection import db
     from database.models import ItAsset, Laboratory, LabStation
     lab = Laboratory(name="Speech Lab", station_columns=[])
@@ -402,7 +376,7 @@ def test_a_pc_that_a_person_placed_never_moves(empty, kept_files):
     assert _where("ZZ-PC-1") == [("Speech Lab", "PC-01")] and _labs() == {"Speech Lab": ["PC-01", "PC-02", "PC-03"]}
 
 
-def test_a_restored_laboratory_takes_its_pcs_back(empty, kept_files):
+def test_a_restored_laboratory_takes_its_pcs_back(empty):
     from database.connection import db
     from database.models import Laboratory
     from services.shared import deleted_records
@@ -410,8 +384,8 @@ def test_a_restored_laboratory_takes_its_pcs_back(empty, kept_files):
         pytest.skip("deleted records are not kept")
     someone = SimpleNamespace(id=None, full_name="ZZ")
     _room("Laboratory 1", "Laboratory 2")
+    _filled_before(10)
     _import(empty, _pcs(1, 45, "2023"))
-    _lab_file(empty, [[n, f"ZZSNPC{n:04d}", "GOOD", "OK", "NO ISSUE"] for n in range(1, 11)])
     lab = Laboratory.query.filter_by(name="Laboratory 9").one()
     deleted_records.keep_laboratory(lab, someone)
     db.session.delete(lab)

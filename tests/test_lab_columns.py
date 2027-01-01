@@ -91,31 +91,20 @@ def test_a_text_column_is_kept_with_its_kind():
     assert rules.station_label(_lab()) == "PC"
 
 
-def test_the_usual_columns_with_nothing_at_them_give_way_to_the_files():
-    assert rules._start_columns(_lab()) == ([], set())
-    at = SimpleNamespace(assets=[_asset("MONITOR (ACER)", "monitor")])
-    assert rules._start_columns(_lab(stations=[at]))[0] == list(rules.SLOTS)
-    own = [{"key": "c_clean", "label": "CLEAN", "kind": "text"}]
-    assert rules._start_columns(_lab(own)) == ([("c_clean", "CLEAN")], {"c_clean"})
-
-
 def test_a_files_own_columns_and_values_are_shown(app, audit_entries):
     """A maintenance checklist (PC #, then PROPERTY NUMBER, CLEAN, ... with no Property Number of the inventory): the
-    laboratory takes its columns, in order, and each station keeps what the file says. An empty column is left out."""
+    laboratory filled from it before has its columns, in order, and each station keeps what the file said."""
     from database.connection import db
-    from database.models import Laboratory
-    from services.lab_custodian import it_assets
-    rows = [["", "PC #", "PROPERTY NUMBER", "CLEAN", "RESET", "ISSUES"],
-            [None, 1, "ZZ-SERIAL-0001", "YES", None, "NO ISSUE"],
-            [None, 2, "ZZ-SERIAL-0002", "YES", None, "MISSING 1 RAM"]]
-    table = it_assets.read_file("lab.xlsx", _xlsx(rows))
+    from database.models import Laboratory, LabStation
     with app.test_request_context():
         try:
-            plan = rules.plan_import(table, rules.file_mapping(table["headers"]), None,
-                                     {"name": "ZZ File Lab", "room": "", "building": ""})
-            assert not plan.errors, plan.errors
-            rules.apply_import(plan, SimpleNamespace(id=None))
-            lab = Laboratory.query.filter_by(name="ZZ File Lab").one()
+            columns = [("c_property_number", "PROPERTY NUMBER"), ("c_clean", "CLEAN"), ("c_issues", "ISSUES")]
+            lab = Laboratory(name="ZZ File Lab", station_columns=rules.saved_columns(columns, {key for key, _ in columns}, "PC #"))
+            db.session.add(lab)
+            for n, issue in enumerate(("NO ISSUE", "MISSING 1 RAM"), 1):
+                db.session.add(LabStation(lab=lab, name=str(n), position=n, details={
+                    "c_property_number": f"ZZ-SERIAL-000{n}", "c_clean": "YES", "c_issues": issue}))
+            db.session.flush()
             assert rules.columns_of(lab) == [("c_property_number", "PROPERTY NUMBER"), ("c_clean", "CLEAN"),
                                              ("c_issues", "ISSUES")]
             assert rules.text_columns(lab) == {"c_property_number", "c_clean", "c_issues"}
@@ -124,9 +113,6 @@ def test_a_files_own_columns_and_values_are_shown(app, audit_entries):
             second = next(s for s in lab.stations if s.name == "2")
             assert rules.detail_of(second, "c_issues") == "MISSING 1 RAM"
             assert rules.detail_of(second, "c_property_number") == "ZZ-SERIAL-0002"
-            # the same file again: nothing to change
-            again = rules.plan_import(table, rules.file_mapping(table["headers"]), lab)
-            assert not again.errors and not again.entries and again.unchanged == 2
             # a station's text value is changed on its page, and logged
             values = {"name": "2", "c_property_number": "ZZ-SERIAL-0002", "c_clean": "NO", "c_issues": ""}
             assert rules.station_problems(values, second)[0] == []
@@ -167,7 +153,6 @@ def _xlsx(rows):
 def custodian(app, monkeypatch):
     from database.connection import db
     monkeypatch.setattr(db.session, "commit", db.session.flush)  # each request is rolled back at its end
-    monkeypatch.setattr(rules, "keep_lab_file", lambda *args: None)  # no copy of a test file is kept
     return client_for(app, "Laboratory Custodian")
 
 
@@ -205,32 +190,8 @@ def test_add_laboratory_has_only_the_name_and_the_unassigned_pcs(app, custodian,
     assert response.status_code == 400
 
 
-def test_the_number_of_stations_is_counted_from_the_file(custodian):
-    token = _token(custodian)
-
-    def count(rows):
-        return custodian.post("/my/laboratories/new/count", data={
-            "csrf_token": token, "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")}, content_type="multipart/form-data")
-
-    rows = [["PC No.", "Monitor"], ["PC-01", ""], ["PC-02", ""], ["", ""], ["pc-02", ""], ["PC-03", ""]]
-    assert count(rows).get_json()["stations"] == 3  # blank rows and a name twice count once
-    response = count([["Monitor"], ["X"]])
-    assert response.status_code == 400 and "PC Number column" in response.get_json()["error"]
-
-
-def test_a_chosen_file_is_read_and_shown_at_once(custodian):
-    token = _token(custodian)
-    rows = [["", "PC #", "Issues"], [None, "1", "NO ISSUE"], [None, "2", "MISSING 1 RAM"]]
-    result = custodian.post("/my/laboratories/new/count", data={
-        "csrf_token": token, "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")}, content_type="multipart/form-data").get_json()
-    assert result["stations"] == 2 and result["total"] == 2
-    assert result["headers"] == ["PC #", "Issues"]  # the empty column is left out
-    assert result["rows"] == [["1", "NO ISSUE"], ["2", "MISSING 1 RAM"]]
-
-
 def test_a_laboratory_has_no_edit_page_and_its_name_stays(app, custodian, audit_entries):
-    """Its old address opens the laboratory. A file sent to it is imported, without changing the name; one that cannot be
-    imported changes nothing."""
+    """Its old address opens the laboratory, and no file can be sent to it: a laboratory imports nothing."""
     from database.models import LabStation, Laboratory
     with app.app_context():
         lab = Laboratory.query.order_by(Laboratory.lab_id).first()
@@ -242,12 +203,12 @@ def test_a_laboratory_has_no_edit_page_and_its_name_stays(app, custodian, audit_
     for page in (f"/my/laboratories/{lab_id}", "/my/laboratories"):
         assert f"/laboratories/{lab_id}/edit" not in custodian.get(page).get_data(as_text=True)
     token = _token(custodian)
-    for rows in ([["CLEAN"], ["YES"]], [["PC #", "CLEAN"], ["ZZ-EDIT-1", "YES"]]):
-        with app.app_context():
-            assert LabStation.query.filter_by(lab_id=lab_id, name="ZZ-EDIT-1").count() == 0
-        sent = custodian.post(f"/my/laboratories/{lab_id}/edit", data={"csrf_token": token, "name": "ZZ Renamed", "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")},
+    for url in (f"/my/laboratories/{lab_id}/edit", "/my/laboratories/new/count"):
+        sent = custodian.post(url, data={"csrf_token": token, "name": "ZZ Renamed", "file": (io.BytesIO(_xlsx([["PC #", "CLEAN"], ["ZZ-EDIT-1", "YES"]])), "lab.xlsx")},
                               content_type="multipart/form-data")
-        assert sent.status_code == 302 and sent.headers["Location"].endswith(f"/laboratories/{lab_id}")
+        assert sent.status_code in (404, 405)
+    with app.app_context():
+        assert LabStation.query.filter_by(lab_id=lab_id, name="ZZ-EDIT-1").count() == 0
     with app.app_context():
         assert Laboratory.query.filter_by(lab_id=lab_id).one().name == name
 
@@ -336,14 +297,6 @@ def test_the_export_has_the_serial_number_and_its_property_number(monkeypatch):
     first, second = ({keys[i]: row.get(keys[i]) for i in range(len(keys))} for row in rows)
     assert list(first.values()) == ["2025-05-030-0311-20", "1", "SN1", "YES", "4 years left"]
     assert list(second.values()) == ["Unmatched", "2", "SN-404", "", None]  # no IT asset: no serviceable life
-
-
-def test_a_chosen_file_is_shown_without_property_numbers_until_imported(custodian):
-    token = _token(custodian)
-    rows = [["PC #", "PROPERTY NUMBER", "CLEAN"], ["1", "ZZ-SERIAL-1", "YES"]]
-    result = custodian.post("/my/laboratories/new/count", data={
-        "csrf_token": token, "file": (io.BytesIO(_xlsx(rows)), "lab.xlsx")}, content_type="multipart/form-data").get_json()
-    assert result["headers"] == ["PC #", "PROPERTY NUMBER", "CLEAN"] and "property_index" not in result
 
 
 def test_an_it_assets_page_shows_its_laboratory_record(app):

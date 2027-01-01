@@ -72,21 +72,6 @@ def test_an_import_is_worded_as_one_entry():
     assert _labs_imported("Imported “a.csv”: 3 new, 2 updated", None).endswith("3 rows added and 2 rows updated.")
 
 
-def _planned(monkeypatch, lab, count, empty=0):
-    monkeypatch.setattr(rules, "ItAsset", SimpleNamespace(query=SimpleNamespace(all=lambda: [])))
-    headers = ["PC #"] + [f"NEW {n}" for n in range(count + empty)]
-    table = {"headers": headers, "rows": [[2, "1"] + ["OK"] * count + [""] * empty]}
-    return rules.plan_import(table, rules.file_mapping(headers), lab)
-
-
-def test_the_column_limit_counts_the_columns_of_the_file_only(context, monkeypatch):
-    lab = _lab([f"OLD {n}" for n in range(19)], ["YES"] * 19)
-    plan = _planned(monkeypatch, lab, 20, empty=3)  # 19 kept from earlier files; empty columns are left out
-    assert not plan.errors and len(plan.entries[0]["columns"]) == 20
-    refused = _planned(monkeypatch, lab, 21)
-    assert len(refused.errors) == 1 and "has 21 columns" in refused.errors[0] and not refused.entries
-
-
 def test_a_long_log_entry_opens_with_its_button():
     from pathlib import Path
     from jinja2 import DictLoader, Environment

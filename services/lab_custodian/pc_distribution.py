@@ -9,9 +9,9 @@ one is made for any number of Macs; it is filled, and the next ones are made, as
 CAPACITY keeps all of them. Add Laboratory is the other way: a person chooses which of the PCs in no laboratory (unassigned) go in the new
 one (create). A laboratory with only Macs in it is one for Macs too, whatever its name. A PC is an asset whose description starts as a system unit's (laboratories.slot_for).
 
-A station filled here remembers its PC in details[MARK]. When a laboratory's own file later says where that PC really
-is, the file is followed: the PC leaves the place it was given here (settle), and a PC that loses its place to the file
-gets another one. Places given by a person or a file are never touched.
+A station filled here remembers its PC in details[MARK]. When a laboratory restored from the Archive names that PC,
+the laboratory is followed: the PC leaves the place it was given here (settle), and a PC that loses its place that way
+gets another one. Places given by a person are never touched.
 """
 import json
 import re
@@ -281,7 +281,7 @@ def create(name, ids, user):
     if pcs:
         _fill(lab, pcs, user)
     else:
-        lab.station_columns = []  # its own file, imported later, brings them
+        lab.station_columns = []  # no PC yet: the usual ones
     count = len(pcs)
     audit.log_event(labs.LAB_CREATED, category="USER", remarks=f"Laboratory {lab.name} added with {count} station{'s' if count != 1 else ''}")
     _move(lab.name, [a for a in pcs if a.location != lab.name], user, "assigned to the new laboratory")
@@ -391,10 +391,10 @@ def expected_pcs():
     return {**{name[:60]: say(pcs) for _, name, pcs in places}, "": say(left)}
 
 
-# ------------------------------------------------------------------ when a laboratory's own file says where its PCs are
+# ------------------------------------------------------------------ when a restored laboratory says where its PCs are
 def given_places():
     """{station: (its PC, whether it is there as its System Unit)} of the places given here that still hold, before a
-    laboratory's file is saved."""
+    laboratory is restored."""
     marked = [(lab, s) for lab in _every_lab() for s in lab.stations if (s.details or {}).get(MARK)]
     if not marked:
         return {}
@@ -414,7 +414,7 @@ def given_places():
 
 
 def settle(given, told, user):
-    """After a laboratory's file was saved. `given`: given_places from before it; `told`: the stations whose serial number
+    """After a laboratory was restored. `given`: given_places from before it; `told`: the stations whose serial number
     it gave. A PC they name leaves the place it was given here, and one whose place now has another PC gets a new
     place, or waits when there is none. Returns how many PCs changed place."""
     if not given:

@@ -30,7 +30,7 @@ SLOTS = (
 )
 SLOT_LABEL = dict(SLOTS)      # the usual columns: the kinds of computer equipment read from a description
 COLUMN_LONGEST, MOST_COLUMNS = 40, 20
-NAME_LONGEST, ROOM_LONGEST, STATION_LONGEST = 150, 255, 50
+NAME_LONGEST, STATION_LONGEST = 150, 50
 
 STATES = {"broken": "With PCs Not Working", "issue": "With PC Issues", "clear": "No PC Issues",
           "unknown": "With PCs Not Checked", "empty": "No PCs"}
@@ -637,10 +637,6 @@ def columns_from_text(text, lab=None):
     return columns, problems
 
 
-def columns_text(columns):
-    return ", ".join(label for _, label in columns)
-
-
 def slots_of(station):
     """{slot: asset} of the assets at a station."""
     return {asset.station_slot: asset for asset in station.assets}
@@ -929,18 +925,9 @@ def apply_station(station, values, chosen, user, log=True):
     return changes
 
 
-# ------------------------------------------------------------------ export and import (one row per station)
-# The file has one row per station: Laboratory, Room / Building, Station, then the equipment columns (any headings,
-# in any order: the usual System Unit, Monitor, ... and any other, which becomes a column of its laboratory), Condition.
-# An exported file can be imported again. Importing adds laboratories and stations that are not there yet and updates
-# those that are (matched by name, whatever the capitals); a blank cell keeps the saved value; nothing is deleted.
-# Imported from a laboratory's own page, the file needs no Laboratory column: its rows are that laboratory's stations.
-# The laboratory's columns follow the file: a column with a Property Number of the IT Asset inventory holds those items;
-# any other column (CLEAN, PERIPHERALS, ISSUES, ...) is a text column and its cells are kept on each station as written.
-# A laboratory still on the usual five columns with no items at its stations takes the file's columns instead.
-FILE_LABEL = {"lab": "Laboratory", "room": "Room", "building": "Building", "station": "PC", "condition": "Condition",
-              **SLOT_LABEL}
-PLACES = ("room", "building")  # where a laboratory is, each in its own column
+# ------------------------------------------------------------------ export, and the headings of a laboratory's file
+# A laboratory filled from a file before keeps its columns: one that holds items, or a text column (CLEAN, ISSUES, ...) whose
+# cells are kept on each station as written. Files are not imported into a laboratory any more.
 _ALIASES = {
     "lab": ("laboratory", "laboratory name", "lab", "lab name", "computer laboratory"),
     "room": ("room", "room no", "room number", "room / building", "room/building", "room building"),
@@ -957,7 +944,7 @@ _PLACE_KEYS = ("lab", "room", "building", "station", "condition")
 _STATION_HEADING = re.compile(  # other ways to head it: COMPUTER NO., PC ID, UNIT NUMBER, SEAT, TERMINAL NAME
     r"(pc|computer|computer unit|work ?station|station|unit|terminal|seat|desktop|client)( (no|num|number|name|id|code))?")
 _NOT_EQUIPMENT = {"no", "no.", "#", "item no", "count"}  # a row number, not a column of the laboratory
-IMPORT_ACTION = "LAB_IMPORTED"
+IMPORT_ACTION = "LAB_IMPORTED"  # of the Activity Logs: files imported into a laboratory before
 EXPORT_ROWS_MOST = 5000
 
 
@@ -1020,27 +1007,6 @@ def export_lab(lab):
     return headings, rows
 
 
-def station_rows(table):
-    """How many stations a file has (its rows with a station name, each name once), or None without a Station column."""
-    position = file_mapping(table["headers"]).get("station")
-    if position is None:
-        return None
-    names = {assets.clean_text(assets.shown_cell(row[position + 1])).lower()
-             for row in table["rows"] if position + 1 < len(row)}
-    names.discard("")
-    return len(names)
-
-
-def _start_columns(lab):
-    """The columns a saved laboratory's import starts from: its own, or none when it still has the usual five and no
-    items at its stations but the PCs an inventory import put there (the file's columns then take their place)."""
-    from services.lab_custodian.pc_distribution import MARK
-    if not _saved(lab) and not any(str(asset.asset_id) != detail_of(station, MARK)
-                                   for station in lab.stations for asset in station.assets):
-        return [], set()
-    return list(columns_of(lab)), text_columns(lab)
-
-
 def lab_file(lab_id):
     """The copy kept of the file a laboratory's records were last imported from (uploads/laboratory_files/<id>.xlsx,
     .xls or .csv), or None."""
@@ -1048,306 +1014,3 @@ def lab_file(lab_id):
     from pathlib import Path
     folder = Path(current_app.root_path) / "uploads" / "laboratory_files"
     return next((path for path in (folder / f"{lab_id}{ext}" for ext in (".xlsx", ".xls", ".csv")) if path.is_file()), None)
-
-
-def keep_lab_file(lab_id, name, body):
-    """Keep a copy of the file just imported into a laboratory, in place of the one before. Never raises: the import
-    is saved by then, and the laboratory's page then shows its records instead."""
-    from flask import current_app
-    from pathlib import Path
-    try:
-        folder = Path(current_app.root_path) / "uploads" / "laboratory_files"
-        folder.mkdir(parents=True, exist_ok=True)
-        ext = ".csv" if name.lower().endswith(".csv") else ".xlsx" if body.startswith(b"PK") else ".xls"
-        for old in (".xlsx", ".xls", ".csv"):
-            (folder / f"{lab_id}{old}").unlink(missing_ok=True)
-        (folder / f"{lab_id}{ext}").write_bytes(body)
-    except OSError:
-        current_app.logger.exception("The imported file of laboratory %s could not be kept.", lab_id)
-
-
-def imported_file(lab):
-    """The name of the last file imported into a laboratory (from its import's log entry), or None."""
-    from database.models import AdminActivityLog
-    entry = (AdminActivityLog.query.filter(AdminActivityLog.action == IMPORT_ACTION,
-                                           or_(AdminActivityLog.remarks.like(f"%” into {lab.name}: %"),
-                                               AdminActivityLog.remarks.like(f"%” as the new laboratory {lab.name}: %")))
-             .order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc()).first())
-    found = entry and re.match(r"Imported “(.+?)” (?:into|as the new laboratory) ", entry.remarks or "")
-    return found[1] if found else None
-
-
-def plan_import(table, mapping, lab=None, new=None):
-    """What a file will add and change, without saving anything: an it_assets.Plan whose entries also carry the values
-    to save ({lab, room, building, station, slots: {column key: asset id}, details: {column key: text},
-    columns: [new columns]}). `lab`: imported from that laboratory's page (no Laboratory column needed; rows of another
-    laboratory are skipped). `new`: {name, room, building} of a laboratory added with its stations file (Add
-    Laboratory): the same, and it is created on Confirm."""
-    plan = assets.Plan(total=len(table["rows"]))
-    fixed = lab.name if lab is not None else (new or {}).get("name")
-    if "station" not in mapping and fixed:
-        plan.errors.append("The file needs a PC Number column (PC #, PC No., ...), with the details of each PC "
-                           "in the other columns.")
-        return plan
-    if "lab" not in mapping and not fixed:
-        records = assets.auto_map(table["headers"])
-        if "property_number" in records and ("description" in records or "location" in records):
-            plan.errors.append(
-                "This is a property records file. Import it in IT Equipment Management instead.")
-        else:
-            plan.errors.append("The file needs a Laboratory column (one row per PC: Laboratory, PC, then the "
-                               "equipment columns). Export the laboratories to get a file in this layout, or import a "
-                               "laboratory's PCs from its own page.")
-        return plan
-    if new is not None:
-        labs = {}
-        if name_taken(new["name"]):
-            plan.errors.append(f"There is already a laboratory named “{new['name']}”. Import its PCs from its own page.")
-            return plan
-    elif lab is not None:
-        labs = {lab.name.lower(): lab}
-    else:
-        labs = {x.name.lower(): x for x in Laboratory.query.all()}
-    stock = {a.property_number.lower(): a for a in ItAsset.query.all()}
-    planned_rooms, seen_stations, used_assets = {}, {}, {}
-    planned_columns, planned_text = {}, {}  # lab name (lower) -> [(key, label)] and {text column keys}, as they will be
-    heading = (assets.clean_text(str(table["headers"][mapping["station"]] or ""))[:COLUMN_LONGEST]
-               if "station" in mapping else "") or STATION_LABEL
-    if heading.lower() == "station":  # as the exports headed it before
-        heading = STATION_LABEL
-
-    def cell(row, position):
-        if position is None or position + 1 >= len(row):
-            return ""
-        return assets.clean_text(assets.shown_cell(row[position + 1]))
-
-    # The limit is on the file's own columns (its empty ones are left out): those a laboratory keeps from its earlier
-    # files are not shown any more, so they never stop another file.
-    filled = sum(1 for position, _ in mapping["equipment"] if any(cell(row, position) for row in table["rows"]))
-    if filled > MOST_COLUMNS:
-        plan.errors.append(f"The file has {filled} columns with details besides the PC Number. A laboratory can show at "
-                           f"most {MOST_COLUMNS}. Remove the columns that are not needed, then import it again.")
-        return plan
-
-    # A column of the file holds items when one of its cells is a Property Number of the inventory (at least half of them,
-    # when its heading is not a usual kind of equipment); else text. The column that says which asset each PC is
-    # (Property Number, Serial Number, ASSET TAG with CPUs, ...) is text too: it names them (serial_columns).
-    item_positions = set()
-    for position, title in mapping["equipment"]:
-        cells = [value for value in (cell(row, position) for row in table["rows"]) if value]
-        held = [stock[value.lower()] for value in cells if value.lower() in stock]
-        if held and not serial_heading(title) and (known_key(title) or (
-                2 * len(held) >= len(cells) and all(slot_for(asset) is None for asset in held))):
-            item_positions.add(position)
-
-    for row in table["rows"]:
-        number = row[0]
-        named = cell(row, mapping.get("lab"))
-        station_name = cell(row, mapping.get("station"))
-        if fixed:
-            if named and named.lower() != fixed.lower():
-                plan.skipped.append({"row": number, "number": f"{named} {station_name}".strip(),
-                                     "reason": f"Another laboratory ({named})."})
-                continue
-            # the room and building: those typed in Add Laboratory; a saved laboratory's are changed in Edit Laboratory
-            lab_name, where = fixed, {key: (new or {}).get(key, "") for key in PLACES}
-        else:
-            lab_name, where = named, {key: cell(row, mapping.get(key)) for key in PLACES}
-        if not lab_name:
-            plan.skipped.append({"row": number, "number": station_name, "reason": "No laboratory name."})
-            continue
-        if fixed and not station_name:
-            if any(cell(row, position) for position, _ in mapping["equipment"]):
-                plan.errors.append(f"Row {number}: a row with details needs a PC Number.")
-            else:
-                plan.skipped.append({"row": number, "number": "", "reason": "No PC Number."})
-            continue
-        problems = []
-        if len(lab_name) > NAME_LONGEST:
-            problems.append(f"Row {number}: the laboratory name has more than {NAME_LONGEST} characters.")
-        for key in PLACES:
-            if len(where[key]) > ROOM_LONGEST:
-                problems.append(f"Row {number}: {FILE_LABEL[key]} has more than {ROOM_LONGEST} characters.")
-        if len(station_name) > STATION_LONGEST:
-            problems.append(f"Row {number}: the PC Number has more than {STATION_LONGEST} characters.")
-        saved_lab = labs.get(lab_name.lower())
-        lines, notes, kind = [], [], None
-        if saved_lab is None and lab_name.lower() not in planned_rooms:
-            kind = "add"
-            notes.append("New laboratory")
-        known = lab_name.lower() in planned_rooms
-        planned = planned_rooms.setdefault(lab_name.lower(), {
-            key: (getattr(saved_lab, key) or "") if saved_lab else "" for key in PLACES})
-        for key in PLACES:
-            if where[key] and where[key] != planned[key]:
-                if saved_lab is not None or known:
-                    lines.append({"key": key, "label": FILE_LABEL[key], "old": planned[key], "new": where[key],
-                                  "position": mapping.get(key)})
-                planned[key] = where[key]
-        if lab_name.lower() not in planned_columns:
-            start, text = _start_columns(saved_lab) if saved_lab is not None else ([], set())
-            planned_columns[lab_name.lower()], planned_text[lab_name.lower()] = start, set(text)
-            if saved_lab is not None and station_label(saved_lab) != heading:  # the file's own station heading
-                lines.append({"key": "station_label", "label": "PC column", "old": station_label(saved_lab),
-                              "new": heading, "position": mapping.get("station")})
-        columns, text_keys = planned_columns[lab_name.lower()], planned_text[lab_name.lower()]
-        entry = {"row": number, "number": f"{lab_name} {station_name}".strip(), "lab": lab_name, **where,
-                 "station": station_name, "condition": "", "slots": {}, "details": {}, "columns": [],
-                 "station_label": heading}
-
-        if station_name:
-            key = (lab_name.lower(), station_name.lower())
-            if key in seen_stations:
-                problems.append(f"Row {number}: PC Number {station_name} is also on row {seen_stations[key]}.")
-            seen_stations[key] = number
-            station = next((s for s in (saved_lab.stations if saved_lab else []) if s.name.lower() == station_name.lower()), None)
-            here = slots_of(station) if station else {}
-            if station is None and kind is None:
-                kind = "add"
-                notes.append("New PC")
-            for position, heading in mapping["equipment"]:
-                wanted = cell(row, position)
-                if not wanted:
-                    continue
-                slot = match_column(columns, heading)
-                if slot is None:  # a new column of this laboratory
-                    holds_items = position in item_positions
-                    slot = new_key(heading, {k for k, _ in columns}, usual=holds_items)
-                    columns.append((slot, heading))
-                    if not holds_items:
-                        text_keys.add(slot)
-                    entry["columns"].append({"key": slot, "label": heading, **({} if holds_items else {"kind": "text"})})
-                label = dict(columns)[slot]
-                if slot in entry["slots"] or slot in entry["details"]:
-                    problems.append(f"Row {number}: two columns are the {label} of PC Number {station_name}.")
-                    continue
-                asset = None if slot in text_keys else stock.get(wanted.lower())
-                if asset is None:  # kept as the file writes it
-                    value = wanted[:VALUE_LONGEST]
-                    entry["details"][slot] = value
-                    old = detail_of(station, slot) if station else ""
-                    if old != value and station is not None:
-                        lines.append({"key": slot, "label": label, "old": old, "new": value, "position": position})
-                    continue
-                if asset.asset_id in used_assets:
-                    problems.append(f"Row {number}: property {asset.property_number} is also on row {used_assets[asset.asset_id]}.")
-                    continue
-                if not fits(asset, slot) and not _kept(asset, station, slot):
-                    problems.append(f"Row {number}: property {asset.property_number} is not a {label}.")
-                    continue
-                used_assets[asset.asset_id] = number
-                entry["slots"][slot] = asset.asset_id
-                current = here.get(slot)
-                if current is None or current.asset_id != asset.asset_id:
-                    lines.append({"key": slot, "label": label, "old": current.property_number if current else "",
-                                  "new": asset.property_number, "position": position})
-                    if asset.station_id is not None and (station is None or asset.station_id != station.station_id):
-                        notes.append(f"{asset.property_number} moves from {asset.station.lab.name} {asset.station.name}")
-            if entry["columns"]:
-                notes.append("New column" + ("s " if len(entry["columns"]) != 1 else " ")
-                             + ", ".join(c["label"] for c in entry["columns"]))
-        elif any(cell(row, position) for position, _ in mapping["equipment"]):
-            problems.append(f"Row {number}: a row with details needs a PC Number.")
-
-        if problems:
-            plan.errors.extend(problems)
-            continue
-        kind = kind or ("update" if lines or entry["columns"] else None)
-        if kind is None:
-            plan.unchanged += 1
-            continue
-        entry.update(kind=kind, lines=lines, notes=notes)
-        plan.entries.append(entry)
-    if new is not None and not plan.errors and not plan.entries:
-        plan.errors.append("No PCs were read from the file. It needs a PC Number column (PC #, PC No., ...) with "
-                           "one row per PC.")
-    return plan
-
-
-def apply_import(plan, user):
-    """Save a planned import. Its changes are not logged one by one: an import is one Activity Log entry, written by
-    the caller, and this returns what to add to it ("" or "; columns added: ...; 2 items moved ..."). The caller commits."""
-    from services.lab_custodian import pc_distribution
-    labs = {lab.name.lower(): lab for lab in Laboratory.query.all()}
-    given, texts = pc_distribution.given_places(), {}  # PCs placed by an inventory import; {station: the text columns this file sets}
-    created_labs, notes = [], []
-    was_at = {}  # {asset id: the station it was at before, or None} of the items this import may move
-    built, before = {}, {}  # {lab id: (its columns so far, its text column keys)}; {lab id: its columns before}
-    for entry in plan.entries:
-        lab = labs.get(entry["lab"].lower())
-        if lab is None:
-            lab = Laboratory(name=entry["lab"], room=entry.get("room") or None, building=entry.get("building") or None,
-                             updated_by=user.id, station_columns=[])
-            db.session.add(lab)
-            db.session.flush()
-            labs[lab.name.lower()] = lab
-            created_labs.append(lab)
-        else:
-            for key in PLACES:
-                if entry.get(key) and (getattr(lab, key) or "") != entry[key]:
-                    notes.append(f"{FILE_LABEL[key]} changed from “{getattr(lab, key) or ''}” to “{entry[key]}”")
-                    setattr(lab, key, entry[key])
-                    touch(lab, user)
-        if lab.lab_id not in built:
-            # A new laboratory starts with the file's columns only; a saved one keeps its own and adds these (unless
-            # it still has the usual five and nothing at them: see _start_columns).
-            before[lab.lab_id] = list(columns_of(lab))
-            start, text = ([], set()) if lab in created_labs else _start_columns(lab)
-            built[lab.lab_id] = (start, set(text))
-            if entry.get("station_label") and station_label(lab) != entry["station_label"]:
-                lab.station_columns = saved_columns(start if start or lab in created_labs else columns_of(lab), text,
-                                                    entry["station_label"])
-        if entry.get("columns"):
-            columns, text = built[lab.lab_id]
-            columns = columns + [(c["key"], c["label"]) for c in entry["columns"]]
-            text = text | {c["key"] for c in entry["columns"] if c.get("kind") == "text"}
-            built[lab.lab_id] = (columns, text)
-            lab.station_columns = saved_columns(columns, text, entry.get("station_label") or station_label(lab))
-            db.session.flush()
-        if not entry["station"]:
-            continue
-        station = next((s for s in lab.stations if s.name.lower() == entry["station"].lower()), None)
-        if station is None:
-            position = max([s.position for s in lab.stations] or [0]) + 1
-            station = LabStation(lab=lab, name=entry["station"], position=position, updated_by=user.id, details={})
-            db.session.add(station)
-            db.session.flush()
-        chosen = dict(slots_of(station))
-        for slot, asset_id in entry["slots"].items():
-            asset = db.session.get(ItAsset, asset_id)
-            for item in (chosen.get(slot), asset):
-                if item is not None:
-                    was_at.setdefault(item.asset_id, item.station_id)
-            chosen[slot] = asset
-        apply_station(station, {"name": station.name}, chosen, user, log=False)
-        if entry.get("details"):
-            texts[station] = {key for key, value in entry["details"].items() if station in given or detail_of(station, key) != value}
-            apply_details(station, entry["details"], user, keys=entry["details"], log=False)
-        db.session.flush()
-    for lab_id, old in before.items():
-        lab = db.session.get(Laboratory, lab_id)
-        if lab in created_labs or columns_of(lab) == old:
-            continue
-        added = [column for column in columns_of(lab) if column not in old]
-        if added:
-            notes.append(f"columns added: {columns_text(added)}")
-        touch(lab, user)
-    now_at = {asset_id: db.session.get(ItAsset, asset_id).station_id for asset_id in was_at}
-    moved = sum(1 for i, old in was_at.items() if old is not None and now_at[i] not in (None, old))
-    taken = sum(1 for i, old in was_at.items() if old is not None and now_at[i] is None)
-    for count, what in ((moved, "moved from another PC"), (taken, "taken off")):
-        if count:
-            notes.append(f"{count:,} item{'s' if count != 1 else ''} {what}")
-    if given:
-        db.session.flush()
-        serials = {lab: set(serial_columns(lab)) for lab in {station.lab for station in texts}}
-        count = pc_distribution.settle(given, [s for s, keys in texts.items() if keys & serials[s.lab]], user)
-        if count:
-            notes.append(f"{count:,} PC{'s' if count != 1 else ''} placed by an inventory import followed this file")
-    return "".join(f"; {note}" for note in notes)
-
-
-def import_summary(plan):
-    added, updated = plan.count("add"), plan.count("update")
-    parts = [f"{added:,} new" if added else "", f"{updated:,} updated" if updated else ""]
-    return ", ".join(p for p in parts if p) or "no changes"
