@@ -17,6 +17,7 @@
 .serviceable-table .field-error { margin: 4px 0 0; }
 
 .serviceable-status { display: inline-flex; align-items: center; min-height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ad-rows dd .serviceable-status { margin-left: 8px; vertical-align: middle; }  /* beside the year it ends */
 .serviceable-status.is-within { color: #12665d; background: #e7f5f1; }
 .serviceable-status.is-reminded { color: #925d0b; background: #fff4dc; }
 .serviceable-status.is-ending { color: #9a3412; background: #fff1e6; }

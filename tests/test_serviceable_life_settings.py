@@ -214,6 +214,14 @@ def test_the_page_opens_from_a_button_in_laboratory_management(app):
     assert refused.status_code == 400 and "Enter 1 to 30 years." in refused.get_data(as_text=True)
 
 
+def test_the_years_left_stand_out_beside_the_year_it_ends(app):
+    from clients import client_for
+    with app.app_context():
+        on, life = it_assets.today().year, it_assets.serviceable_life_years()
+    page = client_for(app, "Laboratory Custodian").get(f"/my/laboratories/serviceable-life/{on - life + 1}").get_data(as_text=True)
+    assert re.search(rf'<dt>Ends</dt><dd>{on + 1}<span class="serviceable-status is-(reminded|within)">1 year left</span></dd>', page)
+
+
 def test_the_page_is_for_the_laboratory_custodian_only(app):
     from clients import client_for
     assert client_for(app, "Supply and Property Officer").get("/my/laboratories/serviceable-life").status_code in (302, 403)

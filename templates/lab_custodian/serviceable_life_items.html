@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/maintenance.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/serviceable_life.css') }}">
 {% endblock %}
 {% block title %}{{ item or pcs }} Acquired in {{ year }} · Laboratory Management{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
@@ -29,7 +30,7 @@
             </dl>
         </div><div class="ad-side">
             <dl class="ad-rows">
-                <div><dt>{{ 'Ends' if left >= 0 else 'Ended' }}</dt><dd>{{ year + life }}{% if marked and left <= 0 %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ left_text }}</span>{% else %} ({{ left_text|lower }}){% endif %}</dd></div>
+                <div><dt>{{ 'Ends' if left >= 0 else 'Ended' }}</dt><dd>{{ year + life }}{% if marked and left <= 0 %}<span class="due-today-tag"><span class="due-today-dot" aria-hidden="true"></span>{{ left_text }}</span>{% elif left > 0 %}<span class="serviceable-status is-{{ 'reminded' if marked else 'within' }}">{{ left_text }}</span>{% else %} ({{ left_text|lower }}){% endif %}</dd></div>
                 {{ row('Quantity' if item else pcs ~ ' in Laboratories', '{:,}'.format(items|length)) }}
             </dl>
         </div></div></div>
