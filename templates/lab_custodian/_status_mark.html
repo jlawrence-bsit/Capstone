@@ -1,0 +1,5 @@
+{# The status of a component, or of a whole PC, with its dot: green working, amber for repair, red not working or missing, none otherwise
+   (services/lab_custodian/laboratories.py component, pc_status). #}
+{% macro status_mark(text, state=0) -%}
+<span class="status-mark">{% if state %}<span class="cond-dot is-{{ ('ok', 'repair', 'bad')[state - 1] }}" aria-hidden="true"></span>{% endif %}{{ text }}</span>
+{%- endmacro %}

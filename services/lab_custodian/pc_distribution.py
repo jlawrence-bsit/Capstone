@@ -204,6 +204,7 @@ def _fill(lab, pcs, user, serial_key=None):
         db.session.add(station)
         stations.append(station)
     for asset, station in zip(pcs, stations):
+        station.details = labs.without_status(station.details)  # of the PC that had this number before
         _seat(asset, station, serial_key)
     labs.touch(lab, user)
     return stations
@@ -452,6 +453,8 @@ def settle(given, told, user):
         if not (station in told or asset.property_number in named or (as_unit and not here)):
             continue
         details = {key: value for key, value in station.details.items() if key != MARK}
+        if station not in told:
+            details = labs.without_status(details)
         if here:
             asset.station, asset.station_slot = None, None
         if not as_unit and station not in told:

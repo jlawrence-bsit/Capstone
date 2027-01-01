@@ -156,7 +156,8 @@ def _stations_context(lab):
         slots=[(key, label) for key, label in columns if not asset_imports.off_table(label)], slots_of=rules.slots_of,
         item_slots=items, detail_of=rules.detail_of, station_label=rules.station_label(lab),
         serial_keys=serials, matched=matched, record_assets=rules.record_assets(lab, matched, asset_ids), lives=lives, shown_heading=rules.shown_heading, plain_serial=rules.plain_serial,
-        item_state=rules.item_state,
+        component=rules.component, components=(parts := rules.components_of(lab)), pc_states=rules.PC_STATUS_STATE,
+        pc_statuses={s.station_id: rules.pc_status(s, parts) for s in lab.stations} if parts else {},
         is_set=rules.is_set, slot_label=dict(columns), fits=rules.fits, wrong=wrong, marks=marks,
     )
 
@@ -311,7 +312,7 @@ def assign_to_laboratory(asset_id):
 # ------------------------------------------------------------------ one station
 def _station_page(station, values=None, problems=(), status=200, editing=True):
     """One station, on its View or Edit page."""
-    unsaved, unit = values is not None, None if editing else rules.slots_of(station).get("system_unit")
+    unsaved, unit = values is not None, rules.slots_of(station).get("system_unit")
     current = rules.slots_of(station)
     columns = rules.shown_columns(station.lab)
     text = rules.text_columns(station.lab)
@@ -320,6 +321,9 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
     values = values or {"name": station.name,
                         **{key: rules.detail_of(station, key) if key in text
                            else current[key].property_number if key in current else "" for key, _ in columns}}
+    components = rules.components_of(station.lab)
+    parts = [{**rules.component(station, key), "key": key, "label": label, "choices": rules.status_choices(key)} for key, label in components]
+    overall = rules.pc_status(station, components)
     return _no_store((render_template(
         "lab_custodian/lab_station.html", nav="laboratories", station=station, lab=station.lab, slots=columns,
         text_keys=text, locked=rules.locked_columns(station.lab), detail_of=rules.detail_of,
@@ -332,7 +336,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         values=values,
         current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
         can_transfer=not editing and equipment_transfers.can_transfer(station),
-        choices=rules.free_assets(station) if editing else {},
+        parts=parts, pc_status=overall, pc_state=rules.PC_STATUS_STATE.get(overall, 0), not_checked=rules.NOT_CHECKED,
         editing=editing, from_list=request.values.get("opened") == "list",
         fits=rules.fits, wrong=[label for key, label in columns if key in current and not rules.fits(current[key], key)],
     ), status))
@@ -352,12 +356,15 @@ def lab_station(station_id):
     if request.method == "GET":
         return _station_page(station)
     values = rules.station_values(request.form, rules.shown_columns(station.lab))
-    # The PC Number and the Property Number are those of its file: they stay as they are.
+    # The PC Number and the Property Number are those of its file, and the items at it are changed by a transfer: they stay as they are.
     current = rules.slots_of(station)
     values["name"] = station.name
-    for key in rules.locked_columns(station.lab):
+    for key in rules.locked_columns(station.lab) | {key for key, _ in rules.item_columns(station.lab)}:
         values[key] = current[key].property_number if key in current else rules.detail_of(station, key)
     problems, chosen = rules.station_problems(values, station)
+    statuses = rules.status_values(request.form, station)
+    values.update({f"status_{key}": status for key, status in statuses.items()})
+    problems += rules.status_problems(statuses, station)
     if problems:
         return _station_page(station, values, problems, 400)
     station = _get_station(station_id, lock=True)
@@ -365,12 +372,8 @@ def lab_station(station_id):
         db.session.rollback()
         flash("This PC was changed by someone else while you were editing. Check the values and save again.", "warning")
         return _station_page(_get_station(station_id), values, (), 409)
-    # Lock the chosen assets too, so two people cannot put one asset at two stations at once.
-    ids = [asset.asset_id for asset in chosen.values() if asset is not None]
-    if ids:
-        db.session.query(ItAsset).filter(ItAsset.asset_id.in_(ids)).with_for_update().populate_existing().all()
     try:
-        changes = rules.apply_station(station, values, chosen, current_user)
+        changes = rules.apply_station(station, values, chosen, current_user) + rules.apply_statuses(station, statuses, current_user)
         db.session.commit()
         serviceable_life_reminders.refresh(current_user)
     except Exception:  # noqa: BLE001

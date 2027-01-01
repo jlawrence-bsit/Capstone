@@ -134,6 +134,7 @@ def take_out(asset, station, user):
     from services.lab_custodian import laboratories as labs
     from services.lab_custodian.pc_distribution import MARK
     place = {"station": station.station_id}
+    kept = (station.details or {}).get(labs.STATUS) if labs.is_pc(asset) else None
     if asset.station_id == station.station_id:
         place["slot"] = asset.station_slot
         labs.take_asset(asset, user, log=False)
@@ -145,6 +146,8 @@ def take_out(asset, station, user):
         name = labs.detail_of(station, key)
         if name and labs.match_serials([name]).get(labs.plain_serial(name)) == asset.property_number:
             place.setdefault("serials", {})[key] = details.pop(key)
+    if kept:  # the statuses of its components go with the PC
+        place["status"], details = kept, labs.without_status(details)
     station.details = details
     labs.touch(station.lab, user)
     return place

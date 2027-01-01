@@ -527,7 +527,7 @@ def test_the_view_of_an_item_is_that_of_the_panel_it_was_opened_from(clean):
         page = say(url)
         assert panels(page) == shown, url
         assert "ZZ-PC-1" in page and "CPU (Acer)" in page and "Acquisition Date" in page, url  # which item it is
-    parts = lambda html: re.findall(r'class="is-name"><(?:strong|label)[^>]*>([^<]+)<', html)
+    parts = lambda html: re.findall(r'class="is-name"><(?:strong|label)[^>]*>(?:<a[^>]*>)?([^<]+)<', html)
     usual = ["System Unit", "Monitor", "Keyboard", "Mouse", "UPS"]
     station = f"/my/laboratories/stations/{pc.station_id}"
     assert parts(say(f"{station}/view")) == parts(say(station)) == usual  # every component, also those without an item
@@ -537,6 +537,29 @@ def test_the_view_of_an_item_is_that_of_the_panel_it_was_opened_from(clean):
 # ------------------------------------------------------------------ only assigned PCs, Macs apart
 MIXED = [HEAD, ["ZZ-PC-1", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-2", "CPU (ACER)", "05/01/2023"], ["ZZ-PC-3", "CPU (HP)", "03/06/2025"],
          ["ZZ-MAC-1", "iMac 24-inch", "03/06/2025"], ["ZZ-AC-1", "FLOOR MOUNTED (4.0HP) DAIKIN", "02/10/2023"], ["ZZ-AC-2", "FLOOR MOUNTED (4.0HP) DAIKIN", "02/18/2025"]]
+
+
+def test_only_a_status_is_chosen_on_the_edit_page(clean):
+    _confirm(clean, _upload(clean, _xlsx(MIXED)))
+    _place(clean)
+    from services.lab_custodian import laboratories as labs
+    pc = _asset("ZZ-PC-1")
+    number, lab_id = pc.station_id, pc.station.lab_id
+    url = f"/my/laboratories/stations/{number}"
+    say = lambda page: clean.get(page).get_data(as_text=True)
+    page = say(url)
+    assert re.findall(r'<select[^>]* name="([^"]+)"', page) == [f"status_{key}" for key in ("system_unit", "monitor", "keyboard", "mouse", "ups")]
+    assert "Property Information" in page and "data-slot" not in page
+    sent = lambda **more: _post(clean, url, version=re.search(r'name="version" value="([^"]*)"', say(url))[1], **more)
+    refused = sent(status_monitor="Lost", status_mouse="Working")
+    assert refused.status_code == 400 and "Choose one of the listed statuses for Monitor." in refused.get_data(as_text=True)
+    assert sent(status_monitor="Missing", status_mouse="Working", system_unit="", keyboard="ZZ-PC-2").status_code == 302
+    kept = _asset("ZZ-PC-1")
+    assert (kept.station_id, kept.station_slot) == (number, "system_unit")  # no item is taken or put there by this page
+    assert kept.station.details[labs.STATUS] == {"monitor": "Missing", "mouse": "Working"}
+    for shown in (f"{url}/view", f"/my/laboratories/{lab_id}"):
+        assert "Incomplete" in say(shown) and "Missing" in say(shown), shown
+    assert ("Monitor", "Missing") in labs.station_record(kept)["rows"]
 
 
 def test_a_pc_has_maintenance_only_while_it_is_in_a_laboratory(clean):

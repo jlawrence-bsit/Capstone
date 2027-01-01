@@ -4,7 +4,7 @@ A laboratory has stations (PC-01, PC-02, ...) and its own equipment columns (col
 Monitor, Keyboard, Mouse and UPS, or those of the file it was imported from (Headset, Webcam, ...). Each station has up
 to one asset of the IT Asset inventory in each column (its slot). The laboratory never changes an asset's own
 fields (Location, Assigned To, ...): they stay as imported. Every change is written to the Activity Logs.
-A station's condition follows the conditions of its items (station_condition): the worst one counts.
+What its parts are like is a status of each component (component) and, from these, one of the PC (pc_status).
 """
 import re
 from datetime import datetime
@@ -73,8 +73,6 @@ def list_filters(args):
 
 # ------------------------------------------------------------------ the condition of a station
 # A station's condition is worked out from the conditions its items have in IT Equipment Management (never typed in):
-# any item Unserviceable -> Unserviceable; else any For Repair -> For Repair; else Serviceable. No items: none.
-STATE_LABEL = {1: "Serviceable", 2: "For Repair", 3: "Unserviceable"}
 
 
 def item_state(condition):
@@ -82,9 +80,56 @@ def item_state(condition):
     return assets.condition_state(condition)
 
 
-def station_condition(station):
-    """The condition of a station, from its items: "Serviceable", "For Repair", "Unserviceable", or None."""
-    return STATE_LABEL.get(max([item_state(a.condition) for a in station.assets] or [0]))
+# The components of a PC (its Monitor, Keyboard, ...) have a status, not an item picked for each. It is kept with the station, in
+# lab_stations.details, as {STATUS: {component: status}}; no entry: not checked yet.
+STATUS = "_status"
+WORKING, FOR_REPAIR, NOT_WORKING, MISSING, NOT_APPLICABLE = "Working", "For Repair", "Not Working", "Missing", "Not Applicable"
+STATUSES = (WORKING, FOR_REPAIR, NOT_WORKING, MISSING, NOT_APPLICABLE)
+NOT_CHECKED = "Not Checked"
+COMPLETE, WITH_ISSUES, INCOMPLETE = "Complete", "With Issues", "Incomplete"  # of the whole PC (pc_status)
+_STATUS_STATE = {WORKING: 1, FOR_REPAIR: 2, NOT_WORKING: 3, MISSING: 3}
+
+
+def status_choices(key):
+    """The statuses a component can be given: the PC itself (System Unit) is there, so not that it is missing."""
+    return STATUSES[:3] if key == "system_unit" else STATUSES
+
+
+def components_of(lab):
+    """[(key, label)] of the components of a laboratory's PCs: the columns its pages show that are not text."""
+    apart = text_columns(lab) | locked_columns(lab)
+    return [(key, label) for key, label in shown_columns(lab) if key not in apart]
+
+
+def component(station, key):
+    """What one component of a PC is like: {item: the IT asset recorded there or None, status: "" when not checked, state: as
+    item_state, fixed: whether the status cannot be chosen}. The condition of a recorded item, once it has one, is its status."""
+    here = slots_of(station)
+    item = here.get(key)
+    if item is not None and (state := item_state(item.condition)):
+        return {"item": item, "status": STATUSES[state - 1], "state": state, "fixed": True}
+    if vacant(station):
+        return {"item": None, "status": "", "state": 0, "fixed": True}
+    status = ((station.details or {}).get(STATUS) or {}).get(key) or ""
+    return {"item": item, "status": status, "state": _STATUS_STATE.get(status, 0), "fixed": False}
+
+
+def pc_status(station, components=None):
+    """The status of a whole PC, from its components (components_of): Incomplete when one is missing, With Issues when one is for
+    repair or not working, Not Checked while one has no status, else Complete. None: no PC, or no components."""
+    components = components_of(station.lab) if components is None else components
+    if not components or vacant(station):
+        return None
+    found = {component(station, key)["status"] for key, _ in components}
+    return INCOMPLETE if MISSING in found else WITH_ISSUES if found & {FOR_REPAIR, NOT_WORKING} else NOT_CHECKED if "" in found else COMPLETE
+
+
+PC_STATUS_STATE = {COMPLETE: 1, WITH_ISSUES: 2, INCOMPLETE: 3}
+
+
+def without_status(details):
+    """The details of a station without the statuses of its components: they go with the PC that leaves it."""
+    return {key: value for key, value in (details or {}).items() if key != STATUS}
 
 
 # What a station's record says about its PC, for the PC Conditions filter. Nothing is taken for granted: a PC that no column and no
@@ -126,12 +171,15 @@ def lab_states():
     states = {name: set() for name in STATES}
     for lab in labs:
         columns = [(key, label) for key, label in shown_columns(lab) if key not in serials[lab.lab_id]]
+        parts = [key for key, _ in components_of(lab)]
         pcs = set()
         for station in lab.stations:
             mine = station.assets + [items[n] for key in serials[lab.lab_id]
                                      if (n := matched.get(plain_serial(detail_of(station, key)))) in items]
             pcs.add(max([value_state(label, detail_of(station, key)) for key, label in columns]
-                        + [item_state(asset.condition) for asset in mine] or [0]))
+                        + [item_state(asset.condition) for asset in mine]
+                        # a part that is missing or not working is an issue of the PC; its unit not working is the PC itself
+                        + [state if key == "system_unit" else min(state, 2) for key in parts if (state := component(station, key)["state"])] or [0]))
         for name, here in (("broken", 3 in pcs), ("issue", bool(pcs & {2, 3})), ("clear", pcs == {1}),
                            ("unknown", 0 in pcs), ("empty", not pcs)):
             if here:
@@ -148,7 +196,7 @@ def vacant(station):
 
 def occupied():
     """Query condition of a LabStation: not vacant()."""
-    return or_(LabStation.assets.any(), LabStation.details.op("-")("_placed") != cast({}, JSONB))
+    return or_(LabStation.assets.any(), LabStation.details.op("-")("_placed").op("-")(STATUS) != cast({}, JSONB))
 
 
 def pc_count(lab):
@@ -376,7 +424,7 @@ def station_record(asset, station_id=None, lab_id=None):
     editable = text_columns(lab) - locked_columns(lab) - keys
     fields = []
     for key, label in shown_columns(lab):
-        value = here[key].property_number if key in here else detail_of(station, key)
+        value = here[key].property_number if key in here else component(station, key)["status"] or detail_of(station, key)
         fields.append((key, tidy_heading(shown_heading(label, "Serial Number") if key in keys else label), value, key in editable))
     return {"lab": lab, "station": station, "others": found[1:], "fields": fields,
             "rows": [(heading, value) for _, heading, value, _ in fields]}
@@ -819,26 +867,6 @@ def is_set(asset):
     return "keyboard" in head and "mouse" in head
 
 
-def free_assets(station=None):
-    """The choices of each slot of a station: {slot: [asset, ...]}, only computer equipment of that kind (read from the
-    description) that is at no station, plus what is in that slot now, by Property Number. One assigned to another laboratory is
-    left out: Transfer moves it."""
-    from services.lab_custodian import equipment_disposal, laboratory_items
-    elsewhere = set().union(*(held for lab_id, held in laboratory_items.numbers().items() if station is None or lab_id != station.lab_id))
-    query = ItAsset.query.filter(equipment_disposal.in_use()).filter(or_(ItAsset.station_id.is_(None),
-                                     ItAsset.station_id == (station.station_id if station else -1)))
-    found = query.order_by(func.lower(ItAsset.property_number)).limit(5000).all()
-    choices = {key: [] for key, _ in (item_columns(station.lab) if station else SLOTS)}
-    for asset in found:
-        if asset.property_number in elsewhere:
-            continue
-        for key in choices:
-            if (_kept(asset, station, key) or (asset.station_id is None and fits(asset, key))) \
-                    and len(choices[key]) < 1000:
-                choices[key].append(asset)
-    return choices
-
-
 def station_values(form, columns=SLOTS):
     values = {"name": assets.clean_text(form.get("name", ""))}
     for key, _ in columns:
@@ -933,6 +961,35 @@ def apply_details(station, values, user, keys=None, log=True):
     return changes
 
 
+def status_values(form, station):
+    """{component: status} the Edit page of a PC sends, of the components whose status is chosen there; one not sent stays."""
+    return {key: assets.clean_text(form[f"status_{key}"]) for key, _ in components_of(station.lab)
+            if f"status_{key}" in form and not component(station, key)["fixed"]}
+
+
+def status_problems(statuses, station):
+    return [f"Choose one of the listed statuses for {label_of(station.lab, key)}." for key, status in statuses.items()
+            if status and status not in status_choices(key)]
+
+
+def apply_statuses(station, statuses, user):
+    """Save the statuses of a PC's components (status_values; "": not checked). Returns the number of changes, each logged."""
+    from services.shared import audit
+    kept, changes = dict((station.details or {}).get(STATUS) or {}), 0
+    for key, new in statuses.items():
+        old = kept.pop(key, "")
+        if new:
+            kept[key] = new
+        if old != new:
+            audit.log_event(STATION_VALUE, category="USER", remarks=station_remark(
+                station, f"{label_of(station.lab, key)} changed from “{old or NOT_CHECKED}” to “{new or NOT_CHECKED}”"))
+            changes += 1
+    if changes:
+        station.details = {**without_status(station.details), **({STATUS: kept} if kept else {})}
+        touch(station, user)
+    return changes
+
+
 def apply_station(station, values, chosen, user, log=True):
     """Save the station form. Returns the number of changes, each logged unless `log` is False. The caller commits."""
     from services.shared import audit
@@ -1022,7 +1079,7 @@ def export_labs(filters):
     """The export, one sheet per laboratory: [(laboratory, [(key, heading)], rows)]. Each sheet has the columns of its
     laboratory's stations table (shown_columns), in that order: the Property Number matched from the IT Asset records (by the serial
     number in its file's "Property Number" column; none: Unmatched), its PC column, its own columns (that one as
-    Serial Number), then the serviceable life of the matched IT asset. One row per station."""
+    Serial Number; a component: its item, else its status), the PC Status once a component of its PCs has a status, then the serviceable life of the matched IT asset. One row per station."""
     return [(lab, *export_lab(lab)) for lab, *_ in labs_query(filters).limit(EXPORT_ROWS_MOST).all()]
 
 
@@ -1032,6 +1089,9 @@ def export_lab(lab):
     headings = [(f"pn:{key}", shown_heading(label, "Property Number")) for key, label in columns if key in serials]
     headings.append(("station", station_label(lab)))
     headings += [(f"c:{key}", shown_heading(label, "Serial Number") if key in serials else label) for key, label in columns]
+    parts = components_of(lab)
+    checked = any((station.details or {}).get(STATUS) for station in lab.stations)
+    headings += [("pc_status", "PC Status")] if checked else []
     headings += [(f"life:{key}", shown_heading(label, "Serviceable Life")) for key, label in columns if key in serials]
     matched = match_serials(detail_of(s, key) for s in lab.stations for key in serials) if serials else {}
     found = assets_by_number(matched.values())
@@ -1039,13 +1099,15 @@ def export_lab(lab):
     for station in lab.stations:
         here, row = slots_of(station), {"station": station.name}
         for key, _label in columns:
-            value = here[key].property_number if key in here else detail_of(station, key)
+            value = here[key].property_number if key in here else component(station, key)["status"] or detail_of(station, key)
             row[f"c:{key}"] = value or ""
             if key in serials and value:
                 number = matched.get(plain_serial(value))
                 row[f"pn:{key}"] = number or UNMATCHED
                 if number in found:
                     row[f"life:{key}"] = life_text(assets.serviceable_life(found[number]))
+        if checked:
+            row["pc_status"] = pc_status(station, parts) or ""
         rows.append(row)
     return headings, rows
 

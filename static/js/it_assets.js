@@ -83,16 +83,3 @@
     var results = document.getElementById("asset-results");
     if (results) new MutationObserver(connectAll).observe(results, { childList: true, subtree: true });
 })();
-
-/* Edit page of a PC (templates/lab_custodian/lab_station.html): the condition beside each component is that of the item chosen in its dropdown. */
-(function () {
-    "use strict";
-    document.addEventListener("change", function (event) {
-        var select = event.target;
-        var row = select.closest && select.closest("[data-slot]");
-        if (!row || select.tagName !== "SELECT") return;
-        var option = select.options[select.selectedIndex];
-        row.querySelector("[data-slot-cond]").textContent = (option && option.getAttribute("data-cond")) || "—";
-        row.querySelector("[data-slot-warn]").hidden = !(option && option.hasAttribute("data-wrong"));
-    });
-})();

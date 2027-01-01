@@ -131,16 +131,14 @@ a.asset-number:hover { text-decoration: underline; }
 .station-table .station-asset:hover, .station-table .station-asset:focus-visible { color: var(--ink); }
 .station-table .is-wrong-slot .station-asset { color: #b42318; font-weight: 600; }
 .asset-form .panel-subheader { border-top: 1px solid #edf0f4; }
-/* The components of a PC (lab_station.html): what each one is, and the item at it */
-.component-table td.is-name :is(strong, label) { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+/* The components of a PC (lab_station.html): what each one is, and its status */
+.status-mark { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); white-space: nowrap; }
+.component-table td.is-name :is(strong, label, a) { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
 .component-table.is-editing { table-layout: fixed; }
 .component-wrap:has(.is-editing) { overflow: visible; }  /* an open list may pass the table's edge */
-.component-table .smenu { display: block; width: 100%; min-width: 0; max-width: none; }
+.component-table .smenu { display: block; width: 100%; min-width: 0; max-width: 260px; }
 .component-table .smenu-list, .component-table .smenu-list * { text-align: left; }
 .component-table .smenu-trigger { width: 100%; max-width: none; padding-inline: 12px; font-size: 13px; font-weight: 400; }
-.component-table .slot-warn { margin-top: 6px; }
-.slot-warn { display: inline-flex; align-items: center; gap: 4px; color: #b42318; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
-.slot-warn[hidden] { display: none; }
 
 .station-empty { margin: 0; font-size: 13px; }
 @media (max-width: 760px) {

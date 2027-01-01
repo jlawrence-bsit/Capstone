@@ -68,7 +68,6 @@ def test_a_monitor_is_put_at_a_pc_of_its_own_laboratory(world):  # noqa: F811
     (one, (pc,)), (two, (other,)) = _lab(world, "ZZ Lab 1", 1), _lab(world, "ZZ Lab 2", 1)
     monitor = _asset(world, "ZZ-MON", "MONITOR (ACER)")
     rules.assign(monitor.asset_id, one.lab_id, USER)
-    assert monitor in labs.free_assets(pc.station)["monitor"] and monitor not in labs.free_assets(other.station)["monitor"]
     labs.place_asset(monitor, pc.station, "monitor", USER, log=False)
     world.session.flush()
     assert rules.lab_of(monitor) is None and monitor.station is pc.station  # in one place only

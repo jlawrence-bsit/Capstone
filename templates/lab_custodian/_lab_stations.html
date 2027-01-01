@@ -1,6 +1,7 @@
 {# The stations of a laboratory: the table on its page (laboratory.html).
    Needs users/lab_custodian/laboratories.py _stations_context. #}
 {% import "shared/macros.html" as m %}
+{% from "lab_custodian/_status_mark.html" import status_mark %}
 {#- The serviceable life of a matched IT asset (the rule of IT Equipment Management): its classification, then what is left. -#}
 {% macro serviceable(life) -%}
 {%- if life -%}<span>{{ life|lab_life }}</span>{%- endif -%}
@@ -26,6 +27,7 @@
                             {% if transferable %}<th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every PC shown"></th>{% endif %}
                             {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Property Number')|heading }}</th>{% endfor %}
                             <th class="col-station">{{ station_label|heading }}</th>
+                            {% if components %}<th>PC Status</th>{% endif %}
                             {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number')|heading }}</th>{% else %}<th>{{ label|heading }}</th>{% endif %}{% endfor %}
                             {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Serviceable Life')|heading }}</th>{% endfor %}
                             <th class="col-actions station-actions">Actions</th>
@@ -51,13 +53,14 @@
                             <td data-label="{{ shown_heading(label, 'Property Number')|heading }}"{% if not number %} class="muted"{% endif %}>{{ number or ('Unmatched' if detail_of(station, key) else '') }}</td>
                             {% endfor %}
                             <td data-label="{{ station_label|heading }}" class="col-code col-station"><a class="asset-number row-link" href="{{ view_url }}" aria-label="{{ station.name|pc_name }}">{{ station.name }}</a></td>
+                            {% if components %}{% set overall = pc_statuses[station.station_id] %}<td data-label="PC Status">{{ status_mark(overall, pc_states.get(overall, 0)) if overall else '—' }}</td>{% endif %}
                             {% for key, label in slots %}
                             {% set asset = here.get(key) %}
                             {% if asset %}
                             {% set bad = not fits(asset, key) %}
                             {#- The item's own condition (IT Equipment Management) as a dot: green Serviceable (GC, ...), amber For
                                 Repair, red Unserviceable. Pointing at the cell shows the description and condition. -#}
-                            {% set state = item_state(asset.condition) %}
+                            {% set state = component(station, key).state %}
                             <td data-label="{{ label|heading }}" class="col-code slot-td{{ ' is-wrong-slot' if bad }}"
                                 data-tip="{{ ('Not a ' ~ label ~ ' · ') if bad }}{{ asset.description|neat('description') or 'No description' }}{{ (' · Condition: ' ~ asset.condition|neat('condition')) if asset.condition }}">
                                 <a class="station-asset" href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id) }}">
@@ -67,6 +70,8 @@
                             </td>
                             {% elif key == 'mouse' and here.get('keyboard') and is_set(here.get('keyboard')) %}
                             <td data-label="{{ label|heading }}" class="muted" title="Part of the keyboard and mouse set {{ here.get('keyboard').property_number }}">(in set)</td>
+                            {% elif component(station, key).status %}
+                            <td data-label="{{ label|heading }}">{{ status_mark(component(station, key).status, component(station, key).state) }}</td>
                             {% elif key in serial_keys %}
                             <td data-label="{{ shown_heading(label, 'Serial Number')|heading }}" class="station-text">{{ detail_of(station, key) or '—' }}</td>
                             {% else %}

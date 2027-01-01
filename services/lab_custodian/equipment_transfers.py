@@ -208,7 +208,7 @@ def transfer(asset_ids, lab_id, values, user, acquired_on=lambda asset: None):
                                created_at=utcnow(), created_by=user.id, created_by_name=actor_name(user),
                                **{key: values[key] or None for key, *_ in TEXTS})
     db.session.add(report)
-    lines, taken = {}, []
+    lines, taken, statuses = {}, [], {}  # statuses: of the components of each PC
     places = labs.places([item.asset.property_number for item in items])
     for asset, station in items:
         lines[asset.asset_id] = EquipmentTransferItem(
@@ -217,7 +217,7 @@ def transfer(asset_ids, lab_id, values, user, acquired_on=lambda asset: None):
             condition=asset.condition, accountable_person=asset.accountable_person, from_pc=station.name if station else None)
         taken.append(_Taken(asset, station, asset.station_slot))
         for _, place, _ in places.get(asset.property_number, ()):
-            equipment_disposal.take_out(asset, place, user)
+            statuses[asset.asset_id] = equipment_disposal.take_out(asset, place, user).get("status") or statuses.get(asset.asset_id)
         laboratory_items.take(asset)
     db.session.flush()
     for _, station, _ in taken:
@@ -226,6 +226,8 @@ def transfer(asset_ids, lab_id, values, user, acquired_on=lambda asset: None):
     if to:
         for id_, station in _put(taken, to, user).items():
             lines[id_].to_pc = station.name if station else None
+            if station is not None and statuses.get(id_):
+                station.details = {**(station.details or {}), labs.STATUS: statuses[id_]}
     else:
         for asset, station, slot in (one for one in taken if one.station is not None):  # taken out by a person: it does not wait to be assigned (pc_distribution.waiting)
             audit.log_event(labs.ASSET_TAKEN, category="USER", remarks=labs.station_remark(
