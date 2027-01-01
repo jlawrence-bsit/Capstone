@@ -84,29 +84,15 @@
     if (results) new MutationObserver(connectAll).observe(results, { childList: true, subtree: true });
 })();
 
-/* Station page (templates/lab_custodian/lab_station.html): the card under each slot shows the item chosen in its dropdown. */
+/* Edit page of a PC (templates/lab_custodian/lab_station.html): the condition beside each component is that of the item chosen in its dropdown. */
 (function () {
     "use strict";
     document.addEventListener("change", function (event) {
         var select = event.target;
-        var slot = select.closest && select.closest("[data-slot]");
-        if (!slot || select.tagName !== "SELECT") return;
-        var card = slot.querySelector("[data-slot-card]");
+        var row = select.closest && select.closest("[data-slot]");
+        if (!row || select.tagName !== "SELECT") return;
         var option = select.options[select.selectedIndex];
-        if (!card) return;
-        if (!option || !option.value || !option.getAttribute("data-url")) { card.hidden = true; return; }
-        var desc = option.getAttribute("data-desc") || "";
-        var text = card.querySelector("[data-slot-desc]");
-        text.textContent = desc;
-        text.title = desc;
-        card.querySelector("[data-slot-link]").href = option.getAttribute("data-url");
-        var cond = option.getAttribute("data-cond") || "";
-        var pill = card.querySelector("[data-slot-cond]");
-        pill.textContent = cond;
-        pill.hidden = !cond;
-        var wrong = option.hasAttribute("data-wrong");
-        card.querySelector("[data-slot-warn]").hidden = !wrong;
-        card.classList.toggle("is-wrong", wrong);
-        card.hidden = false;
+        row.querySelector("[data-slot-cond]").textContent = (option && option.getAttribute("data-cond")) || "—";
+        row.querySelector("[data-slot-warn]").hidden = !(option && option.hasAttribute("data-wrong"));
     });
 })();

@@ -68,9 +68,9 @@
                             {% elif key == 'mouse' and here.get('keyboard') and is_set(here.get('keyboard')) %}
                             <td data-label="{{ label|heading }}" class="muted" title="Part of the keyboard and mouse set {{ here.get('keyboard').property_number }}">(in set)</td>
                             {% elif key in serial_keys %}
-                            <td data-label="{{ shown_heading(label, 'Serial Number')|heading }}" class="station-text">{{ detail_of(station, key) }}</td>
+                            <td data-label="{{ shown_heading(label, 'Serial Number')|heading }}" class="station-text">{{ detail_of(station, key) or '—' }}</td>
                             {% else %}
-                            <td data-label="{{ label|heading }}" class="station-text">{{ detail_of(station, key)|neat(label) }}</td>
+                            <td data-label="{{ label|heading }}" class="station-text">{{ detail_of(station, key)|neat(label) or '—' }}</td>
                             {% endif %}
                             {% endfor %}
                             {% for key, label in slots if key in serial_keys %}<td data-label="{{ shown_heading(label, 'Serviceable Life')|heading }}" class="asset-life-cell"><div class="asset-life">{{ serviceable(lives.get(matched.get(plain_serial(detail_of(station, key))))) }}</div></td>{% endfor %}

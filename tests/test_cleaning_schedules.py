@@ -521,12 +521,16 @@ def test_the_view_of_an_item_is_that_of_the_panel_it_was_opened_from(clean):
     item = f"/my/it-assets/{pc.asset_id}"
     pages = {item: ["Property Information"], f"{item}?lab={lab}": ["Property Information", "Laboratory"],
              f"/my/maintenance/items/{pc.asset_id}": ["Property Information", "Maintenance"],
-             f"/my/laboratories/stations/{pc.station_id}/view": ["Property Information", "Laboratory"],
+             f"/my/laboratories/stations/{pc.station_id}/view": ["Property Information", "Laboratory", "Components"],
              f"{item}/edit": ["Property Information", "Laboratory", "Maintenance"]}  # Edit has the whole record
     for url, shown in pages.items():
         page = say(url)
         assert panels(page) == shown, url
         assert "ZZ-PC-1" in page and "CPU (Acer)" in page and "Acquisition Date" in page, url  # which item it is
+    parts = lambda html: re.findall(r'class="is-name"><(?:strong|label)[^>]*>([^<]+)<', html)
+    usual = ["System Unit", "Monitor", "Keyboard", "Mouse", "UPS"]
+    station = f"/my/laboratories/stations/{pc.station_id}"
+    assert parts(say(f"{station}/view")) == parts(say(station)) == usual  # every component, also those without an item
     assert all(f'href="{link}' in say(item) for link in (f"/my/laboratories/{lab}", f"/my/maintenance/items/{pc.asset_id}/history", "/my/maintenance/record?asset="))
 
 

@@ -50,7 +50,8 @@
         {% for key, label in slots if key in locked %}<input type="hidden" name="{{ key }}" value="{{ values[key] }}">{% endfor %}
     {% endif %}
         {% set edited = slots|rejectattr(0, 'in', locked)|list %}
-        {% set has_items = edited|rejectattr(0, 'in', text_keys)|list %}
+        {% set components = edited|rejectattr(0, 'in', text_keys)|list %}
+        {% set status = edited|selectattr(0, 'in', text_keys)|list %}
     {% if unit %}{{ identity_panel(unit, unit_acquired, unit_life) }}{% endif %}{# the PC itself #}
     <section class="schedule-panel" aria-labelledby="sec-station">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-station">Laboratory</h3></div></div>
@@ -79,54 +80,16 @@
                 {% set life = lives.get(number) if number else none %}
                 {% if life %}<div><dt>Serviceable Life</dt><dd title="{{ life.problem or life.note or '' }}">{{ life|lab_life }}</dd></div>{% endif %}
                 {% endfor %}
-                {% if condition %}<div><dt>Condition</dt><dd title="From its items' conditions">{{ condition }}</dd></div>{% endif %}
             </dl>
             </div>
-            {% if edited %}
+            {% if status %}
             <div class="ad-side">
-            <h4 class="ad-group">{{ 'PC Status' if not has_items else 'PC Items' if has_items|length == edited|length else 'Items and Status' }}</h4>
-            <dl class="ad-rows{{ ' ad-inputs' if editing and has_items }}">
-            {% for key, label in edited %}
-            {% if not editing %}
-                {% set item = current.get(key) %}
-                {% if item %}<div><dt>{{ tidy_heading(label) }}</dt><dd><a href="{{ url_for('records.it_asset_details', asset_id=item.asset_id, **origin) }}" title="{{ item.description|neat('description') or 'No description' }}">{{ item.property_number }}</a></dd></div>
+            <h4 class="ad-group">PC Status</h4>
+            <dl class="ad-rows">
+            {#- The text columns of the laboratory's file: what it says for this station. -#}
+            {% for key, label in status %}
+                {% if editing %}{{ edit_row(key, tidy_heading(label), values[key]|neat(label), value_longest) }}
                 {% else %}{{ row(tidy_heading(label), detail_of(station, key)|neat(label) or '—') }}{% endif %}
-            {% elif key in text_keys %}
-                {#- A text column of the laboratory's file: what it says for this station. -#}
-                {{ edit_row(key, tidy_heading(label), values[key]|neat(label), value_longest) }}
-            {% else %}
-            {#- Only the items of this slot's kind (services.lab_custodian.laboratories.free_assets); an item put here before that rule
-                stays listed and is marked "Not a ...". The card under the dropdown shows the chosen item
-                (static/js/it_assets.js keeps it in step with the dropdown). -#}
-            {% set picked = (values[key] or '')|lower %}
-            {% set sel = namespace(asset=none) %}
-                <div class="ad-edit"><dt><label for="edit-{{ key }}">{{ tidy_heading(label) }}</label></dt><dd class="field" data-slot>
-                <select id="edit-{{ key }}" name="{{ key }}" data-menu aria-label="{{ label }}">
-                    <option value="">None</option>
-                    {% for a in choices[key] %}
-                    {% if a.property_number|lower == picked %}{% set sel.asset = a %}{% endif %}
-                    <option value="{{ a.property_number }}" {{ 'selected' if a.property_number|lower == picked }}
-                        data-desc="{{ a.description|neat('description') or 'No description' }}" data-cond="{{ a.condition|neat('condition') or '' }}"
-                        data-url="{{ url_for('records.it_asset_details', asset_id=a.asset_id, **origin) }}"
-                        {{ 'data-wrong' if not fits(a, key) }}>{{ a.property_number }}{% if a.description %} · {{ a.description|neat('description')|truncate(40, true, '…') }}{% endif %}</option>
-                    {% endfor %}
-                    {% if picked and not sel.asset %}<option value="{{ values[key] }}" selected>{{ values[key] }}</option>{% endif %}
-                </select>
-                {% set noted = detail_of(station, key) %}
-                {% if noted and not picked %}<span class="field-help">In the file: {{ noted }}</span>{% endif %}
-                {% set chosen = sel.asset %}
-                {% set wrong = chosen and not fits(chosen, key) %}
-                <div class="slot-card{{ ' is-wrong' if wrong }}" data-slot-card {{ 'hidden' if not chosen }}>
-                    <p class="slot-card-desc" data-slot-desc title="{{ chosen.description|neat('description') if chosen else '' }}">{{ (chosen.description|neat('description') or 'No description') if chosen }}</p>
-                    <div class="slot-card-foot">
-                        {#- The item's own condition, as kept in IT Equipment Management. -#}
-                        <span class="slot-cond" data-slot-cond {{ 'hidden' if not (chosen and chosen.condition) }}>{{ chosen.condition|neat('condition') if chosen }}</span>
-                        <span class="slot-warn" data-slot-warn {{ 'hidden' if not wrong }}>{{ m.icon('alert', 13) }} Not a {{ label }}</span>
-                        <a class="slot-open" data-slot-link href="{{ url_for('records.it_asset_details', asset_id=chosen.asset_id, **origin) if chosen else '#' }}">{{ m.icon('eye', 13) }} View item</a>
-                    </div>
-                </div>
-                </dd></div>
-            {% endif %}
             {% endfor %}
             </dl>
             </div>
@@ -134,6 +97,53 @@
             </div>
         </div>
     </section>
+    {% if components %}{# what the PC is made of: every component, with the item at it or none #}
+    <section class="schedule-panel" aria-labelledby="sec-components">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-components">Components</h3></div></div>
+        <div class="panel-body">
+            <div class="table-wrap component-wrap">
+                <table class="event-table schedule-table component-table card-table{{ ' is-editing' if editing }}">
+                    <thead><tr><th class="is-name">Component</th>{% if editing %}<th>Item</th>{% else %}<th>Property Number</th><th>Description</th>{% endif %}<th class="is-condition">Condition</th></tr></thead>
+                    <tbody>{% for key, label in components %}
+                    {% set name, noted = tidy_heading(label), detail_of(station, key) %}
+                    {% if not editing %}
+                        {% set item = current.get(key) %}
+                        {% set open_url = url_for('records.it_asset_details', asset_id=item.asset_id, **origin) if item %}
+                        <tr{% if open_url %} data-open="{{ open_url }}"{% endif %}>
+                            <td data-label="Component" class="is-name"><strong>{{ name }}</strong></td>
+                            <td data-label="Property Number">{% if item %}<a class="row-link" href="{{ open_url }}">{{ item.property_number }}</a>{% else %}{{ noted|neat(label) or '—' }}{% endif %}</td>
+                            <td data-label="Description" class="col-desc">{{ (item.description|neat('description') if item) or '—' }}</td>
+                            <td data-label="Condition">{{ (item.condition|neat('condition') if item) or '—' }}</td>
+                        </tr>
+                    {% else %}
+                        {#- Only the items of this component's kind (services.lab_custodian.laboratories.free_assets); an item put here before that rule
+                            stays listed and is marked "Not a ...". Its condition follows the dropdown (static/js/it_assets.js). -#}
+                        {% set picked = (values[key] or '')|lower %}
+                        {% set sel = namespace(asset=none) %}
+                        <tr data-slot>
+                            <td data-label="Component" class="is-name"><label for="edit-{{ key }}">{{ name }}</label></td>
+                            <td data-label="Item">
+                                <select id="edit-{{ key }}" name="{{ key }}" data-menu aria-label="{{ name }}">
+                                    <option value="">None</option>
+                                    {% for a in choices[key] %}
+                                    {% if a.property_number|lower == picked %}{% set sel.asset = a %}{% endif %}
+                                    <option value="{{ a.property_number }}" {{ 'selected' if a.property_number|lower == picked }} data-cond="{{ a.condition|neat('condition') or '' }}"
+                                        {{ 'data-wrong' if not fits(a, key) }}>{{ a.property_number }}{% if a.description %} · {{ a.description|neat('description')|truncate(70, true, '…') }}{% endif %}</option>
+                                    {% endfor %}
+                                    {% if picked and not sel.asset %}<option value="{{ values[key] }}" selected>{{ values[key] }}</option>{% endif %}
+                                </select>
+                                <span class="slot-warn" data-slot-warn {{ 'hidden' if not (sel.asset and not fits(sel.asset, key)) }}>{{ m.icon('alert', 13) }} Not a {{ name }}</span>
+                                {% if noted and not picked %}<span class="field-help">In the file: {{ noted }}</span>{% endif %}
+                            </td>
+                            <td data-label="Condition" data-slot-cond>{{ (sel.asset.condition|neat('condition') if sel.asset) or '—' }}</td>
+                        </tr>
+                    {% endif %}
+                    {% endfor %}</tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+    {% endif %}
     {% if editing %}
         <div class="form-actions">
             <a class="schedule-btn" href="{{ leave_url }}">Cancel</a>

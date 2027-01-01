@@ -131,18 +131,16 @@ a.asset-number:hover { text-decoration: underline; }
 .station-table .station-asset:hover, .station-table .station-asset:focus-visible { color: var(--ink); }
 .station-table .is-wrong-slot .station-asset { color: #b42318; font-weight: 600; }
 .asset-form .panel-subheader { border-top: 1px solid #edf0f4; }
-/* The chosen item under a slot's dropdown: its description, and a link to its details. */
-.slot-card { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border: 1px solid #e3e8ef; border-radius: 8px; background: #f8fafc; }
-.slot-card[hidden] { display: none; }
-.slot-card-desc { display: -webkit-box; overflow: hidden; margin: 0; color: #475569; font-size: 12px; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
-.slot-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
-.slot-open { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; color: var(--ink); font-size: 12px; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.slot-open:hover, .slot-open:focus-visible { text-decoration: underline; }
+/* The components of a PC (lab_station.html): what each one is, and the item at it */
+.component-table td.is-name :is(strong, label) { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
+.component-table.is-editing { table-layout: fixed; }
+.component-wrap:has(.is-editing) { overflow: visible; }  /* an open list may pass the table's edge */
+.component-table .smenu { display: block; width: 100%; min-width: 0; max-width: none; }
+.component-table .smenu-list, .component-table .smenu-list * { text-align: left; }
+.component-table .smenu-trigger { width: 100%; max-width: none; padding-inline: 12px; font-size: 13px; font-weight: 400; }
+.component-table .slot-warn { margin-top: 6px; }
 .slot-warn { display: inline-flex; align-items: center; gap: 4px; color: #b42318; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
 .slot-warn[hidden] { display: none; }
-.slot-card.is-wrong { border-color: #f5c2c0; background: #fef3f2; }
-.slot-cond { color: #475569; font-size: 12px; font-weight: 600; }
-.slot-cond[hidden] { display: none; }
 
 .station-empty { margin: 0; font-size: 13px; }
 @media (max-width: 760px) {
@@ -200,7 +198,6 @@ a.asset-number:hover { text-decoration: underline; }
 .ad-side + .ad-side { padding-left: 32px; border-left: 1px solid #e5ebf3; }
 .asset-detail .ad-group { margin: 0 0 10px; color: var(--ink); font-size: 13.5px; font-weight: 700; line-height: 1.35; }
 .asset-detail .ad-group-next { margin-top: 18px; }
-.ad-rows.ad-inputs > div { padding: 4px 0; border-top: 0; }
 /* A value being edited: its row as on the view page, with a box drawn around the value (the text does not move) */
 .asset-detail .ad-box dt label { margin: 0; color: inherit; font: inherit; }
 .asset-detail .ad-box dd { display: block; }
@@ -218,11 +215,6 @@ a.asset-number:hover { text-decoration: underline; }
 .ad-edit dd { white-space: normal; }
 .ad-edit :is(input, textarea) { box-sizing: border-box; width: 100%; }
 .ad-edit textarea { display: block; min-height: 76px; padding: 9px 11px; line-height: 1.45; resize: vertical; }
-/* An item chosen for a station: its card under the list */
-.ad-edit [data-slot] .smenu { display: block; width: 100%; max-width: none; }
-.ad-edit [data-slot] .smenu-trigger { width: 100%; max-width: none; padding-inline: 12px; font-size: 13px; font-weight: 400; }
-.ad-rows > .ad-edit:has(.slot-card:not([hidden]), .field-help) { align-items: start; }
-.ad-edit:has(.slot-card:not([hidden]), .field-help) dt { padding-top: 10px; }
 @media (max-width: 1100px) {
   .ad-split { grid-template-columns: minmax(0, 1fr); }
   .ad-side:first-child:not(:only-child) { padding-right: 0; }

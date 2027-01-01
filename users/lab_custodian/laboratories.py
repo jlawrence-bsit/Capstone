@@ -332,7 +332,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         values=values,
         current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
         can_transfer=not editing and equipment_transfers.can_transfer(station),
-        condition=rules.station_condition(station), choices=rules.free_assets(station) if editing else {},
+        choices=rules.free_assets(station) if editing else {},
         editing=editing, from_list=request.values.get("opened") == "list",
         fits=rules.fits, wrong=[label for key, label in columns if key in current and not rules.fits(current[key], key)],
     ), status))
