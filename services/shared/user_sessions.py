@@ -11,6 +11,7 @@ from services.super_admin.monitor_store import connect
 SEEN_EVERY = 30              # seconds between two updates of "last active"
 LIFETIME = 8 * 3600          # PERMANENT_SESSION_LIFETIME: a browser not seen for longer has no session left
 KEEP = 31 * 24 * 3600        # ended rows are kept as long as a "remember me" cookie lives, to refuse it
+MOBILE_APP = "CCSFP Notifications (Android)"  # the agent of a session of the mobile app (account/mobile_app.py)
 # Requests a page makes by itself: they do not show that someone is there.
 BACKGROUND = {"system_theme_api", "account.new_notifications", "account.terms_update", "procurement.due_reminders",
               "procurement.notification_urgency_state", "records.notification_urgency_state",
@@ -75,6 +76,8 @@ def active():
 def device(agent):
     """'Edge on Windows' from a User-Agent header."""
     agent = agent or ""
+    if agent == MOBILE_APP:
+        return "Mobile app on Android"
     browser = next((name for mark, name in (("Edg", "Edge"), ("OPR", "Opera"), ("Firefox", "Firefox"), ("Chrome", "Chrome"),
                                              ("Safari", "Safari")) if mark in agent), "Unknown browser")
     system = next((name for mark, name in (("Windows", "Windows"), ("Android", "Android"), ("iPhone", "iPhone"),

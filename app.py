@@ -22,6 +22,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import joinedload
 
 from account import account_bp
+from account.mobile_app import mobile_bp
 from users.admin import admin_bp
 from users.super_admin import superadmin_bp
 from auth import auth_bp
@@ -752,12 +753,22 @@ def create_app(config_class=Config) -> Flask:
             return jsonify(signed_out=True), 401
         return redirect(url_for("auth.login"))
 
+    def _mobile_access():
+        closed = system_controls.get("maintenance")
+        if system_controls.is_blocked(request.remote_addr):
+            return jsonify(error="Access from your network has been blocked for security reasons. Please contact the system administrator."), 403
+        if closed:
+            return jsonify(error=closed.get("message") or "The system is temporarily unavailable. Please try again later."), 503
+        return None
+
     @app.before_request
     def _system_access():
         """Blocked addresses and maintenance mode (services/shared/system_controls.py). A signed-in Super Administrator always
         gets through, so neither can lock out the person who controls them."""
         if request.endpoint == "static":
             return None
+        if request.blueprint == "mobile":  # the mobile app has no cookie, so nobody is signed in here, and it needs the message alone
+            return _mobile_access()
         blocked = system_controls.is_blocked(request.remote_addr)
         closed = system_controls.get("maintenance")
         if not blocked and not closed or current_user.is_authenticated and current_user.is_super_admin:
@@ -822,6 +833,8 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(property_bp)
     app.register_blueprint(records_bp)
     app.register_blueprint(account_bp)
+    app.register_blueprint(mobile_bp)
+    csrf.exempt(mobile_bp)  # it reads no cookie: each request carries the token of the app
 
     @app.url_defaults
     def _static_cache_bust(endpoint, values):
@@ -1193,4 +1206,6 @@ app = create_app()
 
 if __name__ == "__main__":
     # Debug mode exposes an interactive debugger; enable it only explicitly (FLASK_DEBUG=1).
-    app.run(debug=os.environ.get("FLASK_DEBUG", "0") == "1")
+    debug = os.environ.get("FLASK_DEBUG", "0") == "1"
+    # APP_HOST=0.0.0.0 in .env lets phones on the same Wi-Fi reach this computer (mobile_app/README.md); never with the debugger.
+    app.run(debug=debug, host=None if debug else os.environ.get("APP_HOST") or None)
