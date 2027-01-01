@@ -48,6 +48,7 @@ STATION_CONDITION = "LAB_STATION_CONDITION_UPDATED"
 ASSET_PLACED = "LAB_STATION_ASSET_ASSIGNED"
 ASSET_TAKEN = "LAB_STATION_ASSET_REMOVED"
 STATION_VALUE = "LAB_STATION_VALUE_UPDATED"  # a value of a text column (from its file: CLEAN, ISSUES, ...)
+COMPONENTS_UPDATED = "LAB_COMPONENTS_UPDATED"  # the statuses of the components of several PCs at once
 VALUE_LONGEST = 300  # a value of a text column
 
 
@@ -972,8 +973,8 @@ def status_problems(statuses, station):
             if status and status not in status_choices(key)]
 
 
-def apply_statuses(station, statuses, user):
-    """Save the statuses of a PC's components (status_values; "": not checked). Returns the number of changes, each logged."""
+def apply_statuses(station, statuses, user, log=True):
+    """Save the statuses of a PC's components (status_values; "": not checked). Returns the number of changes, each logged unless `log` is False."""
     from services.shared import audit
     kept, changes = dict((station.details or {}).get(STATUS) or {}), 0
     for key, new in statuses.items():
@@ -981,13 +982,33 @@ def apply_statuses(station, statuses, user):
         if new:
             kept[key] = new
         if old != new:
-            audit.log_event(STATION_VALUE, category="USER", remarks=station_remark(
-                station, f"{label_of(station.lab, key)} changed from “{old or NOT_CHECKED}” to “{new or NOT_CHECKED}”"))
+            if log:
+                audit.log_event(STATION_VALUE, category="USER", remarks=station_remark(
+                    station, f"{label_of(station.lab, key)} changed from “{old or NOT_CHECKED}” to “{new or NOT_CHECKED}”"))
             changes += 1
     if changes:
         station.details = {**without_status(station.details), **({STATUS: kept} if kept else {})}
         touch(station, user)
     return changes
+
+
+def open_components(stations, components):
+    """The components whose status can be chosen at one of these PCs at least: [(key, label)]."""
+    return [(key, label) for key, label in components if any(not component(station, key)["fixed"] for station in stations)]
+
+
+def apply_statuses_to(stations, statuses, user):
+    """Give the components of several PCs of one laboratory the same statuses ({component: status}, NOT_CHECKED clears it); a
+    component not in `statuses`, or that follows its item, stays. Returns the PCs that changed; one entry in the Activity Logs."""
+    from services.shared import audit
+    changed = [station for station in stations if apply_statuses(station, {
+        key: "" if status == NOT_CHECKED else status for key, status in statuses.items() if not component(station, key)["fixed"]}, user, log=False)]
+    if changed:
+        lab, names = changed[0].lab, [station.name for station in changed]
+        audit.log_event(COMPONENTS_UPDATED, category="USER", remarks=(
+            f"The components of {len(names)} PC{'s' if len(names) != 1 else ''} of {lab.name} were updated: "
+            + ", ".join(f"{label_of(lab, key)} to {status}" for key, status in statuses.items()) + f". PC Number: {', '.join(names)}."))
+    return changed
 
 
 def apply_station(station, values, chosen, user, log=True):

@@ -33,6 +33,25 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
     assert labs.status_problems({"system_unit": "Missing"}, station) and not labs.status_problems({"system_unit": "Not Working"}, station)
 
 
+def test_several_pcs_are_updated_at_once(world, monkeypatch):  # noqa: F811
+    from services.shared import audit
+    from services.shared.activity_text import _as_written
+    lab, pcs = _lab(world, "ZZ Lab 1", 3)
+    stations = [pc.station for pc in pcs]
+    pcs[0].condition, pcs[1].condition, pcs[2].condition = "Good", "For Repair", None
+    parts = labs.components_of(lab)
+    assert "system_unit" not in dict(labs.open_components(stations[:2], parts)) and "system_unit" in dict(labs.open_components(stations, parts))
+    labs.apply_statuses(stations[1], {"mouse": "Missing", "ups": "Working"}, USER)
+    entries = []
+    monkeypatch.setattr(audit, "log_event", lambda action, **more: entries.append((action, more["remarks"])))
+    assert labs.apply_statuses_to(stations, {"system_unit": "Working", "monitor": "Working", "ups": labs.NOT_CHECKED}, USER) == stations
+    assert [s.details[labs.STATUS] for s in stations] == [{"monitor": "Working"}, {"mouse": "Missing", "monitor": "Working"},
+                                                          {"system_unit": "Working", "monitor": "Working"}]  # not chosen: as it was
+    (action, entry), = entries  # one, not one for each PC
+    assert action == labs.COMPONENTS_UPDATED and "components of 3 PCs of ZZ Lab 1" in entry and entry.endswith("PC Number: 1, 2, 3.") and _as_written(entry, None)
+    assert labs.apply_statuses_to(stations, {"monitor": "Working"}, USER) == []
+
+
 def test_the_statuses_go_with_the_pc(world):  # noqa: F811
     (one, (pc, condemned)), (two, _) = _lab(world, "ZZ Lab 1", 2), _lab(world, "ZZ Lab 2", 1)
     left, other = pc.station, condemned.station

@@ -309,6 +309,43 @@ def assign_to_laboratory(asset_id):
         asset=asset, labs=laboratory_items.choices(), chosen=chosen, problems=[problem] if problem else [], kept=kept, back_url=item_url), status))
 
 
+@records_bp.route("/laboratories/<int:lab_id>/components", methods=["GET", "POST"])
+@lab_custodian_required
+def pc_components(lab_id):
+    """The status of the components of the PCs ticked in a laboratory (?pc=): one form, saved for all of them. A component left at
+    No Change stays as it is at each PC."""
+    lab, saving = _get_lab(lab_id, full=True), request.method == "POST"
+    picked_ids = {int(i) for i in request.values.getlist("pc") if i.isascii() and i.isdigit() and len(i) < 18}
+    if saving and picked_ids:  # locked in one order, so that two people saving at once do not wait for each other
+        (db.session.query(LabStation).filter(LabStation.lab_id == lab_id, LabStation.station_id.in_(picked_ids))
+         .order_by(LabStation.station_id).with_for_update().populate_existing().all())
+    parts = rules.components_of(lab)
+    stations = [s for s in lab.stations if s.station_id in picked_ids and not rules.vacant(s)]
+    components = rules.open_components(stations, parts)
+    back_url = url_for("records.laboratory", lab_id=lab_id)
+    if not components or (saving and len(stations) != len(picked_ids)):
+        db.session.rollback()
+        flash("Some of the selected PCs are no longer in this laboratory. Select them again." if saving else "Select at least one PC.", "info")
+        return redirect(back_url)
+    statuses, problems, status = {}, [], 200
+    if saving:
+        statuses = {key: value for key, _ in components if (value := request.form.get(f"status_{key}", "").strip())}
+        problems = rules.status_problems({key: value for key, value in statuses.items() if value != rules.NOT_CHECKED}, stations[0])
+        if not statuses:
+            problems.append("Choose the status of at least one component.")
+        status = 400
+        if not problems:
+            changed = len(rules.apply_statuses_to(stations, statuses, current_user))
+            if _saved(f"the components of PCs of laboratory {lab_id}"):
+                flash(f"{changed} PC{'s' if changed != 1 else ''} updated." if changed else "No changes to save.", "success" if changed else "info")
+            return redirect(back_url)
+    return _no_store((render_template(
+        "lab_custodian/pc_components.html", nav="laboratories", lab=lab, stations=stations, problems=problems, chosen=statuses, back_url=back_url,
+        units={s.station_id: rules.slots_of(s).get("system_unit") for s in stations}, pc_states=rules.PC_STATUS_STATE,
+        pc_statuses={s.station_id: rules.pc_status(s, parts) for s in stations}, not_checked=rules.NOT_CHECKED, tidy_heading=rules.tidy_heading,
+        components=[(key, label, rules.status_choices(key)) for key, label in components]), status))
+
+
 # ------------------------------------------------------------------ one station
 def _station_page(station, values=None, problems=(), status=200, editing=True):
     """One station, on its View or Edit page."""

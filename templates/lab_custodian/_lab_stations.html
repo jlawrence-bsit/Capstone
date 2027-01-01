@@ -15,20 +15,21 @@
                 <p class="bulk-count" data-bulk-count data-bulk-idle-text="{{ total }}" role="status">{{ total }}</p>
                 <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
                 <div class="bulk-group" data-bulk-active hidden>
+                    {% if components %}<button type="submit" class="schedule-btn btn-plain" formaction="{{ url_for('records.pc_components', lab_id=lab.lab_id) }}">{{ m.icon('edit', 15) }}Update Components</button>{% endif %}
                     <button type="submit" class="schedule-btn schedule-btn-primary">{{ m.icon('move', 15) }}Transfer</button>
                 </div>
             </form>
             {% endif %}
             <p class="asset-total" data-find-count data-only-filtered data-noun="PC" aria-live="polite" hidden></p>
             <div class="table-wrap" data-hscroll-source>
-                <table class="event-table schedule-table asset-table station-table card-table" data-filter-table data-filter-skip="all">
+                <table class="event-table schedule-table asset-table station-table card-table" data-filter-table data-filter-skip="all" data-fit>
                     <thead>
                         <tr>
                             {% if transferable %}<th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every PC shown"></th>{% endif %}
                             {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Property Number')|heading }}</th>{% endfor %}
                             <th class="col-station">{{ station_label|heading }}</th>
                             {% if components %}<th>PC Status</th>{% endif %}
-                            {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number')|heading }}</th>{% else %}<th>{{ label|heading }}</th>{% endif %}{% endfor %}
+                            {% for key, label in slots %}{% if key in serial_keys %}<th>{{ shown_heading(label, 'Serial Number')|heading }}</th>{% else %}<th{{ ' data-whole' if key == 'system_unit' }}>{{ label|heading }}</th>{% endif %}{% endfor %}
                             {% for key, label in slots if key in serial_keys %}<th>{{ shown_heading(label, 'Serviceable Life')|heading }}</th>{% endfor %}
                             <th class="col-actions station-actions">Actions</th>
                         </tr>

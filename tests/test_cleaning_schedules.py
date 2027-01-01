@@ -561,6 +561,19 @@ def test_only_a_status_is_chosen_on_the_edit_page(clean):
         assert "Incomplete" in say(shown) and "Missing" in say(shown), shown
     assert ("Monitor", "Missing") in labs.station_record(kept)["rows"]
 
+    # several ticked PCs: one form, the PCs first
+    other, many = _asset("ZZ-PC-2").station_id, f"/my/laboratories/{lab_id}/components"
+    assert f'formaction="{many}"' in say(f"/my/laboratories/{lab_id}")
+    form = say(f"{many}?pc={number}&pc={other}")
+    assert re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', form) == ["Selected PCs (2)", "Components"] and "ZZ-PC-1" in form and "ZZ-PC-2" in form
+    both = {"pc": [number, other]}
+    for wrong, said in (({}, "Choose the status of at least one component."), ({"status_ups": "Lost"}, "listed statuses for UPS")):
+        refused = _post(clean, many, **both, **wrong)
+        assert refused.status_code == 400 and said in refused.get_data(as_text=True)
+    assert _post(clean, many, **both, status_monitor="Working", status_mouse="").status_code == 302
+    assert [_asset(n).station.details[labs.STATUS] for n in ("ZZ-PC-1", "ZZ-PC-2")] == [{"monitor": "Working", "mouse": "Working"}, {"monitor": "Working"}]
+    assert clean.get(many).status_code == 302  # none ticked
+
 
 def test_a_pc_has_maintenance_only_while_it_is_in_a_laboratory(clean):
     from database.models import Laboratory, MaintenanceRecord, MaintenanceSchedule
