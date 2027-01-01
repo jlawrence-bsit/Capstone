@@ -29,7 +29,7 @@ from database.models import ItAsset, ItAssetImport, Laboratory, LabStation
 from services.lab_custodian import asset_imports, equipment_disposal
 from services.lab_custodian import it_assets as assets
 from services.lab_custodian import laboratories as labs
-from services.shared import audit
+from services.shared import audit, page_cache
 from services.shared.neat_text import neat
 
 CAPACITY = 40
@@ -131,7 +131,8 @@ def _macs(found):
     macs = {a.asset_id for a in found if labs.is_mac(a.description)}
     unsure = [a for a in found if a.asset_id not in macs]
     came = {n for a in unsure for n in (a.first_import_id, a.last_import_id) if n}
-    files = db.session.query(ItAssetImport.import_id, ItAssetImport.stored_name).filter(ItAssetImport.import_id.in_(came)).all() if came else []
+    files = page_cache.once(("files", frozenset(came)), lambda: db.session.query(ItAssetImport.import_id, ItAssetImport.stored_name).filter(
+        ItAssetImport.import_id.in_(came)).all()) if came else []
     for import_id, stored in files:
         if stored not in _named_macs:
             shown = asset_imports.display(db.session.get(ItAssetImport, import_id)) or {"headers": [], "rows": []}
@@ -395,7 +396,7 @@ def _listed(places, left):
 def expected(ids):
     """For the pop-up that asks, where the waiting PCs `ids` would go now, by the rules of distribute(): {total, new: laboratories to create,
     labs: [[id, name, PCs, is new]], more: left out, left: PCs that go on waiting}. Nothing is saved."""
-    places, left = _plan(_waiting_pcs(ids), every_lab())
+    places, left = _plan(_waiting_pcs(ids), labs.with_stations())
     return _listed([[lab and lab.lab_id, name[:60], len(pcs), lab is None] for lab, name, pcs in places], len(left))
 
 

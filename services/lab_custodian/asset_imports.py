@@ -886,6 +886,11 @@ def latest():
     return (record, shown) if shown else None
 
 
+def _assets_of(shown):
+    """{asset id: asset} of the rows of a display; read once for a page."""
+    return base.by_id({r["asset"] for r in shown["rows"] if r["asset"]})
+
+
 def with_edits(record, shown):
     """The display with the details edited on an asset's page since the import (condition, location, ...) up to date,
     and a blank Remarks or Condition filled with the one its asset has. The saved display itself stays as it was imported."""
@@ -899,7 +904,7 @@ def with_edits(record, shown):
             Log.action.in_(keys), Log.created_at > record.imported_at):
         if keys[action] in places and (remarks or "").startswith("Property "):
             edited.setdefault(remarks[len("Property "):].split(" (")[0], set()).add(keys[action])
-    assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_({r["asset"] for r in shown["rows"] if r["asset"]}))}
+    assets = _assets_of(shown)
     inside = _numbers_in_labs() if "location" in places else ()
     for row in shown["rows"]:
         asset = assets.get(row["asset"])
@@ -921,7 +926,7 @@ def standard_rows(record, shown):
     (row["office"], row["assigned_to"]), and the text of every other column to the search (row["more"])."""
     headers = shown["headers"]
     places = {key: headers.index(name) for key, name in json.loads(record.column_map or "{}").items() if name in headers}
-    assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_({r["asset"] for r in shown["rows"] if r["asset"]}))}
+    assets = _assets_of(shown)
     left_out = hidden_columns(headers, [shown.get(key) for key in KEPT])
     left_out |= {places[key] for key in base.LISTED if key in places}
 
@@ -1010,8 +1015,7 @@ def add_facts(shown):
     """What the filters of a list ask that its file has no column for: each row's kind of item (a PC: Windows PC or Mac PC) and its asset's serviceable life today
     (row["type"], row["life"]), read by static/js/table_filter.js."""
     from services.lab_custodian import laboratories as labs, pc_distribution
-    ids, on = {r["asset"] for r in shown["rows"] if r["asset"]}, base.today()
-    assets = {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))} if ids else {}
+    on, assets = base.today(), _assets_of(shown)
     for row in shown["rows"]:
         asset = assets.get(row["asset"])
         row["type"] = labs.item_type(asset.description, names_in(shown["headers"], row["cells"])) if asset else ""

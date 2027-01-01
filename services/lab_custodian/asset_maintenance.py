@@ -11,11 +11,11 @@ from datetime import date, timedelta
 
 from flask import current_app, g, has_app_context
 from sqlalchemy import Date, case, cast, false, func, or_, text
-from sqlalchemy.orm import contains_eager, selectinload
+from sqlalchemy.orm import contains_eager
 
 from database.connection import db
-from database.models import AdminActivityLog, AssetMaintenance, ItAsset, Laboratory, LabStation, MaintenanceRecord, MaintenanceSchedule, utcnow
-from services.shared import audit, deleted_records, listing
+from database.models import AdminActivityLog, AssetMaintenance, ItAsset, MaintenanceRecord, MaintenanceSchedule, utcnow
+from services.shared import audit, deleted_records, listing, page_cache
 from services.lab_custodian import it_assets, laboratories
 from services.shared.filtering import any_of, count, equals, found, is_id, listed, picked, picks
 from services.shared.neat_text import neat
@@ -98,8 +98,7 @@ def _lab_items():
     cached = getattr(g, "_maintenance_labs", None) if has_app_context() else None
     if cached is not None:
         return cached
-    labs = Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets)).order_by(
-        laboratories._natural(Laboratory.name), Laboratory.lab_id).all()
+    labs = laboratories.with_stations()
     serials, at = {}, []  # at: (the serial numbers and the assets of a station, its PC Number)
     for lab in labs:
         keys = laboratories.serial_columns(lab)
@@ -295,7 +294,7 @@ def attention():
     must never stop a page from loading."""
     try:
         today = it_assets.today()
-        due = [day for (day,) in db.session.query(AssetMaintenance.next_due).filter(AssetMaintenance.next_due <= today)]
+        due = page_cache.once("maintenance due", lambda: [day for (day,) in db.session.query(AssetMaintenance.next_due).filter(AssetMaintenance.next_due <= today)])
         late = sum(day < today for day in due)
         return {"today": len(due) - late, "overdue": late, "total": len(due)}
     except Exception:  # noqa: BLE001

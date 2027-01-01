@@ -16,6 +16,7 @@ from sqlalchemy.orm import selectinload
 
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
+from services.shared import page_cache
 from services.lab_custodian import it_assets as assets
 from services.lab_custodian import printers
 from services.shared.filtering import any_of, count, listed, picked, picks
@@ -118,7 +119,7 @@ def lab_states():
     cached = getattr(g, "_lab_states", None) if has_app_context() else None
     if cached is not None:
         return cached
-    labs = Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets)).all()
+    labs = with_stations()
     serials = {lab.lab_id: serial_columns(lab) for lab in labs}
     matched = match_serials(v for lab in labs for s in lab.stations for key in serials[lab.lab_id] if (v := detail_of(s, key)))
     items = assets_by_number(matched.values())
@@ -505,6 +506,12 @@ def match_serials(serials):
     return {serial: next(iter(numbers)) for serial, numbers in found.items() if len(numbers) == 1}
 
 
+def with_stations():
+    """Every laboratory with its stations and their assets, in the order of Laboratory Management; read once for a page."""
+    return page_cache.once("labs", lambda: Laboratory.query.options(selectinload(Laboratory.stations).selectinload(LabStation.assets)).order_by(
+        _natural(Laboratory.name), Laboratory.lab_id).all())
+
+
 def asset_numbers_in_labs():
     """Property Numbers of the IT assets in a laboratory: put at a station, or named by a station's serial number (the
     two links of Laboratories). The serviceable life of the PCs is counted for those among them only (dashboards, Serviceable Life,
@@ -515,9 +522,7 @@ def asset_numbers_in_labs():
     from services.lab_custodian import equipment_disposal
     numbers = {n for (n,) in db.session.query(ItAsset.property_number).filter(ItAsset.station_id.isnot(None))}
     serials = []
-    # The stations and their assets in one go each: asked at every Laboratory Custodian sign-in, before the pop-ups.
-    everything = selectinload(Laboratory.stations).selectinload(LabStation.assets)
-    for lab in Laboratory.query.options(everything).all():
+    for lab in with_stations():
         keys = serial_columns(lab)
         if keys:
             serials += [detail_of(station, key) for station in lab.stations for key in keys]
@@ -531,6 +536,7 @@ def asset_numbers_in_labs():
 
 def forget_numbers():
     """After a change in this request: asset_numbers_in_labs is worked out again."""
+    page_cache.forget()
     if has_app_context():
         g.pop("_lab_asset_numbers", None)
         g.pop("_serviceable_life_members", None)
@@ -539,6 +545,7 @@ def forget_numbers():
 def forget_records():
     """After IT assets were added in this request: what names them, and which are in a laboratory, is read again."""
     from services.lab_custodian import equipment_disposal, serviceable_life_items
+    page_cache.forget()
     serviceable_life_items.forget()  # which PCs are Macs, too
     equipment_disposal.forget()
     if has_app_context():

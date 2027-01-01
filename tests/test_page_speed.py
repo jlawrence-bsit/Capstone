@@ -101,6 +101,20 @@ def test_the_settings_are_read_once_and_a_change_is_seen(app):
         assert it_assets.serviceable_life_years() == before
 
 
+def test_a_page_reads_the_laboratories_once_and_a_save_each_time(app):
+    from services.lab_custodian import laboratories
+    for method, once in (("GET", True), ("POST", False)):
+        with app.test_request_context(method=method):
+            laboratories.with_stations()
+            with questions(app) as sent:
+                laboratories.with_stations()
+            assert (sent == []) == once, method
+            laboratories.forget_records()  # something changed: read again
+            with questions(app) as sent:
+                laboratories.with_stations()
+            assert sent, method
+
+
 def test_the_dashboard_counts_match_counting_one_by_one(app):
     from database.models import DeliveryRecord, ProgramEvent
     from services.property_manager import delivery

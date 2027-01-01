@@ -80,8 +80,9 @@ def reasons(assets):
 
 
 def reasons_by_id(asset_ids):
+    from services.lab_custodian import it_assets
     asset_ids = {i for i in asset_ids if i}
-    return reasons(ItAsset.query.filter(ItAsset.asset_id.in_(asset_ids))) if asset_ids and ready() else {}
+    return reasons(it_assets.by_id(asset_ids).values()) if asset_ids and ready() else {}
 
 
 # ------------------------------------------------------------------ the assessment form

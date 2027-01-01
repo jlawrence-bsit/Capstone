@@ -33,7 +33,7 @@ from sqlalchemy import func, or_
 from database.connection import db
 from database.models import ItAsset, ItAssetImport
 from services.shared.system_settings import system_settings
-from services.shared import tables
+from services.shared import page_cache, tables
 from services.shared.filtering import any_of, count, equals, found, is_id, listed, picked, picks
 from services.shared.neat_text import neat, of_column
 from services.shared.search import best_first, matches_any
@@ -191,6 +191,12 @@ SORTS = {
 
 def today():
     return datetime.now(MANILA).date()
+
+
+def by_id(ids):
+    """{asset id: asset} of these ids; the same ones are read once for a page."""
+    ids = frozenset(ids)
+    return page_cache.once(("assets", ids), lambda: {a.asset_id: a for a in ItAsset.query.filter(ItAsset.asset_id.in_(ids))}) if ids else {}
 
 
 # ------------------------------------------------------------------ serviceable life
