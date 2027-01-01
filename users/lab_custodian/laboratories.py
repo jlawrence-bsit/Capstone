@@ -329,23 +329,24 @@ def pc_components(lab_id):
         db.session.rollback()
         flash("Some of the selected PCs are no longer in this laboratory. Select them again." if saving else "Select at least one PC.", "info")
         return redirect(back_url)
-    statuses, problems, status = {}, [], 200
+    statuses, issues, problems, status = {}, {}, [], 200
     if saving:
         statuses = {key: value for key, _ in components if (value := request.form.get(f"status_{key}", "").strip())}
-        problems = rules.status_problems(statuses, stations[0])
+        issues = rules.status_issues(request.form, statuses)
+        problems = rules.status_problems(statuses, stations, issues)
         if not statuses:
             problems.append("Choose the status of at least one component.")
         status = 400
         if not problems:
-            changed = len(rules.apply_statuses_to(stations, statuses, current_user))
+            changed = len(rules.apply_statuses_to(stations, statuses, current_user, issues))
             if _saved(f"the components of PCs of laboratory {lab_id}"):
                 flash(f"{changed} PC{'s' if changed != 1 else ''} updated." if changed else "No changes to save.", "success" if changed else "info")
             return redirect(back_url)
     return _no_store((render_template(
-        "lab_custodian/pc_components.html", nav="laboratories", lab=lab, stations=stations, problems=problems, chosen=statuses, back_url=back_url,
+        "lab_custodian/pc_components.html", nav="laboratories", lab=lab, stations=stations, problems=problems, chosen=statuses, issues=issues, back_url=back_url,
         units={s.station_id: rules.slots_of(s).get("system_unit") for s in stations}, pc_states=rules.PC_STATUS_STATE,
         pc_statuses={s.station_id: rules.pc_status(s, parts) for s in stations}, tidy_heading=rules.tidy_heading,
-        groups=rules.part_groups([{"key": key, "label": label, "choices": rules.status_choices(key)} for key, label in components])), status))
+        groups=rules.part_groups([{"key": key, "label": label, "choices": rules.status_choices(key, stations)} for key, label in components])), status))
 
 
 # ------------------------------------------------------------------ one station
@@ -361,7 +362,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
                         **{key: rules.detail_of(station, key) if key in text
                            else current[key].property_number if key in current else "" for key, _ in columns}}
     components = rules.components_of(station.lab)
-    parts = [{**rules.component(station, key), "key": key, "label": label, "choices": rules.status_choices(key)} for key, label in components]
+    parts = [{**rules.component(station, key), "key": key, "label": label, "choices": rules.status_choices(key, [station])} for key, label in components]
     overall = rules.pc_status(station, components)
     return _no_store((render_template(
         "lab_custodian/lab_station.html", nav="laboratories", station=station, lab=station.lab, slots=columns,
@@ -402,8 +403,9 @@ def lab_station(station_id):
         values[key] = current[key].property_number if key in current else rules.detail_of(station, key)
     problems, chosen = rules.station_problems(values, station)
     statuses = rules.status_values(request.form, station)
-    values.update({f"status_{key}": status for key, status in statuses.items()})
-    problems += rules.status_problems(statuses, station)
+    issues = rules.status_issues(request.form, statuses)
+    values.update({f"status_{key}": status for key, status in statuses.items()} | {f"issue_{key}": issue for key, issue in issues.items()})
+    problems += rules.status_problems(statuses, [station], issues)
     if problems:
         return _station_page(station, values, problems, 400)
     station = _get_station(station_id, lock=True)
@@ -412,7 +414,7 @@ def lab_station(station_id):
         flash("This PC was changed by someone else while you were editing. Check the values and save again.", "warning")
         return _station_page(_get_station(station_id), values, (), 409)
     try:
-        changes = rules.apply_station(station, values, chosen, current_user) + rules.apply_statuses(station, statuses, current_user)
+        changes = rules.apply_station(station, values, chosen, current_user) + rules.apply_statuses(station, statuses, current_user, issues=issues)
         db.session.commit()
         serviceable_life_reminders.refresh(current_user)
     except Exception:  # noqa: BLE001

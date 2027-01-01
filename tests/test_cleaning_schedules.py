@@ -561,6 +561,8 @@ def test_only_a_status_is_chosen_on_the_edit_page(clean):
     assert kept.station.details[labs.STATUS] == {"monitor": "Missing"}
     for shown in (f"{url}/view", f"/my/laboratories/{lab_id}"):
         assert "Incomplete" in say(shown) and "Missing" in say(shown), shown
+    unsaid = sent(status_monitor="Not Working")
+    assert unsaid.status_code == 400 and "State the issue of the Monitor." in unsaid.get_data(as_text=True)
     assert ("Monitor", "Missing") in labs.station_record(kept)["rows"]
 
     # several ticked PCs: one form, the PCs first
@@ -569,12 +571,15 @@ def test_only_a_status_is_chosen_on_the_edit_page(clean):
     form = say(f"{many}?pc={number}&pc={other}")
     assert re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', form) == ["Selected PCs (2)", "Components"] and "ZZ-PC-1" in form and "ZZ-PC-2" in form
     both = {"pc": [number, other]}
-    for wrong, said in (({}, "Choose the status of at least one component."), ({"status_ups": "Lost"}, "listed statuses for UPS")):
+    for wrong, said in (({}, "Choose the status of at least one component."), ({"status_ups": "Lost"}, "listed statuses for UPS"),
+                        ({"status_keyboard": "For Repair"}, "listed statuses for Keyboard"), ({"status_ups": "Not Working"}, "State the issue of the UPS.")):
         refused = _post(clean, many, **both, **wrong)
         assert refused.status_code == 400 and said in refused.get_data(as_text=True)
     assert _post(clean, many, **both, status_monitor="Working", status_cable_power="Missing", status_mouse="").status_code == 302
     assert [_asset(n).station.details[labs.STATUS] for n in ("ZZ-PC-1", "ZZ-PC-2")] == [{"cable_power": "Missing"}] * 2
     assert "Power Cable: Missing" in say(f"/my/laboratories/{lab_id}")
+    assert _post(clean, many, **both, status_ups="Not Working", issue_ups="Battery does not charge").status_code == 302
+    assert "Battery does not charge" in say(f"{url}/view")
     assert clean.get(many).status_code == 302  # none ticked
 
 

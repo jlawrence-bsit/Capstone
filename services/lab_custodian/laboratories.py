@@ -83,16 +83,34 @@ def item_state(condition):
 
 # The components of a PC (its Monitor, Keyboard, ...) have a status, not an item picked for each. It is kept with the station, in
 # lab_stations.details, as {STATUS: {component: status}}; only what is not as usual (_usual_status) needs to be kept.
-STATUS = "_status"
+# The issue of one that is Not Working is beside it, as {component + ISSUE: text}.
+STATUS, ISSUE, ISSUE_LONGEST = "_status", ".issue", 200
 WORKING, FOR_REPAIR, NOT_WORKING, MISSING, NOT_APPLICABLE = "Working", "For Repair", "Not Working", "Missing", "Not Applicable"
 STATUSES = (WORKING, FOR_REPAIR, NOT_WORKING, MISSING, NOT_APPLICABLE)
 COMPLETE, WITH_ISSUES, INCOMPLETE = "Complete", "With Issues", "Incomplete"  # of the whole PC (pc_status)
 _STATUS_STATE = {WORKING: 1, FOR_REPAIR: 2, NOT_WORKING: 3, MISSING: 3}
 
 
-def status_choices(key):
-    """The statuses a component can be given: the PC itself (System Unit) is there, so not that it is missing."""
-    return STATUSES[:3] if key == "system_unit" else STATUSES
+_CHOICES = {  # only what makes sense for each: one that is replaced, not repaired, is never For Repair; only what a PC can do without is Not Applicable
+    "system_unit": (WORKING, FOR_REPAIR, NOT_WORKING),  # the PC itself: it is there
+    "ups": STATUSES, "part_graphics": STATUSES,
+    **dict.fromkeys(("monitor", "part_motherboard", "part_power_supply"), (WORKING, FOR_REPAIR, NOT_WORKING, MISSING)),
+    **dict.fromkeys(("keyboard", "mouse", "part_processor", "part_memory", "part_storage", "part_fan", "cable_power", "cable_monitor", "cable_display"),
+                    (WORKING, NOT_WORKING, MISSING)),
+}
+
+
+def status_choices(key, stations=()):
+    """The statuses a component can be given (_CHOICES; a column of a laboratory's own file: any). stations: the PCs it is chosen for;
+    what one of them has now, or usually has (Not Applicable: the monitor of an iMac), is a choice too."""
+    allowed = set(_CHOICES.get(key, STATUSES))
+    for station in stations:
+        allowed |= {component(station, key)["status"], _usual_status(station, key, slots_of(station))}
+    return tuple(status for status in STATUSES if status in allowed)
+
+
+def status_text(status, issue=""):
+    return f"{status} ({issue})" if issue else status
 
 
 MAIN_PARTS = "Main Components"
@@ -133,15 +151,18 @@ def _usual_status(station, key, here):
 
 def component(station, key):
     """What one component of a PC is like: {item: the IT asset recorded there or None, status, state: as item_state, fixed: whether the
-    status cannot be chosen}. The condition of a recorded item, once it has one, is its status; "" at a number without a PC."""
+    status cannot be chosen, issue: what is wrong when it is Not Working}. The condition of a recorded item, once it has one, is its status; ""
+    at a number without a PC."""
     here = slots_of(station)
     item = here.get(key)
     if item is not None and (state := item_state(item.condition)):
-        return {"item": item, "status": STATUSES[state - 1], "state": state, "fixed": True}
+        return {"item": item, "status": STATUSES[state - 1], "state": state, "fixed": True, "issue": ""}
     if vacant(station):
-        return {"item": None, "status": "", "state": 0, "fixed": True}
-    status = ((station.details or {}).get(STATUS) or {}).get(key) or _usual_status(station, key, here)
-    return {"item": item, "status": status, "state": _STATUS_STATE.get(status, 0), "fixed": False}
+        return {"item": None, "status": "", "state": 0, "fixed": True, "issue": ""}
+    kept = (station.details or {}).get(STATUS) or {}
+    status = kept.get(key) or _usual_status(station, key, here)
+    return {"item": item, "status": status, "state": _STATUS_STATE.get(status, 0), "fixed": False,
+            "issue": kept.get(key + ISSUE, "") if status == NOT_WORKING else ""}
 
 
 def pc_status(station, components=None):
@@ -155,8 +176,9 @@ def pc_status(station, components=None):
 
 
 def part_issues(station, components):
-    """[(label, status)] of the components of a PC that are missing, for repair or not working."""
-    return [(label, status) for key, label in components if (status := component(station, key)["status"]) in (FOR_REPAIR, NOT_WORKING, MISSING)]
+    """[(label, status, with the issue when it is known)] of the components of a PC that are missing, for repair or not working."""
+    return [(label, status_text(part["status"], part["issue"])) for key, label in components
+            if (part := component(station, key))["status"] in (FOR_REPAIR, NOT_WORKING, MISSING)]
 
 
 PC_STATUS_STATE = {COMPLETE: 1, WITH_ISSUES: 2, INCOMPLETE: 3}
@@ -1004,25 +1026,44 @@ def status_values(form, station):
             if f"status_{key}" in form and not component(station, key)["fixed"]}
 
 
-def status_problems(statuses, station):
-    """"" is only for a component whose laboratory's file said something else about it (_usual_status)."""
-    return [f"Choose one of the listed statuses for {label_of(station.lab, key)}." for key, status in statuses.items()
-            if status not in status_choices(key) and (status or component(station, key)["status"])]
+def status_issues(form, statuses):
+    """{component: issue} a form sends, of the components it says are Not Working."""
+    return {key: assets.clean_text(form.get(f"issue_{key}", ""), ISSUE_LONGEST + 1) for key, status in statuses.items() if status == NOT_WORKING}
 
 
-def apply_statuses(station, statuses, user, log=True):
-    """Save the statuses of a PC's components (status_values). Returns the number of changes, each logged unless `log` is False."""
+def status_problems(statuses, stations, issues):
+    """What is wrong with the statuses chosen for these PCs. "" is only for a component whose laboratory's file said something else
+    about it (_usual_status). One that is Not Working needs its issue."""
+    lab, problems = stations[0].lab, []
+    for key, status in statuses.items():
+        if status not in status_choices(key, stations) and (status or component(stations[0], key)["status"]):
+            problems.append(f"Choose one of the listed statuses for {label_of(lab, key)}.")
+        elif status == NOT_WORKING and not issues.get(key):
+            problems.append(f"State the issue of the {label_of(lab, key)}.")
+        elif len(issues.get(key, "")) > ISSUE_LONGEST:
+            problems.append(f"The issue of the {label_of(lab, key)} can have at most {ISSUE_LONGEST} characters.")
+    return problems
+
+
+def apply_statuses(station, statuses, user, log=True, issues=None):
+    """Save the statuses of a PC's components (status_values) and their issues (status_issues). Returns the number of changes, each logged unless `log` is False."""
     from services.shared import audit
     kept, here, changes = dict((station.details or {}).get(STATUS) or {}), slots_of(station), 0
     for key, new in statuses.items():
-        old = component(station, key)["status"]
-        kept.pop(key, None)
+        part = component(station, key)
+        old, was = part["status"], part["issue"]
+        issue = (issues or {}).get(key, was) if new == NOT_WORKING else ""
+        for name in (key, key + ISSUE):
+            kept.pop(name, None)
+        if issue:
+            kept[key + ISSUE] = issue
         if new and new != _usual_status(station, key, here):
             kept[key] = new
-        if old != new:
+        if (old, was) != (new, issue):
             if log:
                 audit.log_event(STATION_VALUE, category="USER", remarks=station_remark(
-                    station, f"{label_of(station.lab, key)} changed from “{old or detail_of(station, key)}” to “{new or detail_of(station, key)}”"))
+                    station, f"{label_of(station.lab, key)} changed from “{status_text(old, was) or detail_of(station, key)}” "
+                             f"to “{status_text(new, issue) or detail_of(station, key)}”"))
             changes += 1
     if changes:
         station.details = {**without_status(station.details), **({STATUS: kept} if kept else {})}
@@ -1035,17 +1076,18 @@ def open_components(stations, components):
     return [(key, label) for key, label in components if any(not component(station, key)["fixed"] for station in stations)]
 
 
-def apply_statuses_to(stations, statuses, user):
+def apply_statuses_to(stations, statuses, user, issues=None):
     """Give the components of several PCs of one laboratory the same statuses ({component: status}); a
-    component not in `statuses`, or that follows its item, stays. Returns the PCs that changed; one entry in the Activity Logs."""
+    component not in `statuses`, or that follows its item or cannot have that status at a PC, stays. Returns the PCs that changed; one entry in the Activity Logs."""
     from services.shared import audit
     changed = [station for station in stations if apply_statuses(station, {
-        key: status for key, status in statuses.items() if not component(station, key)["fixed"]}, user, log=False)]
+        key: status for key, status in statuses.items()
+        if not component(station, key)["fixed"] and status in status_choices(key, [station])}, user, log=False, issues=issues)]
     if changed:
         lab, names = changed[0].lab, [station.name for station in changed]
         audit.log_event(COMPONENTS_UPDATED, category="USER", remarks=(
             f"The components of {len(names)} PC{'s' if len(names) != 1 else ''} of {lab.name} were updated: "
-            + ", ".join(f"{label_of(lab, key)} to {status}" for key, status in statuses.items()) + f". PC Number: {', '.join(names)}."))
+            + ", ".join(f"{label_of(lab, key)} to {status_text(status, (issues or {}).get(key))}" for key, status in statuses.items()) + f". PC Number: {', '.join(names)}."))
     return changed
 
 

@@ -1,7 +1,7 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "lab_custodian/_maintenance.html" import problems_notice %}
-{% from "lab_custodian/_status_mark.html" import status_mark %}
+{% from "lab_custodian/_status_mark.html" import issue_field, status_mark %}
 
 {# The status of the components of the PCs ticked in a laboratory: one form for all of them. Context: users/lab_custodian/laboratories.py pc_components. #}
 {% block title %}Update Components{% endblock %}
@@ -47,7 +47,8 @@
                         <dd><select id="part-{{ part.key }}" name="status_{{ part.key }}" data-menu aria-label="Status of {{ tidy_heading(part.label) }}">
                             <option value="">No Change</option>
                             {% for status in part.choices %}<option value="{{ status }}"{{ ' selected' if chosen.get(part.key) == status }}>{{ status }}</option>{% endfor %}
-                        </select></dd></div>{% endfor %}
+                        </select></dd>
+                        {{ issue_field(part.key, tidy_heading(part.label), chosen.get(part.key), issues.get(part.key)) }}</div>{% endfor %}
                     </dl>
                 </div>
                 {% endfor %}

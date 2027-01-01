@@ -16,7 +16,7 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
     lab, (pc,) = _lab(world, "ZZ Lab 1", 1)
     station = pc.station
     pc.condition = "Good"
-    assert labs.component(station, "system_unit") == {"item": pc, "status": "Working", "state": 1, "fixed": True}
+    assert labs.component(station, "system_unit") == {"item": pc, "status": "Working", "state": 1, "fixed": True, "issue": ""}
     parts = labs.components_of(lab)
     assert [name for name, _ in labs.part_groups([{"key": key} for key, _ in parts])] == ["Main Components", "Internal Parts", "Cables"]
     assert {"Motherboard", "Memory (RAM)", "Power Cable", "Display Cable"} <= {label for _, label in parts}
@@ -25,20 +25,39 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
     assert labs.apply_statuses(station, WELL, USER) == 1 and labs.apply_statuses(station, WELL, USER) == 0
     assert station.details == {labs.STATUS: {"ups": "Not Applicable"}}
     assert labs.pc_status(station) == "Complete" and _state(lab) == {"clear"}
-    labs.apply_statuses(station, {"mouse": "For Repair"}, USER)
+    labs.apply_statuses(station, {"mouse": "Not Working"}, USER)
     assert labs.pc_status(station) == "With Issues" and _state(lab) == {"issue"}
     labs.apply_statuses(station, {"keyboard": "Missing"}, USER)
     assert labs.pc_status(station) == "Incomplete" and _state(lab) == {"issue"}  # the PC itself works
-    labs.apply_statuses(station, {"cable_display": "Not Working"}, USER)
+    labs.apply_statuses(station, {"cable_display": "Not Working"}, USER, issues={"cable_display": "No signal"})
     headings, (row,) = labs.export_lab(lab)
     assert ("pc_status", "PC Status") in headings and (row["pc_status"], row["c:keyboard"], row["c:system_unit"]) == ("Incomplete", "Missing", "ZZ Lab 1-1")
-    assert row["pc_issues"] == "Keyboard: Missing; Mouse: For Repair; Display Cable: Not Working"
+    assert row["pc_issues"] == "Keyboard: Missing; Mouse: Not Working; Display Cable: Not Working (No signal)"
     labs.apply_statuses(station, dict.fromkeys([*WELL, "cable_display"], "Working"), USER)
     assert station.details == {} and labs.pc_status(station) == "Complete"
     pc.condition = None  # nothing is known of the unit: its status can be chosen
     assert not labs.component(station, "system_unit")["fixed"]
-    assert labs.component(station, "system_unit")["status"] == "Working" and labs.status_problems({"monitor": ""}, station)
-    assert labs.status_problems({"system_unit": "Missing"}, station) and not labs.status_problems({"system_unit": "Not Working"}, station)
+    assert labs.component(station, "system_unit")["status"] == "Working" and labs.status_problems({"monitor": ""}, [station], {})
+    said = lambda key, status, issue="": labs.status_problems({key: status}, [station], {key: issue})
+    assert said("system_unit", "Missing") and not said("system_unit", "For Repair")
+    assert said("monitor", "Not Working") == ["State the issue of the Monitor."] and not said("monitor", "Not Working", "No display")
+    assert said("monitor", "Not Working", "x" * 201)
+
+
+def test_only_the_statuses_that_fit_a_component(world, monkeypatch):  # noqa: F811
+    from services.shared import audit
+    (_, (pc,)), (_, (imac,)) = _lab(world, "ZZ Lab 1", 1), _lab(world, "ZZ Mac Laboratory", 1, "iMac 24-inch")
+    assert {key for key, _ in labs.components_of(pc.station.lab)} == set(labs._CHOICES)  # each one was thought of
+    assert labs.status_choices("keyboard") == ("Working", "Not Working", "Missing") and "Not Applicable" in labs.status_choices("ups")
+    assert "Not Applicable" not in labs.status_choices("monitor", [pc.station]) and "Not Applicable" in labs.status_choices("monitor", [imac.station])
+    pc.station.details = {labs.STATUS: {"mouse": "For Repair"}}  # given before: still a choice, so the page can be saved
+    assert "For Repair" in labs.status_choices("mouse", [pc.station])
+    entries = []
+    monkeypatch.setattr(audit, "log_event", lambda action, **more: entries.append(more["remarks"]))
+    for status, issue, count in (("Not Working", "No click", 1), ("Not Working", "No click", 0), ("Not Working", "Broken wheel", 1), ("Working", "", 1)):
+        assert labs.apply_statuses(pc.station, {"mouse": status}, USER, issues={"mouse": issue}) == count
+    assert pc.station.details == {}  # the issue goes with it
+    assert "from “Not Working (No click)” to “Not Working (Broken wheel)”" in entries[1]
 
 
 def test_what_is_built_in_or_written_in_the_file(world):  # noqa: F811
@@ -47,7 +66,7 @@ def test_what_is_built_in_or_written_in_the_file(world):  # noqa: F811
     assert found == {"monitor": "Not Applicable", "cable_display": "Not Applicable", "cable_monitor": "Not Applicable", "keyboard": "Working"}
     _, (pc,) = _lab(world, "ZZ Lab 1", 1)
     pc.station.details = {"monitor": "Borrowed"}
-    assert labs.component(pc.station, "monitor")["status"] == "" and not labs.status_problems({"monitor": ""}, pc.station)
+    assert labs.component(pc.station, "monitor")["status"] == "" and not labs.status_problems({"monitor": ""}, [pc.station], {})
     assert labs.apply_statuses(pc.station, {"monitor": ""}, USER) == 0 and labs.apply_statuses(pc.station, {"monitor": "Working"}, USER) == 1
     assert labs.component(pc.station, "monitor")["status"] == "Working" and pc.station.details["monitor"] == "Borrowed"  # kept
 

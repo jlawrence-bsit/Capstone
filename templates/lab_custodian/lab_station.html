@@ -1,7 +1,7 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row, edit_row %}
-{% from "lab_custodian/_status_mark.html" import status_mark %}
+{% from "lab_custodian/_status_mark.html" import issue_field, status_mark %}
 {% from "lab_custodian/_item_identity.html" import identity_panel %}
 
 {# One station of a laboratory that is not the record of one IT asset (services/lab_custodian/laboratories.py record_assets): its View
@@ -116,9 +116,11 @@
                             {% if noted and not part.status %}<option value="">{{ noted|neat(part.label) }}</option>{% endif %}
                             {% for status in part.choices %}<option value="{{ status }}" {{ 'selected' if status == chosen }}>{{ status }}</option>{% endfor %}
                         </select></dd>
+                        {{ issue_field(part.key, name, chosen, values.get('issue_' ~ part.key, part.issue)) }}
                     {%- else %}
                         <dt>{% if editing %}<span>{{ name }}</span>{% else %}{{ name }}{% endif %}{% if open_url %}<a class="part-item" href="{{ open_url }}">{{ part['item'].property_number }}</a>{% endif %}</dt>
                         <dd>{{ status_mark(part.status or noted|neat(part.label) or '—', part.state) }}</dd>
+                        {% if part.issue %}<dd class="part-note">{{ part.issue|neat }}</dd>{% endif %}
                     {%- endif %}
                     </div>{% endfor %}
                 </dl>

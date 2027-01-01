@@ -83,3 +83,18 @@
     var results = document.getElementById("asset-results");
     if (results) new MutationObserver(connectAll).observe(results, { childList: true, subtree: true });
 })();
+
+/* The components of a PC (lab_station.html, pc_components.html): one that is Not Working asks for its issue. */
+(function () {
+    "use strict";
+    document.addEventListener("change", function (event) {
+        var select = event.target, row = select.matches && select.matches(".part-rows select") && select.closest("div:has(> dt)");
+        var note = row && row.querySelector("[data-part-issue]");
+        if (!note) return;
+        var asked = select.value === "Not Working", input = note.querySelector("input");
+        if (asked === !note.hidden) return;
+        note.hidden = !asked;
+        input.disabled = !asked;
+        if (asked) input.focus();
+    });
+})();
