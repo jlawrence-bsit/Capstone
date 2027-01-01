@@ -320,7 +320,7 @@ def maintenance_records():
     pagination = listing.page_of(rules.records_query(filters))
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _render("_maintenance_records_results" if partial else "maintenance_records", pagination=pagination, filters=filters,
-                       has_filters=any(filters[k] for k in ("q", "schedule", "by", "from", "to", "asset")),
+                       has_filters=any(filters[k] for k in ("q", "schedule", "by", "from", "to")) or bool(filters["asset"] and not asset),
                        options=rules.record_options(filters),
                        nav=NAV if _from_item() else HISTORY, from_item=_from_item(), asset=asset, **(_item_page(asset) if asset else {}))
     response.headers["Vary"] = "X-Requested-With"

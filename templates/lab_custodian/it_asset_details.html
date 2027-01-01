@@ -160,7 +160,9 @@
     </section>
     {% if lab_record %}
     <section class="schedule-panel" aria-labelledby="sec-laboratory">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div></div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div>
+            {% if not editing %}<div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=lab_record.lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a></div>{% endif %}
+        </div>
         <div class="panel-body">
 {{ laboratory_rows() }}
         </div>

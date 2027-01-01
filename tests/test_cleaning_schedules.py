@@ -476,7 +476,7 @@ def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_p
     assert edited.location.endswith(url) and _asset("ZZ-AC-1").condition == "GC"
     saved = _post(clean, "/my/maintenance/record", listed=aircon, done_on=it_assets.today().isoformat(), work_done="Cleaned", condition="Good", **sent)
     assert saved.location.endswith(url)
-    assert "History (1)" in clean.get(url).get_data(as_text=True)
+    assert "View Maintenance Records (1)" in clean.get(url).get_data(as_text=True)
     kept = "?origin=maintenance&back=q%3Dfloor"
     for path in ("/my/maintenance/records", f"/my/maintenance/items/{aircon}/dates"):  # a record opened from there stays in the panel
         link = re.search(r'data-open="(/my/maintenance/records/\d+)([^"]*)"', clean.get(path, query_string=sent).get_data(as_text=True))
@@ -508,6 +508,9 @@ def test_a_pc_has_maintenance_only_while_it_is_in_a_laboratory(clean):
     _place(clean)
     assert _on("ZZ-PC-1") == _on("ZZ-PC-2") == "Windows PC" and _on("ZZ-PC-3") == "Windows PC"
     assert _on("ZZ-MAC-1") == "Mac PC"  # never with the common PCs
+    view, edit = (clean.get(f"/my/it-assets/{pc}{page}").get_data(as_text=True) for page in ("", "/edit"))  # the buttons are on View only
+    assert all(words in view and words not in edit for words in ("View Laboratory", "View Maintenance Records"))
+    assert "No maintenance history yet" in clean.get(f"/my/maintenance/records?asset={pc}").get_data(as_text=True)
     done = it_assets.today()
     _post(clean, "/my/maintenance/record", asset=pc, listed=pc, done_on=done.isoformat(), work_done="Cleaned", condition="Good")
 
@@ -518,7 +521,7 @@ def test_a_pc_has_maintenance_only_while_it_is_in_a_laboratory(clean):
     assert {s.name for s in MaintenanceSchedule.query} == set(rules.DEFAULTS)
     assert MaintenanceRecord.query.filter_by(asset_id=pc).count() == 1
     page = clean.get(f"/my/it-assets/{pc}").get_data(as_text=True)
-    assert "History (1)" in page and "Set Schedule" not in page
+    assert "View Maintenance Records (1)" in page and "Set Schedule" not in page
 
     _place(clean)  # back in one: due again from its last maintenance
     assert _on("ZZ-PC-1") == "Windows PC" and _item("ZZ-PC-1").next_due == done + timedelta(weeks=1)
