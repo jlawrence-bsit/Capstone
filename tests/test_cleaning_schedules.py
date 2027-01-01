@@ -230,7 +230,7 @@ def test_ticked_items_share_one_record_form_and_record_is_for_its_item_only(clea
         return page, re.search(r'<input[^>]* name="condition"[^>]*>', page)[0]
     page, field = shown(one, two)
     assert page.index("Items Maintained (2)") < page.index("Maintenance Details") and page.count(">Save Record<") == 1 and "Mark as Done" not in page and 'name="listed"' not in page
-    assert 'placeholder="GC"' in field and 'placeholder="Enter the condition"' in shown(one, two, three)[1]  # not all have the same one
+    assert 'placeholder="GC"' in field and 'placeholder="Select or enter the condition"' in shown(one, two, three)[1]  # not all have the same one
     sent = {"done_on": today.isoformat(), "work_done": "Cleaned", "remarks": "Dusty fans"}
     refused = _post(clean, "/my/maintenance/record", asset=[one, two], **sent)
     assert refused.status_code == 400 and "Items Maintained (2)" in refused.get_data(as_text=True) and MaintenanceRecord.query.count() == 0
@@ -253,10 +253,11 @@ def test_the_condition_after_is_required_and_the_field_shows_the_present_one(cle
     _place(clean)
     pc = _asset("ZZ-PC-1").asset_id
     field = lambda: re.search(r'<input[^>]* name="condition"[^>]*>', clean.get(f"/my/maintenance/record?asset={pc}").get_data(as_text=True))[0]
-    assert " required" in field() and 'placeholder="Enter the condition"' in field()  # it has none yet
+    assert " required" in field() and 'placeholder="Select or enter the condition"' in field()  # it has none yet
     _asset("ZZ-PC-1").condition = "GC"
     db.session.commit()
-    assert 'placeholder="GC"' in field() and 'value=""' in field()
+    assert 'placeholder="GC"' in field() and 'value=""' in field() and 'data-choices="Good Condition|For Repair|For Condemn"' in field()
+    assert [it_assets.condition_state(one) for one in asset_maintenance.CONDITIONS] == [1, 2, 3]  # an item For Condemn can be condemned
     sent = {"asset": pc, "listed": pc, "done_on": it_assets.today().isoformat(), "work_done": "Cleaned"}
     refused = _post(clean, "/my/maintenance/record", **sent)
     assert refused.status_code == 400 and "Enter the condition after the maintenance." in refused.get_data(as_text=True)

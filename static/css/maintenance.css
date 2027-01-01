@@ -52,6 +52,9 @@
 .schedule-page > .notice { margin: 0; }
 .asset-detail .asset-edit-form.event-edit > .form-actions { box-shadow: none; }
 .mt-form .field { margin: 0; }
+/* A text field with choices (static/js/choice_field.js) */
+.schedule-page.schedule-page input[type="text"][data-choices]:not(:disabled) { padding-right: 32px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; background-position: right 10px center !important; background-repeat: no-repeat !important; text-overflow: ellipsis; }
+.choice-list { position: fixed; inset: auto; right: auto; bottom: auto; box-sizing: border-box; min-width: 0; max-width: calc(100vw - 16px); margin: 0; z-index: 1000; }
 .mt-form.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .mt-form.is-four .smenu { min-width: 0; }
 .mt-form .field > label { display: block; margin: 0 0 6px; color: var(--ink); font-size: 13px; font-weight: 600; }

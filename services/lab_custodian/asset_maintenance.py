@@ -24,6 +24,7 @@ from services.shared.search import best_first, matches_any
 SOON_DAYS = 30
 MAX_INTERVAL = 60  # weeks or months
 UNITS = {"weeks": "Weeks", "months": "Months"}
+CONDITIONS = ("Good Condition", "For Repair", "For Condemn")  # offered for the condition after a maintenance; any other can be typed
 MAX_ITEMS = 2000  # items in one form: all of a maintenance can be recorded together
 LONGEST = 4000
 MONITORED = {"overdue": "Overdue", "soon": "Due Soon", "ok": "Up to Date"}  # the items on a schedule
