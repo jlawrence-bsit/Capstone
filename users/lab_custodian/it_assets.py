@@ -121,7 +121,7 @@ def it_assets():
     record, shown = latest[0], _without_condemned(latest[1])
     return _no_store(render_template(
         "lab_custodian/it_assets_latest.html", nav="it_assets", record=record, columns=rules.LISTED,
-        shown=imports.add_facts(imports.standard_rows(record, imports.with_edits(record, shown))), condemnable=equipment_disposal.reasons_by_id(row["asset"] for row in shown["rows"]), **_assignment()))
+        shown=imports.add_facts(imports.standard_rows(record, imports.with_edits(record, shown))), **_assignment()))
 
 
 def _without_condemned(shown):
@@ -181,7 +181,7 @@ def all_it_assets():
         "lab_custodian/_it_asset_results.html" if partial else "lab_custodian/it_assets.html",
         nav="it_assets", pagination=pagination, filters=filters, has_filters=rules.has_filters(filters),
         sorts=rules.SORTS, options=rules.filter_options(filters, on),
-        serviceable_life=lambda asset: rules.serviceable_life(asset, on), condemnable=equipment_disposal.reasons(pagination.items),
+        serviceable_life=lambda asset: rules.serviceable_life(asset, on),
         **({"waiting": pc_distribution.waiting()} if partial else _assignment()),
     ))
     response.headers["Vary"] = "X-Requested-With"

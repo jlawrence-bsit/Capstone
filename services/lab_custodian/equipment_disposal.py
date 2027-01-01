@@ -79,12 +79,6 @@ def reasons(assets):
     return {a.asset_id: reason for a in assets if a.asset_id not in gone and (reason := reason_of(a))}
 
 
-def reasons_by_id(asset_ids):
-    from services.lab_custodian import it_assets
-    asset_ids = {i for i in asset_ids if i}
-    return reasons(it_assets.by_id(asset_ids).values()) if asset_ids and ready() else {}
-
-
 # ------------------------------------------------------------------ the assessment form
 def to_assess(asset_ids):
     """[(item, its reason)] of these items that can be condemned, by property number."""

@@ -1,9 +1,8 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
-{% from "lab_custodian/_condemn.html" import condemn_button %}
 
 {# The main page of IT Equipment Management: the newest import, in the columns of the list (rules.LISTED); the other columns
-   of its file are on the asset's View page, and found by the search. Each row opens its asset and has its Edit. Context: users/lab_custodian/it_assets.py (it_assets). #}
+   of its file are on the asset's View page, and found by the search. Each row opens its asset. Context: users/lab_custodian/it_assets.py (it_assets). #}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
@@ -28,22 +27,14 @@
         <p class="asset-total" data-find-count data-noun="equipment item" aria-live="polite">{{ '{:,}'.format(shown.rows|length) }} equipment item{{ 's' if shown.rows|length != 1 }}</p>
         <div class="table-wrap" data-hscroll-source>
             <table class="event-table asset-changes-table asset-file-table card-table" data-filter-table data-filter-facts='{"type": "Type", "office": "Office", "user": "Assigned To"}'>
-                <thead><tr>{% for label in columns.values() %}<th>{{ label }}</th>{% endfor %}<th class="col-actions">Actions</th></tr></thead>
+                <thead><tr>{% for label in columns.values() %}<th>{{ label }}</th>{% endfor %}</tr></thead>
                 <tbody>
                     {% for row in shown.rows %}
                     {% set open_url = url_for('records.it_asset_details', asset_id=row.asset) if row.asset else none %}
                     {% set waits = row.asset in waiting %}
-                    <tr{% if waits %} class="is-waiting" title="Not assigned to a laboratory yet"{% endif %}{% if open_url %} data-open="{{ open_url }}"{% endif %} data-fact-type="{{ row.type }}" data-fact-office="{{ row.office|neat }}" data-fact-user="{{ row.assigned_to|neat('assigned_to') }}" data-more="{{ row.more }}">
+                    <tr{% if waits %} class="is-waiting" title="Not assigned to a laboratory yet"{% endif %}{% if open_url %} data-open="{{ open_url }}"{% else %} title="{{ row.note }}"{% endif %} data-fact-type="{{ row.type }}" data-fact-office="{{ row.office|neat }}" data-fact-user="{{ row.assigned_to|neat('assigned_to') }}" data-more="{{ row.more }}">
                         {#- The whole row opens the asset (js/open_row.js); its property code is the link for the keyboard. #}
                         {% for key, label in columns.items() %}{% set value = row.main[key]|neat(key) %}<td data-label="{{ label }}" class="{{ 'col-wide' if value|length > 60 }}"><div>{% if open_url and key == 'property_number' %}<a class="row-link" href="{{ open_url }}">{{ value }}</a>{% else %}{{ value or '—' }}{% endif %}</div></td>{% endfor %}
-                        <td class="col-actions">
-                            {% if row.asset %}
-                            <div class="row-actions">
-                                <a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=row.asset, opened='list') }}" title="Edit" aria-label="Edit property {{ row.number }}">{{ m.icon('edit', 15) }}</a>
-                                {% if row.asset in condemnable %}{{ condemn_button(row.asset, row.number, back=none) }}{% endif %}
-                            </div>
-                            {% else %}<span class="muted" title="{{ row.note }}">Not connected</span>{% endif %}
-                        </td>
                     </tr>
                     {% endfor %}
                 </tbody>
