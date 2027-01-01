@@ -17,7 +17,7 @@ from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.lab_custodian import it_assets as assets
 from services.lab_custodian import printers
-from services.shared.filtering import count, listed
+from services.shared.filtering import any_of, count, listed, picked, picks
 from services.shared.neat_text import neat
 from services.shared.search import best_first, matches_any
 
@@ -63,10 +63,9 @@ def touch(row, user):
 
 # ------------------------------------------------------------------ the list of laboratories
 def list_filters(args):
-    state = args.get("state", "")
     return {
         "q": args.get("q", "").strip()[:100],
-        "state": state if state in STATES else "",
+        "state": picked(args, "state", STATES),
     }
 
 
@@ -154,14 +153,14 @@ def _conditions(filters):
     if filters["q"]:
         used["q"] = matches_any(filters["q"], Laboratory.name, Laboratory.room, Laboratory.building, among=Laboratory.query)
     if filters["state"]:
-        used["state"] = Laboratory.lab_id.in_(lab_states()[filters["state"]])
+        used["state"] = any_of(lambda state: Laboratory.lab_id.in_(lab_states()[state]), filters["state"])
     return used
 
 
 def filter_options(filters):
     """The choices of the list's dropdowns, with the laboratories each one has. A PC condition that no laboratory has is
     not offered."""
-    states = {name: Laboratory.lab_id.in_(ids) for name, ids in lab_states().items() if ids or name == filters["state"]}
+    states = {name: Laboratory.lab_id.in_(ids) for name, ids in lab_states().items() if ids or name in picks(filters["state"])}
     n = count(_all_labs()[0], _conditions(filters), {"state": states})
     return {"state": listed("All PC Conditions", {name: STATES[name] for name in STATES if name in states}, n["state"])}
 

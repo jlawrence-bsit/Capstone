@@ -216,7 +216,10 @@
         column.to.value = to;
         column.dates.dispatchEvent(new Event("range-sync"));
     }
-    function inUse(column) { return column.dates ? !!(column.from.value || column.to.value) : !!column.select.value; }
+    function picks(column) {
+        return Array.prototype.filter.call(column.select.options, function (o) { return o.selected && o.value; }).map(function (o) { return o.value; });
+    }
+    function inUse(column) { return column.dates ? !!(column.from.value || column.to.value) : picks(column).length > 0; }
 
     function build(column) {
         if (column.days) { buildDates(column); return; }
@@ -231,6 +234,7 @@
         });
         // A fact that a row does not have does not apply to it (the serviceable life of a printer): no Blank choice.
         if (typeof column.at !== "string" && rows.some(function (row) { return !column.read(row).length; })) addOption(select, BLANK, "Blank").dataset.count = "0";
+        if (select.options.length > 2) select.setAttribute("data-many", "");
         bar.insertBefore(select, end);
         column.select = select;
     }
@@ -279,7 +283,8 @@
             var days = readOf(row, column);
             return !!days && (!column.from.value || days[1] >= column.from.value) && (!column.to.value || days[0] <= column.to.value);
         }
-        return choicesOf(row, column).indexOf(column.select.value) !== -1;
+        var wanted = picks(column);
+        return choicesOf(row, column).some(function (value) { return wanted.indexOf(value) !== -1; });
     }
     // Whether a row has what is searched: as it is typed when a row has it so ("Laboratory 1", not "Laboratory 10"), else at least one of
     // the words: how many of them it has, or 0. Little words, single characters and numbers of one or two digits (whole numbers) are in
@@ -372,7 +377,7 @@
             if (clear.hidden && page === 1) { sessionStorage.removeItem(STORE); return; }
             var state = { q: search.value, picks: {}, page: page };
             columns.forEach(function (column) {
-                if (inUse(column)) state.picks[column.name] = column.dates ? [column.from.value, column.to.value] : column.select.value;
+                if (inUse(column)) state.picks[column.name] = column.dates ? [column.from.value, column.to.value] : picks(column);
             });
             sessionStorage.setItem(STORE, JSON.stringify(state));
         } catch (e) { /* storage off: nothing is kept */ }
@@ -390,7 +395,8 @@
         columns.forEach(function (column) {
             var value = (state.picks || {})[column.name];
             if (column.dates) { if (Array.isArray(value)) setDates(column, value[0], value[1]); return; }
-            if (value && Array.prototype.some.call(column.select.options, function (o) { return o.value === value; })) column.select.value = value;
+            var kept = [].concat(value || []);
+            if (kept.length) Array.prototype.forEach.call(column.select.options, function (o) { o.selected = kept.indexOf(o.value) !== -1; });
         });
         return state.page;
     }

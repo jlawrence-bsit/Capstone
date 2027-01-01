@@ -28,7 +28,7 @@ from database.models import PropertyRecord, SupplyDistribution, SupplyDistributi
 from services.shared import archive, audit, listing
 from services.lab_custodian import it_assets
 from services.property_manager import property_records
-from services.shared.filtering import count, equals, fold, found, listed
+from services.shared.filtering import count, equals, fold, found, listed, picked, picks
 from services.shared.search import best_first, matches_any
 
 SERVED = {"EMPLOYEES": "Employees", "STUDENTS": "Students"}
@@ -106,9 +106,8 @@ def school_years(chosen=""):
 
 # ------------------------------------------------------------------ the list
 def list_filters(args):
-    served, semester = args.get("served", "").upper(), args.get("semester", "").upper()
-    return {"q": args.get("q", "").strip()[:100], "served": served if served in SERVED else "",
-            "year": args.get("year", "").strip()[:9], "semester": semester if semester in SEMESTERS else ""}
+    return {"q": args.get("q", "").strip()[:100], "served": picked(args, "served", SERVED, read=str.upper),
+            "year": picked(args, "year", longest=9), "semester": picked(args, "semester", SEMESTERS, read=str.upper)}
 
 
 def has_filters(filters):
@@ -125,11 +124,11 @@ def _conditions(filters):
     if filters["q"]:
         used["q"] = matches_any(filters["q"], D.group_name, D.remarks, D.created_by_name, _with_item, among=_all())
     if filters["served"]:
-        used["served"] = D.served == filters["served"]
+        used["served"] = D.served.in_(picks(filters["served"]))
     if filters["year"]:
         used["year"] = equals(D.school_year, filters["year"])
     if filters["semester"]:
-        used["semester"] = D.semester == filters["semester"]
+        used["semester"] = D.semester.in_(picks(filters["semester"]))
     return used
 
 

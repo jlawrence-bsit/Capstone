@@ -38,7 +38,7 @@ from database.connection import db
 from database.models import ItAsset, ItAssetImport
 from services.lab_custodian import it_assets as base
 from services.shared import pdf_password, sheets, tables as written
-from services.shared.filtering import count, equals, found, listed
+from services.shared.filtering import any_of, count, equals, found, listed, picked
 from services.lab_custodian.it_assets import FIELD_BY_KEY, FIELDS, ImportError_, clean_text
 from services.shared.search import matches
 
@@ -81,9 +81,8 @@ def history_filters(args):
     start, end = _day(args.get("from")), _day(args.get("to"))
     if start and end and start > end:
         start, end = end, start
-    result = args.get("result", "")
-    return {"q": args.get("q", "").strip()[:100], "result": result if result in RESULTS else "",
-            "by": args.get("by", "").strip()[:255],
+    return {"q": args.get("q", "").strip()[:100], "result": picked(args, "result", RESULTS),
+            "by": picked(args, "by"),
             "from": start.isoformat() if start else "", "to": end.isoformat() if end else ""}
 
 
@@ -99,7 +98,7 @@ def _history_conditions(filters):
     if filters["q"]:
         used["q"] = matches(filters["q"], I.file_name, I.imported_by_name, _by_reference)
     if filters["result"]:
-        used["result"] = getattr(I, filters["result"] + "_count") > 0
+        used["result"] = any_of(lambda key: getattr(I, key + "_count") > 0, filters["result"])
     if filters["by"]:
         used["by"] = equals(I.imported_by_name, filters["by"])
     # Whole days in Philippine time.

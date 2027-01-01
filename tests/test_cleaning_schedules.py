@@ -400,6 +400,25 @@ def test_the_main_page_lists_every_item_with_its_own_filters(clean):
     assert clean.get("/my/maintenance/export?status=overdue").status_code == 200
 
 
+def test_a_filter_of_the_list_takes_several_choices(clean):
+    from io import BytesIO
+    from openpyxl import load_workbook
+    _confirm(clean, _upload(clean, _xlsx([*FILE, ["ZZ-PC-2", "CPU (HP)", "2024"]])))
+    _place(clean)
+
+    def listed(query):
+        page = clean.get(f"/my/maintenance?{query}").get_data(as_text=True)
+        chosen = re.findall(r'<option value="([^"]+)"[^>]* selected>', re.search(r'<select[^>]*name="kind".*?</select>', page, re.S)[0])
+        return set(re.findall(r'class="asset-number">([^<]+)<', page)), chosen
+    both = "kind=Printer%7C%7CAir+Conditioner"
+    assert listed(both) == ({"ZZ-PR-1", "ZZ-AC-1"}, ["Air Conditioner", "Printer"])
+    assert listed("kind=Printer&kind=Air+Conditioner")[0] == {"ZZ-PR-1", "ZZ-AC-1"}
+    assert listed(both + "&q=ZZ-PR-1")[0] == {"ZZ-PR-1"}  # together with the search and the other filters, as before
+    assert listed("kind=Printer%7C%7CNone")[0] == {"ZZ-PR-1"}
+    sheet = load_workbook(BytesIO(clean.get(f"/my/maintenance/export?{both}").data)).worksheets[0]
+    assert {str(cell) for row in sheet.iter_rows(values_only=True) for cell in row if str(cell).startswith("ZZ-")} == {"ZZ-PR-1", "ZZ-AC-1"}
+
+
 def test_the_list_and_its_export_show_the_pc_number(clean):
     from io import BytesIO
     from openpyxl import load_workbook

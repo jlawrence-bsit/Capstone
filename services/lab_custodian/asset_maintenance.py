@@ -17,7 +17,7 @@ from database.connection import db
 from database.models import AdminActivityLog, AssetMaintenance, ItAsset, Laboratory, LabStation, MaintenanceRecord, MaintenanceSchedule, utcnow
 from services.shared import audit, deleted_records, listing
 from services.lab_custodian import it_assets, laboratories
-from services.shared.filtering import count, equals, found, listed
+from services.shared.filtering import any_of, count, equals, found, is_id, listed, picked, picks
 from services.shared.neat_text import neat
 from services.shared.search import best_first, matches_any
 
@@ -132,14 +132,13 @@ def any_location():
 
 # ------------------------------------------------------------------ the items: every item on a schedule, in one list
 def list_filters(args):
-    status = args.get("status", "")
     return {
         "q": args.get("q", "").strip()[:100],
-        "status": status if status in ITEM_STATES else "",
-        "kind": kind_of(args.get("kind", "").strip()[:150]),  # an old link says PC
+        "status": picked(args, "status", ITEM_STATES),
+        "kind": picked(args, "kind", longest=150, read=kind_of),  # an old link says PC
         "schedule": args.get("schedule", type=int),  # one schedule, from a link to it
-        "lab": args.get("lab", type=int),
-        "condition": args.get("condition", "").strip()[:100],
+        "lab": picked(args, "lab", is_id),
+        "condition": picked(args, "condition", longest=100),
     }
 
 
@@ -226,15 +225,17 @@ def _item_conditions(filters, on):
         used["q"] = matches_any(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
                                 A.location, A.accountable_person, MaintenanceSchedule.name, among=_items())
     if filters["status"]:
-        used["status"] = _status_conditions(on)[filters["status"]]
+        used["status"] = any_of(_status_conditions(on).get, filters["status"])
     if filters["schedule"]:
         used["schedule"] = AssetMaintenance.schedule_id == filters["schedule"]
     if filters["kind"]:
-        used["kind"] = _item_kinds().get(filters["kind"], false())
+        of_kind = _item_kinds()
+        used["kind"] = any_of(lambda kind: of_kind.get(kind, false()), filters["kind"])
     if filters["condition"]:
         used["condition"] = equals(A.condition, filters["condition"])
     if filters["lab"]:
-        used["lab"] = _item_labs().get(str(filters["lab"]), false())
+        inside = _item_labs()
+        used["lab"] = any_of(lambda lab: inside.get(lab, false()), filters["lab"])
     return used
 
 
@@ -243,9 +244,9 @@ def item_options(filters):
     A, on, of_kind = ItAsset, it_assets.today(), _item_kinds()
     n = count(_items(), _item_conditions(filters, on), {"status": _status_conditions(on), "kind": of_kind, "condition": A.condition,
                                                         "lab": _item_labs()})
-    labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or lab_id == filters["lab"]}
+    labs = {str(lab_id): name for lab_id, name, _ in _lab_items() if str(lab_id) in n["lab"] or str(lab_id) in picks(filters["lab"])}
     return {"status": listed("All Statuses", ITEM_STATES, n["status"]),
-            "kind": listed("All Equipment", [kind for kind in of_kind if n["kind"].get(kind) or kind == filters["kind"]], n["kind"]),
+            "kind": listed("All Equipment", [kind for kind in of_kind if n["kind"].get(kind) or kind in picks(filters["kind"])], n["kind"]),
             "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
             "lab": listed("All Laboratories", labs, n["lab"])}
 
@@ -541,7 +542,7 @@ def record_filters(args):
     start, end = listing.date_span(args)
     sort = args.get("sort", "newest")
     return {"q": args.get("q", "").strip()[:100], "from": start, "to": end, "asset": args.get("asset", type=int),
-            "schedule": args.get("schedule", "").strip()[:150], "by": args.get("by", "").strip()[:255],
+            "schedule": picked(args, "schedule", longest=150), "by": picked(args, "by"),
             "sort": sort if sort in RECORD_SORTS else "newest"}
 
 

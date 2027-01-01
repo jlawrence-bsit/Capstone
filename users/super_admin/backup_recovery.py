@@ -12,7 +12,7 @@ from extensions import limiter
 from services.shared import audit, listing, reports, system_controls
 from services.super_admin import auto_backup, backup_service, system_health
 from services.super_admin.backup_service import BackupError
-from services.shared.filtering import listed
+from services.shared.filtering import listed, names, picked, picks
 from services.shared.notification_service import as_utc, safe_notify_admins
 from services.shared.positions import ensure_default_positions
 
@@ -43,10 +43,9 @@ KIND_FILTERS = {"manual": "Manual Backups", "auto": "Automatic Backups", "upload
 
 
 def _backup_filters():
-    kind = request.args.get("kind", "").strip()
     date_range, date_from, date_to = _range_filters(request.args)
     return {
-        "kind": kind if kind in KINDS else "",
+        "kind": picked(request.args, "kind", KINDS),
         "range": date_range,
         "date_from": date_from,
         "date_to": date_to,
@@ -58,7 +57,7 @@ def _filtered_backups(filters, backups):
     items = []
     for item in backups:
         stamp = as_utc(item["created_at"] or item["modified_at"])
-        if filters["kind"] and item["kind"] != filters["kind"]:
+        if filters["kind"] and item["kind"] not in picks(filters["kind"]):
             continue
         if start and stamp < start or end and stamp >= end:
             continue
@@ -304,7 +303,7 @@ def maintenance_export():
         item["files"] if item["files"] is not None else "", "Yes" if item["readable"] else "No",
     ] for item in items]
 
-    summary = [("Type", filters["kind"])] if filters["kind"] else []
+    summary = [("Type", names(KINDS.items(), filters["kind"]))] if filters["kind"] else []
     if filters["range"]:
         summary.append(("Created", _range_label(filters)))
     return _export_response(

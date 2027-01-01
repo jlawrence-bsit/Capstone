@@ -25,6 +25,7 @@
   function query(page) {
     var params = new URLSearchParams(new FormData(form)), first = defaults();
     form.querySelectorAll("input[type=search][name]").forEach(function (i) { params.set(i.name, i.value.trim()); });
+    form.querySelectorAll("select[multiple][name]").forEach(function (s) { params.set(s.name, window.chosenOf(s)); });
     Array.from(params.keys()).forEach(function (k) { if (!params.get(k) || params.get(k) === first[k]) { params.delete(k); } });
     if (page && page > 1) { params.set("page", page); }
     return params.toString();

@@ -207,7 +207,7 @@ def type_options(user, filters, kinds, labels):
 
 def unified_query(user, filters, kinds):
     """All archived records in one list: (record_type, record_id, title, code, details, created_at, deleted_at, deleted_by,
-    trigger); trigger is what kind of notification it is (empty for the others).
+    trigger); trigger is what kind of notification it is (empty for the others). filters["type"]: the record types chosen.
 
     Notifications are the user's own; events and proposals are shared by every Procurement Officer, deliveries and supply distributions by
     every Supply and Property Officer, laboratories and maintenance by every Laboratory Custodian. kinds: the record types this Archive holds.
@@ -280,12 +280,12 @@ def unified_query(user, filters, kinds):
             literal("").label("trigger"),
         ).filter(X.kind == kind)
 
-    kind = filters.get("type")
+    wanted = filters.get("type") or ()
     selected = {EVENT: events, PROPOSAL: proposals, DELIVERY: deliveries, DISTRIBUTION: distributions,
                 NOTIFICATION: notifications,
                 **{k: kept(k) for k in (LABORATORY, MAINTENANCE, MAINTENANCE_RECORD)}}
     allowed = [k for k in selected if k in set(kinds)]
-    queries = [selected[kind]] if kind in allowed else [selected[k] for k in allowed]
+    queries = [selected[k] for k in allowed if k in wanted] or [selected[k] for k in allowed]
     sub = (queries[0].subquery() if len(queries) == 1
            else union_all(*[q.statement for q in queries]).subquery())
     query = db.session.query(sub)

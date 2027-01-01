@@ -8,7 +8,7 @@ from sqlalchemy import and_, func, not_, or_
 from werkzeug.exceptions import NotFound
 
 from auth.authentication import procurement_officer_required
-from services.shared.filtering import count, listed
+from services.shared.filtering import any_of, count, is_id, listed, picked, picks
 from services.shared.search import best_first, like_pattern, matches_any
 from database.connection import db
 from extensions import limiter
@@ -52,14 +52,13 @@ def _sidebar_counts():
 
 
 def _filters():
-    office = request.args.get("office", type=int)
     start, end = listing.date_span(request.args)
     return {
         "q": request.args.get("q", "").strip()[:100],
-        "status": request.args.get("status") if request.args.get("status") in STATUS_FILTERS else "",
+        "status": picked(request.args, "status", STATUS_FILTERS),
         "date_from": start,
         "date_to": end,
-        "office": office if office and office > 0 else None,
+        "office": picked(request.args, "office", is_id),
     }
 
 
@@ -79,9 +78,9 @@ def _conditions(filters):
         used["q"] = matches_any(filters["q"], P.proposal_code, E.event_code, D.file_name, E.event_title, ProcurementOffice.office_name,
                                 among=_every())
     if filters["office"]:
-        used["office"] = P.office_id == filters["office"]
+        used["office"] = P.office_id.in_([int(one) for one in picks(filters["office"])])
     if filters["status"]:
-        used["status"] = _status_conditions()[filters["status"]]
+        used["status"] = any_of(_status_conditions().get, filters["status"])
     if filters["date_from"]:
         used["from"] = P.tracked_at >= datetime.combine(filters["date_from"], time.min, MANILA)
     if filters["date_to"]:

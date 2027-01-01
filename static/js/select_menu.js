@@ -2,7 +2,9 @@
    and server-side handling are unchanged. Keyboard: arrows, Home/End, Enter/Space, Escape, type-ahead.
    A select can have data-prefix: the button reads "Prefix: choice", or the prefix alone.
    An option can have data-count (its records, at the right) and data-level ("area", or an "item" under it).
-   A list of more than FIND_FROM options opens with a box to find one by typing. */
+   A list of more than FIND_FROM options opens with a box to find one by typing.
+   data-many (the filters): each choice has a checkbox, several can be ticked and the menu stays open; the first option
+   ("All Laboratories") takes the ticks away. The button names the choice, or says how many there are ("2 Laboratories"). */
 (function () {
   "use strict";
   var uid = 0, FIND_FROM = 10;
@@ -17,6 +19,11 @@
   function enhance(select) {
     if (select.dataset.menuReady) { return; }
     select.dataset.menuReady = "1";
+    var many = select.hasAttribute("data-many");
+    if (many) {  // all the choices that the page came with, not only the last one
+      select.multiple = true;
+      Array.prototype.forEach.call(select.options, function (opt) { opt.selected = opt.defaultSelected; });
+    }
     var id = "smenu-" + (++uid);
     var wrap = document.createElement("div"); wrap.className = "smenu";
     var trigger = document.createElement("button"); trigger.type = "button"; trigger.className = "smenu-trigger";
@@ -31,6 +38,7 @@
     chev.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
     trigger.appendChild(value); trigger.appendChild(chev);
     var list = document.createElement("ul"); list.className = "smenu-list"; list.id = id + "-list"; list.setAttribute("role", "listbox"); list.tabIndex = -1; list.hidden = true;
+    if (many) { wrap.classList.add("is-many"); list.setAttribute("aria-multiselectable", "true"); }
 
     select.removeAttribute("required");
     select.parentNode.insertBefore(wrap, select);
@@ -55,6 +63,11 @@
     Array.prototype.forEach.call(select.options, function (opt, i) {
       var li = document.createElement("li"); li.setAttribute("role", "option"); li.id = id + "-o" + i; li.dataset.index = i;
       li.className = "smenu-option" + (opt.value === "" ? " is-placeholder" : "");
+      if (many && opt.value !== "") {
+        var box = document.createElement("i"); box.className = "smenu-box"; box.setAttribute("aria-hidden", "true");
+        box.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>';
+        li.appendChild(box);
+      }
       var text = document.createElement("span"); text.textContent = opt.textContent; li.appendChild(text);
       texts.push(opt.textContent.trim().toLowerCase());
       if (opt.dataset.level) { li.classList.add("is-" + opt.dataset.level); }
@@ -87,13 +100,21 @@
       else if (items[active]) { items[active].classList.remove("is-active"); active = -1; }
     }
 
+    function ticked() { return Array.prototype.filter.call(select.options, function (o) { return o.selected && o.value !== ""; }); }
+    // "All Laboratories" with two ticked: "2 Laboratories"; "Performed By": "Performed By (2)".
+    function howMany(n) {
+      var every = select.options[0].textContent.trim(), plural = /^All (.+s)$/.exec(every);
+      if (select.name === "status") return n + " Statuses";
+      return plural ? n + " " + plural[1] : every.replace(/^All (?=.)/, "") + " (" + n + ")";
+    }
     function paint() {
-      var opt = select.options[select.selectedIndex];
+      var chosen = many ? ticked() : [], opt = many ? chosen[0] || select.options[0] : select.options[select.selectedIndex];
       var name = select.dataset.prefix;
-      value.textContent = !opt ? "" : !name ? opt.textContent : opt.value ? name + ": " + opt.textContent : name;
-      trigger.title = name && opt && opt.value ? value.textContent : "";
+      value.textContent = !opt ? "" : chosen.length > 1 ? (name ? name + " (" + chosen.length + ")" : howMany(chosen.length))
+        : !name ? opt.textContent : opt.value ? name + ": " + opt.textContent : name;
+      trigger.title = chosen.length > 1 ? chosen.map(function (o) { return o.textContent.trim(); }).join(", ") : name && opt && opt.value ? value.textContent : "";
       wrap.classList.toggle("is-empty", !opt || opt.value === "");
-      items.forEach(function (li, i) { li.setAttribute("aria-selected", i === select.selectedIndex ? "true" : "false"); });
+      items.forEach(function (li, i) { li.setAttribute("aria-selected", (many ? i ? select.options[i].selected : !chosen.length : i === select.selectedIndex) ? "true" : "false"); });
       counts.forEach(function (small, i) {
         var n = Number(select.options[i].dataset.count) || 0;
         small.textContent = n.toLocaleString("en-US");
@@ -116,6 +137,7 @@
     function open() {
       if (!list.hidden || select.disabled) { return; }
       document.querySelectorAll(".smenu.is-open .smenu-trigger").forEach(function (t) { if (t !== trigger) { t.click(); } });
+      wrap.dataset.ticks = 0;
       list.hidden = false; wrap.classList.add("is-open"); trigger.setAttribute("aria-expanded", "true");
       if (!window.floatOpen || !window.floatOpen(list, trigger, wrap.closest(".sort-field, .pager-size"))) { placeInPage(); }
       setActive(select.selectedIndex >= 0 ? select.selectedIndex : 0);
@@ -133,7 +155,32 @@
       if (window.floatClose) { window.floatClose(list); }
       list.hidden = true; wrap.classList.remove("is-open"); trigger.setAttribute("aria-expanded", "false"); trigger.removeAttribute("aria-activedescendant");
     }
+    function tick(i) {
+      var opt = select.options[i], on = !opt.selected, before = ticked().length;
+      if (opt.value === "") {
+        if (!before) { return; }
+        Array.prototype.forEach.call(select.options, function (o) { o.selected = false; });
+      } else {
+        select.options[0].selected = false;
+        opt.selected = on;
+        if (on && opt.dataset.level) { overlap(i); }
+      }
+      wrap.dataset.ticks = Number(wrap.dataset.ticks || 0) + 1;
+      paint();
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    // An area stands for all of its items: ticking it takes their ticks away, and ticking one of them that of the area.
+    function overlap(i) {
+      var level = select.options[i].dataset.level, n;
+      if (level === "area") {
+        for (n = i + 1; n < items.length && select.options[n].dataset.level === "item"; n++) { select.options[n].selected = false; }
+      } else {
+        for (n = i - 1; n >= 0 && select.options[n].dataset.level === "item"; n--) { /* up to its area */ }
+        if (n >= 0) { select.options[n].selected = false; }
+      }
+    }
     function choose(i) {
+      if (many) { tick(i); return; }
       var changed = select.selectedIndex !== i;
       select.selectedIndex = i; paint(); close(); trigger.focus();
       if (changed) { select.dispatchEvent(new Event("change", { bubbles: true })); }

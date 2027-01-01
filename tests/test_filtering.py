@@ -37,6 +37,20 @@ def test_fixed_choices_show_zero_when_nothing_matches():
     assert filtering.numbers(options) == {"status": {"due": 2, "ok": 0}}
 
 
+def test_a_filter_can_have_several_choices():
+    from werkzeug.datastructures import MultiDict
+    assert filtering.picks("1||3") == ["1", "3"] and filtering.picks("A | B") == ["A | B"] and filtering.picks(None) == []
+    args = MultiDict([("lab", "1||3||x||1"), ("lab", "7"), ("served", "students||nobody")])
+    assert filtering.picked(args, "lab", filtering.is_id) == "1||3||7"  # each once; what is not a number is left out
+    assert filtering.picked(args, "served", {"STUDENTS": "", "EMPLOYEES": ""}, read=str.upper) == "STUDENTS"
+    assert filtering.picked(args, "office") == "" and filtering.picked({"office": "MIS"}, "office") == "MIS"
+    sql = _sql(filtering.equals(column("name"), "MIS Office||none"))
+    assert " OR " in sql and "'mis office'" in sql and "coalesce" in sql
+    options = [("", "All"), ("1", "Laboratory 1", 4), ("3", "Laboratory 3", 2)]
+    assert filtering.names(options, "3||1||9") == "Laboratory 3, Laboratory 1, 9" and filtering.words("A||B") == "A, B"
+    assert [choice[0] for choice in filtering.found("All", {"A": 1}, "a||Gone||Lost")] == ["", "A", "Gone", "Lost"]
+
+
 def test_every_word_of_a_search_must_match():
     sql = _sql(matches("acer 50%", column("name"), column("code")))
     assert sql.count("ILIKE") == 4 and " AND " in sql and "acer" in sql and "acer 50" not in sql

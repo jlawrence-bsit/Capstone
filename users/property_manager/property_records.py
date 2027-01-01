@@ -10,7 +10,7 @@ from auth.authentication import property_officer_required
 from database.connection import db
 from database.models import PropertyRecord
 from services.lab_custodian import asset_imports, it_assets
-from services.shared import audit, import_reply, sheets, transfer_history
+from services.shared import audit, filtering, import_reply, sheets, transfer_history
 from services.property_manager import property_records as rules
 
 from . import property_bp
@@ -65,8 +65,7 @@ def export_records(page):
     audit.log_event("REPORT_EXPORTED", category="USER", remarks=f"{section.title} (XLSX), {len(view.records)} record(s)")
     db.session.commit()
     used = [("Search", view.q)] if view.q else []
-    used += [(label, next((choice[1] for choice in options if str(choice[0]).lower() == chosen.lower()), chosen))
-             for _, label, options, chosen in view.filters if chosen]
+    used += [(label, filtering.names(options, chosen)) for _, label, options, chosen in view.filters if chosen]
     return transfer_history.exported(sheets.download(body, section.slug), section.title, len(view.records), used)
 
 

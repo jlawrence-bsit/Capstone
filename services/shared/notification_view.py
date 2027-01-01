@@ -17,7 +17,7 @@ from sqlalchemy import and_, func, or_, true
 from database.connection import db
 from database.models import Notification, ProcurementProposal, ProgramEvent, User
 from services.shared import event_ids, listing
-from services.shared.filtering import listed
+from services.shared.filtering import listed, picked, picks
 
 # event_trigger -> what kind of notification it is (shown as "Type").
 TYPE_LABELS = {
@@ -264,8 +264,8 @@ for _code, _name in TYPE_LABELS.items():
 
 def list_args(source):
     """What an Inbox address keeps: the tab, the type, the search and the page (source: request.args or request.form)."""
-    state, kind, page = source.get("state", ""), source.get("type", ""), source.get("page", type=int)
-    return {"state": state if state in STATES else None, "type": kind if kind in KINDS else None, "q": source.get("q", "").strip()[:100] or None,
+    state, page = source.get("state", ""), source.get("page", type=int)
+    return {"state": state if state in STATES else None, "type": picked(source, "type", KINDS) or None, "q": source.get("q", "").strip()[:100] or None,
             "page": page if page and page > 1 else None}
 
 
@@ -296,7 +296,7 @@ def inbox(base, source):
     args = list_args(source)
     state, text = args["state"] or "", args["q"] or ""
     kind, searched = args["type"] or "", _matching(text)
-    codes = KINDS[kind][1] if kind else None
+    codes = set().union(*(KINDS[one][1] for one in picks(kind))) if kind else None
     # One query for every count: (type, read or not, all of them, those that match the search).
     groups = base.with_entities(N.event_trigger, N.is_read, func.count(), func.count().filter(and_(true(), *searched))) \
         .group_by(N.event_trigger, N.is_read).all()
@@ -307,7 +307,7 @@ def inbox(base, source):
         if not state or bool(read) == (state == "read"):
             types[code] = types.get(code, 0) + matching
     present = {code for code, *_ in groups}
-    choices = {value: name for value, (name, triggers) in KINDS.items() if triggers & present or value == kind}
+    choices = {value: name for value, (name, triggers) in KINDS.items() if triggers & present or value in picks(kind)}
     shown = base.filter(*searched)
     if codes:
         shown = shown.filter(N.event_trigger.in_(codes))

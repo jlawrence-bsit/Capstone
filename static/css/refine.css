@@ -796,6 +796,13 @@ dialog[open]:not(.reminder-dialog):not(.file-viewer) {
 .smenu-option > span:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .smenu-option small { flex: none; color: #66758c; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 .smenu-option.is-area { font-weight: 600; }
+
+/* A filter that takes several choices: a box before each */
+.smenu.is-many .smenu-option { justify-content: flex-start; }
+.smenu.is-many .smenu-option > span:not(.smenu-tick) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.smenu.is-many .smenu-tick { display: none !important; }
+.smenu-box { display: inline-flex; box-sizing: border-box; flex: none; align-items: center; justify-content: center; width: 17px; height: 17px; border: 1.5px solid #b6c2d3; border-radius: 5px; background: #fff; color: transparent; }
+.smenu-option[aria-selected="true"] > .smenu-box { border-color: var(--theme-primary, #000034); background: var(--theme-primary, #000034); color: #fff; }
 .smenu-option.is-item { padding-left: 24px !important; color: var(--ink); }
 .smenu-option.is-none:not([aria-selected="true"]) { color: #8b98aa; }
 

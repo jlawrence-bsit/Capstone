@@ -22,7 +22,7 @@ from werkzeug.utils import secure_filename
 from auth.authentication import procurement_officer_required
 from extensions import limiter
 from services.shared.formatting import filesize
-from services.shared.filtering import count, listed
+from services.shared.filtering import any_of, count, listed, picked
 from services.shared.search import best_first, like_pattern, matches_any
 from database.connection import db
 from database.models import (
@@ -341,7 +341,6 @@ def _date_presets():
 
 def _list_filters():
     args = request.args
-    status = args.get("status", "").strip().lower()
     sort = args.get("sort", "deadline_asc")
     date_from, date_to = listing.date_span(args)
 
@@ -357,7 +356,7 @@ def _list_filters():
         "q": args.get("q", "").strip()[:100],
         "date_from": date_from.isoformat() if date_from else "",
         "date_to": date_to.isoformat() if date_to else "",
-        "status": status if status in STATUS_FILTERS else "",
+        "status": picked(args, "status", STATUS_FILTERS, read=str.lower),
         "sort": sort if sort in SORTS else "deadline_asc",
     }
 
@@ -390,7 +389,7 @@ def _conditions(filters):
     if filters["date_to"]:
         used["to"] = E.start_date <= date.fromisoformat(filters["date_to"])
     if filters["status"]:
-        used["status"] = _status_conditions()[filters["status"]]
+        used["status"] = any_of(_status_conditions().get, filters["status"])
     return used
 
 

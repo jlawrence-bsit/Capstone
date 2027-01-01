@@ -634,6 +634,12 @@
     var currentPage = Date.now();   // tells the history entries of the page on screen apart from those of other pages
     var busyTimer = null;
 
+    /* What a filter has in use, as one text: its choices with "||" between them (services/shared/filtering.py), "" for none. */
+    window.chosenOf = function (select) {
+        return Array.prototype.filter.call(select.options, function (option) { return option.selected && option.value !== ""; })
+            .map(function (option) { return option.value; }).join("||");
+    };
+
     function filterUrl(form) {
         var url = new URL(form.getAttribute("action") || window.location.pathname, window.location.href);
         var params = new URLSearchParams();
@@ -642,8 +648,8 @@
             if (!field.name || field.disabled || field.type === "submit" || field.type === "button") return;
             if ((field.type === "checkbox" || field.type === "radio") && !field.checked) return;
             // Leave out empty fields and selects still on their first (default) option.
-            var value = field.type === "search" ? field.value.trim() : field.value;
-            if (field.tagName === "SELECT" ? field.selectedIndex <= 0 : value === "") return;
+            var value = field.type === "search" ? field.value.trim() : field.multiple ? window.chosenOf(field) : field.value;
+            if (field.tagName === "SELECT" && !field.multiple ? field.selectedIndex <= 0 : value === "") return;
             params.append(field.name, value);
         });
 
@@ -701,6 +707,18 @@
     }
     window.morphChildren = morph;
 
+    // A filter that depends on another one (Verification, of pending accounts) comes and goes in a bar that stays as it is.
+    function followChoices(bar, twin) {
+        function named(form) { return Array.prototype.slice.call(form.querySelectorAll("select[data-menu][name]")); }
+        function in_(form, name) { return named(form).filter(function (one) { return one.name === name; })[0]; }
+        function whole(select) { return select.closest(".smenu") || select; }
+        named(bar).forEach(function (one) { if (!in_(twin, one.name)) whole(one).remove(); });
+        named(twin).forEach(function (one, i, all) {
+            var before = i && in_(bar, all[i - 1].name);
+            if (before && !in_(bar, one.name)) whole(before).after(document.importNode(one, true));
+        });
+    }
+
     function setBusy(on, quiet) {
         window.clearTimeout(busyTimer);
         if (on && quiet) {
@@ -733,9 +751,10 @@
     }
 
     /* Swap the content area for the one in `html`. keepForm: the filter form in use (its search box is kept).
+       keepBar: that form stays as it is, with its open menu (several choices are ticked one after the other).
        mode: "push" (new history entry), "replace" (typing in search) or "none" (back / forward). */
     function showPage(url, html, options) {
-        var typing = options.mode === "replace" && !!options.keepForm;
+        var typing = !!options.keepForm && (options.mode === "replace" || !!options.keepBar);
         var doc = new DOMParser().parseFromString(html, "text/html");
         var next = doc.querySelector(".content");
         if (!next) throw new Error("fallback");
@@ -775,6 +794,7 @@
                     });
                     select.dispatchEvent(new Event("menu-sync"));
                 });
+                if (options.keepBar) followChoices(keep, twin);
                 keepPair = { old: keep, twin: twin };
                 twin = null;   // nothing is moved out of the bar
             }
@@ -860,8 +880,8 @@
         root.querySelectorAll("form[data-autosubmit]:not([data-filter-ready])").forEach(function (form) {
             form.setAttribute("data-filter-ready", "1");
 
-            function apply(mode) {
-                softLoad(filterUrl(form), { keepForm: form, mode: mode || "push" });
+            function apply(mode, keepBar) {
+                softLoad(filterUrl(form), { keepForm: form, mode: mode || "push", keepBar: keepBar });
             }
 
             form.addEventListener("change", function (event) {
@@ -869,7 +889,9 @@
 
                 if (target.closest("[data-no-autosubmit]") || target.type === "search") return;
 
-                apply("push");
+                // Ticking in an open menu: the first tick is a step of Back, those after it go with it.
+                var open = target.multiple && target.closest(".smenu.is-open");
+                apply(open && open.dataset.ticks > 1 ? "replace" : "push", !!open);
             });
 
             form.addEventListener("input", function (event) {

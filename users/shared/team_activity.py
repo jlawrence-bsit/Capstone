@@ -9,6 +9,7 @@ from sqlalchemy import func
 
 from database.models import User, UserAccountStatus
 from services.shared import activity_text, audit, listing, reports
+from services.shared.filtering import is_id, picked, picks
 
 from users.admin import routes
 
@@ -26,8 +27,8 @@ def _members():
 
 
 def _filters(members):
-    user = request.args.get("user", type=int)
-    return {**routes._activity_filters(), "position": "", "user": user if user in members and len(members) > 1 else ""}
+    user = picked(request.args, "user", lambda one: is_id(one) and int(one) in members)
+    return {**routes._activity_filters(), "position": "", "user": user if len(members) > 1 else ""}
 
 
 def _scope(members):
@@ -63,7 +64,7 @@ def export():
     ]
     summary = [("Search", filters["q"])] if filters["q"] else []
     if filters["user"]:
-        summary.append(("Performed by", members[filters["user"]]))
+        summary.append(("Performed by", ", ".join(members[int(one)] for one in picks(filters["user"]))))
     if filters["action"]:
         summary.append(("Action", audit.action_names(filters["action"])))
     if filters["range"]:

@@ -18,7 +18,7 @@ from users.shared import team_activity, import_export_history as transfer_pages
 from database.connection import db
 from database.models import DeletedRecord, DeliveryRecord, Notification, SupplyDistribution, utcnow
 from services.lab_custodian import asset_maintenance, cleaning_schedules, maintenance_reminders, serviceable_life_reminders
-from services.shared import audit, deleted_records, listing, notification_urgency, notification_view
+from services.shared import audit, deleted_records, filtering, listing, notification_urgency, notification_view
 from services.property_manager import supply_distribution
 from services.shared import archive as archive_service
 from services.property_manager import delivery as delivery_rules
@@ -228,10 +228,9 @@ def _archive_filters():
     start, end = listing.date_span(request.args)
     sort = request.args.get("sort", "newest")
     kinds = _kinds()
-    key = request.args.get("type", "")
-    key = key if key in kinds and len(kinds) > 1 else ""
+    key = filtering.picked(request.args, "type", kinds) if len(kinds) > 1 else ""
     return {
-        "type": kinds[key] if key else (archive_service.NOTIFICATION if len(kinds) == 1 else None),
+        "type": [kinds[one] for one in filtering.picks(key)],
         "type_key": key,
         "q": request.args.get("q", "").strip()[:100],
         "date_from": start,

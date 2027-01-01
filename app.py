@@ -956,6 +956,7 @@ def create_app(config_class=Config) -> Flask:
     from services.shared.notification_view import notice_back
     app.jinja_env.globals["notice_back"] = notice_back
     app.jinja_env.filters["filesize"] = filesize
+    app.jinja_env.filters["picks"] = filtering.picks  # the choices a filter has in use, one by one
     app.jinja_env.filters["filter_numbers"] = filtering.numbers  # the counts of a filter bar (macros.html, filter_counts)
     from services.lab_custodian.laboratories import life_text as lab_life_text, pc_name
     app.jinja_env.filters["pc_name"] = pc_name

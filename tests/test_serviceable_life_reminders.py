@@ -142,8 +142,8 @@ def test_the_list_can_show_one_acquisition_year():
     from werkzeug.datastructures import MultiDict
     from services.lab_custodian import it_assets
     filters = it_assets.list_filters(MultiDict({"acquired": "2025"}))
-    assert filters["acquired"] == 2025 and it_assets.has_filters(filters)
-    assert it_assets.list_filters(MultiDict({"acquired": "x"}))["acquired"] is None
+    assert filters["acquired"] == "2025" and it_assets.has_filters(filters)
+    assert it_assets.list_filters(MultiDict({"acquired": "x"}))["acquired"] == ""
 
 
 def test_a_laboratory_item_past_its_serviceable_life_is_beyond_serviceable_life(monkeypatch):

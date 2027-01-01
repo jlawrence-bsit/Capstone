@@ -11,7 +11,7 @@ from extensions import limiter
 from services.super_admin import database_care, incidents, performance
 from services.shared import system_controls
 from services.super_admin.backup_service import system_information
-from services.shared.filtering import listed
+from services.shared.filtering import listed, picked, picks
 
 from . import superadmin_bp
 from .common import done, moment
@@ -33,17 +33,19 @@ def _incident(row):
 @superadmin_bp.route("/incidents")
 @super_admin_required
 def incident_list():
-    status, severity = request.args.get("status", ""), request.args.get("severity", "")
-    status = status if status in incidents.STATUSES or status == "active" else ""
-    severity = severity if severity in incidents.SEVERITIES else ""
+    status = picked(request.args, "status", ("active", *incidents.STATUSES))
+    severity = picked(request.args, "severity", incidents.SEVERITIES)
     q = request.args.get("q", "").strip()[:100]
     matching = [_incident(r) for r in incidents.find(q=q)]
-    fits = lambda item, chosen: not chosen or item["status"] == chosen or chosen == "active" and item["status"] != "resolved"  # noqa: E731
-    found = [i for i in matching if fits(i, status) and severity in ("", i["severity"])]
+    chosen_severities = picks(severity) or tuple(incidents.SEVERITIES)
+
+    def fits(item, chosen):
+        return not chosen or item["status"] in picks(chosen) or "active" in picks(chosen) and item["status"] != "resolved"
+    found = [i for i in matching if fits(i, status) and i["severity"] in chosen_severities]
     choices = {"active": "Not Resolved", **incidents.STATUSES}
     options = {
         "status": listed("All Statuses", choices, {
-            key: sum(fits(i, key) for i in matching if severity in ("", i["severity"])) for key in choices}),
+            key: sum(fits(i, key) for i in matching if i["severity"] in chosen_severities) for key in choices}),
         "severity": listed("All Severities", incidents.SEVERITIES, Counter(i["severity"] for i in matching if fits(i, status)))}
     return render_template("super_admin/incidents.html", nav="incidents", items=found[:200], total=len(found), counts=incidents.counts(), options=options,
                            status=status, severity=severity, q=q, statuses=incidents.STATUSES, severities=incidents.SEVERITIES)

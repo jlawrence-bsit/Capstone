@@ -33,7 +33,7 @@ from sqlalchemy import func, or_
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, SystemColor
 from services.shared import tables
-from services.shared.filtering import count, equals, found, listed
+from services.shared.filtering import any_of, count, equals, found, is_id, listed, picked, picks
 from services.shared.neat_text import neat, of_column
 from services.shared.search import best_first, matches_any
 
@@ -296,16 +296,15 @@ def _pc_filter(choice, on, pcs, life):
 # ------------------------------------------------------------------ the list
 def list_filters(args):
     sort = args.get("sort", "property")
-    serviceable = args.get("serviceable", "")
     return {
         "q": args.get("q", "").strip()[:100],
-        "office": args.get("office", "").strip()[:255],
-        "location": args.get("location", "").strip()[:255],
-        "condition": args.get("condition", "").strip()[:100],
-        "accountable": args.get("accountable", "").strip()[:255],
-        "serviceable": serviceable if serviceable in serviceable_choices() else "",
-        # One acquisition year (from a serviceable life reminder's "View items").
-        "acquired": args.get("acquired", type=int) if hasattr(args, "getlist") else None,
+        "office": picked(args, "office"),
+        "location": picked(args, "location"),
+        "condition": picked(args, "condition", longest=100),
+        "accountable": picked(args, "accountable"),
+        "serviceable": picked(args, "serviceable", serviceable_choices()),
+        # The acquisition years (one from a serviceable life reminder's "View items").
+        "acquired": picked(args, "acquired", is_id),
         "sort": sort if sort in SORTS else "property",
     }
 
@@ -326,9 +325,9 @@ def _conditions(filters, on):
         used["q"] = matches_any(filters["q"], A.property_number, A.old_property_code, A.new_property_code, A.description,
                             A.accountable_person, A.assigned_to, A.office, A.location, A.remarks, among=A.query)
     if filters["serviceable"]:
-        used["serviceable"] = _serviceable_filter(filters["serviceable"], on)
+        used["serviceable"] = any_of(lambda choice: _serviceable_filter(choice, on), filters["serviceable"])
     if filters.get("acquired"):
-        used["acquired"] = A.acquisition_year == filters["acquired"]
+        used["acquired"] = A.acquisition_year.in_([int(year) for year in picks(filters["acquired"])])
     return used
 
 
@@ -344,8 +343,8 @@ def filter_options(filters, on=None):
         "condition": found("All Conditions", n["condition"], filters["condition"], "No Condition", text=neat),
         "accountable": found("Accountable Person", n["accountable"], filters["accountable"], "No Accountable Person", text=of_column("accountable_person")),
         "serviceable": [choice for choice in listed("All Serviceable Life", serviceable, n["serviceable"])  # only those some asset has
-                  if len(choice) == 2 or choice[2] or choice[0] == filters["serviceable"]],
-        "acquired": found("All Years", n["acquired"], filters["acquired"] or "", reverse=True),
+                  if len(choice) == 2 or choice[2] or choice[0] in picks(filters["serviceable"])],
+        "acquired": found("All Years", n["acquired"], filters["acquired"], reverse=True),
     }
 
 

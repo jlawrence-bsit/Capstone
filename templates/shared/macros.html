@@ -277,13 +277,15 @@
 </div>
 {%- endmacro %}
 
-{# A filter dropdown (static/js/select_menu.js): one choice at a time, applied at once. options are (value, text),
+{# A filter dropdown (static/js/select_menu.js): several choices can be ticked, each applied at once; a record
+   with any of them is shown. selected: the choices in use (services/shared/filtering.py picks). options are (value, text),
    (value, text, records) or just the text; the first one, with an empty value, shows everything. A filter with nothing
    to choose from is left out. #}
 {% macro select_filter(name, options, selected, label) -%}
 {% if options|length > 1 or selected %}
-<select data-menu name="{{ name }}" aria-label="{{ label }}">
-    {% for option in options %}{% set value, text = (option, option) if option is string else (option[0], option[1]) %}<option value="{{ value }}"{% if option is not string and option|length > 2 %} data-count="{{ option[2] }}"{% endif %} {{ 'selected' if value|string|lower == (selected or '')|string|lower }}>{{ text }}</option>{% endfor %}
+{%- set chosen = selected|picks|map('lower')|list %}
+<select data-menu{{ ' data-many' if options|length > 2 }} name="{{ name }}" aria-label="{{ label }}">
+    {% for option in options %}{% set value, text = (option, option) if option is string else (option[0], option[1]) %}<option value="{{ value }}"{% if option is not string and option|length > 2 %} data-count="{{ option[2] }}"{% endif %} {{ 'selected' if value|string|lower in chosen }}>{{ text }}</option>{% endfor %}
 </select>
 {% endif %}
 {%- endmacro %}
@@ -354,22 +356,25 @@
 {%- endmacro %}
 
 {# Actions filter of the activity logs: a dropdown like the others. An area ("Sign-in") shows all of its actions; the
-   actions of that area are under it. areas: services.shared.audit.action_choices. A choice is sent as action=CODE,CODE. #}
+   actions of that area are under it. areas: services.shared.audit.action_choices. A choice is sent as action=CODE,CODE. Several can
+   be ticked: an area stands for all of its actions. #}
 {% macro action_filter(areas, value, noun="Action") -%}
 {%- set chosen = (value or '').split(',')|reject('equalto', '')|sort|list -%}
-{%- set ns = namespace(options=[], found=not chosen) -%}
+{%- set ns = namespace(options=[], picked=[], left=chosen) -%}
 {%- for area in areas -%}
     {%- set grouped = areas|length > 1 and area.actions|length > 1 -%}
     {%- if grouped -%}{%- set _ = ns.options.append((area.actions|map(attribute='value')|join(','), area.name, area.count, 'area')) -%}{%- endif -%}
     {%- for a in area.actions -%}{%- set _ = ns.options.append((a.value, a.label, a.count, 'item' if grouped else 'area' if areas|length > 1 else '')) -%}{%- endfor -%}
 {%- endfor -%}
-{%- set picked = namespace(value='') -%}
-{%- for o in ns.options if not ns.found and o[0].split(',')|sort|list == chosen -%}{%- set ns.found = True -%}{%- set picked.value = o[0] -%}{%- endfor -%}
-<select data-menu name="action" aria-label="Filter by {{ noun }}">
+{%- for o in ns.options -%}
+    {%- set codes = o[0].split(',') -%}
+    {%- if ns.left and codes|reject('in', ns.left)|list|length == 0 -%}{%- set _ = ns.picked.append(o[0]) -%}{%- set ns.left = ns.left|reject('in', codes)|list -%}{%- endif -%}
+{%- endfor -%}
+<select data-menu data-many name="action" aria-label="Filter by {{ noun }}">
     <option value="">All {{ noun }}s</option>
     {#- A link can ask for several actions at once (e.g. the backup history's "View All"). -#}
-    {% if not ns.found %}<option value="{{ value }}" selected>Selected {{ noun|lower }}s</option>{% endif %}
-    {% for v, text, count, level in ns.options %}<option value="{{ v }}" data-count="{{ count }}"{% if level %} data-level="{{ level }}"{% endif %}{{ ' selected' if v == picked.value and picked.value }}>{{ text }}</option>{% endfor %}
+    {% if ns.left %}<option value="{{ ns.left|join(',') }}" selected>{{ 'Other' if ns.picked else 'Selected' }} {{ noun|lower }}s</option>{% endif %}
+    {% for v, text, count, level in ns.options %}<option value="{{ v }}" data-count="{{ count }}"{% if level %} data-level="{{ level }}"{% endif %}{{ ' selected' if v in ns.picked }}>{{ text }}</option>{% endfor %}
 </select>
 {%- endmacro %}
 

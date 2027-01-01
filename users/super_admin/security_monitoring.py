@@ -23,6 +23,7 @@ from database.connection import db
 from database.models import AdminActivityLog, User, utcnow
 from services.shared import audit, listing, reports, system_controls
 from services.shared.date_filters import MANILA
+from services.shared.filtering import words
 from services.shared.notification_service import as_utc
 from services.shared import activity_text
 
@@ -166,7 +167,7 @@ def security_export():
             activity_text.describe(entry.action, entry.remarks, target),
         ])
 
-    summary = [(label, filters[key]) for key, label in (("q", "Search"), ("position", "Position")) if filters[key]]
+    summary = [(label, words(filters[key])) for key, label in (("q", "Search"), ("position", "Position")) if filters[key]]
     if filters["action"]:
         summary.append(("Event", audit.action_names(filters["action"])))
     if filters["range"]:

@@ -12,7 +12,7 @@ from auth.authentication import procurement_officer_required
 from database.connection import db
 from database.models import ProgramEvent, Notification, ProcurementProposal
 from services.shared import archive as archive_service
-from services.shared import audit, listing, notification_urgency, notification_view
+from services.shared import audit, filtering, listing, notification_urgency, notification_view
 from services.shared.activity_text import proposal_label
 from services.procurement_officer import proposals as proposal_rules
 
@@ -29,12 +29,12 @@ SORTS = {"newest": "Newest first", "oldest": "Oldest first"}
 
 
 def _filters():
-    kind = request.args.get("type", "")
+    kind = filtering.picked(request.args, "type", KINDS)
     start, end = listing.date_span(request.args)
     sort = request.args.get("sort", "newest")
     return {
-        "type": KINDS.get(kind),
-        "type_key": kind if kind in KINDS else "",
+        "type": [KINDS[one] for one in filtering.picks(kind)],
+        "type_key": kind,
         "q": request.args.get("q", "").strip()[:100],
         "date_from": start,
         "date_to": end,

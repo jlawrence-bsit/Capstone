@@ -131,8 +131,7 @@ def used(filters, options, dates="Date"):
     for name, choices in options.items():
         value = filters.get(name)
         if value:
-            shown = next((choice[1] for choice in choices if str(choice[0]).lower() == str(value).lower()), value)
-            found.append((_LABELS.get(name, name.title()), shown))
+            found.append((_LABELS.get(name, name.title()), filtering.names(choices, value)))
     start, end = (listing.iso_date(str(filters.get(f"date_{side}") or filters.get(side) or "")) for side in ("from", "to"))
     if start or end:
         found.append((dates, period(start, end)))
@@ -156,9 +155,9 @@ def visible():
 
 def list_filters(args):
     start, end = listing.date_span(args)
-    kind = args.get("type", "").upper()
-    return {"q": args.get("q", "").strip()[:100], "type": kind if kind in KINDS else "", "page": args.get("module", "").strip()[:100],
-            "role": args.get("role", "").strip()[:100] if current_user.is_super_admin else "", "from": start, "to": end}
+    return {"q": args.get("q", "").strip()[:100], "type": filtering.picked(args, "type", KINDS, read=str.upper),
+            "page": filtering.picked(args, "module", longest=100),
+            "role": filtering.picked(args, "role", longest=100) if current_user.is_super_admin else "", "from": start, "to": end}
 
 
 def _conditions(filters):
@@ -167,7 +166,7 @@ def _conditions(filters):
         renamed = [saved for name, saved in SAVED_PAGES.items() if filters["q"].lower() in name.lower()]
         found["q"] = search.matches(filters["q"], T.file_name, T.page, T.done_by_name) | T.page.in_(renamed)
     if filters["type"]:
-        found["type"] = T.kind == filters["type"]
+        found["type"] = T.kind.in_(filtering.picks(filters["type"]))
     if filters["page"]:
         found["module"] = filtering.equals(T.page, filters["page"])
     if filters["role"]:

@@ -7,7 +7,7 @@ from flask_login import current_user
 from auth.authentication import super_admin_required
 from database.models import User
 from services.shared import module_access, system_controls, user_sessions
-from services.shared.filtering import found
+from services.shared.filtering import found, picked, picks
 from services.shared.notification_service import as_utc
 
 from . import superadmin_bp
@@ -42,14 +42,14 @@ def _sessions():
 @super_admin_required
 def sessions():
     everyone, q = _sessions(), request.args.get("q", "").strip()[:100]
-    position = request.args.get("position", "").strip()[:100]
+    position = picked(request.args, "position", longest=100)
     words = q.lower().split()
     matching = [s for s in everyone if all(w in " ".join((
         s["user"].full_name, s["user"].email, s["user"].position or "", s["device"], s["address"] or "")).lower() for w in words)]
     counted = {s["user"].position or "": 0 for s in everyone} | Counter(s["user"].position or "" for s in matching)
     return render_template(
         "super_admin/sessions.html", nav="sessions", q=q, position=position,
-        sessions=[s for s in matching if not position or (s["user"].position or "").lower() == position.lower()],
+        sessions=[s for s in matching if not position or (s["user"].position or "").lower() in picks(position.lower())],
         options={"position": found("All Positions", counted, position)}, total=len(everyone),
         people=len({s["user"].id for s in everyone}), signed_out=moment(system_controls.get("sessions_from")),
         idle=system_controls.get("policy")["idle_minutes"])

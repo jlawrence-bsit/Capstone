@@ -14,6 +14,7 @@ from services.super_admin import incidents, system_health
 from services.admin import module_stats
 from services.shared import activity_text
 from services.shared import notification_urgency, notification_view
+from services.shared.filtering import words
 
 from . import superadmin_bp
 
@@ -295,9 +296,9 @@ def users_export():
     ] for u in people]
 
     summary = []
-    summary += [(label, filters[key]) for key, label in (("q", "Search"), ("status", "Account status"), ("position", "Position")) if filters[key]]
+    summary += [(label, words(filters[key])) for key, label in (("q", "Search"), ("status", "Account status"), ("position", "Position")) if filters[key]]
     if filters["verification"]:
-        summary.append(("Verification", "Ready for review" if filters["verification"] == "ready" else "Verification incomplete"))
+        summary.append(("Verification", _admin.verification_text(filters["verification"])))
     if filters["range"]:
         summary.append(("Registered", _admin._range_label(filters)))
     summary.append(("Sorted by", _admin.USER_SORTS[filters["sort"]]))
@@ -362,7 +363,7 @@ def activity_export():
             entry.ip_address or "",
         ])
 
-    summary = [(label, filters[key]) for key, label in (("q", "Search"), ("position", "Position")) if filters[key]]
+    summary = [(label, words(filters[key])) for key, label in (("q", "Search"), ("position", "Position")) if filters[key]]
     if filters["action"]:
         summary.append(("Action", audit.action_names(filters["action"])))
     if filters["range"]:

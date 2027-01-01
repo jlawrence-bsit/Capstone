@@ -30,7 +30,7 @@ from config import (
     STATUS_REJECTED,
     STATUS_SUSPENDED,
 )
-from services.shared.filtering import count, equals, listed
+from services.shared.filtering import any_of, count, equals, listed, picked, picks, words
 from services.shared.search import matches
 from database.connection import db
 from database.models import (
@@ -398,31 +398,29 @@ def _ready_clause():
 
 def _user_filters():
     args = request.args
-    status = args.get("status", "").strip()
+    status = picked(args, "status", USER_STATUS_CHOICES)
     queue = args.get("queue", "").strip()
     sort = args.get("sort", "newest")
     view = args.get("view", "").strip()  # older links used view= / queue= to pick a section
 
-    if status not in USER_STATUS_CHOICES:
-        status = ""
     if not status:
         status = {"requests": STATUS_PENDING, "rejected": STATUS_REJECTED}.get(view, "")
         if queue == "review" or args.get("status") == "review":
             status = STATUS_PENDING
 
-    verification = args.get("verification", "").strip()
-    if verification not in ("ready", "incomplete"):
+    verification = picked(args, "verification", ("ready", "incomplete"))
+    if not verification:
         verification = "ready" if queue == "review" or args.get("status") == "review" else (
             "incomplete" if args.get("verified") == "no" else ""
         )
-    if status not in ("", STATUS_PENDING):
+    if status and STATUS_PENDING not in picks(status):
         verification = ""
 
     date_range, date_from, date_to = _range_filters(args)
 
     return {
         "q": args.get("q", "").strip()[:100],
-        "position": args.get("position", "").strip()[:100],
+        "position": picked(args, "position", longest=100),
         "status": status,
         "verification": verification,
         "range": date_range,
@@ -460,9 +458,9 @@ def _user_conditions(filters):
     if filters["q"].strip():
         used["q"] = _user_search(filters["q"])
     if filters["status"]:
-        used["status"] = UserAccountStatus.account_status == filters["status"]
+        used["status"] = UserAccountStatus.account_status.in_(picks(filters["status"]))
     if filters["verification"]:
-        used["verification"] = _verification_conditions()[filters["verification"]]
+        used["verification"] = any_of(_verification_conditions().get, filters["verification"])
     if filters["position"]:
         used["position"] = equals(User.position, filters["position"])
     start, end = _day_bounds(*_effective_dates(filters))
@@ -516,12 +514,17 @@ def _apply_user_filters(query, filters):
     return query.order_by(*order, User.id.asc())
 
 
+def verification_text(value):
+    """The choices of the Verification filter in use, for the heading of an export."""
+    return ", ".join("Ready for review" if one == "ready" else "Verification incomplete" for one in picks(value))
+
+
 def _filter_summary(filters):
     summary = []
     labels = {"q": "Search", "status": "Account status", "position": "Position"}
-    summary += [(label, filters[key]) for key, label in labels.items() if filters[key]]
+    summary += [(label, words(filters[key])) for key, label in labels.items() if filters[key]]
     if filters["verification"]:
-        summary.append(("Verification", "Ready for review" if filters["verification"] == "ready" else "Verification incomplete"))
+        summary.append(("Verification", verification_text(filters["verification"])))
     if filters["range"]:
         summary.append(("Registered", _range_label(filters)))
     summary.append(("Sorted by", USER_SORTS[filters["sort"]]))
@@ -1086,8 +1089,8 @@ def _activity_filters(allow_alerts=False, all_categories=False):
     return {
         "q": args.get("q", "").strip()[:100],
         "category": "",  # the Activity Logs no longer have a category filter
-        "action": ",".join(audit.parse_actions(args.get("action"))),  # one or more, separated by commas
-        "position": args.get("position", "").strip()[:100],
+        "action": ",".join(audit.parse_actions(",".join(picks(picked(args, "action", longest=4000))))),  # one or more, separated by commas
+        "position": picked(args, "position", longest=100),
         "alerts": "1" if allow_alerts and args.get("alerts") == "1" else "",
         "range": date_range,
         "date_from": date_from,
@@ -1130,7 +1133,7 @@ def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, acto
         query = query.filter(AdminActivityLog.administrator_id.in_(actor_ids))
 
     if filters.get("user"):
-        query = query.filter(AdminActivityLog.administrator_id == filters["user"])
+        query = query.filter(AdminActivityLog.administrator_id.in_([int(one) for one in picks(filters["user"])]))
 
     if exclude_actions:
         query = query.filter(AdminActivityLog.action.notin_(exclude_actions))
@@ -1160,16 +1163,9 @@ def _activity_query(filters, only=None, exclude=(), hide_super_admin=False, acto
         query = query.filter(AdminActivityLog.action.in_(audit.parse_actions(filters["action"])))
 
     if filters.get("position"):
-        wanted = filters["position"].lower()
-        if wanted == "super administrator":
-            query = query.filter(actor.account_role == "SUPER_ADMINISTRATOR")
-        elif wanted == "administrator":
-            query = query.filter(actor.account_role == "ADMINISTRATOR")
-        else:
-            query = query.filter(
-                func.lower(actor.position) == wanted,
-                actor.account_role.notin_(("ADMINISTRATOR", "SUPER_ADMINISTRATOR")),
-            )
+        roles = {"super administrator": "SUPER_ADMINISTRATOR", "administrator": "ADMINISTRATOR"}
+        query = query.filter(any_of(lambda wanted: actor.account_role == roles[wanted] if wanted in roles else and_(
+            func.lower(actor.position) == wanted, actor.account_role.notin_(tuple(roles.values()))), filters["position"].lower()))
 
     return query.order_by(AdminActivityLog.created_at.desc(), AdminActivityLog.id.desc())
 
@@ -1184,13 +1180,13 @@ def _activity_options(filters, positions=(), members=None, **scope):
             .with_entities(log.action, func.lower(actor.position), actor.account_role, log.administrator_id, shown)
             .group_by(log.action, func.lower(actor.position), actor.account_role, log.administrator_id).all())
     roles = {"ADMINISTRATOR": "administrator", "SUPER_ADMINISTRATOR": "super administrator"}
-    actions, wanted = set(audit.parse_actions(filters["action"])), (filters.get("position") or "").lower()
+    actions, wanted = set(audit.parse_actions(filters["action"])), picks((filters.get("position") or "").lower())
     n = {"action": {}, "position": {}, "alerts": {}, "user": {}}
     for action, position, role, user, entries in rows:
         position = roles.get(role, position or "")
-        fits = {"action": not actions or action in actions, "position": not wanted or position == wanted,
+        fits = {"action": not actions or action in actions, "position": not wanted or position in wanted,
                 "alerts": not filters["alerts"] or action in audit.SECURITY_ALERT_ACTIONS,
-                "user": not filters.get("user") or user == filters["user"]}
+                "user": not filters.get("user") or str(user) in picks(filters["user"])}
         for name, value in (("action", action), ("position", position), ("user", user),
                             ("alerts", "1" if action in audit.SECURITY_ALERT_ACTIONS else "")):
             if all(ok for key, ok in fits.items() if key != name):
@@ -1249,7 +1245,7 @@ def activity_export():
             entry.ip_address or "",
         ])
 
-    summary = [(label, filters[key]) for key, label in (("q", "Search"), ("position", "Position")) if filters[key]]
+    summary = [(label, words(filters[key])) for key, label in (("q", "Search"), ("position", "Position")) if filters[key]]
     if filters["action"]:
         summary.append(("Action", audit.action_names(filters["action"])))
     if filters["range"]:

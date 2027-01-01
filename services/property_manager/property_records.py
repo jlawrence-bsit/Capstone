@@ -336,9 +336,11 @@ class View:
         found = self.found
         self.q = (args.get("q") or "").strip()[:100]
         self.columns = _filterable(found)
-        self.chosen = {key: (args.get(f"c_{key}") or "").strip()[:100] for key, _ in self.columns}
+        self.chosen = {key: filtering.picked(args, f"c_{key}", longest=100) for key, _ in self.columns}
         costs = _cost_columns(found.headers) if section.slug == "property-mooe" else []
-        self.type = args.get("type") if costs and args.get("type") in TYPES else ""
+        self.type = filtering.picked(args, "type", TYPES) if costs else ""
+        wanted = {key: {filtering.fold(one) for one in filtering.picks(value)} for key, value in self.chosen.items() if value}
+        wanted_types = filtering.picks(self.type)
         self.has_filters = bool(self.q or self.type or any(self.chosen.values()))
 
         text_of = {id(record): "\n".join(record[1].values()).lower() for record in found.records} if self.q else {}
@@ -358,10 +360,10 @@ class View:
                 scores[id(record)] = score(text_of[id(record)])
                 if not scores[id(record)]:
                     continue
-            missed = [key for key, value in self.chosen.items() if value and filtering.fold(value) not in (filtering.fold(v) or filtering.BLANK for v in values[key])]
+            missed = [key for key, chosen in wanted.items() if chosen.isdisjoint(filtering.fold(v) or filtering.BLANK for v in values[key])]
             if not missed:
                 types[kind] += 1
-            if self.type and kind != self.type:
+            if self.type and kind not in wanted_types:
                 missed.append("type")
             if not missed:
                 self.records.append(record)
@@ -371,7 +373,7 @@ class View:
         self.records.sort(key=lambda record: -scores.get(id(record), 0))  # those with more of the words first
         self.options = {}
         if costs:
-            labels = {key: label for key, label in TYPES.items() if key != filtering.BLANK or every_type[key] or self.type == key}
+            labels = {key: label for key, label in TYPES.items() if key != filtering.BLANK or every_type[key] or key in wanted_types}
             self.options["type"] = filtering.listed("All", labels, types)
         for key, dated in self.columns:
             counted = {value: counts[key][value] for value in every[key]}

@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import exists, func
 from sqlalchemy.orm import selectinload
 
-from services.shared.filtering import count, listed
+from services.shared.filtering import any_of, count, listed, picked
 from services.shared.search import best_first, matches_any
 from database.connection import db
 from database.models import DeliveryItem, DeliveryPoFile, DeliveryRecord, DeliveryTransaction, utcnow
@@ -114,11 +114,10 @@ def attention_counts():
 # ------------------------------------------------------------------ list
 def list_filters(args):
     """Search, filters and page size from the query string; unknown values fall back to the defaults."""
-    status = args.get("status", "")
     start, end = listing.date_span(args)
     return {
         "q": args.get("q", "").strip()[:100],
-        "status": status if status in STATUS_FILTERS else "",
+        "status": picked(args, "status", STATUS_FILTERS),
         "date_from": start,
         "date_to": end,
     }
@@ -146,7 +145,7 @@ def _conditions(filters):
         used["q"] = matches_any(filters["q"], R.delivery_code, R.po_reference_no, R.category,
                                 func.cast(R.notice_fields, db.Text), _with_item, among=R.query.filter(active()))
     if filters["status"]:
-        used["status"] = _status_conditions()[filters["status"]]
+        used["status"] = any_of(_status_conditions().get, filters["status"])
     if filters["date_from"]:
         used["from"] = R.expected_date >= filters["date_from"]
     if filters["date_to"]:
