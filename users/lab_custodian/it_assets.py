@@ -279,6 +279,10 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
     lab_record = None if condemned else lab_rules.station_record(asset, request.form.get("station_id", type=int) or request.values.get("station", type=int),
                                           request.values.get("lab", type=int))
     assigned_lab = None if condemned or lab_record else laboratory_items.lab_of(asset)  # an item at no PC
+    upkeep = asset_maintenance.of(asset)
+    # The view shows what belongs to the panel it was opened from; the whole record on Edit, and for a condemned item.
+    view = ("all" if editing or condemned else "maintenance" if _in_maintenance() and (upkeep["schedule"] or upkeep["total"])
+            else "laboratory" if origin and not _in_maintenance() and (lab_record or assigned_lab) else "equipment")
     columns, blank, others = imports.listing(asset)  # Edit has the columns of the asset's newest import; blank there: blank here
     return _no_store((render_template(
         "lab_custodian/it_asset_details.html", nav="equipment_disposal" if condemned else "maintenance" if _in_maintenance() else "laboratories" if origin else "it_assets", asset=asset, editing=editing,
@@ -294,7 +298,7 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
         lab_record=lab_record, lab_values=lab_values or {},
         station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,
         this_year=rules.today().year,
-        version=rules.version(asset), upkeep=asset_maintenance.of(asset), counted=cleaning_schedules.dates_of(asset), maint=asset_maintenance,
+        version=rules.version(asset), upkeep=upkeep, view=view, counted=cleaning_schedules.dates_of(asset), maint=asset_maintenance,
         back_url=_disposal_list() if condemned else origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
         from_list=request.values.get("opened") == "list", unsaved=values is not None or lab_values is not None,
     ), status))

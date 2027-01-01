@@ -1,0 +1,22 @@
+{% from "shared/_record.html" import row %}
+{# Which item a page is about, where the rest of its property information is not shown: on its view in Laboratory Management and IT Maintenance, and on
+   the page of a PC. acquired_on: its acquisition date in words; life: its serviceable life or none; place: with where it is; pc: its PC Number. #}
+{% macro identity_panel(asset, acquired_on, life=none, place=false, pc=none) %}
+    <section class="schedule-panel" aria-labelledby="sec-property">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-property">Property Information</h3></div></div>
+        <div class="panel-body"><div class="ad-split"><div class="ad-side">
+            <dl class="ad-rows">
+                {{ row('Description', asset.description|neat('description') or '—') }}
+                {{ row('Property Number', asset.property_number) }}
+                {{ row('Acquisition Date', acquired_on or asset.acquisition_year or asset.acquisition_date_text or '—') }}
+            </dl>
+        </div><div class="ad-side">
+            <dl class="ad-rows">
+                {% if place %}{{ row('Location', asset.location|neat('location') or '—') }}{% if pc %}{{ row('PC Number', pc) }}{% endif %}{% endif %}
+                {% if asset.accountable_person %}{{ row('Accountable Person', asset.accountable_person|neat('accountable_person')) }}{% endif %}
+                {{ row('Condition', asset.condition|neat or '—') }}
+                {% if life %}{{ row('Serviceable Life', life.label) }}{% endif %}
+            </dl>
+        </div></div></div>
+    </section>
+{% endmacro %}

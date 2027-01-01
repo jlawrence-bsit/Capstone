@@ -311,7 +311,7 @@ def assign_to_laboratory(asset_id):
 # ------------------------------------------------------------------ one station
 def _station_page(station, values=None, problems=(), status=200, editing=True):
     """One station, on its View or Edit page."""
-    unsaved = values is not None
+    unsaved, unit = values is not None, None if editing else rules.slots_of(station).get("system_unit")
     current = rules.slots_of(station)
     columns = rules.shown_columns(station.lab)
     text = rules.text_columns(station.lab)
@@ -328,6 +328,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         lives={number: asset_rules.serviceable_life(asset) for number, asset in found.items()},
         plain_serial=rules.plain_serial, unmatched=rules.UNMATCHED, value_longest=rules.VALUE_LONGEST,
         origin={"station": station.station_id},
+        unit=unit, unit_acquired=asset_imports.acquired_on(unit) if unit else None, unit_life=asset_rules.serviceable_life(unit) if unit else None,
         values=values,
         current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
         can_transfer=not editing and equipment_transfers.can_transfer(station),

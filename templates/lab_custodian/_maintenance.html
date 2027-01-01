@@ -20,13 +20,19 @@
 
 {# The maintenance of one item: its schedule and its latest maintenance. A panel of the item's page (it_asset_details.html), in IT Equipment
    Management and in IT Maintenance. origin, back: where its buttons return to. #}
+{% macro history_button(asset, upkeep, origin, back=none) -%}
+<a class="schedule-btn" href="{{ url_for('records.maintenance_item_history', asset_id=asset.asset_id, origin=origin, back=back) }}">{{ m.icon('clock', 15) }} Maintenance History{% if upkeep.total %} ({{ upkeep.total }}){% endif %}</a>
+{%- endmacro %}
+{% macro record_button(asset, origin, back=none) -%}
+<a class="schedule-btn" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, origin=origin, back=back) }}">{{ m.icon('wrench', 15) }} Record Maintenance</a>
+{%- endmacro %}
 {% macro upkeep_panel(rules, asset, upkeep, counted, editing=false, origin='asset', back=none, closed=none) %}
     <section class="schedule-panel {{ rules.mark_class(upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}" aria-labelledby="sec-maintenance">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-maintenance">Maintenance</h3></div>
             {% if not editing %}<div class="panel-actions">
-                {% if upkeep.total or not closed %}<a class="schedule-btn" href="{{ url_for('records.maintenance_item_history', asset_id=asset.asset_id, origin=origin, back=back) }}">{{ m.icon('clock', 15) }} Maintenance History{% if upkeep.total %} ({{ upkeep.total }}){% endif %}</a>{% endif %}
+                {% if upkeep.total or not closed %}{{ history_button(asset, upkeep, origin, back) }}{% endif %}
                 {% if not upkeep.unplaced and not closed %}<a class="schedule-btn" href="{{ url_for('records.assign_maintenance', asset=asset.asset_id, origin=origin, back=back) }}">{{ m.icon('calendar-days', 15) }} {{ 'Change Schedule' if upkeep.schedule else 'Set Schedule' }}</a>{% endif %}
-                {% if not closed %}<a class="schedule-btn" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, origin=origin, back=back) }}">{{ m.icon('wrench', 15) }} Record Maintenance</a>{% endif %}
+                {% if not closed %}{{ record_button(asset, origin, back) }}{% endif %}
             </div>{% endif %}
         </div>
         <div class="panel-body">

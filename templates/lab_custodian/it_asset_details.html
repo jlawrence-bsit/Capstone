@@ -1,13 +1,16 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row, edit_row %}
-{% from "lab_custodian/_maintenance.html" import upkeep_panel %}
+{% from "lab_custodian/_maintenance.html" import history_button, record_button, upkeep_panel %}
 {% from "lab_custodian/_condemn.html" import condemn_button %}
+{% from "lab_custodian/_item_identity.html" import identity_panel %}
 
 {# One asset, in panels one under another: its property information, with its condition and
    serviceable life, and its laboratory record, each value on its own line. In the first two, what the records say is on the left and what the custodian
    keeps (condition, assignment, station status) on the right, at the same place on the view and Edit pages. `editing`: one form, with the first two panels
-   and one Save for both. #}
+   and one Save for both.
+   `view`: which of them a view shows, by the panel it was opened from: equipment (IT Equipment Management: the property information), laboratory or
+   maintenance (which item it is, and that record), or all (Edit, a condemned item). #}
 {% macro fact(key) -%}
 {{ row(fields[key].label, '—' if key in blank else show(fields[key], asset[key], asset)|neat(key)) }}
 {%- endmacro %}
@@ -122,8 +125,18 @@
         </div></div></div>
     </section>
     {% endif %}
+    {% if view in ('laboratory', 'maintenance') %}
+    {{ identity_panel(asset, acquired_on, life, place=view == 'maintenance', pc=lab_record.station.name if lab_record) }}
+    {% else %}
     <section class="schedule-panel" aria-labelledby="sec-property">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-property">Property Information</h3></div></div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-property">Property Information</h3></div>
+            {% if view == 'equipment' %}{% set its_lab = lab_record.lab if lab_record else assigned_lab %}
+            {% if its_lab or upkeep.schedule or upkeep.total %}<div class="panel-actions">
+                {% if its_lab %}<a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=its_lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a>{% endif %}
+                {% if upkeep.schedule or upkeep.total %}{{ history_button(asset, upkeep, 'asset') }}
+                {{ record_button(asset, 'asset') }}{% endif %}
+            </div>{% endif %}{% endif %}
+        </div>
         <div class="panel-body">
             {% set kept = [] %}{% for key in assigned if editing or columns or values[key] %}{% set _ = kept.append(key) %}{% endfor %}
             <div class="ad-split"><div class="ad-side">
@@ -159,10 +172,12 @@
             </div></div>
         </div>
     </section>
-    {% if lab_record %}
+    {% endif %}
+    {% if view not in ('all', 'laboratory') %}{# its laboratory is on its view there #}
+    {% elif lab_record %}
     <section class="schedule-panel" aria-labelledby="sec-laboratory">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div>
-            {% if not editing %}<div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=lab_record.lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a></div>{% endif %}
+            {% if not editing and 'lab' not in origin %}<div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=lab_record.lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a></div>{% endif %}
         </div>
         <div class="panel-body">
 {{ laboratory_rows() }}
@@ -171,14 +186,14 @@
     {% elif assigned_lab %}{# not at a PC: an air conditioner, a printer, ... #}
     <section class="schedule-panel" aria-labelledby="sec-laboratory">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div>
-            {% if not editing %}<div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=assigned_lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a></div>{% endif %}
+            {% if not editing and 'lab' not in origin %}<div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=assigned_lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a></div>{% endif %}
         </div>
         <div class="panel-body"><dl class="ad-rows"><div><dt>Name</dt><dd><a href="{{ url_for('records.laboratory', lab_id=assigned_lab.lab_id) }}">{{ assigned_lab.name|neat }}</a></dd></div></dl></div>
     </section>
     {% endif %}
     {#- Its maintenance (IT Maintenance): the same on View and Edit; kept there, not on this form. Not shown
         for an asset that has no schedule and was never maintained. -#}
-    {% if upkeep.schedule or upkeep.total %}{# a condemned item: what was done on it #}
+    {% if view in ('all', 'maintenance') and (upkeep.schedule or upkeep.total) %}{# a condemned item: what was done on it #}
     {{ upkeep_panel(maint, asset, upkeep, counted, editing, 'maintenance' if in_maintenance else 'asset', back_query or none if in_maintenance else none, closed=condemned) }}
     {% endif %}
     {% if editing %}

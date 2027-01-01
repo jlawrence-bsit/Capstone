@@ -1,6 +1,7 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row, edit_row %}
+{% from "lab_custodian/_item_identity.html" import identity_panel %}
 
 {# One station of a laboratory that is not the record of one IT asset (services/lab_custodian/laboratories.py record_assets): its View
    page and, with `editing`, its Edit page, laid out like an asset's (it_asset_details.html): what stays as it is on the left
@@ -50,6 +51,7 @@
     {% endif %}
         {% set edited = slots|rejectattr(0, 'in', locked)|list %}
         {% set has_items = edited|rejectattr(0, 'in', text_keys)|list %}
+    {% if unit %}{{ identity_panel(unit, unit_acquired, unit_life) }}{% endif %}{# the PC itself #}
     <section class="schedule-panel" aria-labelledby="sec-station">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-station">Laboratory</h3></div></div>
         <div class="panel-body">

@@ -118,7 +118,7 @@ def test_past_dates_are_shown_but_never_saved_as_done(clean):
     assert MaintenanceRecord.query.filter_by(asset_id=aircon.asset_id).count() == 0
     url = f"/my/maintenance/items/{aircon.asset_id}/dates"
     assert clean.get(url).get_data(as_text=True).count("No Record") == len(past)
-    assert f"{len(past)} without a record" in clean.get(f"/my/it-assets/{aircon.asset_id}").get_data(as_text=True)
+    assert f"{len(past)} without a record" in clean.get(f"/my/maintenance/items/{aircon.asset_id}").get_data(as_text=True)
     done = it_assets.today()
     sent = _post(clean, "/my/maintenance/record", asset=aircon.asset_id, listed=aircon.asset_id, done_on=done.isoformat(), work_done="Cleaned", condition="Good")
     assert sent.status_code == 302 and _item("ZZ-AC-1").next_due == asset_maintenance.add_months(done, 6)
@@ -156,7 +156,7 @@ def test_the_remaining_days_have_their_own_row(clean):
     for days, text in ((1, "1 day"), (200, "200 days"), (0, "Due today"), (-5, "5 days overdue")):
         due = today + timedelta(days=days)
         _post(clean, "/my/maintenance/assign", asset=pc, schedule=schedule, next_due=due.isoformat())
-        for url in (f"/my/it-assets/{pc}", f"/my/maintenance/items/{pc}/dates"):
+        for url in (f"/my/maintenance/items/{pc}", f"/my/maintenance/items/{pc}/dates"):
             page = clean.get(url).get_data(as_text=True)
             assert f"<dt>Next Due</dt><dd>{asset_maintenance.day_text(due)}</dd>" in page, (url, days)
             left = re.search(r"<dt>Days Remaining</dt><dd>(.*?)</dd>", page)
@@ -174,7 +174,7 @@ def test_an_unreadable_import_report_never_breaks_the_asset_page(clean):
     _place(clean)
     db.session.query(ItAssetImport).update({"report": "not readable"})
     db.session.commit()
-    page = clean.get(f"/my/it-assets/{_asset('ZZ-PC-1').asset_id}")
+    page = clean.get(f"/my/maintenance/items/{_asset('ZZ-PC-1').asset_id}")
     assert page.status_code == 200 and "without a record" in page.get_data(as_text=True)
 
 
@@ -262,7 +262,7 @@ def test_the_condition_after_is_required_and_the_field_shows_the_present_one(cle
     assert refused.status_code == 400 and "Enter the condition after the maintenance." in refused.get_data(as_text=True)
     assert _post(clean, "/my/maintenance/record", **sent, condition="gc", remarks="Fan replaced").status_code == 302
     assert (MaintenanceRecord.query.filter_by(asset_id=pc).one().condition, _asset("ZZ-PC-1").condition) == ("GC", "GC")
-    latest = clean.get(f"/my/it-assets/{pc}").get_data(as_text=True).split(">Latest Maintenance<")[1]
+    latest = clean.get(f"/my/maintenance/items/{pc}").get_data(as_text=True).split(">Latest Maintenance<")[1]
     assert re.search(r"<dt>Remarks</dt><dd>\s*Fan replaced", latest)
     record = MaintenanceRecord.query.filter_by(asset_id=pc).one()
     for page in (latest, clean.get(f"/my/maintenance/records/{record.record_id}").get_data(as_text=True).split(">Work</h4>")[1]):
@@ -459,7 +459,7 @@ def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_p
     page = clean.get(url).get_data(as_text=True)
     panels = lambda html: re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', html)
     in_panel = lambda html: re.search(r'href="/my/maintenance"\s+class="sidebar-link active"', html) and html.count('aria-current="page"') == 1
-    assert panels(page) == panels(clean.get(f"/my/it-assets/{aircon}").get_data(as_text=True)) == ["Property Information", "Maintenance"]
+    assert panels(page) == ["Property Information", "Maintenance"] and "Floor Mounted" in page and ">ZZ-AC-1<" in page
     assert in_panel(page)
     assert "Latest Maintenance" in page and "Past Dates" in page and 'href="/my/maintenance?q=floor"' in page
     # Its buttons come back to it.
@@ -485,8 +485,8 @@ def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_p
     assert in_panel(record) and f'href="{url}"' in record
     assert not in_panel(clean.get(link[1]).get_data(as_text=True))  # from Maintenance History: in that panel
     assert _post(clean, link[1] + "/delete", origin="maintenance", back="q=floor").location.endswith(url)
-    full = clean.get(f"/my/it-assets/{aircon}").get_data(as_text=True)  # in IT Equipment Management: everything
-    assert "Property Information" in full and "Latest Maintenance" in full
+    full = clean.get(f"/my/it-assets/{aircon}").get_data(as_text=True)  # in IT Equipment Management: its property information
+    assert panels(full) == ["Property Information"] and "Latest Maintenance" not in full and f"/my/maintenance/items/{aircon}/history" in full
     assert clean.get("/my/maintenance/items/999999999").status_code == 404
 
 
@@ -510,6 +510,25 @@ def test_each_item_has_its_own_history_besides_the_one_of_all(clean):
     gone = _post(clean, link[1] + "/delete", origin="asset", history=1)
     assert f"/my/maintenance/items/{one}/history" in gone.location and "No maintenance history yet" in say(gone.location)
     assert clean.get("/my/maintenance/items/999999999/history").status_code == 404
+
+
+def test_the_view_of_an_item_is_that_of_the_panel_it_was_opened_from(clean):
+    from database.models import Laboratory
+    _confirm(clean, _upload(clean, _xlsx(MIXED)))
+    _place(clean)
+    pc, lab = _asset("ZZ-PC-1"), Laboratory.query.filter_by(name="ZZ Lab 1").one().lab_id
+    say = lambda url: clean.get(url).get_data(as_text=True)
+    panels = lambda html: re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', html)
+    item = f"/my/it-assets/{pc.asset_id}"
+    pages = {item: ["Property Information"], f"{item}?lab={lab}": ["Property Information", "Laboratory"],
+             f"/my/maintenance/items/{pc.asset_id}": ["Property Information", "Maintenance"],
+             f"/my/laboratories/stations/{pc.station_id}/view": ["Property Information", "Laboratory"],
+             f"{item}/edit": ["Property Information", "Laboratory", "Maintenance"]}  # Edit has the whole record
+    for url, shown in pages.items():
+        page = say(url)
+        assert panels(page) == shown, url
+        assert "ZZ-PC-1" in page and "CPU (Acer)" in page and "Acquisition Date" in page, url  # which item it is
+    assert all(f'href="{link}' in say(item) for link in (f"/my/laboratories/{lab}", f"/my/maintenance/items/{pc.asset_id}/history", "/my/maintenance/record?asset="))
 
 
 # ------------------------------------------------------------------ only assigned PCs, Macs apart
@@ -720,7 +739,7 @@ def test_the_names_pc_and_mac_become_windows_pc_and_mac_pc(clean):
     due = _before([("PC", -2, ["ZZ-PC-1", "ZZ-PC-2"]), ("Mac", -1, ["ZZ-MAC-1"]), ("Air Conditioner", 6, ["ZZ-AC-1"])])
     page = clean.get("/my/maintenance").get_data(as_text=True)
     assert 'value="Windows PC"' in page and 'value="Mac PC"' in page and 'value="PC"' not in page  # named so at once
-    assert f"<dd><a href=\"/my/maintenance?schedule={_item('ZZ-PC-1').schedule_id}\">Windows PC</a>" in clean.get(f"/my/it-assets/{_asset('ZZ-PC-1').asset_id}").get_data(as_text=True)
+    assert f"<dd><a href=\"/my/maintenance?schedule={_item('ZZ-PC-1').schedule_id}\">Windows PC</a>" in clean.get(f"/my/maintenance/items/{_asset('ZZ-PC-1').asset_id}").get_data(as_text=True)
     rows = [("Windows PC", "2", "weeks"), ("Mac PC", "1", "weeks"), ("Air Conditioner", "6", "months")]  # a deleted Printer stays deleted
     assert _rows(clean) == rows and "data-dirty-now" in clean.get("/my/maintenance/scheduling").get_data(as_text=True)
     _set(clean, *rows)
