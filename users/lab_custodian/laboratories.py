@@ -221,14 +221,21 @@ def _plan_problems(plan):
 def _add_form(name="", chosen=(), problems=(), status=200):
     return _no_store((render_template(
         "lab_custodian/laboratory_add.html", nav="laboratories", values={"name": name}, chosen=set(chosen),
-        problems=problems, pcs=pc_distribution.unassigned(), most=pc_distribution.CAPACITY), status))
+        problems=problems, pcs=pc_distribution.unassigned(), most=pc_distribution.CAPACITY,
+        back_url=url_for("records.it_assets" if request.args.get("waiting") else "records.laboratories"),
+        back_label="IT Equipment Management" if request.args.get("waiting") else "Laboratories"), status))
 
 
 @records_bp.route("/laboratories/new", methods=["GET", "POST"])
 @lab_custodian_required
 @cleaning_schedules.follows_laboratories
 def add_laboratory():
-    """A new laboratory: its name, and the PCs and Macs chosen for it among those in no laboratory."""
+    """A new laboratory: its name, and the PCs and Macs chosen for it among those in no laboratory.
+    ?waiting=1, from IT Equipment Management: the PCs that wait are chosen already, with the next name; both can be changed."""
+    if request.method == "GET" and request.args.get("waiting"):
+        waiting = pc_distribution.waiting()
+        ids = [pc.asset.asset_id for pc in pc_distribution.unassigned() if pc.asset.asset_id in waiting and not pc.mac]
+        return _add_form(pc_distribution.new_lab_names([name for (name,) in db.session.query(Laboratory.name)], 1)[0] if ids else "", ids[:pc_distribution.CAPACITY])
     if request.method == "GET":
         return _add_form()
     values = rules.lab_values(request.form)

@@ -163,6 +163,11 @@ def test_the_pop_up_says_which_laboratories_will_be_created(empty):
     page = empty.get("/my/it-assets").get_data(as_text=True)
     assert 'id="assign-pcs"' not in page and "data-assign-open" not in page and page.count('class="is-waiting"') == 3
     assert "<strong>8 PCs</strong> awaiting laboratory assignment" in page and "is created when" not in page
+    # The button opens Add Laboratory with them chosen: a person decides.
+    assert 'href="/my/laboratories/new?waiting=1">Assign to a Laboratory</a>' in page
+    form = empty.get("/my/laboratories/new?waiting=1").get_data(as_text=True)
+    assert form.count('name="asset"') == form.count(" checked") == 8 and "8 of 40 selected" in form and 'name="name" value="Laboratory 3"' in form
+    assert form.count('href="/my/it-assets"') >= 3 and " checked" not in empty.get("/my/laboratories/new").get_data(as_text=True)
     token = {"csrf_token": re.search(r'name="csrf_token" value="([^"]+)"', page)[1]}
     empty.post("/my/it-assets/assign-laboratories", data=token)  # pressed on a page that was open before
     assert "Nothing was assigned" in empty.get("/my/it-assets").get_data(as_text=True) and len(_labs()) == 2

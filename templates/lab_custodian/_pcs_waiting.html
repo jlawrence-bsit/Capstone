@@ -1,9 +1,9 @@
-{# Over the inventory while PCs are in no laboratory: how many (highlighted in the list), and the button that asks to assign them,
-   when a laboratory has room or there are enough of them for a new one. Context: waiting, expected. #}
+{# Over the inventory while PCs are in no laboratory: how many (highlighted in the list), and the button to assign them: it asks
+   first, or, when no laboratory has room and they are too few for a new one, it opens Add Laboratory with them selected. Context: waiting, expected. #}
 {% if waiting %}
 <div class="pcs-waiting" role="status">
     <span class="pcs-waiting-mark" aria-hidden="true"></span>
     <p><strong>{{ '{:,}'.format(waiting|length) }} PC{{ 's' if waiting|length != 1 }}</strong> awaiting laboratory assignment</p>
-    {% if expected.labs %}<button type="button" class="schedule-btn" data-assign-open>Assign to Laboratories</button>{% endif %}
+    {% if expected.labs %}<button type="button" class="schedule-btn" data-assign-open>Assign to Laboratories</button>{% else %}<a class="schedule-btn" href="{{ url_for('records.add_laboratory', waiting=1) }}">Assign to a Laboratory</a>{% endif %}
 </div>
 {% endif %}
