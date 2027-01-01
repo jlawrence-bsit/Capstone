@@ -38,13 +38,18 @@
         </section>
         <section class="schedule-panel" aria-labelledby="sec-components">
             <div class="panel-header"><div class="panel-heading"><h3 id="sec-components">Components</h3></div></div>
-            <div class="panel-body mt-form">
-                {% for key, label, choices in components %}
-                <div class="field"><label for="part-{{ key }}">{{ tidy_heading(label) }}</label>
-                    <select id="part-{{ key }}" name="status_{{ key }}" data-menu aria-label="Status of {{ tidy_heading(label) }}">
-                        <option value="">No Change</option>
-                        {% for status in choices + (not_checked,) %}<option value="{{ status }}"{{ ' selected' if chosen.get(key) == status }}>{{ status }}</option>{% endfor %}
-                    </select></div>
+            <div class="panel-body part-groups">
+                {% for group, parts in groups %}
+                <div>
+                    <h4 class="ad-group">{{ group }}</h4>
+                    <dl class="ad-rows part-rows">{% for part in parts %}
+                        <div><dt><label for="part-{{ part.key }}">{{ tidy_heading(part.label) }}</label></dt>
+                        <dd><select id="part-{{ part.key }}" name="status_{{ part.key }}" data-menu aria-label="Status of {{ tidy_heading(part.label) }}">
+                            <option value="">No Change</option>
+                            {% for status in part.choices %}<option value="{{ status }}"{{ ' selected' if chosen.get(part.key) == status }}>{{ status }}</option>{% endfor %}
+                        </select></dd></div>{% endfor %}
+                    </dl>
+                </div>
                 {% endfor %}
             </div>
         </section>

@@ -98,35 +98,32 @@
             </div>
         </div>
     </section>
-    {% if parts %}{# what the PC is made of, and what each component is like; an item recorded there says it by its condition #}
-    {% set numbered = not editing and parts|rejectattr('key', 'equalto', 'system_unit')|selectattr('item')|list %}
+    {% if groups %}{# what the PC is made of, and what each part is like: filled in already, changed only when something is wrong with it #}
     <section class="schedule-panel" aria-labelledby="sec-components">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-components">Components</h3></div></div>
-        <div class="panel-body">
-            <div class="table-wrap component-wrap">
-                <table class="event-table schedule-table component-table card-table{{ ' is-editing' if editing }}">
-                    <thead><tr><th class="is-name">Component</th>{% if numbered %}<th>Property Number</th>{% endif %}<th class="is-status">Status</th></tr></thead>
-                    <tbody>{% for part in parts %}
+        <div class="panel-body part-groups">
+            {% for group, parts in groups %}
+            <div>
+                <h4 class="ad-group">{{ group }}</h4>
+                <dl class="ad-rows part-rows">{% for part in parts %}
                     {% set name, noted = tidy_heading(part.label), detail_of(station, part.key) %}
-                    {% set open_url = url_for('records.it_asset_details', asset_id=part['item'].asset_id, **origin) if part['item'] and not editing %}
+                    {% set open_url = url_for('records.it_asset_details', asset_id=part['item'].asset_id, **origin) if part['item'] and part.key != 'system_unit' and not editing %}
                     {% set chosen = values.get('status_' ~ part.key, part.status) %}
-                        <tr{% if open_url %} data-open="{{ open_url }}"{% endif %}>
-                            <td data-label="Component" class="is-name">{% if editing and not part.fixed %}<label for="edit-{{ part.key }}">{{ name }}</label>{% else %}<strong>{% if open_url %}<a class="row-link" href="{{ open_url }}">{{ name }}</a>{% else %}{{ name }}{% endif %}</strong>{% endif %}</td>
-                            {% if numbered %}<td data-label="Property Number">{{ part['item'].property_number if part['item'] else '—' }}</td>{% endif %}
-                            <td data-label="Status" class="is-status">
-                            {%- if editing and not part.fixed %}
-                                <select id="edit-{{ part.key }}" name="status_{{ part.key }}" data-menu aria-label="Status of {{ name }}">
-                                    <option value="">{{ not_checked }}</option>
-                                    {% for status in part.choices %}<option value="{{ status }}" {{ 'selected' if status == chosen }}>{{ status }}</option>{% endfor %}
-                                </select>
-                                {% if noted %}<span class="field-help">In the file: {{ noted }}</span>{% endif %}
-                            {%- else -%}
-                                {{ status_mark(part.status or noted|neat(part.label) or (not_checked if pc_status else '—'), part.state) }}
-                            {%- endif %}</td>
-                        </tr>
-                    {% endfor %}</tbody>
-                </table>
+                    <div>
+                    {%- if editing and not part.fixed %}
+                        <dt><label for="edit-{{ part.key }}">{{ name }}</label></dt>
+                        <dd><select id="edit-{{ part.key }}" name="status_{{ part.key }}" data-menu aria-label="Status of {{ name }}">
+                            {% if noted and not part.status %}<option value="">{{ noted|neat(part.label) }}</option>{% endif %}
+                            {% for status in part.choices %}<option value="{{ status }}" {{ 'selected' if status == chosen }}>{{ status }}</option>{% endfor %}
+                        </select></dd>
+                    {%- else %}
+                        <dt>{% if editing %}<span>{{ name }}</span>{% else %}{{ name }}{% endif %}{% if open_url %}<a class="part-item" href="{{ open_url }}">{{ part['item'].property_number }}</a>{% endif %}</dt>
+                        <dd>{{ status_mark(part.status or noted|neat(part.label) or '—', part.state) }}</dd>
+                    {%- endif %}
+                    </div>{% endfor %}
+                </dl>
             </div>
+            {% endfor %}
         </div>
     </section>
     {% endif %}

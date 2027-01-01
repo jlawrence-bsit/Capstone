@@ -133,12 +133,17 @@ a.asset-number:hover { text-decoration: underline; }
 .asset-form .panel-subheader { border-top: 1px solid #edf0f4; }
 /* The components of a PC (lab_station.html): what each one is, and its status */
 .status-mark { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); white-space: nowrap; }
-.component-table td.is-name :is(strong, label, a) { margin: 0; color: var(--ink); font-size: 13px; font-weight: 600; }
-.component-table.is-editing { table-layout: fixed; }
-.component-wrap:has(.is-editing) { overflow: visible; }  /* an open list may pass the table's edge */
-.component-table .smenu { display: block; width: 100%; min-width: 0; max-width: 260px; }
-.component-table .smenu-list, .component-table .smenu-list * { text-align: left; }
-.component-table .smenu-trigger { width: 100%; max-width: none; padding-inline: 12px; font-size: 13px; font-weight: 400; }
+.part-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 22px 32px; }
+.part-groups .part-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) 148px; align-items: center; gap: 10px; min-height: 44px; }
+.part-groups .part-rows dt { margin: 0; }
+.part-groups .part-rows dt :is(label, span) { margin: 0; color: var(--ink); font-size: 13px; font-weight: 500; }
+.part-groups .part-rows dd { margin: 0; }
+.part-groups .part-rows .part-item { display: block; color: var(--ink); font-size: 12px; font-weight: 400; }
+.part-groups .smenu { display: block; width: 100%; min-width: 0; max-width: none; }
+.part-groups .smenu-trigger { width: 100%; max-width: none; padding-inline: 11px; font-size: 13px; font-weight: 400; }
+.part-issue { display: block; margin-top: 3px; color: var(--ink); font-size: 12px; }
+@media (max-width: 1180px) { .part-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) { .part-groups { grid-template-columns: minmax(0, 1fr); } }
 
 .station-empty { margin: 0; font-size: 13px; }
 @media (max-width: 760px) {

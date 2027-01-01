@@ -17,20 +17,48 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
     station = pc.station
     pc.condition = "Good"
     assert labs.component(station, "system_unit") == {"item": pc, "status": "Working", "state": 1, "fixed": True}
-    assert labs.pc_status(station) == "Not Checked"
-    assert labs.apply_statuses(station, WELL, USER) == 4 and labs.apply_statuses(station, WELL, USER) == 0
+    parts = labs.components_of(lab)
+    assert [name for name, _ in labs.part_groups([{"key": key} for key, _ in parts])] == ["Main Components", "Internal Parts", "Cables"]
+    assert {"Motherboard", "Memory (RAM)", "Power Cable", "Network Cable"} <= {label for _, label in parts}
+    assert {labs.component(station, key)["status"] for key, _ in parts} == {"Working"} and station.details == {}  # filled in by itself
+    assert labs.pc_status(station) == "Complete"
+    assert labs.apply_statuses(station, WELL, USER) == 1 and labs.apply_statuses(station, WELL, USER) == 0
+    assert station.details == {labs.STATUS: {"ups": "Not Applicable"}}
     assert labs.pc_status(station) == "Complete" and _state(lab) == {"clear"}
     labs.apply_statuses(station, {"mouse": "For Repair"}, USER)
     assert labs.pc_status(station) == "With Issues" and _state(lab) == {"issue"}
     labs.apply_statuses(station, {"keyboard": "Missing"}, USER)
     assert labs.pc_status(station) == "Incomplete" and _state(lab) == {"issue"}  # the PC itself works
+    labs.apply_statuses(station, {"cable_network": "Not Working"}, USER)
     headings, (row,) = labs.export_lab(lab)
     assert ("pc_status", "PC Status") in headings and (row["pc_status"], row["c:keyboard"], row["c:system_unit"]) == ("Incomplete", "Missing", "ZZ Lab 1-1")
-    labs.apply_statuses(station, dict.fromkeys(WELL, ""), USER)
-    assert station.details == {} and labs.pc_status(station) == "Not Checked"
+    assert row["pc_issues"] == "Keyboard: Missing; Mouse: For Repair; Network Cable: Not Working"
+    labs.apply_statuses(station, dict.fromkeys([*WELL, "cable_network"], "Working"), USER)
+    assert station.details == {} and labs.pc_status(station) == "Complete"
     pc.condition = None  # nothing is known of the unit: its status can be chosen
     assert not labs.component(station, "system_unit")["fixed"]
+    assert labs.component(station, "system_unit")["status"] == "Working" and labs.status_problems({"monitor": ""}, station)
     assert labs.status_problems({"system_unit": "Missing"}, station) and not labs.status_problems({"system_unit": "Not Working"}, station)
+
+
+def test_what_is_built_in_or_written_in_the_file(world):  # noqa: F811
+    _, (imac,) = _lab(world, "ZZ Mac Laboratory", 1, "iMac 24-inch")
+    found = {key: labs.component(imac.station, key)["status"] for key in ("monitor", "cable_display", "cable_monitor", "keyboard")}
+    assert found == {"monitor": "Not Applicable", "cable_display": "Not Applicable", "cable_monitor": "Not Applicable", "keyboard": "Working"}
+    _, (pc,) = _lab(world, "ZZ Lab 1", 1)
+    pc.station.details = {"monitor": "Borrowed"}
+    assert labs.component(pc.station, "monitor")["status"] == "" and not labs.status_problems({"monitor": ""}, pc.station)
+    assert labs.apply_statuses(pc.station, {"monitor": ""}, USER) == 0 and labs.apply_statuses(pc.station, {"monitor": "Working"}, USER) == 1
+    assert labs.component(pc.station, "monitor")["status"] == "Working" and pc.station.details["monitor"] == "Borrowed"  # kept
+
+
+def test_a_text_column_of_a_file_has_no_status(world):  # noqa: F811
+    lab, (pc,) = _lab(world, "ZZ Lab 1", 1)
+    lab.station_columns = labs.saved_columns([*labs.SLOTS, ("c_clean", "CLEAN")], {"c_clean"})
+    world.session.flush()
+    _, (row,) = labs.export_lab(lab)
+    assert (row["c:c_clean"], row["c:monitor"]) == ("", "Working")
+    assert ("CLEAN", "") in [(heading.upper(), value) for heading, value in labs.station_record(pc)["rows"]]
 
 
 def test_several_pcs_are_updated_at_once(world, monkeypatch):  # noqa: F811
@@ -41,15 +69,15 @@ def test_several_pcs_are_updated_at_once(world, monkeypatch):  # noqa: F811
     pcs[0].condition, pcs[1].condition, pcs[2].condition = "Good", "For Repair", None
     parts = labs.components_of(lab)
     assert "system_unit" not in dict(labs.open_components(stations[:2], parts)) and "system_unit" in dict(labs.open_components(stations, parts))
-    labs.apply_statuses(stations[1], {"mouse": "Missing", "ups": "Working"}, USER)
+    labs.apply_statuses(stations[1], {"mouse": "Missing", "ups": "Missing"}, USER)
     entries = []
     monkeypatch.setattr(audit, "log_event", lambda action, **more: entries.append((action, more["remarks"])))
-    assert labs.apply_statuses_to(stations, {"system_unit": "Working", "monitor": "Working", "ups": labs.NOT_CHECKED}, USER) == stations
-    assert [s.details[labs.STATUS] for s in stations] == [{"monitor": "Working"}, {"mouse": "Missing", "monitor": "Working"},
-                                                          {"system_unit": "Working", "monitor": "Working"}]  # not chosen: as it was
+    assert labs.apply_statuses_to(stations, {"system_unit": "For Repair", "monitor": "For Repair", "ups": "Working"}, USER) == stations
+    assert [s.details[labs.STATUS] for s in stations] == [{"monitor": "For Repair"}, {"mouse": "Missing", "monitor": "For Repair"},
+                                                          {"system_unit": "For Repair", "monitor": "For Repair"}]  # not chosen: as it was
     (action, entry), = entries  # one, not one for each PC
     assert action == labs.COMPONENTS_UPDATED and "components of 3 PCs of ZZ Lab 1" in entry and entry.endswith("PC Number: 1, 2, 3.") and _as_written(entry, None)
-    assert labs.apply_statuses_to(stations, {"monitor": "Working"}, USER) == []
+    assert labs.apply_statuses_to(stations, {"monitor": "For Repair"}, USER) == []
 
 
 def test_the_statuses_go_with_the_pc(world):  # noqa: F811
@@ -58,7 +86,7 @@ def test_the_statuses_go_with_the_pc(world):  # noqa: F811
     labs.apply_statuses(left, WELL, USER)
     labs.apply_statuses(other, WELL, USER)
     equipment_transfers.transfer([pc.asset_id], one.lab_id, _form(two), USER)
-    assert pc.station.lab is two and pc.station.details[labs.STATUS] == WELL and left.details == {}
+    assert pc.station.lab is two and pc.station.details[labs.STATUS] == {"ups": "Not Applicable"} and left.details == {}
     assert labs.vacant(left) and labs.pc_status(left) is None
     condemned.condition = "Unserviceable"
     assert equipment_disposal.condemn([condemned.asset_id], USER) == [condemned] and other.details == {}

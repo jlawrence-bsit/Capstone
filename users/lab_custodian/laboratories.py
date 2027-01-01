@@ -156,8 +156,10 @@ def _stations_context(lab):
         slots=[(key, label) for key, label in columns if not asset_imports.off_table(label)], slots_of=rules.slots_of,
         item_slots=items, detail_of=rules.detail_of, station_label=rules.station_label(lab),
         serial_keys=serials, matched=matched, record_assets=rules.record_assets(lab, matched, asset_ids), lives=lives, shown_heading=rules.shown_heading, plain_serial=rules.plain_serial,
-        component=rules.component, components=(parts := rules.components_of(lab)), pc_states=rules.PC_STATUS_STATE,
+        component=rules.component, components=(parts := rules.components_of(lab)), part_keys=set(dict(parts)), pc_states=rules.PC_STATUS_STATE,
         pc_statuses={s.station_id: rules.pc_status(s, parts) for s in lab.stations} if parts else {},
+        # the parts with an issue that have no column of their own
+        part_issues={s.station_id: rules.part_issues(s, [part for part in parts if part[0] not in dict(columns)]) for s in lab.stations} if parts else {},
         is_set=rules.is_set, slot_label=dict(columns), fits=rules.fits, wrong=wrong, marks=marks,
     )
 
@@ -330,7 +332,7 @@ def pc_components(lab_id):
     statuses, problems, status = {}, [], 200
     if saving:
         statuses = {key: value for key, _ in components if (value := request.form.get(f"status_{key}", "").strip())}
-        problems = rules.status_problems({key: value for key, value in statuses.items() if value != rules.NOT_CHECKED}, stations[0])
+        problems = rules.status_problems(statuses, stations[0])
         if not statuses:
             problems.append("Choose the status of at least one component.")
         status = 400
@@ -342,8 +344,8 @@ def pc_components(lab_id):
     return _no_store((render_template(
         "lab_custodian/pc_components.html", nav="laboratories", lab=lab, stations=stations, problems=problems, chosen=statuses, back_url=back_url,
         units={s.station_id: rules.slots_of(s).get("system_unit") for s in stations}, pc_states=rules.PC_STATUS_STATE,
-        pc_statuses={s.station_id: rules.pc_status(s, parts) for s in stations}, not_checked=rules.NOT_CHECKED, tidy_heading=rules.tidy_heading,
-        components=[(key, label, rules.status_choices(key)) for key, label in components]), status))
+        pc_statuses={s.station_id: rules.pc_status(s, parts) for s in stations}, tidy_heading=rules.tidy_heading,
+        groups=rules.part_groups([{"key": key, "label": label, "choices": rules.status_choices(key)} for key, label in components])), status))
 
 
 # ------------------------------------------------------------------ one station
@@ -373,7 +375,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         values=values,
         current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
         can_transfer=not editing and equipment_transfers.can_transfer(station),
-        parts=parts, pc_status=overall, pc_state=rules.PC_STATUS_STATE.get(overall, 0), not_checked=rules.NOT_CHECKED,
+        groups=rules.part_groups(parts), pc_status=overall, pc_state=rules.PC_STATUS_STATE.get(overall, 0),
         editing=editing, from_list=request.values.get("opened") == "list",
         fits=rules.fits, wrong=[label for key, label in columns if key in current and not rules.fits(current[key], key)],
     ), status))
