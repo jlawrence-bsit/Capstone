@@ -17,8 +17,8 @@
 {% block title %}{{ station.name }} · {{ lab.name }}{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
 
-{# the same process as for a whole PC (equipment_transfer_form.html), for this component only #}
-{% macro transfer_button(key, name) %}{% if key in part_transfers %}<dd class="part-transfer"><a class="schedule-btn btn-icon btn-plain" href="{{ part_transfers[key] }}" title="{{ 'Transfer the PC' if key == 'system_unit' else 'Transfer' }}" aria-label="Transfer {{ 'the PC' if key == 'system_unit' else name }}">{{ m.icon('move', 15) }}</a></dd>{% endif %}{% endmacro %}
+{# the same process as for a whole PC (equipment_transfer_form.html), with the list of components and this one ticked #}
+{% macro transfer_button(key, name) %}{% if key in part_transfers %}<dd class="part-transfer"><a class="schedule-btn btn-icon btn-plain" href="{{ part_transfers[key] }}" title="Transfer" aria-label="Transfer {{ name }}">{{ m.icon('move', 15) }}</a></dd>{% endif %}{% endmacro %}
 
 {% block content %}
 {% set lab_url = url_for('records.laboratory', lab_id=lab.lab_id) %}

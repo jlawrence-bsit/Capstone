@@ -4,7 +4,8 @@ A component has a status, not a property number, so what moves is its status wit
 that receives it, in any laboratory, takes its status. That PC must be without a working one: its own is Missing, Not Applicable, for repair or
 not working, and is replaced. Without a receiving PC the component goes to the Storage Room or to a typed place. The condition of both PCs
 follows their internal parts (laboratories.apply_statuses). A component that is an item of its own, with its own property number, is transferred as
-that item. The report is one of equipment_transfers, each component a line with the property number of the PC it came from. The caller commits.
+that item. The System Unit is the PC itself: it goes with its property number and its internal parts to a number of its own in another laboratory, with the
+other components that are ticked; what stays behind is Missing there. The report is one of equipment_transfers, each component a line with the property number of the PC it came from. The caller commits.
 """
 import re
 from collections import namedtuple
@@ -32,6 +33,21 @@ def offer(items, lab):
         if key != "system_unit" and not part["fixed"] and part["status"] not in ("", labs.MISSING, labs.NOT_APPLICABLE):
             parts.append({"key": key, "label": labs.tidy_heading(label), **{name: part[name] for name in ("status", "state", "issue")}})
     return Offer(pc[0].asset, station, parts) if parts else None
+
+
+def unit_part(found):
+    """The System Unit of an offer, as one of its parts."""
+    return {"key": labs.UNIT, "label": labs.SLOT_LABEL[labs.UNIT], **{name: labs.component(found.station, labs.UNIT)[name] for name in ("status", "state", "issue")}}
+
+
+def internal_keys():
+    return {key for key, _ in labs.pc_components.groups()[labs.INTERNAL_PARTS]}
+
+
+def with_unit(keys, found):
+    """The components chosen, in the order of the list: the internal parts go with the System Unit."""
+    inside = internal_keys() if labs.UNIT in keys else set()
+    return [key for key in (labs.UNIT, *(part["key"] for part in found.parts)) if key in keys or key in inside]
 
 
 def destinations():
@@ -65,8 +81,7 @@ def receivers(found):
 
 def form_values(form, found):
     """What the form says about components: {"parts": their keys, "to_pc": the number of the PC that receives them}."""
-    sent = set(form.getlist("part"))
-    return {"parts": [part["key"] for part in found.parts if part["key"] in sent], "to_pc": rules.it_assets.clean_text(form.get("to_pc"))[:50]}
+    return {"parts": with_unit(set(form.getlist("part")), found), "to_pc": rules.it_assets.clean_text(form.get("to_pc"))[:50]}
 
 
 def _number(name):
@@ -91,7 +106,13 @@ def _receiver(values, place, found):
     return station
 
 
+def _unit_places(found, lab):
+    return rules.destinations([rules.Item(found.asset, found.station)], lab)
+
+
 def form_problems(values, found, lab):
+    if labs.UNIT in values["parts"]:
+        return rules.form_problems(values, _unit_places(found, lab), lab)
     choices = destinations()
     problems = [] if values["parts"] else ["Select at least one component."]
     problems += rules.form_problems(values, choices, lab)
@@ -103,8 +124,43 @@ def form_problems(values, found, lab):
     return problems
 
 
-def transfer(station_id, lab_id, values, user):
+def _line(part, asset, source, to_pc):
+    return EquipmentTransferItem(
+        asset_id=asset.asset_id, property_number=asset.property_number, description=f"{part['label']} (component of {labs.pc_name(source)})",
+        condition=labs.status_text(part["status"], part["issue"])[:255], accountable_person=asset.accountable_person, from_pc=source, to_pc=to_pc)
+
+
+def _transfer_unit(station_id, lab_id, values, user, acquired_on):
+    """The System Unit, with the components ticked beside it. Returns (the report, its new place or None)."""
+    pc_distribution.lock()
+    labs.forget_records()
+    LabStation.query.filter_by(station_id=station_id).with_for_update().populate_existing().all()
+    lab, items = rules.items_at([station_id])
+    found = offer(items, lab) if lab is not None and lab.lab_id == lab_id else None
+    inside = internal_keys()
+    beside = [part for part in found.parts if part["key"] in values["parts"] and part["key"] not in inside] if found else []
+    if not found or len(beside) != len([key for key in values["parts"] if key != labs.UNIT and key not in inside]):
+        raise TransferError("Some of these components are no longer at this PC. Open the PC and choose them again.")
+    asset, source = found.asset, found.station.name
+    with_it = inside | {labs.UNIT, *(part["key"] for part in beside)}
+    left = [key for key, _ in labs.components_of(lab) if key not in with_it and not labs.built_in(found.station, key)
+            and labs.component(found.station, key)["status"] not in (labs.MISSING, labs.NOT_APPLICABLE)]
+    report = rules.transfer([asset.asset_id], lab_id, values, user, acquired_on)
+    receiver = asset.station
+    for part in beside:
+        report.items.append(_line(part, asset, source, receiver.name if receiver is not None else None))
+    if receiver is not None:
+        here = dict(labs.components_of(receiver.lab))
+        labs.apply_statuses(receiver, {key: labs.MISSING for key in left if key in here and not labs.component(receiver, key)["fixed"]}, user, log=False)
+    db.session.flush()
+    labs.forget_records()
+    return report, receiver
+
+
+def transfer(station_id, lab_id, values, user, acquired_on=lambda asset: None):
     """Transfer components of a PC (form_problems has none). Returns (the report, the PC that received them or None)."""
+    if labs.UNIT in values["parts"]:
+        return _transfer_unit(station_id, lab_id, values, user, acquired_on)
     pc_distribution.lock()
     labs.forget_records()
     place = rules.place_of(values["to"], destinations())
@@ -121,10 +177,7 @@ def transfer(station_id, lab_id, values, user):
     report = EquipmentTransfer(report_number=rules._next_number(), transferred_on=listing.iso_date(values["transferred_on"]), from_place=lab.name, to_place=place.name,
                                created_at=utcnow(), created_by=user.id, created_by_name=actor_name(user),
                                **{key: values[key] or None for key, *_ in rules.TEXTS})
-    report.items = [EquipmentTransferItem(
-        asset_id=asset.asset_id, property_number=asset.property_number, description=f"{part['label']} (component of {labs.pc_name(source.name)})",
-        condition=labs.status_text(part["status"], part["issue"])[:255], accountable_person=asset.accountable_person, from_pc=source.name,
-        to_pc=receiver.name if receiver is not None else None) for part in chosen]
+    report.items = [_line(part, asset, source.name, receiver.name if receiver is not None else None) for part in chosen]
     db.session.add(report)
     labs.apply_statuses(source, {part["key"]: labs.MISSING for part in chosen}, user, log=False)
     if receiver is not None:

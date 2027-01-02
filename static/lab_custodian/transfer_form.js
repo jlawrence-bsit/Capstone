@@ -1,5 +1,6 @@
-/* The Transfer form of a PC (equipment_transfer_form.html): the whole PC, the components that are ticked, or the one it was opened for. Components that go to a laboratory
-   ask for the PC that receives them; only the PCs without a working one of what is ticked are offered. */
+/* The Transfer form of a PC (equipment_transfer_form.html): the whole PC, or the components that are ticked. Components that go to a laboratory
+   ask for the PC that receives them; only the PCs without a working one of what is ticked are offered. The System Unit is the PC itself: its internal parts
+   go with it, and it gets a number of its own in the other laboratory. */
 (function () {
     "use strict";
     var given = document.getElementById("transfer-parts"), form = given && given.closest("form");
@@ -8,17 +9,26 @@
     var list = form.querySelector("[data-parts]"), field = form.querySelector("[data-to-pc]"), reason = form.elements.reason.closest(".field");
 
     function plain(name) { return name.toLowerCase().replace(/laboratory/g, "lab").replace(/[\W_]+/g, ""); }
+    var unit = list.querySelector("input[value=system_unit]"), inside = Array.prototype.slice.call(list.querySelectorAll("[data-inside]"));
+    function follow() {
+        inside.forEach(function (box) {
+            if (unit.checked && !box.disabled) { box.before_ = box.checked; box.checked = true; }
+            if (!unit.checked && box.disabled) { box.checked = !!box.before_; }
+            box.disabled = unit.checked;
+        });
+    }
     function refresh() {
         var parts = form.elements.what.value === "parts";
-        if (list) list.hidden = !parts;
-        to.setAttribute("data-choices", JSON.stringify(parts ? data.places : data.choices));
-        var lab = Object.keys(data.receivers).filter(function (name) { return plain(name) === plain(to.value); })[0], asked = parts && lab !== undefined;
+        list.hidden = !parts;
+        follow();
+        to.setAttribute("data-choices", JSON.stringify(parts && !unit.checked ? data.places : data.choices));
+        var lab = Object.keys(data.receivers).filter(function (name) { return plain(name) === plain(to.value); })[0], asked = parts && !unit.checked && lab !== undefined;
         field.hidden = !asked;
         pc.disabled = !asked;
         reason.classList.toggle("is-two", asked);
         reason.classList.toggle("is-wide", !asked);
         if (!asked) return;
-        var ticked = Array.prototype.filter.call(form.querySelectorAll("input[name=part]"), function (box) { return box.type === "hidden" || box.checked; });
+        var ticked = Array.prototype.filter.call(form.querySelectorAll("input[name=part]"), function (box) { return box.checked; });
         var found = data.receivers[lab].filter(function (one) { return ticked.every(function (box) { return one[1][box.value]; }); });
         var names = ticked.map(function (box) { return box.getAttribute("data-label"); });
         pc.setAttribute("data-choices", JSON.stringify(
@@ -28,5 +38,6 @@
     }
     form.addEventListener("change", refresh);
     form.addEventListener("input", refresh);
+    if (unit.checked) inside.forEach(function (box) { box.checked = false; });  // ticked only because they go with it
     refresh();
 })();

@@ -413,7 +413,7 @@ def pc_components(lab_id):
 
 # ------------------------------------------------------------------ one station
 def _part_transfers(station):
-    """{component: the address of its Transfer form} of those at a PC: the PC itself, an item with its own property number, or a component alone."""
+    """{component: the address of its Transfer form} of those at a PC: an item with its own property number, or a component."""
     if not equipment_transfers.ready():
         return {}
     lab, items = equipment_transfers.items_at([station.station_id])
@@ -422,7 +422,7 @@ def _part_transfers(station):
     found = {key: form(asset=asset.asset_id) for key, asset in rules.slots_of(station).items() if any(item.asset is asset for item in items)}
     found.update({part["key"]: form(pc=station.station_id, only=part["key"]) for part in (offer.parts if offer else ())})
     if offer:
-        found["system_unit"] = form(pc=station.station_id)
+        found["system_unit"] = form(pc=station.station_id, only="system_unit")
     return found
 
 
