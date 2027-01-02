@@ -130,7 +130,7 @@ def test_the_pages_and_the_imports(client):  # noqa: F811
     token = re.search(r'name="csrf_token"[^>]*value="([^"]+)"', form)[1]
     assert client.post(f"/my/it-assets/{pc}/assign", data={"csrf_token": token, "lab_id": lab_id}).status_code == 302
     page = say(f"/my/it-assets/{pc}")
-    assert "Assigned to PC 1 of ZZ Lab 1." in page and "Assign to Laboratory" not in page and "View Laboratory" in page
+    assert "Assigned to PC 1 of ZZ Lab 1." in page and "Assign to Laboratory" not in page and re.search(r'href="/my/laboratories/stations/\d+/view">(?:(?!</a>).)*View Laboratory', page, re.S)
     assert client.get(f"/my/it-assets/{pc}/assign").status_code == 302  # it is in one now
     assert "ZZ-AC-1" not in say(f"/my/laboratories/{lab_id}")
     url = f"/my/it-assets/{aircon}/assign?origin=maintenance&back=q%3Dfloor"
@@ -142,7 +142,7 @@ def test_the_pages_and_the_imports(client):  # noqa: F811
     done = client.post(f"/my/it-assets/{aircon}/assign", data={"csrf_token": token, "lab_id": lab_id, "origin": "maintenance", "back": "q=floor"})
     assert done.location.endswith(f"/my/maintenance/items/{aircon}?back=q%3Dfloor")
     page = say(f"/my/it-assets/{aircon}")
-    assert "Assigned to ZZ Lab 1." in page and "View Laboratory" in page and "/my/transfer-report/new" in page and "Assign to Laboratory" not in page
+    assert "Assigned to ZZ Lab 1." in page and re.search(rf'href="/my/it-assets/{aircon}\?lab=\d+">(?:(?!</a>).)*View Laboratory', page, re.S) and "/my/transfer-report/new" in page and "Assign to Laboratory" not in page
     page = say(f"/my/laboratories/{lab_id}")
     assert "Other Equipment" in page and "ZZ-AC-1" in page and f"/my/transfer-report/new?asset={aircon}" in page
     assert "PC Number" not in say(f"/my/transfer-report/new?asset={aircon}").split("sec-items")[1]

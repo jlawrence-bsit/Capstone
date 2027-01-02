@@ -134,9 +134,9 @@
     <section class="schedule-panel" aria-labelledby="sec-property">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-property">Property Information</h3></div>
             {% if opened == 'maintenance' %}<div class="panel-actions">{{ upkeep_buttons(asset, upkeep, 'maintenance', back_query or none) }}</div>
-            {% elif opened == 'equipment' %}{% set its_lab = lab_record.lab if lab_record else assigned_lab %}
-            {% if its_lab or upkeep.schedule or upkeep.total %}<div class="panel-actions">
-                {% if its_lab %}<a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=its_lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a>{% endif %}
+            {% elif opened == 'equipment' %}
+            {% if laboratory_page or upkeep.schedule or upkeep.total %}<div class="panel-actions">
+                {% if laboratory_page %}<a class="schedule-btn" href="{{ laboratory_page }}">{{ m.icon('building', 15) }} View Laboratory</a>{% endif %}
                 {% if upkeep.schedule or upkeep.total %}{{ history_button(asset, upkeep, 'asset') }}
                 {{ record_button(asset, 'asset') }}{% endif %}
             </div>{% endif %}{% endif %}

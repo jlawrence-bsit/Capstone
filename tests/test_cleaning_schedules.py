@@ -646,7 +646,7 @@ def test_the_view_of_an_item_is_that_of_the_panel_it_was_opened_from(clean):
              "Power Supply", "Cooling Fan", "Power Cable", "Monitor Power Cable", "Display Cable"]
     station = f"/my/laboratories/stations/{pc.station_id}"
     assert parts(say(f"{station}/view")) == parts(say(station)) == usual  # every component, also those without an item
-    assert all(f'href="{link}' in say(item) for link in (f"/my/laboratories/{lab}", f"/my/maintenance/items/{pc.asset_id}/history", "/my/maintenance/record?asset="))
+    assert all(f'href="{link}' in say(item) for link in (f"{station}/view", f"/my/maintenance/items/{pc.asset_id}/history", "/my/maintenance/record?asset="))
 
 
 # ------------------------------------------------------------------ only assigned PCs, Macs apart

@@ -273,6 +273,16 @@ def _origin():
     return None
 
 
+def _laboratory_page(asset, lab_record, assigned_lab):
+    """View Laboratory: the page of the item itself in Laboratory Management (a PC: the page of the PC), or None when it is in no laboratory."""
+    if lab_record is None:
+        return url_for("records.it_asset_details", asset_id=asset.asset_id, lab=assigned_lab.lab_id) if assigned_lab else None
+    station = lab_record["station"]
+    if lab_rules.slots_of(station).get(lab_rules.UNIT) is asset:
+        return url_for("records.view_lab_station", station_id=station.station_id)
+    return url_for("records.it_asset_details", asset_id=asset.asset_id, lab=station.lab_id, station=station.station_id)
+
+
 def render_asset(asset, editing=False, values=None, problems=(), status=200, lab_values=None):
     condemned = equipment_disposal.of(asset)
     origin = None if condemned else _origin()
@@ -297,7 +307,7 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
         fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.serviceable_life(asset),
         warranty=imports.warranty(asset, imports.appearances(asset)), acquired_on=acquired,
-        lab_record=lab_record, lab_values=lab_values or {},
+        lab_record=lab_record, laboratory_page=_laboratory_page(asset, lab_record, assigned_lab), lab_values=lab_values or {},
         station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,
         version=rules.version(asset), upkeep=upkeep, view=view, opened=opened, counted=cleaning_schedules.dates_of(asset), maint=asset_maintenance,
         back_url=_disposal_list() if condemned else origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
