@@ -23,6 +23,12 @@
         {% if not each %}
         {{ chosen_items(rules, items, 'Item Maintained' if items|length == 1 else 'Items Maintained (' ~ items|length ~ ')', show_schedule=plans|length > 1) }}
         {% endif %}
+        {% if parts %}
+        <section class="schedule-panel" aria-labelledby="sec-components">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-components">Components</h3></div></div>
+            <div class="panel-body">{% include "lab_custodian/_maintenance_components.html" %}</div>
+        </section>
+        {% endif %}
         <section class="schedule-panel" aria-labelledby="sec-done">
             <div class="panel-header"><div class="panel-heading"><h3 id="sec-done">Maintenance Details</h3></div></div>
             <div class="panel-body mt-form">

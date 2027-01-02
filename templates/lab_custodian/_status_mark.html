@@ -8,7 +8,27 @@
 {{ status_mark(text, state) }}
 {%- if issues %}<span class="part-issue" title="{% for part, status in issues %}{{ part }}: {{ status }}{{ ', ' if not loop.last }}{% endfor %}">{{ issues[0][0] }}{% if issues|length > 1 %} +{{ issues|length - 1 }}{% endif %}</span>{% endif %}
 {%- endmacro %}
-{# The issue of a component, asked for only while its status is Not Working (static/js/it_assets.js shows it). #}
-{% macro issue_field(key, name, status, issue) -%}
-<dd class="part-note" data-part-issue{{ ' hidden' if status != 'Not Working' }}><input type="text" name="issue_{{ key }}" value="{{ issue or '' }}" maxlength="200" required autocomplete="off" placeholder="State the issue" aria-label="Issue of {{ name }}"{{ ' disabled' if status != 'Not Working' }}></dd>
+{# The issue of a component, asked for only while its status is Not Working (static/js/it_assets.js shows it). known: the condition of
+   the PC already says so, and nobody was asked (laboratories.issue_known). #}
+{% macro issue_field(key, name, status, issue, known=false) -%}
+<dd class="part-note" data-part-issue{{ ' hidden' if status != 'Not Working' }}><input type="text" name="issue_{{ key }}" value="{{ issue or '' }}" maxlength="200"{{ ' required' if not known }} autocomplete="off" placeholder="State the issue" aria-label="Issue of {{ name }}"{{ ' disabled' if status != 'Not Working' }}></dd>
+{%- endmacro %}
+{# The components of a PC, each with its status to choose (.part-groups). groups: laboratories.part_groups. chosen, issues: {component: what the form
+   sent}. blank: the first choice, when nothing has to be chosen. suffix: after the name of every field, of one PC among several. #}
+{% macro component_fields(groups, chosen, issues, tidy_heading, blank='', suffix='', issue_known=none) -%}
+{% for group, parts in groups %}
+<div>
+    <h4 class="ad-group">{{ group }}</h4>
+    <dl class="ad-rows part-rows">{% for part in parts %}
+        {% set name, field, status = tidy_heading(part.label), part.key ~ suffix, chosen.get(part.key, part.status) %}
+        <div>{% if part.fixed %}<dt><span>{{ name }}</span></dt><dd>{{ status_mark(part.status or '—', part.state) }}</dd>
+        {% else %}<dt><label for="part-{{ field }}">{{ name }}</label></dt>
+        <dd><select id="part-{{ field }}" name="status_{{ field }}" data-menu aria-label="Status of {{ name }}">
+            {% if blank or not part.status %}<option value="">{{ blank or 'As recorded' }}</option>{% endif %}
+            {% for choice in part.choices %}<option value="{{ choice }}"{{ ' selected' if status == choice }}>{{ choice }}</option>{% endfor %}
+        </select></dd>
+        {{ issue_field(field, name, status, issues.get(part.key, part.issue), issue_known(part.key, part) if issue_known) }}{% endif %}</div>{% endfor %}
+    </dl>
+</div>
+{% endfor %}
 {%- endmacro %}

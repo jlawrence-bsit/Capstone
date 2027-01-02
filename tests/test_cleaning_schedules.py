@@ -270,6 +270,55 @@ def test_the_condition_after_is_required_and_the_field_shows_the_present_one(cle
         assert re.findall(r"<dt>([^<]+)</dt>", page)[:5] == ["Date Done", "Performed By", "Condition", "Work Done", "Remarks"]
 
 
+def test_the_components_of_a_pc_are_assessed_with_its_maintenance(clean):
+    from database.models import AdminActivityLog, MaintenanceRecord
+    from services.lab_custodian import laboratories as labs
+    _confirm(clean, _upload(clean, _xlsx([*MIXED, ["ZZ-PC-8", "CPU (HP)", "05/01/2023"]])))
+    _place(clean)
+    one, two = _asset("ZZ-PC-1").asset_id, _asset("ZZ-PC-2").asset_id
+    say = lambda query: clean.get(f"/my/maintenance/record?{query}").get_data(as_text=True)
+    version = lambda page: re.search(r'name="pc_version[^"]*" value="([^"]+)"', page)[1]
+    kept = lambda number: (_asset(number).station.details or {}).get(labs.STATUS)
+    page = say(f"asset={one}")
+    assert re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', page) == ["Item Maintained", "Components", "Maintenance Details"]
+    assert page.count('<option value="Working" selected>') == 15 and "No Change" not in page
+    aircon = next(asset for asset in it_assets.ItAsset.query if labs.slot_for(asset) != "system_unit")
+    assert "sec-components" not in say(f"asset={aircon.asset_id}") and "sec-components" not in say(f"asset={one}&asset={aircon.asset_id}")
+    sent = {"done_on": it_assets.today().isoformat(), "work_done": "Cleaned"}
+    everything = {f"status_{key}": "Working" for key, _ in labs.components_of(_asset("ZZ-PC-1").station.lab)}
+
+    def refused(said, **more):
+        answer = _post(clean, "/my/maintenance/record", asset=one, **{**sent, "condition": "GC", "pc_version": version(page), **everything, **more})
+        assert answer.status_code == 400 and said in answer.get_data(as_text=True), said
+        return answer.get_data(as_text=True)
+    refused("State the issue of the Mouse.", status_mouse="Not Working")
+    again = refused("The condition cannot be GC while the Cooling Fan is Not Working.", status_part_fan="Not Working", issue_part_fan="Noisy")
+    assert 'value="Noisy"' in again and version(again) == version(page)
+    refused("were changed by someone else", pc_version="1:old")
+    assert MaintenanceRecord.query.count() == 0 and not kept("ZZ-PC-1")
+    saved = _post(clean, "/my/maintenance/record", asset=one, **sent, condition="For Repair", pc_version=version(page), **{
+        **everything, "status_part_fan": "Not Working", "issue_part_fan": "Noisy", "status_mouse": "Missing"})
+    assert saved.status_code == 302 and _asset("ZZ-PC-1").condition == "For Repair" == MaintenanceRecord.query.one().condition
+    assert {key: kept("ZZ-PC-1")[key] for key in ("part_fan", "part_fan.issue", "mouse")} == {"part_fan": "Not Working", "part_fan.issue": "Noisy", "mouse": "Missing"}
+    assert AdminActivityLog.query.filter(AdminActivityLog.remarks.contains("Mouse changed from")).count() == 1
+
+    # several share one form: only what is chosen is given to them
+    page = say(f"asset={one}&asset={two}")
+    assert page.count(">No Change<") == 15 and "pc_version" not in page
+    assert _post(clean, "/my/maintenance/record", asset=[one, two], **sent, condition="GC", status_part_fan="Working", status_ups="Not Applicable").status_code == 302
+    assert (kept("ZZ-PC-1"), kept("ZZ-PC-2")) == ({"mouse": "Missing", "ups": "Not Applicable"}, {"ups": "Not Applicable"})
+    assert _asset("ZZ-PC-1").condition == _asset("ZZ-PC-2").condition == "GC"
+
+    # one at a time, from a notification: the components of a PC open under its row
+    plan = _item("ZZ-PC-1").schedule_id
+    assert f'data-parts-open="/my/maintenance/record/components/{two}"' in say(f"plan={plan}&whole=1") or "Done<" in say(f"plan={plan}&whole=1")
+    part = clean.get(f"/my/maintenance/record/components/{two}").get_data(as_text=True)
+    assert f'name="status_mouse_{two}"' in part and clean.get(f"/my/maintenance/record/components/{aircon.asset_id}").status_code == 404
+    row = {"listed": f"{one},{two}", "only": two, **sent, f"condition_{two}": "GC", f"pc_version_{two}": version(part), f"status_mouse_{two}": "Missing", f"status_keyboard_{one}": "Missing"}
+    assert _post(clean, "/my/maintenance/record", **row).status_code == 302
+    assert kept("ZZ-PC-2") == {"ups": "Not Applicable", "mouse": "Missing"} and "keyboard" not in kept("ZZ-PC-1")
+
+
 def test_items_are_always_listed_laboratory_by_laboratory(clean):
     from database.connection import db
     from database.models import ItAsset, LabStation, Laboratory

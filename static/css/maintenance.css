@@ -40,6 +40,12 @@
     .mt-record.mt-record .mt-table .is-pc { width: 74px; }
     .mt-record.mt-record .mt-table:has(.is-pc) .is-short { width: 100px; }
     .mt-record.mt-record.mt-record .mt-table .col-actions { width: 132px; } }
+/* the components of a PC, opened under its row */
+.mt-record .row-actions:has([data-parts-open]) { gap: 6px; }
+.schedule-page .mt-record.mt-record.mt-record .mt-table tr.mt-parts > td { padding: 14px 16px 18px; text-align: left; }
+.mt-parts .part-groups { text-align: left; }
+@media (min-width: 761px) { .mt-record.mt-record .row-actions:has([data-parts-open]) { flex-direction: column; align-items: stretch; } }
+@media (max-width: 760px) { .schedule-page .mt-record.mt-record.mt-record .mt-table tr.mt-parts > td { display: block; padding: 8px 0; } .mt-record tr.mt-parts > td::before { content: none; } }
 @media (min-width: 1600px) { .mt-record.mt-record .mt-table .is-short { width: 170px; } .mt-record.mt-record .mt-table .is-typed { width: 230px; }
     .mt-record.mt-record .mt-table:has(.is-pc) .is-short { width: 120px; } .mt-record.mt-record .mt-table:has(.is-pc) .is-typed { width: 210px; } }
 

@@ -15,7 +15,7 @@ from database.connection import db
 from database.models import ItAsset, MaintenanceRecord, MaintenanceSchedule
 from services.lab_custodian import asset_maintenance as rules
 from services.shared import audit, deleted_records, listing, notification_view, sheets, transfer_history
-from services.lab_custodian import cleaning_schedules, equipment_disposal, it_assets, maintenance_reminders
+from services.lab_custodian import cleaning_schedules, equipment_disposal, it_assets, maintenance_components, maintenance_reminders
 from services.lab_custodian import maintenance_scheduling as scheduling
 from services.shared.sheets import Column
 
@@ -214,7 +214,7 @@ def _items(ids):
 def record_maintenance():
     """For the chosen items (?asset=): one, or several that were ticked and share the date, condition, work done and remarks. Or for a
     maintenance (?plan= with whole=1, or due= from a notification): its items are listed then, laboratory by laboratory, and
-    saved one at a time, each with its own condition and remarks."""
+    saved one at a time, each with its own condition and remarks. The components of PCs are assessed in the same form (maintenance_components)."""
     ids, listed, each = _chosen(), _chosen(), False
     background = request.headers.get("X-Requested-With") == "fetch"  # static/lab_custodian/maintenance_record.js
     plan_id = request.values.get("plan", type=int)
@@ -236,14 +236,21 @@ def record_maintenance():
     items = _items(listed)
     if not items:
         return redirect(back_url)
-    problems, status = [], 200
+    problems, status, assessment = [], 200, None
     if request.method == "POST":
         values = rules.record_values(request.form, saving[0] if only and saving else None)
         problems = rules.record_problems(values) + ([] if saving else ["Record one item at a time: use its Mark as Done button."])
+        if saving:
+            maintenance_components.lock(saving)
+            assets = [item[0] for item in items if item[0].asset_id in saving]
+            assessment, wrong = maintenance_components.read(request.form, maintenance_components.stations_of(assets), values["condition"], f"_{only}" if only else "")
+            problems += wrong
+        if problems:
+            db.session.rollback()
         if background and problems:
             return jsonify(error=" ".join(problems)), 422
         if not problems:
-            saved = rules.save_records(saving, values, current_user)
+            saved = rules.save_records(saving, values, current_user, assessment)
             if _saved("a maintenance record"):
                 if background:
                     due = get_template_attribute("lab_custodian/_maintenance.html", "due")
@@ -252,14 +259,28 @@ def record_maintenance():
                 return redirect(_solved(saving))
             if background:
                 return jsonify(error=" ".join(get_flashed_messages())), 500
-            items = _items(listed)
+        items = _items(listed)
+        if not items:
+            return redirect(back_url)
         status = 400 if problems else 500
     else:
         values = {"done_on": it_assets.today().isoformat(), "condition": "", "remarks": "", "work_done": ""}
-    return _render("maintenance_record_form", status, items=items, each=each and len(items) > 1, notice=notification_view.notice_back(),
+    each = each and len(items) > 1
+    parts = None if each else maintenance_components.context(maintenance_components.stations_of([item[0] for item in items]), assessment)
+    return _render("maintenance_record_form", status, items=items, each=each, parts=parts, notice=notification_view.notice_back(),
                    values=values, problems=problems, back_url=back_url,
                    back_query=request.values.get("back", ""), origin=request.values.get("origin", ""), plan_id=request.values.get("plan", type=int),
                    today=it_assets.today().isoformat())
+
+
+@records_bp.route("/maintenance/record/components/<int:asset_id>")
+@lab_custodian_required
+def maintenance_components_of(asset_id):
+    """The components of one PC among the items that are recorded one at a time (static/lab_custodian/maintenance_record.js)."""
+    parts = maintenance_components.context(maintenance_components.stations_of([_get_asset(asset_id)]), suffix=f"_{asset_id}")
+    if parts is None:
+        abort(404)
+    return _no_store((render_template("lab_custodian/_maintenance_components.html", parts=parts), 200))
 
 
 @records_bp.route("/maintenance/assign", methods=["GET", "POST"])

@@ -1,0 +1,4 @@
+{# The components of the PC, or PCs, of a maintenance. parts: services/lab_custodian/maintenance_components.py context. #}
+{% from "lab_custodian/_status_mark.html" import component_fields %}
+{% if parts.version %}<input type="hidden" name="pc_version{{ parts.suffix }}" value="{{ parts.version }}">{% endif %}
+<div class="part-groups">{{ component_fields(parts.groups, parts.chosen, parts.issues, parts.tidy_heading, blank=parts.blank, suffix=parts.suffix, issue_known=parts.issue_known) }}</div>

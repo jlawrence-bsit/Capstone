@@ -1,7 +1,7 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "lab_custodian/_maintenance.html" import problems_notice %}
-{% from "lab_custodian/_status_mark.html" import issue_field, status_mark %}
+{% from "lab_custodian/_status_mark.html" import component_fields, status_mark %}
 
 {# The status of the components of the PCs ticked in a laboratory: one form for all of them. Context: users/lab_custodian/laboratories.py pc_components. #}
 {% block title %}Update Components{% endblock %}
@@ -40,19 +40,7 @@
         <section class="schedule-panel" aria-labelledby="sec-components">
             <div class="panel-header"><div class="panel-heading"><h3 id="sec-components">Components</h3></div></div>
             <div class="panel-body part-groups">
-                {% for group, parts in groups %}
-                <div>
-                    <h4 class="ad-group">{{ group }}</h4>
-                    <dl class="ad-rows part-rows">{% for part in parts %}
-                        <div><dt><label for="part-{{ part.key }}">{{ tidy_heading(part.label) }}</label></dt>
-                        <dd><select id="part-{{ part.key }}" name="status_{{ part.key }}" data-menu aria-label="Status of {{ tidy_heading(part.label) }}">
-                            <option value="">No Change</option>
-                            {% for status in part.choices %}<option value="{{ status }}"{{ ' selected' if chosen.get(part.key) == status }}>{{ status }}</option>{% endfor %}
-                        </select></dd>
-                        {{ issue_field(part.key, tidy_heading(part.label), chosen.get(part.key), issues.get(part.key)) }}</div>{% endfor %}
-                    </dl>
-                </div>
-                {% endfor %}
+                {{ component_fields(groups, chosen, issues, tidy_heading, blank='No Change') }}
             </div>
         </section>
         <div class="form-actions">

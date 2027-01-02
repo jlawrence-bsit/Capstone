@@ -16,7 +16,7 @@ def test_the_status_of_a_pc_follows_its_components(world):  # noqa: F811
     lab, (pc,) = _lab(world, "ZZ Lab 1", 1)
     station = pc.station
     pc.condition = "Good"
-    assert labs.component(station, "system_unit") == {"item": pc, "status": "Working", "state": 1, "fixed": True, "issue": ""}
+    assert labs.component(station, "system_unit") == {"item": pc, "status": "Working", "state": 1, "fixed": False, "issue": ""}
     parts = labs.components_of(lab)
     assert [name for name, _ in labs.part_groups([{"key": key} for key, _ in parts])] == ["Main Components", "Internal Parts", "Cables"]
     assert {"Motherboard", "Memory (RAM)", "Power Cable", "Display Cable"} <= {label for _, label in parts}
@@ -92,14 +92,16 @@ def test_several_pcs_are_updated_at_once(world, monkeypatch):  # noqa: F811
     stations = [pc.station for pc in pcs]
     pcs[0].condition, pcs[1].condition, pcs[2].condition = "Good", "For Repair", None
     parts = labs.components_of(lab)
-    assert "system_unit" not in dict(labs.open_components(stations[:2], parts)) and "system_unit" in dict(labs.open_components(stations, parts))
+    assert "system_unit" in dict(labs.open_components(stations[:2], parts))
     labs.apply_statuses(stations[1], {"mouse": "Missing", "ups": "Missing"}, USER)
     entries = []
     monkeypatch.setattr(audit, "log_event", lambda action, **more: entries.append((action, more["remarks"])))
     assert labs.apply_statuses_to(stations, {"system_unit": "For Repair", "monitor": "For Repair", "ups": "Working"}, USER) == stations
-    assert [s.details[labs.STATUS] for s in stations] == [{"monitor": "For Repair"}, {"mouse": "Missing", "monitor": "For Repair"},
-                                                          {"system_unit": "For Repair", "monitor": "For Repair", labs.AUTO: ["For Repair", ""]}]  # not chosen: as it was
-    assert [pc.condition for pc in pcs] == ["Good", "For Repair", "For Repair"] and entries.pop(0)[0] == "IT_ASSET_CONDITION_UPDATED"
+    assert [s.details[labs.STATUS] for s in stations] == [
+        {"system_unit": "For Repair", labs.UNIT_AT: "For Repair", "monitor": "For Repair", labs.AUTO: ["For Repair", "Good"]},
+        {"mouse": "Missing", "monitor": "For Repair"},  # its condition said so already
+        {"system_unit": "For Repair", labs.UNIT_AT: "For Repair", "monitor": "For Repair", labs.AUTO: ["For Repair", ""]}]
+    assert [pc.condition for pc in pcs] == ["For Repair"] * 3 and [entries.pop(0)[0] for _ in range(2)] == ["IT_ASSET_CONDITION_UPDATED"] * 2
     (action, entry), = entries  # one, not one for each PC
     assert action == labs.COMPONENTS_UPDATED and "components of 3 PCs of ZZ Lab 1" in entry and entry.endswith("PC Number: 1, 2, 3.") and _as_written(entry, None)
     assert labs.apply_statuses_to(stations, {"monitor": "For Repair"}, USER) == []
@@ -159,9 +161,41 @@ def test_the_condition_of_a_pc_without_one(world):  # noqa: F811
     assert pc.condition == "" or pc.condition is None
     assert pc.station.details.get(labs.STATUS) is None
     labs.apply_statuses(pc.station, {"part_fan": "Not Working"}, USER, issues={"part_fan": "Noisy"})
-    assert pc.condition == "For Repair" and labs.component(pc.station, "system_unit")["fixed"]  # the unit follows its parts
+    assert pc.condition == "For Repair" and labs.component(pc.station, "system_unit")["status"] == "For Repair"  # the unit follows its parts
     labs.apply_statuses(pc.station, {"part_fan": "Working"}, USER)
     assert not pc.condition
+
+
+def test_the_status_of_the_unit_can_be_chosen_whatever_the_condition(world):  # noqa: F811
+    _, (pc,) = _lab(world, "ZZ Lab 1", 1)
+    station = pc.station
+    unit = lambda: (labs.component(station, "system_unit")["status"], labs.component(station, "system_unit")["issue"], pc.condition)
+    def given(condition="", **statuses):
+        labs.apply_statuses(station, statuses, USER, issues=dict.fromkeys(statuses, "No power"), given=condition)
+        return unit()
+    pc.condition = "For Repair"  # as imported
+    assert unit() == ("For Repair", "", "For Repair")
+    assert given(system_unit="For Repair", mouse="Missing") == ("For Repair", "", "For Repair") and station.details == {labs.STATUS: {"mouse": "Missing"}}
+    assert given(system_unit="Not Working") == ("Not Working", "No power", "For Repair")
+    assert given(system_unit="Working", mouse="Working") == ("Working", "", "GC") and station.details == {}
+    assert given(system_unit="For Repair") == ("For Repair", "", "For Repair") and given(system_unit="Working") == ("Working", "", "GC")
+    assert given(part_fan="Not Working") == ("For Repair", "", "For Repair")
+    assert given(system_unit="Working") == ("Working", "", "For Repair")  # the fan still asks for it
+    assert given(part_fan="Working") == ("Working", "", "GC") and station.details == {}
+    pc.condition = "Unserviceable"  # nobody was asked for the issue, and the page can be saved without it
+    assert unit()[0] == "Not Working" and not labs.status_problems({"system_unit": "Not Working"}, [station], {})
+    assert given(system_unit="For Repair") == ("For Repair", "", "For Repair")
+    given(system_unit="Not Working")
+    pc.condition = "Good"  # changed by a person since: that one tells it
+    assert unit() == ("Working", "", "Good")
+    # the condition entered with a maintenance
+    assert given("GC", mouse="Missing", system_unit="Working") == ("Working", "", "GC")
+    assert given("For Repair", part_fan="Not Working") == ("For Repair", "", "For Repair") and given(part_fan="Working")[2] == "GC"
+    assert given("For Condemn", part_memory="Missing")[2] == "For Condemn" and given(part_memory="Working")[2] == "For Condemn"
+    wrong = lambda condition, **statuses: labs.condition_problem(station, statuses, condition)
+    assert wrong("GC", part_motherboard="Not Working", mouse="Missing") == "The condition cannot be GC while the Motherboard is Not Working."
+    assert wrong("GC", system_unit="For Repair") and not wrong("For Repair", part_motherboard="Not Working")
+    assert not wrong("GC", mouse="Missing", monitor="Not Working", part_graphics="Missing", system_unit="Not Working")  # the unit as it was
 
 
 def test_the_fields_of_the_list_of_a_laboratory(world):  # noqa: F811

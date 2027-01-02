@@ -120,7 +120,7 @@
                             {% for status in part.choices %}<option value="{{ status }}" {{ 'selected' if status == chosen }}>{{ status }}</option>{% endfor %}
                         </select></dd>
                         {{ transfer_button(part.key, name) }}
-                        {{ issue_field(part.key, name, chosen, values.get('issue_' ~ part.key, part.issue)) }}
+                        {{ issue_field(part.key, name, chosen, values.get('issue_' ~ part.key, part.issue), issue_known(part.key, part)) }}
                     {%- else %}
                         <dt>{% if editing %}<span>{{ name }}</span>{% else %}{{ name }}{% endif %}{% if open_url %}<a class="part-item" href="{{ open_url }}">{{ part['item'].property_number }}</a>{% endif %}</dt>
                         <dd>{{ status_mark(part.status or noted|neat(part.label) or '—', part.state) }}</dd>

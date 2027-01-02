@@ -376,12 +376,15 @@ def record_problems(values):
     return problems
 
 
-def save_records(ids, values, user):
+def save_records(ids, values, user, assessment=None):
     """One record for each item, its next due date and its condition (the same one typed in other capitals is no change). Performed By is the user who records it.
-    The caller commits."""
+    assessment: the statuses of the components of the PCs, saved with it (maintenance_components). The caller commits."""
     assets, items = lock(ids)
     done = date.fromisoformat(values["done_on"])
     before = _latest(ids)
+    if assessment and assets:
+        from services.lab_custodian import maintenance_components
+        maintenance_components.save(assessment, values["condition"], user)
     for asset in assets:
         item, condition = items.get(asset.asset_id), values["condition"]
         if condition.lower() == (asset.condition or "").lower():
