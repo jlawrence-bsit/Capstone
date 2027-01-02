@@ -182,12 +182,6 @@ a.asset-number:hover { text-decoration: underline; }
 .ad-rows > div:first-child { padding-top: 0; border-top: 0; }
 .ad-rows:last-child > div:last-child { padding-bottom: 0; }
 /* How much of the serviceable life has passed, under its rows */
-.ad-life { margin-top: 12px; color: #157a3d; }
-.ad-life.is-ending { color: #b45309; }
-.ad-life.is-beyond { color: #b42318; }
-.ad-life-bar { height: 6px; overflow: hidden; border-radius: 3px; background: #e9edf3; }
-.ad-life-bar span { display: block; height: 100%; border-radius: 3px; background: currentColor; }
-.ad-life-ends { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; color: #64748b; font-size: 12px; }
 .ad-rows dd a { color: var(--ink); font-weight: 600; text-decoration: none; }
 .ad-rows dd a:hover, .ad-rows dd a:focus-visible { text-decoration: underline; }
 /* A group of fields inside a panel */

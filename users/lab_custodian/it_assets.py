@@ -297,7 +297,6 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
         warranty=imports.warranty(asset, imports.appearances(asset)), acquired_on=imports.acquired_on(asset),
         lab_record=lab_record, lab_values=lab_values or {},
         station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,
-        this_year=rules.today().year,
         version=rules.version(asset), upkeep=upkeep, view=view, counted=cleaning_schedules.dates_of(asset), maint=asset_maintenance,
         back_url=_disposal_list() if condemned else origin[1] if origin else _back_to_list(), back_query=request.values.get("back", ""),
         from_list=request.values.get("opened") == "list", unsaved=values is not None or lab_values is not None,

@@ -164,13 +164,6 @@
                 {% endif %}
                 {% if warranty %}{{ row('Warranty', warranty.detail or warranty.text) }}{% endif %}
             </dl>
-            {% if life and life.ends %}
-            {% set used = ((this_year - asset.acquisition_year) / (life.ends - asset.acquisition_year) * 100)|round|int %}
-            <div class="ad-life is-{{ life.status }}">
-                <div class="ad-life-bar" aria-hidden="true"><span style="width: {{ [used, 100]|min }}%"></span></div>
-                <div class="ad-life-ends"><span>Acquired {{ asset.acquisition_year }}</span><span>{{ 'Ended' if this_year > life.ends else 'Ends' }} {{ life.ends }}</span></div>
-            </div>
-            {% endif %}
             </div></div>
         </div>
     </section>
