@@ -194,7 +194,7 @@ def test_the_mac_pcs_have_years_of_their_own(world):
 
 
 def test_the_exact_date_decides_when_it_is_known(world, monkeypatch):
-    """05/01/2023 and 5 years: the status, the filter, the reminder, the page and the condemning follow 05/01/2028, not the year."""
+    """05/01/2023 and 5 years: the status, the filter, the page and the condemning follow 05/01/2028, not the year."""
     from database.models import Laboratory, LabStation
     from services.lab_custodian import equipment_disposal, laboratories, serviceable_dates
     monkeypatch.setattr(it_assets, "serviceable_life_years", lambda: 5)
@@ -225,14 +225,14 @@ def test_the_exact_date_decides_when_it_is_known(world, monkeypatch):
             assert shown(choice, on) == {a.asset_id for a in (early, late, year_only) if it_assets.life_text(life(a, on)) == words}, (on, choice)
 
     ref = items.ref_of(items.WINDOWS_ID, 1963)
+    # The reminder is about the whole year: counted in years only, all its PCs together.
     due = lambda on: serviceable.years_due(on).get(ref, 0)
-    assert [due(date(1966, 4, 30)), due(date(1966, 5, 1)), due(date(1966, 11, 20))] == [1, 2, 3]  # 2 years before the day; before its year when only that is known
+    assert [due(date(1965, 12, 31)), due(date(1966, 1, 1))] == [0, 3]
     row = lambda on: next((y["count"], y["left_text"], y["status"]) for y in settings.inventory(on) if y["ref"] == ref)
-    assert row(date(1968, 4, 1)) == (3, "1 month left", "ending") and row(date(1968, 6, 20)) == (3, "5 months left", "ending")
-    assert row(date(1970, 1, 1)) == (3, "Ended 1 year ago", "beyond")
-    title, message = serviceable.text(ref, 3, date(1968, 6, 20))
-    assert title.startswith("Serviceable life ending in 5 months: 3 laboratory") and "in 1968 (5 months left); 1 of them reached it already." in message
-    assert serviceable.ended_count(ref, 3, date(1968, 6, 20)) == 1
+    assert [row(date(year, 6, 20)) for year in (1965, 1967, 1968, 1970)] == [
+        (3, "3 years left", "within"), (3, "1 year left", "reminded"), (3, "Ends this year", "ending"), (3, "Ended 2 years ago", "beyond")]
+    title, message = serviceable.text(ref, 3, date(1967, 6, 20))
+    assert title.startswith("Serviceable life ending in 1 year: 3 laboratory") and "in 1968 (1 year left)." in message and "month" not in title + message
     can = lambda on: [bool(equipment_disposal.reason_of(a, on)) for a in (early, late, year_only)]
     assert can(date(1968, 4, 30)) == [False, False, True] and can(date(1968, 5, 1)) == [True, False, True]
 

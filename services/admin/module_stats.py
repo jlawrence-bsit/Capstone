@@ -76,7 +76,7 @@ def laboratory():
             life[serviceable_dates.status(serviceable_dates.term(year, years, serviceable_dates.day_of(asset, year)), on)] += 1
     due = {ref: count for ref, count in serviceable.years_due(on).items() if serviceable_life_items.is_pcs(ref)}
     years, reminds = {rule.life for rule in rules}, {rule.remind for rule in rules}
-    reminded = sum(count - serviceable.ended_count(ref, count, on) for ref, count in due.items())
+    reminded = sum(count for ref, count in due.items() if serviceable.years_left(ref, on) >= 0)
     return {
         "assets": total,
         "placed": len(laboratories.asset_numbers_in_labs() | laboratory_items.every_number()),

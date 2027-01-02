@@ -134,7 +134,7 @@ def inventory(on=None):
         for year in sorted((ref % items._STEP for ref in groups if items.split(ref)[0] == rule and ref % items._STEP <= on.year), reverse=True):
             ref = items.ref_of(rule.item_id, year)
             left = reminders.years_left(ref, on)
-            found.append({"ref": ref, "item": rule.name, "year": year, "count": len(groups[ref]),
+            found.append({"ref": ref, "item": rule.name, "year": year, "count": groups[ref],
                           "ends": year + rule.life, "left_text": reminders.left_text(ref, on),
                           "status": "beyond" if left < 0 else "ending" if left == 0 else "reminded" if reminders.due_count(ref, on) else "within"})
     return found

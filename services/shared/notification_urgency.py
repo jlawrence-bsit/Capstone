@@ -32,11 +32,11 @@ A notification is marked only while the action it asks for is still open AND a r
         past that date    -> red    ("Overdue") until it is delivered or given another date.
 
   IT assets near the end of their serviceable life (SERVICEABLE_LIFE_ENDING, about an item and its acquisition year)
-      the inventory still has assets acquired in that year (services/lab_custodian/serviceable_life_reminders.py); what is left
-      of their serviceable life (5 years from their acquisition date), of the next one to end, is
-        2 years or more   -> amber  ("2 years left")
-        1 year or more    -> orange ("1 year, 4 months left")
-        less, or ended    -> red    ("8 months left", "Ended 3 months ago": Beyond Serviceable Life)
+      the inventory still has assets acquired in that year (services/lab_custodian/serviceable_life_reminders.py); the years left
+      of their serviceable life (5 years from that year) are
+        2 or more         -> amber  ("2 years left") until the year turns
+        1                 -> orange ("1 year left")
+        0 or less         -> red    ("Ends this year", "Ended N years ago": Beyond Serviceable Life)
       It is open until none of those assets is in a laboratory any more; then it is resolved.
 
   Maintenance (MAINTENANCE_DUE_SOON and MAINTENANCE_OVERDUE, about a maintenance schedule and one due date)
@@ -215,7 +215,7 @@ def serviceable_life_state(year, now):
 
     today = now.astimezone(MANILA).date()
     left = serviceable.years_left(year, today)
-    turn = _manila_midnight(today + timedelta(days=1))  # what is left changes with the day
+    turn = _manila_midnight(today.replace(year=today.year + 1, month=1, day=1))  # the count changes with the year
     level = "upcoming" if left >= 2 else ("soon" if left == 1 else "urgent")
     return _state(OPEN, _mark(level, serviceable.left_text(year, today), turn if left >= 0 else None),
                   "Assessment for replacement or removal is required.")

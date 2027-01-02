@@ -2,7 +2,8 @@
 
 Only the acquisition year of an asset is saved with it; the full date is in the file it was imported from (asset_imports.acquired_on shows the
 same one). Of an asset whose day is not known, the last year counts as a whole: it ends on December 31, in whole years only. Used by it_assets.serviceable_life,
-the Serviceable Life filter, the reminders (serviceable_life_reminders) and the figures of the dashboards, so they always agree."""
+the Serviceable Life filter and the figures of the dashboards, so they always agree. The reminders, each about a whole acquisition year, count in years
+only (serviceable_life_reminders)."""
 from collections import namedtuple
 from datetime import date, timedelta
 
@@ -114,8 +115,3 @@ def status(term, on):
 def reached(term, on):
     """Whether its end has come: the day itself counts, and the whole last year when only the year is known."""
     return term.end <= on if term.exact else term.end.year <= on.year
-
-
-def near(term, on, years):
-    """Whether this many years are left, or fewer."""
-    return term.end <= add_years(on, years) if term.exact else term.end.year - on.year <= years

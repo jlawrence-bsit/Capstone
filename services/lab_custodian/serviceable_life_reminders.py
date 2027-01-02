@@ -2,12 +2,12 @@
 
 The PCs in a laboratory (services.lab_custodian.laboratories.pcs_in_labs) and the items added in Laboratory Management >
 Serviceable Life (services.lab_custodian.serviceable_life_items) are counted, each item with its own years. An asset's serviceable life
-is a number of years from its acquisition date (services.lab_custodian.serviceable_dates). Once
+is a number of years from its acquisition. Once the
 assets of one item and acquisition year have that many years left or less (both set in Laboratory
 Management > Serviceable Life), every approved Laboratory Custodian
 gets one notification for them (not one per asset): how many assets, the year their serviceable life ends and what is
-left of the one that ends first. It is reworded as time passes (2 years left, 1 year, 11 months left, ..., ended) and when the number of assets
-changes, so one acquisition year never fills the Inbox. Like the proposal and delivery follow-ups it pops up at every
+left, counted in years only: the exact day is on the page of each asset (services.lab_custodian.serviceable_dates). It is reworded as time passes
+(2 years left, 1 year left, ends this year, ended) and when the number of assets changes, so one acquisition year never fills the Inbox. Like the proposal and delivery follow-ups it pops up at every
 sign-in while it still applies (services.shared.notification_popups.STANDING), until its assets leave the inventory or the
 notification is deleted. Safe to run often: the deduplication key is unique. Run with the event reminders
 (services/procurement_officer/event_reminders.py) and at the Laboratory Custodian's sign-in (account/routes.py new_notifications).
@@ -16,7 +16,7 @@ notification is deleted. Safe to run often: the deduplication key is unique. Run
 from flask import current_app
 from database.connection import db
 from database.models import ItAsset, Notification
-from services.lab_custodian import it_assets, laboratories, serviceable_dates, serviceable_life_items
+from services.lab_custodian import it_assets, laboratories, serviceable_life_items
 from services.shared import notification_service
 
 TRIGGER = "SERVICEABLE_LIFE_ENDING"
@@ -34,33 +34,26 @@ def is_custodian(user):
     return bool(user) and (getattr(user, "position", None) or "").strip() == POSITION
 
 
-def _next(ref, on):
-    """The serviceable life that what a reminder is about is told by: the next one to end, or the last one once all ended."""
-    found = serviceable_life_items.terms(ref)
-    going = [term for term in found if not serviceable_dates.passed(term, on)]
-    return min(going, key=lambda term: term.end) if going else max(found, key=lambda term: term.end)
-
-
 def years_left(ref, on):
-    """Full years left of the serviceable life of what a reminder is about (0: less than a year; below 0: all ended)."""
-    return serviceable_dates.left(_next(ref, on), on)
+    """Years left of the serviceable life of what a reminder is about, by the year alone (0: it ends this year; below 0: it ended). The day it
+    ends is told for each item on its own page (serviceable_dates)."""
+    rule, year = serviceable_life_items.split(ref)
+    return year + rule.life - on.year
 
 
 def left_text(ref, on):
-    """What is left of it in words: "1 year, 4 months left", "Ended 3 months ago"."""
-    return serviceable_dates.left_words(_next(ref, on), on)
+    """What is left of it in words: "1 year left", "Ends this year", "Ended 2 years ago"."""
+    left = years_left(ref, on)
+    if left == 0:
+        return "Ends this year"
+    years = f"{abs(left)} year{'s' if abs(left) != 1 else ''}"
+    return f"{years} left" if left > 0 else f"Ended {years} ago"
 
 
 def due_count(ref, on):
-    """How many of its assets are within their reminder period."""
+    """How many assets a reminder is about: all those of its year once it is within its reminder period, or 0."""
     rule = serviceable_life_items.split(ref)[0]
-    return sum(serviceable_dates.near(term, on, rule.remind) for term in serviceable_life_items.terms(ref)) if rule and ref in serviceable_life_items.groups() else 0
-
-
-def ended_count(ref, count, on):
-    """How many of the count assets of a reminder are beyond their serviceable life."""
-    return min(count, sum(serviceable_dates.passed(term, on) for term in serviceable_life_items.terms(ref))) if ref in serviceable_life_items.groups() \
-        else count if years_left(ref, on) < 0 else 0
+    return serviceable_life_items.groups().get(ref, 0) if rule and years_left(ref, on) <= rule.remind else 0
 
 
 def years_due(on):
@@ -87,8 +80,10 @@ def attention(fresh=False):
     try:
         due = years_due(on)
         for ref, count in due.items():
-            ended = ended_count(ref, count, on)
-            beyond, near = beyond + ended, near + count - ended
+            if years_left(ref, on) < 0:
+                beyond += count
+            else:
+                near += count
     except Exception:  # noqa: BLE001 - a sidebar count must never stop a page from loading
         db.session.rollback()
         current_app.logger.exception("The IT assets near the end of their serviceable life could not be counted")
@@ -116,8 +111,6 @@ def text(ref, count, on):
     if left >= 0:
         title = f"Serviceable life {_ending(words)}: {items} acquired in {year}"
         state = f"will reach the end of their {life}-year serviceable life in {ends} ({words})"
-        if ended := ended_count(ref, count, on):
-            state += f"; {ended:,} of them reached it already"
     else:
         title = f"Beyond serviceable life: {items} acquired in {year}"
         state = f"reached the end of their {life}-year serviceable life in {ends} and are beyond their serviceable life"
@@ -129,7 +122,7 @@ def _lower(words):
 
 
 def _ending(words):
-    """"1 year, 4 months left" -> "ending in 1 year, 4 months"."""
+    """"1 year left" -> "ending in 1 year"; "ends this year" stays."""
     return f"ending in {words.removesuffix(' left')}" if words.endswith(" left") else words
 
 

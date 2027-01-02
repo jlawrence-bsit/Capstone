@@ -9,7 +9,7 @@ added word it has, then its kind.
 A reminder is about one item and one acquisition year, in one number (ref): 2023 for the Windows PCs, 900002023 for the Mac PCs, 32023 for the item with id 3.
 """
 import re
-from collections import namedtuple
+from collections import Counter, namedtuple
 
 from flask import g, has_app_context
 from sqlalchemy import func, text
@@ -186,26 +186,15 @@ def pcs_of(item_id):
 
 
 def _find_groups():
-    from services.lab_custodian import serviceable_dates
     from services.lab_custodian.laboratories import pcs_in_labs
     pcs = db.session.query(ItAsset.asset_id, ItAsset.acquisition_year).filter(ItAsset.acquisition_year.isnot(None), pcs_in_labs()).all()
-    found = {}
-    for asset, item_id, year in [*((asset, MAC_ID if asset in macs() else WINDOWS_ID, year) for asset, year in pcs),
-                                 *((asset, item_id, year) for asset, (item_id, year) in members().items() if year)]:
-        found.setdefault(ref_of(item_id, year), []).append(serviceable_dates.day_of(asset, year))
-    return found
+    return Counter([ref_of(MAC_ID if asset in macs() else WINDOWS_ID, year) for asset, year in pcs]
+                   + [ref_of(item_id, year) for item_id, year in members().values() if year])
 
 
 def groups():
-    """{ref: the full acquisition date, or None, of each of its assets}: everything a reminder can be about, the PCs in a laboratory and the added items."""
+    """{ref: the number of its assets}: everything a reminder can be about, the PCs in a laboratory and the added items."""
     return _once("_serviceable_life_groups", _find_groups, {})
-
-
-def terms(ref):
-    """The serviceable life (serviceable_dates.Term) of each asset of a reminder; without any, that of its year."""
-    from services.lab_custodian import serviceable_dates
-    its_rule, year = split(ref)
-    return [serviceable_dates.term(year, its_rule.life, day) for day in groups().get(ref) or (None,)]
 
 
 def condition(ref):
