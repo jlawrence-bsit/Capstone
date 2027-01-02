@@ -2111,6 +2111,23 @@ class LaboratoryItem(db.Model):
     __table_args__ = (Index("idx_laboratory_items_lab", "lab_id"),)
 
 
+class PcComponent(db.Model):
+    """A component added to the usual list of a PC, or (removed) taken off it (services/lab_custodian/pc_components.py). Added by
+    migrations/manual/47_pc_components.sql."""
+
+    __tablename__ = "pc_components"
+
+    component_id = db.Column(db.BigInteger, primary_key=True)
+    name = db.Column(db.String(50), nullable=False)
+    component_group = db.Column(db.String(30), nullable=False)
+    standard_key = db.Column(db.String(40), unique=True)  # of a usual component
+    removed = db.Column(db.Boolean, nullable=False, default=False, server_default=text("false"))
+    updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow, server_default=func.now())
+    updated_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+
+    __table_args__ = (Index("uq_pc_components_name", func.lower(name), unique=True),)
+
+
 class LabStation(db.Model):
     """One computer station of a laboratory (PC-01, PC-02, ...) and its condition."""
 

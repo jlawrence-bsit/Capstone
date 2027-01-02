@@ -121,7 +121,7 @@ def _file_roots():
     return roots
 
 
-_ADDED_LATER = ("transfer_history", "transfer_files", "deleted_records", "supply_distributions", "supply_distribution_items", "appearance_images", "serviceable_life_items", "condemned_equipment", "equipment_transfers", "equipment_transfer_items", "laboratory_items")  # tables the system also works without, until their script is run
+_ADDED_LATER = ("transfer_history", "transfer_files", "deleted_records", "supply_distributions", "supply_distribution_items", "appearance_images", "serviceable_life_items", "condemned_equipment", "equipment_transfers", "equipment_transfer_items", "laboratory_items", "pc_components")  # tables the system also works without, until their script is run
 
 
 def database_tables():

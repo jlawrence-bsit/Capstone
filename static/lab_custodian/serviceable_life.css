@@ -6,6 +6,11 @@
 .serviceable-table th:nth-child(2), .serviceable-table th:nth-child(3) { width: 26%; }
 .serviceable-table th:nth-child(4) { width: 16%; }
 
+/* Components (component_settings.html): a name and its button */
+.serviceable-page .components-table { table-layout: fixed; width: 100%; min-width: 0; }
+.serviceable-page .components-table th:nth-child(1) { width: auto; }
+.serviceable-page .components-table th:nth-child(2) { width: 84px; }
+
 .serviceable-years { display: grid; justify-items: center; gap: 4px; }
 .serviceable-input { display: inline-flex; align-items: center; gap: 6px; }
 .serviceable-page .serviceable-table input { box-sizing: border-box; min-height: 34px; border: 1px solid #d5deea; border-radius: 8px; background: #fff; color: var(--ws-ink); font: inherit; font-size: 13px; }

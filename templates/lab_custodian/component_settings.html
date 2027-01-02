@@ -1,0 +1,59 @@
+{% extends "lab_custodian/base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# Components, opened with its button on Laboratory Management: the components every PC has, in their groups. The last row of a group adds one.
+   services/lab_custodian/pc_components.py #}
+{% block page_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/it_assets.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/serviceable_life.css') }}">
+{% endblock %}
+{% block title %}Components · Laboratory Management{% endblock %}
+{% block page_heading %}Laboratory Management{% endblock %}
+
+{% block content %}
+<div class="schedule-page serviceable-page">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.laboratories'), 'Laboratories') }}
+        <div class="page-head-text"><h2>Components</h2></div>
+    </header>
+    <section class="schedule-panel" aria-label="Components of a PC">
+        <div class="panel-body part-groups">
+            {% for group, parts in groups.items() %}
+            {% set g = loop.index %}
+            <form method="post" action="{{ url_for('records.component_settings') }}" aria-label="{{ group }}" novalidate>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="group" value="{{ group }}">
+                <h4 class="ad-group">{{ group }}</h4>
+                <table class="event-table schedule-table serviceable-table components-table" data-own-columns>
+                    <thead><tr><th>Component</th><th>Action</th></tr></thead>
+                    <tbody>
+                        {% for key, label in parts %}
+                        <tr>
+                            <td><strong>{{ label }}</strong></td>
+                            <td class="col-actions"><button type="{{ 'button' if key == always else 'submit' }}" class="schedule-btn schedule-btn-danger btn-icon-delete" title="{{ 'The System Unit is always included' if key == always else 'Delete' }}" aria-label="Delete {{ label }}"{% if key == always %} disabled{% else %} form="component-delete-{{ key }}"{% endif %}>{{ m.icon('trash', 15) }}</button></td>
+                        </tr>
+                        {% endfor %}
+                        <tr class="serviceable-new">
+                            <td>
+                                <input class="serviceable-name{{ ' is-invalid' if errors[group] }}" type="text" name="name" value="{{ typed[group] or '' }}" maxlength="{{ name_longest }}" placeholder="Add a component" autocomplete="off" aria-label="Component to add to {{ group }}"{% if errors[group] %} aria-invalid="true" aria-describedby="component-error-{{ g }}"{% endif %}>
+                                {% if errors[group] %}<p class="field-error" id="component-error-{{ g }}">{{ errors[group] }}</p>{% endif %}
+                            </td>
+                            <td class="col-actions"><button type="submit" class="schedule-btn btn-icon" title="Add" aria-label="Add the component to {{ group }}">{{ m.icon('plus', 15) }}</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </form>
+            {% endfor %}
+        </div>
+    </section>
+    {% for parts in groups.values() %}{% for key, label in parts if key != always %}
+    <form method="post" id="component-delete-{{ key }}" action="{{ url_for('records.delete_component') }}" hidden
+          data-confirm="&ldquo;{{ label }}&rdquo; will no longer be listed as a component of the PCs. Adding it again restores its recorded statuses." data-confirm-title="Delete component?" data-confirm-label="Delete">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="component" value="{{ key }}">
+    </form>
+    {% endfor %}{% endfor %}
+</div>
+{% endblock %}

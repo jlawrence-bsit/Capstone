@@ -20,6 +20,7 @@ from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports, cleaning_schedules, equipment_disposal, equipment_transfers, laboratory_items, pc_distribution, serviceable_life_reminders
+from services.lab_custodian import pc_components as component_list
 from services.lab_custodian import serviceable_life_items as life_items
 from services.lab_custodian import serviceable_life_settings as life_rules
 from services.lab_custodian import it_assets as asset_rules
@@ -86,9 +87,52 @@ def laboratories():
     response = _no_store(render_template(
         "lab_custodian/_laboratory_results.html" if partial else "lab_custodian/laboratories.html",
         nav="laboratories", pagination=pagination, filters=filters,
-        has_filters=any(filters[k] for k in ("q", "state")), options=rules.filter_options(filters)))
+        components_ready=component_list.ready(), has_filters=any(filters[k] for k in ("q", "state")), options=rules.filter_options(filters)))
     response.headers["Vary"] = "X-Requested-With"
     return response
+
+
+@records_bp.route("/laboratories/components", methods=["GET", "POST"])
+@lab_custodian_required
+def component_settings():
+    """The components every PC has: the last row of a group adds one."""
+    if not component_list.ready():
+        return redirect(url_for("records.laboratories"))
+    context = {}
+    if request.method == "POST":
+        group, typed = request.form.get("group", ""), request.form.get("name", "")
+        try:
+            name, where = component_list.add(group, typed, current_user)
+            if _saved("the list of components"):
+                flash(f"{name} added to {where}.", "success")
+            return redirect(url_for("records.component_settings"))
+        except IntegrityError:  # the same one was added at the same moment
+            problem = "This component is already in the list."
+        except component_list.ComponentError as error:
+            problem = str(error)
+        db.session.rollback()
+        rules.forget_records()
+        context = {"errors": {group: problem}, "typed": {group: typed[:component_list.NAME_LONGEST]}}
+    return _no_store((render_template("lab_custodian/component_settings.html", nav="laboratories", **component_list.page_context(**context)), 400 if context else 200))
+
+
+@records_bp.route("/laboratories/components/delete", methods=["POST"])
+@lab_custodian_required
+def delete_component():
+    if component_list.ready():
+        try:
+            name = component_list.remove(request.form.get("component", ""), current_user)
+            if not name:
+                flash("This component is no longer in the list.", "info")
+            elif _saved("the list of components"):
+                flash(f"{name} deleted.", "success")
+        except IntegrityError:
+            db.session.rollback()
+            flash("This component was just changed by someone else.", "info")
+        except component_list.ComponentError as error:
+            db.session.rollback()
+            flash(str(error), "error")
+    return redirect(url_for("records.component_settings"))
 
 
 @records_bp.route("/laboratories/serviceable-life", methods=["GET", "POST"])

@@ -15,6 +15,7 @@
     <div class="panel-header">
         <div class="panel-heading"><h3>Laboratories</h3></div>
         <div class="panel-actions">
+            {% if components_ready %}<a class="schedule-btn" href="{{ url_for('records.component_settings') }}">{{ m.icon('sliders', 15) }} Components</a>{% endif %}
             <a class="schedule-btn" href="{{ url_for('records.serviceable_life_settings') }}">{{ m.icon('clock', 15) }} Serviceable Life</a>
             <a class="schedule-btn" href="{{ url_for('records.export_laboratories') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download the laboratories and their PCs as an Excel file">{{ m.icon('download', 15) }} Export</a>
             <a class="schedule-btn schedule-btn-primary" href="{{ url_for('records.add_laboratory') }}">{{ m.icon('plus', 15) }} Add Laboratory</a>

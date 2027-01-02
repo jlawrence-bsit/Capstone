@@ -18,7 +18,7 @@ from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import page_cache
 from services.lab_custodian import it_assets as assets
-from services.lab_custodian import printers
+from services.lab_custodian import pc_components, printers
 from services.shared.filtering import any_of, count, listed, picked, picks
 from services.shared.neat_text import neat
 from services.shared.search import best_first, matches_any
@@ -103,7 +103,8 @@ _CHOICES = {  # only what makes sense for each: one that is replaced, not repair
 def status_choices(key, stations=()):
     """The statuses a component can be given (_CHOICES; a column of a laboratory's own file: any). stations: the PCs it is chosen for;
     what one of them has now is a choice too."""
-    allowed = set(_CHOICES.get(key, STATUSES))
+    usual = _CHOICES["cable_power"] if pc_components.group_of(key) == pc_components.CABLES else STATUSES  # of one that was added
+    allowed = set(_CHOICES.get(key, usual))
     for station in stations:
         allowed.add(component(station, key)["status"])
     return tuple(status for status in STATUSES if status in allowed)
@@ -113,31 +114,32 @@ def status_text(status, issue=""):
     return f"{status} ({issue})" if issue else status
 
 
-MAIN_PARTS = "Main Components"
-# The parts that are not columns of a laboratory's list: every PC has them, {group: [(key, label)]}.
+MAIN_PARTS, INTERNAL_PARTS = "Main Components", "Internal Parts"  # the internal ones decide the condition of the PC (_follow_parts)
+# The usual parts that are not columns of a laboratory's list, {group: [(key, label)]}. The Laboratory Custodian can change the list (pc_components).
 OTHER_PARTS = {
-    "Internal Parts": (("part_motherboard", "Motherboard"), ("part_processor", "Processor"), ("part_memory", "Memory (RAM)"),
+    INTERNAL_PARTS: (("part_motherboard", "Motherboard"), ("part_processor", "Processor"), ("part_memory", "Memory (RAM)"),
                        ("part_storage", "Storage Drive"), ("part_graphics", "Graphics Card"), ("part_power_supply", "Power Supply"), ("part_fan", "Cooling Fan")),
     "Cables": (("cable_power", "Power Cable"), ("cable_monitor", "Monitor Power Cable"), ("cable_display", "Display Cable")),
 }
-_INTERNAL = tuple(key for key, _ in OTHER_PARTS["Internal Parts"])  # these decide the condition of the PC (_follow_parts)
 _PART_LABEL = {key: label for parts in OTHER_PARTS.values() for key, label in parts}
 _ALL_IN_ONE = re.compile(r"\bi-?mac\b|\ball[- ]in[- ]one\b|\baio\b", re.I)  # the screen is part of the unit, so a PC like that does not have these:
 _BUILT_IN = ("monitor", "cable_monitor", "cable_display")
 
 
 def components_of(lab):
-    """[(key, label)] of the components of a laboratory's PCs: the columns its pages show that are not text, then OTHER_PARTS. None in
+    """[(key, label)] of the components of a laboratory's PCs: the columns its pages show that are not text, then the others of pc_components.groups. None in
     a laboratory whose columns are all text (from its file)."""
     apart = text_columns(lab) | locked_columns(lab)
-    main = [(key, label) for key, label in shown_columns(lab) if key not in apart]
+    gone = pc_components.removed()
+    main = [(key, label) for key, label in shown_columns(lab) if key not in apart and key not in gone]
     named = {_plain(label) for _, label in main}
-    return main + [(key, label) for key, label in _PART_LABEL.items() if _plain(label) not in named] if main else []
+    others = [(key, label) for parts in pc_components.groups().values() for key, label in parts if key not in SLOT_LABEL]
+    return main + [(key, label) for key, label in others if _plain(label) not in named] if main else []
 
 
 def part_groups(parts):
     """[(group, its parts)] of parts ({"key": ...}) in the order of components_of: the main ones, the internal ones, the cables."""
-    group = {key: name for name, found in OTHER_PARTS.items() for key, _ in found}
+    group = {key: name for name, found in pc_components.groups().items() for key, _ in found}
     return [(name, found) for name in (MAIN_PARTS, *OTHER_PARTS) if (found := [p for p in parts if group.get(p["key"], MAIN_PARTS) == name])]
 
 
@@ -419,7 +421,7 @@ def _file_headings(lab_id):
 
 
 def label_of(lab, key):
-    return dict(columns_of(lab)).get(key) or SLOT_LABEL.get(key) or _PART_LABEL.get(key) or key
+    return dict(columns_of(lab)).get(key) or SLOT_LABEL.get(key) or _PART_LABEL.get(key) or pc_components.label_of(key) or key
 
 
 def text_columns(lab):
@@ -667,6 +669,7 @@ def forget_records():
     """After IT assets were added in this request: what names them, and which are in a laboratory, is read again."""
     from services.lab_custodian import equipment_disposal, serviceable_life_items
     page_cache.forget()
+    pc_components.forget()
     serviceable_life_items.forget()  # which PCs are Macs, too
     equipment_disposal.forget()
     if has_app_context():
@@ -1055,8 +1058,8 @@ def parts_condition(station):
     """The condition the internal parts of a PC ask for: For Condemn when its motherboard is not working, For Repair when another
     part, or the unit as a whole, has an issue, "" when all are fine. What can just be replaced (mouse, monitor, a cable) does not count, nor a PC
     without a graphics card of its own."""
-    found = {key: component(station, key)["status"] for key in _INTERNAL}
-    if found["part_motherboard"] == NOT_WORKING:
+    found = {key: component(station, key)["status"] for key, _ in pc_components.groups()[INTERNAL_PARTS]}
+    if found.get("part_motherboard") == NOT_WORKING:
         return "For Condemn"
     unit = component(station, "system_unit")
     if not unit["fixed"] and unit["status"] in (FOR_REPAIR, NOT_WORKING):
@@ -1089,6 +1092,7 @@ def apply_statuses(station, statuses, user, log=True, issues=None):
     The condition of the PC follows its internal parts when one of them changes (_follow_parts)."""
     from services.shared import audit
     kept, changes, internal = dict((station.details or {}).get(STATUS) or {}), 0, False
+    deciding = {"system_unit", *(key for key, _ in pc_components.groups()[INTERNAL_PARTS])}
     for key, new in statuses.items():
         part = component(station, key)
         old, was = part["status"], part["issue"]
@@ -1105,7 +1109,7 @@ def apply_statuses(station, statuses, user, log=True, issues=None):
                     station, f"{label_of(station.lab, key)} changed from “{status_text(old, was) or detail_of(station, key)}” "
                              f"to “{status_text(new, issue) or detail_of(station, key)}”"))
             changes += 1
-            internal = internal or (key in (*_INTERNAL, "system_unit") and old != new)
+            internal = internal or (key in deciding and old != new)
     if changes:
         keep = lambda: {**without_status(station.details), **({STATUS: dict(kept)} if kept else {})}
         station.details = keep()
@@ -1114,6 +1118,14 @@ def apply_statuses(station, statuses, user, log=True, issues=None):
             station.details = keep()
         touch(station, user)
     return changes
+
+
+def follow_parts(station, user):
+    """The condition of a PC again, after the list of internal parts changed (pc_components)."""
+    kept = dict((station.details or {}).get(STATUS) or {})
+    _follow_parts(station, kept, user)
+    station.details = {**without_status(station.details), **({STATUS: kept} if kept else {})}
+    touch(station, user)
 
 
 def open_components(stations, components):
