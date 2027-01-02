@@ -1,7 +1,7 @@
 {# The stations of a laboratory: the table on its page (laboratory.html).
    Needs users/lab_custodian/laboratories.py _stations_context. #}
 {% import "shared/macros.html" as m %}
-{% from "lab_custodian/_status_mark.html" import status_mark %}
+{% from "lab_custodian/_status_mark.html" import status_mark, pc_status_mark %}
 
             {% if lab.stations %}
             {{ m.table_filter('the PCs') }}
@@ -43,8 +43,7 @@
                             <td data-label="Property Number" class="col-code">{{ unit.property_number if unit else '—' }}</td>
                             <td data-label="Description" class="col-desc"><span class="asset-desc">{{ (unit.description|neat('description') if unit) or '—' }}</span></td>
                             <td data-label="Condition">{{ status_mark(unit.condition|neat('condition'), item_state(unit.condition)) if unit and unit.condition else '—' }}</td>
-                            {% if components %}{% set overall, issues = pc_statuses[station.station_id], part_issues[station.station_id] %}<td data-label="Status">{{ status_mark(overall, pc_states.get(overall, 0)) if overall else '—' }}
-                                {%- if issues %}<span class="part-issue" title="{% for part, status in issues %}{{ part }}: {{ status }}{{ ', ' if not loop.last }}{% endfor %}">{{ issues[0][0] }}{% if issues|length > 1 %} +{{ issues|length - 1 }}{% endif %}</span>{% endif %}</td>{% endif %}
+                            {% if components %}{% set overall = pc_statuses[station.station_id] %}<td data-label="Status">{{ pc_status_mark(overall, pc_states.get(overall, 0), part_issues[station.station_id]) if overall else '—' }}</td>{% endif %}
                             {% if transferable %}<td class="col-actions">
                                 <div class="row-actions">
                                     {% if station.station_id in transferable %}<a class="schedule-btn btn-icon btn-plain" href="{{ url_for('records.transfer_equipment', pc=station.station_id) }}" title="Transfer" aria-label="Transfer {{ station.name|pc_name }}">{{ m.icon('move', 15) }}</a>{% endif %}

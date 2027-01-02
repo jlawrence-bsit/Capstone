@@ -1,5 +1,5 @@
 /* A text field with choices: <input type="text" data-choices="One|Two|Three">. Opening it lists them; picking one fills the field, and anything
-   else can be typed instead. Arrow keys, Enter and Escape work as in a dropdown. The list is a popover, so a table never cuts it. */
+   else can be typed instead. Choices with a note, or that cannot be picked: data-choices='[["One", "its note", false], ["Two", "", true]]'. Arrow keys, Enter and Escape work as in a dropdown. The list is a popover, so a table never cuts it. */
 (function () {
     "use strict";
     var list = null, field = null, at = -1;
@@ -25,6 +25,7 @@
         if (at < 0) field.removeAttribute("aria-activedescendant");
         else field.setAttribute("aria-activedescendant", options()[at].id);
     }
+    function choose(option) { if (!option.classList.contains("is-disabled")) pick(option.getAttribute("data-value")); }
     function pick(text) {
         var input = field;
         input.value = text;
@@ -35,6 +36,10 @@
         input.focus();
         close();
     }
+    function choices(input) {
+        var given = input.getAttribute("data-choices");
+        return given.charAt(0) === "[" ? JSON.parse(given) : given.split("|").map(function (text) { return [text, "", false]; });
+    }
     function open(input) {
         if (field === input || input.disabled || input.readOnly) return;
         close();
@@ -44,13 +49,15 @@
         list.className = "smenu-list choice-list";
         list.setAttribute("role", "listbox");
         list.setAttribute("aria-label", "Choices");
-        input.getAttribute("data-choices").split("|").forEach(function (text, i) {
-            var option = document.createElement("div");
+        choices(input).forEach(function (choice, i) {
+            var text = choice[0], option = document.createElement("div");
             option.id = "choice-" + i;
             option.className = "smenu-option";
             option.setAttribute("role", "option");
             option.setAttribute("aria-selected", String(text.toLowerCase() === input.value.trim().toLowerCase()));
-            option.textContent = text;
+            option.textContent = text + (choice[1] ? " (" + choice[1] + ")" : "");
+            option.setAttribute("data-value", text);
+            if (choice[2]) { option.classList.add("is-disabled"); option.setAttribute("aria-disabled", "true"); }
             list.appendChild(option);
         });
         document.body.appendChild(list);
@@ -68,7 +75,7 @@
     });
     document.addEventListener("mousedown", function (event) {
         var option = list && event.target.closest && event.target.closest("#choice-list .smenu-option");
-        if (option) { event.preventDefault(); pick(option.textContent); }
+        if (option) { event.preventDefault(); choose(option); }
         else if (list && !list.contains(event.target) && event.target !== field) close();
     });
     document.addEventListener("click", function (event) { var input = wanted(event.target); if (input) open(input); });
@@ -84,7 +91,7 @@
             if (count) mark(at < 0 ? (step > 0 ? 0 : count - 1) : (at + step + count) % count);
         } else if (event.key === "Enter" && list && at >= 0) {
             event.preventDefault();  // the choice, not the form
-            pick(options()[at].textContent);
+            choose(options()[at]);
         } else if (event.key === "Escape" && list) {
             event.stopPropagation();
             close();

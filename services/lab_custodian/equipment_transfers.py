@@ -1,10 +1,10 @@
-"""Transfer Report (Laboratory Custodian): equipment moved from a laboratory to another one, or to the Storage Room.
+"""Transfer Report (Laboratory Custodian): equipment moved from a laboratory to another one, to the Storage Room, or to a place that is typed.
 
 The items of one or more PCs of a laboratory (items_at), or one item (items_of), go to one destination with one form: the date, who released and
 who received them, who approved it and the reason. A PC takes the first free PC number of the new laboratory, or a new one after its last, and its
 other items go with it; an item on its own goes to the first PC there without one. Macs and Windows PCs do not
 share a laboratory (pc_distribution.room_for). A person decides here: a laboratory can have more than CAPACITY PCs, which is the limit of the
-automatic assignment only. The PC number that was left stays, free for another PC. The Location of an item becomes its new place; its
+automatic assignment only. A typed place that is no laboratory (a faculty room, ...) works as the Storage Room does. The PC number that was left stays, free for another PC. The Location of an item becomes its new place; its
 Accountable Person, which is that of its file, stays as it is.
 
 Each transfer is kept as a report (equipment_transfers) with the items as they were on that day, so a later change of an item never changes
@@ -17,22 +17,24 @@ from collections import namedtuple
 from sqlalchemy import func, or_, text
 
 from database.connection import db
-from database.models import EquipmentTransfer, EquipmentTransferItem, ItAsset, Laboratory, LabStation, utcnow
+from database.models import EquipmentTransfer, EquipmentTransferItem, ItAsset, LabStation, utcnow
 from services.lab_custodian import equipment_disposal, it_assets, laboratory_items, pc_distribution
 from services.lab_custodian import laboratories as labs
 from services.shared import audit, listing
 from services.shared.archive import actor_name
 from services.shared.filtering import any_of, count, listed, picked
+from services.shared.neat_text import neat
 from services.shared.search import best_first, matches_any
 
 PANEL = "Transfer Report"
 TRANSFERRED = "EQUIPMENT_TRANSFERRED"
-STORAGE, TO_STORAGE = pc_distribution.STORAGE, "storage"  # its name, and its value in the form
+STORAGE = pc_distribution.STORAGE
 MOST = 200  # PCs or items transferred at once
-NAME_LONGEST, REASON_LONGEST = 150, 1000
+NAME_LONGEST, REASON_LONGEST, PLACE_LONGEST = 150, 1000, 150
 TEXTS = (("released_by", "Released By", NAME_LONGEST, True), ("received_by", "Received By", NAME_LONGEST, True),
          ("approved_by", "Approved By", NAME_LONGEST, False), ("reason", "Reason for Transfer", REASON_LONGEST, True))
 Item = namedtuple("Item", "asset station")  # station: None for an item of the laboratory that is at no PC (laboratory_items)
+Place = namedtuple("Place", "name note fits lab")  # a choice of Transfer To; note: its PCs; fits: whether the items can go there; lab: None for none
 _READY = []
 
 
@@ -104,9 +106,24 @@ def items_of(asset_ids, lab_id=None):
     return lab, sorted(found, key=_order)
 
 
+def statuses(items, lab):
+    """{asset id: (its status, as item_state, [(component, what is wrong)])} of the items at a PC: of a PC that of the whole PC, as on the
+    page of its laboratory; of another item its own as a component."""
+    parts, found = labs.components_of(lab), {}
+    for asset, station in items:
+        if station is None or not parts:
+            continue
+        if labs.is_pc(asset):
+            if status := labs.pc_status(station, parts):
+                found[asset.asset_id] = status, labs.PC_STATUS_STATE[status], labs.part_issues(station, [part for part in parts if part[0] != "system_unit"])
+        elif asset.station_slot and (part := labs.component(station, asset.station_slot))["item"] is asset and part["status"]:
+            found[asset.asset_id] = part["status"], part["state"], []
+    return found
+
+
 # ------------------------------------------------------------------ where to
 def destinations(items, lab):
-    """[(value, text, whether these items can go there)] of the form: the other laboratories, each with its PCs, then the Storage Room."""
+    """[Place] the form offers: the other laboratories, each with its PCs, then the Storage Room."""
     pcs = [item.asset for item in items if labs.is_pc(item.asset)]
     every, found = pc_distribution.every_lab(), []
     room, macs = pc_distribution.room_for(pcs, every)
@@ -115,18 +132,29 @@ def destinations(items, lab):
             continue
         have, fits = room[other]
         why = "" if fits else ", for Windows PCs only" if macs else ", for Mac PCs only"
-        found.append((str(other.lab_id), f"{other.name} ({have} PC{'s' if have != 1 else ''}{why})", fits))
-    return [*found, (TO_STORAGE, STORAGE, True)]
+        found.append(Place(other.name, f"{have} PC{'s' if have != 1 else ''}{why}", fits, other))
+    return [*found, Place(STORAGE, "", True, None)]
+
+
+def _plain(name):
+    """Laboratory 2, LABORATORY 2, Lab 2 and lab2 are one place."""
+    return re.sub(r"[\W_]+", "", name.lower().replace("laboratory", "lab"))
+
+
+def place_of(name, choices):
+    """The Place of what was picked or typed in Transfer To: one of the choices, or else a place of its own."""
+    same = [c for c in choices if c.name.lower() == name.lower()] or [c for c in choices if _plain(c.name) == _plain(name)]
+    return same[0] if same else Place(neat(name), "", True, None)
 
 
 def form_values(form):
     clean = it_assets.clean_text
-    return {"transferred_on": form.get("transferred_on", "").strip(), "to": form.get("to", "").strip(),
+    return {"transferred_on": form.get("transferred_on", "").strip(), "to": clean(form.get("to")),
             "released_by": clean(form.get("released_by")), "received_by": clean(form.get("received_by")),
             "approved_by": clean(form.get("approved_by")), "reason": it_assets.clean_long(form.get("reason"))}
 
 
-def form_problems(values, choices):
+def form_problems(values, choices, lab):
     problems, day = [], listing.iso_date(values["transferred_on"])
     if day is None:
         problems.append("Choose the date of transfer.")
@@ -134,11 +162,15 @@ def form_problems(values, choices):
         problems.append("The date of transfer cannot be in the future.")
     elif day.year < 1990:
         problems.append("Check the year of the date of transfer.")
-    chosen = next((choice for choice in choices if choice[0] == values["to"]), None)
-    if chosen is None:
-        problems.append("Choose where the equipment is transferred to.")
-    elif not chosen[2]:
-        problems.append(f"The equipment cannot go to {chosen[1]}.")
+    to = place_of(values["to"], choices)
+    if not _plain(values["to"]):
+        problems.append("Select or enter where the equipment is transferred to.")
+    elif len(values["to"]) > PLACE_LONGEST:
+        problems.append(f"Transfer To can have at most {PLACE_LONGEST} characters.")
+    elif not to.fits:
+        problems.append(f"The equipment cannot go to {to.name} ({to.note}).")
+    elif to not in choices and _plain(to.name) == _plain(lab.name):
+        problems.append(f"The equipment is already in {lab.name}.")
     for key, label, longest, needed in TEXTS:
         if needed and not values[key]:
             problems.append(f"Enter {label}.")
@@ -199,11 +231,10 @@ def transfer(asset_ids, lab_id, values, user, acquired_on=lambda asset: None):
     lab, items = items_of(asset_ids, lab_id)
     if lab is None or {item.asset.asset_id for item in items} != asset_ids:
         raise TransferError("Some of these items are no longer in this laboratory. Open the laboratory and choose them again.")
-    choice = next((choice for choice in destinations(items, lab) if choice[0] == values["to"]), None)
-    if choice is None or not choice[2]:
+    place = place_of(values["to"], destinations(items, lab))
+    if not place.fits:
         raise TransferError("The chosen laboratory has changed. Choose where the equipment is transferred to again.")
-    to = None if values["to"] == TO_STORAGE else db.session.get(Laboratory, int(values["to"]))
-    source, destination = lab.name, to.name if to else STORAGE
+    to, source, destination = place.lab, lab.name, place.name
     report = EquipmentTransfer(report_number=_next_number(), transferred_on=listing.iso_date(values["transferred_on"]), from_place=source, to_place=destination,
                                created_at=utcnow(), created_by=user.id, created_by_name=actor_name(user),
                                **{key: values[key] or None for key, *_ in TEXTS})
@@ -231,7 +262,7 @@ def transfer(asset_ids, lab_id, values, user, acquired_on=lambda asset: None):
     else:
         for asset, station, slot in (one for one in taken if one.station is not None):  # taken out by a person: it does not wait to be assigned (pc_distribution.waiting)
             audit.log_event(labs.ASSET_TAKEN, category="USER", remarks=labs.station_remark(
-                station, f"{labs.asset_label(asset)} removed from {labs.label_of(lab, slot) if slot else labs.STATION_LABEL}; moved to {STORAGE}"))
+                station, f"{labs.asset_label(asset)} removed from {labs.label_of(lab, slot) if slot else labs.STATION_LABEL}; moved to {destination}"))
     for asset, _, _ in taken:
         asset.location, asset.updated_at, asset.updated_by = destination, utcnow(), user.id
     report.items = list(lines.values())

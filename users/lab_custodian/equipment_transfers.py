@@ -119,7 +119,7 @@ def transfer_equipment():
     values = {"transferred_on": it_assets.today().isoformat(), "to": "", **{key: "" for key, *_ in rules.TEXTS}}
     if request.method == "POST":
         values = rules.form_values(request.form)
-        problems = rules.form_problems(values, choices)
+        problems = rules.form_problems(values, choices, lab)
         if not problems:
             try:
                 report = rules.transfer(_ids("asset"), lab.lab_id, values, current_user, asset_imports.acquired_on)
@@ -147,6 +147,7 @@ def transfer_equipment():
     kept, back_url, back_label = _opened_from(lab, items)
     return _no_store((render_template(
         "lab_custodian/equipment_transfer_form.html", nav="maintenance" if kept.get("origin") == "maintenance" else "laboratories",
-        panel="IT Maintenance" if kept.get("origin") == "maintenance" else "Laboratory Management", lab=lab, items=items, choices=choices, values=values,
+        panel="IT Maintenance" if kept.get("origin") == "maintenance" else "Laboratory Management", lab=lab, items=items, values=values,
+        choices=[[place.name, place.note, not place.fits] for place in choices], statuses=rules.statuses(items, lab),
         problems=problems, kept=kept, back_url=back_url, back_label=back_label, today=it_assets.today().isoformat(),
-        name_longest=rules.NAME_LONGEST, reason_longest=rules.REASON_LONGEST), status))
+        name_longest=rules.NAME_LONGEST, reason_longest=rules.REASON_LONGEST, place_longest=rules.PLACE_LONGEST), status))

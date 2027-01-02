@@ -3,6 +3,11 @@
 {% macro status_mark(text, state=0) -%}
 <span class="status-mark">{% if state %}<span class="cond-dot is-{{ ('ok', 'repair', 'bad')[state - 1] }}" aria-hidden="true"></span>{% endif %}{{ text }}</span>
 {%- endmacro %}
+{# The status of a whole PC, and the first of its components with an issue under it. #}
+{% macro pc_status_mark(text, state=0, issues=()) -%}
+{{ status_mark(text, state) }}
+{%- if issues %}<span class="part-issue" title="{% for part, status in issues %}{{ part }}: {{ status }}{{ ', ' if not loop.last }}{% endfor %}">{{ issues[0][0] }}{% if issues|length > 1 %} +{{ issues|length - 1 }}{% endif %}</span>{% endif %}
+{%- endmacro %}
 {# The issue of a component, asked for only while its status is Not Working (static/js/it_assets.js shows it). #}
 {% macro issue_field(key, name, status, issue) -%}
 <dd class="part-note" data-part-issue{{ ' hidden' if status != 'Not Working' }}><input type="text" name="issue_{{ key }}" value="{{ issue or '' }}" maxlength="200" required autocomplete="off" placeholder="State the issue" aria-label="Issue of {{ name }}"{{ ' disabled' if status != 'Not Working' }}></dd>

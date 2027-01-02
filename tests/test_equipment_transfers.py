@@ -53,12 +53,12 @@ def _lab(db, name, count=0, description="CPU (ACER)"):
 
 
 def _form(to, **more):
-    return {"transferred_on": it_assets.today().isoformat(), "to": str(getattr(to, "lab_id", to)), "released_by": "Ana Cruz", "received_by": "Ben Reyes",
+    return {"transferred_on": it_assets.today().isoformat(), "to": getattr(to, "name", to), "released_by": "Ana Cruz", "received_by": "Ben Reyes",
             "approved_by": "", "reason": "More PCs needed", **more}
 
 
 def _choices(lab, *pcs):
-    return {value: fits for value, _, fits in rules.destinations(rules.items_of([a.asset_id for a in pcs], lab.lab_id)[1], lab)}
+    return {place.name: place.fits for place in rules.destinations(rules.items_of([a.asset_id for a in pcs], lab.lab_id)[1], lab)}
 
 
 def test_a_pc_goes_to_the_next_number_of_the_other_laboratory(world):
@@ -107,11 +107,34 @@ def test_an_item_on_its_own_goes_to_the_first_pc_without_one(world):
 
 def test_to_the_storage_room(world):
     one, (pc, _) = _lab(world, "ZZ Lab 1", 2)
-    report = rules.transfer([pc.asset_id], one.lab_id, _form(rules.TO_STORAGE), USER)
+    report = rules.transfer([pc.asset_id], one.lab_id, _form(rules.STORAGE), USER)
     world.session.flush()
     assert pc.station_id is None and pc.location == report.to_place == "Storage Room" and report.items[0].to_pc is None
     # a person took it out: it is not offered for assignment, but can be chosen for a new laboratory
     assert pc.asset_id not in pc_distribution.waiting() and pc.asset_id in {found.asset.asset_id for found in pc_distribution.unassigned()}
+
+
+def test_to_a_typed_place(world):
+    """A place that is no laboratory: the equipment leaves its laboratory, as for the Storage Room."""
+    (one, (pc, _)), (two, _) = _lab(world, "ZZ Lab 1", 2), _lab(world, "ZZ Lab 2", 1)
+    number = pc.station.name
+    report = rules.transfer([pc.asset_id], one.lab_id, _form("FACULTY ROOM"), USER)
+    world.session.flush()
+    assert pc.station_id is None and pc.location == report.to_place == "Faculty Room" and (report.items[0].from_pc, report.items[0].to_pc) == (number, None)
+    assert pc.asset_id not in pc_distribution.waiting() and labs.pc_count(one) == 1
+    # a number is the name of a room, never the id of a laboratory
+    assert rules.place_of(str(two.lab_id), [rules.Place(two.name, "", True, two)]).lab is None
+
+
+def test_the_status_on_the_form(world):
+    one, (pc, other) = _lab(world, "ZZ Lab 1", 2)
+    monitor = _asset(world, "ZZ-MON", "MONITOR (ACER)")
+    labs.place_asset(monitor, pc.station, "monitor", USER, log=False)
+    pc.station.details = {labs.STATUS: {"keyboard": "Missing"}}
+    world.session.flush()
+    lab, items = rules.items_at([pc.station_id, other.station_id])
+    assert rules.statuses(items, lab) == {pc.asset_id: ("Incomplete", 3, [("Keyboard", "Missing")]), monitor.asset_id: ("Working", 1, []),
+                                          other.asset_id: ("Complete", 1, [])}
 
 
 def test_where_equipment_can_go(world, monkeypatch):
@@ -120,10 +143,10 @@ def test_where_equipment_can_go(world, monkeypatch):
     full, room, empty = _lab(world, "ZZ Lab 2", 3)[0], _lab(world, "ZZ Lab 3", 2)[0], _lab(world, "ZZ Lab 4")[0]
     mac, (imac, _) = _lab(world, "ZZ Mac Laboratory", 2, "IMAC (APPLE)")
     found = _choices(one, pcs[0])
-    assert str(one.lab_id) not in found and found[rules.TO_STORAGE]
-    assert [found[str(lab.lab_id)] for lab in (full, room, empty, mac)] == [True, True, True, False]
-    assert [_choices(one, *pcs)[str(lab.lab_id)] for lab in (full, room, empty)] == [True, True, True]
-    assert [_choices(mac, imac)[str(lab.lab_id)] for lab in (one, room, empty)] == [False, False, True]
+    assert one.name not in found and found[rules.STORAGE]
+    assert [found[lab.name] for lab in (full, room, empty, mac)] == [True, True, True, False]
+    assert [_choices(one, *pcs)[lab.name] for lab in (full, room, empty)] == [True, True, True]
+    assert [_choices(mac, imac)[lab.name] for lab in (one, room, empty)] == [False, False, True]
     with pytest.raises(rules.TransferError):
         rules.transfer([pcs[0].asset_id], one.lab_id, _form(mac), USER)
     # the limit of the automatic assignment does not stop a person, and the assignment does not add more there
@@ -135,7 +158,7 @@ def test_moved_since_the_form_was_opened(world):
     (one, (pc,)), (two, _) = _lab(world, "ZZ Lab 1", 1), _lab(world, "ZZ Lab 2", 1)
     rules.transfer([pc.asset_id], one.lab_id, _form(two), USER)
     with pytest.raises(rules.TransferError):
-        rules.transfer([pc.asset_id], one.lab_id, _form(rules.TO_STORAGE), USER)
+        rules.transfer([pc.asset_id], one.lab_id, _form(rules.STORAGE), USER)
 
 
 def test_a_pc_named_by_its_serial_number(world):
@@ -156,10 +179,11 @@ def test_a_pc_named_by_its_serial_number(world):
 
 
 def test_what_the_form_needs(world):
-    choices = [("1", "Laboratory 1", True), ("2", "Laboratory 2 (40 PCs, full)", False)]
-    say = lambda **more: " ".join(rules.form_problems(rules.form_values(_form(**{"to": "1", **more})), choices))
-    assert say() == ""
-    for more, problem in (({"to": "2"}, "cannot go to Laboratory 2"), ({"to": "9"}, "Choose where"), ({"received_by": " "}, "Enter Received By"),
+    choices = [rules.Place("Laboratory 1", "3 PCs", True, None), rules.Place("Laboratory 2", "40 PCs, full", False, None)]
+    say = lambda **more: " ".join(rules.form_problems(rules.form_values(_form(**{"to": "Laboratory 1", **more})), choices, SimpleNamespace(name="Laboratory 3")))
+    assert say() == "" == say(to="Faculty Room")
+    for more, problem in (({"to": "lab 2"}, "cannot go to Laboratory 2 (40 PCs, full)"), ({"to": " "}, "Select or enter where"),
+                          ({"to": "-"}, "Select or enter where"), ({"to": "x" * 151}, "at most 150"), ({"to": "LAB 3"}, "already in Laboratory 3"), ({"received_by": " "}, "Enter Received By"),
                           ({"released_by": ""}, "Enter Released By"), ({"reason": ""}, "Enter Reason"), ({"transferred_on": "2999-01-01"}, "future"),
                           ({"transferred_on": "x"}, "Choose the date"), ({"received_by": "x" * 151}, "at most 150")):
         assert problem in say(**more), more
@@ -168,7 +192,7 @@ def test_what_the_form_needs(world):
 def test_the_list(world):
     (one, pcs), (two, _) = _lab(world, "ZZ Lab 1", 2), _lab(world, "ZZ Lab 2", 1)
     first = rules.transfer([pcs[0].asset_id], one.lab_id, _form(two), USER)
-    second = rules.transfer([pcs[1].asset_id], one.lab_id, _form(rules.TO_STORAGE), USER)
+    second = rules.transfer([pcs[1].asset_id], one.lab_id, _form(rules.STORAGE), USER)
     found = lambda **args: [t for t in rules.transfers_query(rules.list_filters(args)) if t in (first, second)]
     assert found(q="ZZ") == [second, first] and found(q="ZZ Lab 1-1") == [first] and found(q=second.report_number) == [second]
     assert found(location="ZZ Lab 2") == [first] and found(location="ZZ Lab 2||Storage Room") == [second, first]
@@ -193,8 +217,9 @@ def test_the_pages(app, monkeypatch):
         assert f"/my/transfer-report/new?pc={station_id}" in client.get(f"/my/laboratories/stations/{station_id}/view").get_data(as_text=True)
         assert "opened=item" in client.get(f"/my/it-assets/{pc_id}").get_data(as_text=True)
         form = client.get(f"/my/transfer-report/new?pc={station_id}").get_data(as_text=True)
-        assert "ZZ Page Lab 1-1" in form and "ZZ Page Lab 1-2" not in form and "ZZ Page Lab 2 (1 PC)" in form
-        sent = {"csrf_token": re.search(r'name="csrf_token"[^>]*value="([^"]+)"', form)[1], "asset": pc_id, "from_lab": one_id, **_form(two_id)}
+        assert "ZZ Page Lab 1-1" in form and "ZZ Page Lab 1-2" not in form and '["ZZ Page Lab 2", "1 PC", false]' in form
+        assert "<th>Status</th>" in form and "Complete" in form.split("sec-items")[-1]
+        sent = {"csrf_token": re.search(r'name="csrf_token"[^>]*value="([^"]+)"', form)[1], "asset": pc_id, "from_lab": one_id, **_form("zz page laboratory 2")}
         bad = client.post("/my/transfer-report/new", data={**sent, "received_by": ""})
         assert bad.status_code == 400 and "Enter Received By" in bad.get_data(as_text=True)
         done = client.post("/my/transfer-report/new", data=sent)

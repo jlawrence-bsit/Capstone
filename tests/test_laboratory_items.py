@@ -46,7 +46,7 @@ def test_it_is_transferred_like_the_others(world):  # noqa: F811
     report = equipment_transfers.transfer([pc.asset_id, aircon.asset_id], one.lab_id, _form(two), USER)
     assert rules.lab_of(aircon) is two and aircon.location == "ZZ Lab 2" and pc.station.lab is two
     assert [(i.property_number, i.from_pc, i.to_pc) for i in report.items] == [("ZZ Lab 1-1", "1", "1"), ("ZZ-AC", None, None)]
-    equipment_transfers.transfer([aircon.asset_id], two.lab_id, _form(equipment_transfers.TO_STORAGE), USER)
+    equipment_transfers.transfer([aircon.asset_id], two.lab_id, _form(equipment_transfers.STORAGE), USER)
     assert rules.lab_of(aircon) is None and aircon.location == "Storage Room" and rules.can_assign(aircon, None)
     with pytest.raises(equipment_transfers.TransferError):
         equipment_transfers.transfer([aircon.asset_id], two.lab_id, _form(one), USER)

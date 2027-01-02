@@ -1,6 +1,7 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "lab_custodian/_maintenance.html" import problems_notice %}
+{% from "lab_custodian/_status_mark.html" import pc_status_mark %}
 
 {# Transfer equipment of a laboratory: where to, and who released and received it. Context: users/lab_custodian/equipment_transfers.py transfer_equipment. #}
 {% block title %}Transfer Equipment{% endblock %}
@@ -27,10 +28,7 @@
             <div class="panel-body mt-form">
                 <div class="field"><label for="tr-from">Transfer From</label><input type="text" id="tr-from" value="{{ lab.name }}" readonly></div>
                 <div class="field"><label for="tr-to">Transfer To <span class="form-required">*</span></label>
-                    <select id="tr-to" name="to" data-menu required aria-label="Transfer To">
-                        <option value="">Select a location</option>
-                        {% for value, text, fits in choices %}<option value="{{ value }}"{{ ' selected' if value == values.to and fits }}{{ ' disabled' if not fits }}>{{ text }}</option>{% endfor %}
-                    </select></div>
+                    <input type="text" id="tr-to" name="to" value="{{ values.to }}" maxlength="{{ place_longest }}" required autocomplete="off" data-choices='{{ choices|tojson }}' placeholder="Select or enter a location"></div>
                 <div class="field"><label id="tr-day">Date of Transfer <span class="form-required">*</span></label>{{ m.date_field('transferred_on', values.transferred_on, 'tr-day', max=today, required=True) }}</div>
                 <div class="field is-wide"><label for="tr-reason">Reason for Transfer <span class="form-required">*</span></label><textarea id="tr-reason" name="reason" rows="3" maxlength="{{ reason_longest }}" required>{{ values.reason }}</textarea></div>
             </div>
@@ -48,7 +46,7 @@
             <div class="panel-body">
                 <div class="table-wrap mt-chosen">
                     <table class="event-table schedule-table mt-table card-table" data-fit>
-                        <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th>{% set at_pc = items|selectattr('station')|list %}{% if at_pc %}<th>PC Number</th>{% endif %}<th>Accountable Person</th><th>Condition</th></tr></thead>
+                        <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th>{% set at_pc = items|selectattr('station')|list %}{% if at_pc %}<th>PC Number</th>{% endif %}<th>Accountable Person</th><th>Condition</th>{% if statuses %}<th>Status</th>{% endif %}</tr></thead>
                         <tbody>{% for asset, station in items %}
                             <tr>
                                 <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
@@ -56,6 +54,7 @@
                                 {% if at_pc %}<td data-label="PC Number">{{ station.name if station else '—' }}</td>{% endif %}
                                 <td data-label="Accountable Person">{{ asset.accountable_person|neat('accountable_person') or '—' }}</td>
                                 <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
+                                {% if statuses %}<td data-label="Status">{{ pc_status_mark(*statuses[asset.asset_id]) if asset.asset_id in statuses else '—' }}</td>{% endif %}
                             </tr>{% endfor %}
                         </tbody>
                     </table>
@@ -71,4 +70,5 @@
 {% endblock %}
 
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
-<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='js/choice_field.js') }}"></script>{% endblock %}
