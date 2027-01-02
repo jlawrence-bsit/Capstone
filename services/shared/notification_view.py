@@ -28,6 +28,7 @@ TYPE_LABELS = {
     "SERVICEABLE_LIFE_ENDING": "Serviceable life reminder",
     "MAINTENANCE_DUE_SOON": "Maintenance reminder",
     "MAINTENANCE_OVERDUE": "Maintenance reminder",
+    "EQUIPMENT_CONDITION": "Equipment condition reminder",
     "SECURITY_FAILED_LOGINS": "Security alert",
     "BACKUP_RESTORED": "System maintenance",
 }
@@ -145,6 +146,14 @@ def _maintenance(schedule_id):
             "url": url_for("records.maintenance", schedule=schedule_id), "action": "View maintenance", "icon": "wrench"}
 
 
+def _equipment_condition(_):
+    """The equipment that needs attention: opened as a list of all of it. Laboratory Custodian only."""
+    if (getattr(current_user, "position", None) or "").strip() != "Laboratory Custodian":
+        return None
+    return {**_concern(None, None, "Equipment", "For repair, unserviceable, or with missing or defective components"),
+            "url": url_for("records.equipment_attention"), "action": "View equipment", "icon": "monitor"}
+
+
 # panel -> reference_type -> resolver(reference_id). The scopes repeat the guards of the target pages
 # (users.admin.routes._get_user, procurement_officer_required), so a link never leads to a 403 or 404.
 RESOLVERS = {
@@ -157,7 +166,7 @@ RESOLVERS = {
     "records": {"DELIVERY": lambda record_id: (
         _delivery(record_id, "property.delivery_details")
         if (getattr(current_user, "position", None) or "").strip() == "Supply and Property Officer" else None),
-                "IT_ASSET_YEAR": _acquisition_year, "MAINTENANCE_SCHEDULE": _maintenance},
+                "IT_ASSET_YEAR": _acquisition_year, "MAINTENANCE_SCHEDULE": _maintenance, "EQUIPMENT_CONDITION": _equipment_condition},
     "admin": {"user": _registration(
         "admin.registration_details",
         lambda u: not u.is_super_admin and not u.is_admin and u.account_role != "ADMINISTRATOR",

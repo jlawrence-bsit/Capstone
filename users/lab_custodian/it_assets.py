@@ -18,7 +18,7 @@ from werkzeug.utils import secure_filename
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport, LabStation, Laboratory
-from services.lab_custodian import asset_maintenance, cleaning_schedules, equipment_disposal, equipment_transfers, laboratory_items, maintenance_reminders, pc_distribution, serviceable_life_reminders
+from services.lab_custodian import asset_maintenance, cleaning_schedules, condition_reminders, equipment_disposal, equipment_transfers, laboratory_items, maintenance_reminders, pc_distribution, serviceable_life_reminders
 from services.shared import audit, import_reply, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports as imports
 from services.lab_custodian import it_assets as rules
@@ -369,6 +369,7 @@ def edit_it_asset(asset_id):
         flash("No changes to save.", "info")
     else:
         flash(f"Property {asset.property_number} updated.", "success")
+        condition_reminders.refresh(current_user)
     if _in_maintenance():
         return redirect(url_for("records.maintenance_item", asset_id=asset_id, back=request.form.get("back") or None))
     return redirect(url_for("records.it_asset_details", asset_id=asset_id, back=request.form.get("back") or None,

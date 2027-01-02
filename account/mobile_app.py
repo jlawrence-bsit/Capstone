@@ -19,7 +19,7 @@ from config import DEFAULT_SYSTEM_NAME
 from database.connection import db
 from database.models import Notification, User, utcnow
 from extensions import limiter
-from services.lab_custodian import maintenance_reminders, serviceable_life_reminders
+from services.lab_custodian import condition_reminders, maintenance_reminders, serviceable_life_reminders
 from services.shared import (activity_text, appearance_images, audit, notification_popups, notification_urgency, notification_view, positions, system_controls,
                              user_sessions)
 from services.shared.security import record_failed_login
@@ -173,6 +173,7 @@ def sign_in():
         # As at the first page after signing in on the website: what became due since then.
         serviceable_life_reminders.check_at_sign_in(user)
         maintenance_reminders.check_at_sign_in(user)
+        condition_reminders.check_at_sign_in(user)
         return jsonify(token=_serializer().dumps({"uid": user.id, "at": signed_in_at, "sid": sid}), user=_person(user), look=_look(user))
     except SQLAlchemyError:
         db.session.rollback()

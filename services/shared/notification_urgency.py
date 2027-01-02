@@ -45,6 +45,10 @@ A notification is marked only while the action it asks for is still open AND a r
         today             -> red    until midnight
         past              -> red    until their maintenance is recorded (the "due soon" one is then replaced by its own)
 
+  Equipment requiring attention (EQUIPMENT_CONDITION, about all of it)
+      an item is for repair or unserviceable, or a PC has a component that is missing or defective (services/lab_custodian/condition_reminders.py)
+      -> orange until every condition and status is updated.
+
 Anything else (e.g. "Database restored") asks for no action and is never marked.
 
 Three statuses are kept apart: read/unread (stored on the notification, changed only by the user), urgency
@@ -245,7 +249,18 @@ def maintenance_state(due, now):
     return _state(OPEN, _mark("upcoming", "Due Soon", _manila_midnight(due)), note)
 
 
+def _equipment_condition(item, now):
+    from services.lab_custodian import condition_reminders
+
+    if (item.deduplication_key or "").startswith(condition_reminders.REPLACED + ":"):
+        return _state(GONE, note="Replaced by a newer notification.")
+    if not condition_reminders.is_open(item) or not condition_reminders.entries():
+        return _state(RESOLVED, note="The condition and status of the equipment were updated.")
+    return _state(OPEN, _mark("soon", "Needs attention"), "The condition and status have not been updated.")
+
+
 RULES = {
+    "EQUIPMENT_CONDITION": _equipment_condition,
     "MAINTENANCE_DUE_SOON": _maintenance,
     "MAINTENANCE_OVERDUE": _maintenance,
     "DELIVERY_DUE": _delivery_due,

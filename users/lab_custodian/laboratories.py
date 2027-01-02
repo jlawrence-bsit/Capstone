@@ -18,8 +18,8 @@ from sqlalchemy.orm import selectinload
 
 from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
-from services.shared import audit, deleted_records, listing, sheets, transfer_history
-from services.lab_custodian import asset_imports, cleaning_schedules, equipment_disposal, equipment_transfers, laboratory_items, pc_distribution, serviceable_life_reminders
+from services.shared import audit, deleted_records, listing, notification_view, sheets, transfer_history
+from services.lab_custodian import asset_imports, cleaning_schedules, condition_reminders, equipment_disposal, equipment_transfers, laboratory_items, pc_distribution, serviceable_life_reminders
 from services.lab_custodian import component_transfers
 from services.lab_custodian import pc_components as component_list
 from services.lab_custodian import serviceable_life_items as life_items
@@ -185,6 +185,21 @@ def serviceable_life_items(year):
         left_text=serviceable_life_reminders.left_text(left), life=rule.life, due=serviceable_life_reminders.is_due(ref, on),
         condemnable=equipment_disposal.reasons(items) if life_items.is_pcs(ref) else {}, ref=ref,
         places=rules.places([a.property_number for a in items]) if items and life_items.is_pcs(ref) else {}))
+
+
+@records_bp.route("/laboratories/attention")
+@lab_custodian_required
+def equipment_attention():
+    """What the notification of the equipment that needs attention is about (condition_reminders): each item or PC, where it is, and why."""
+    found = []
+    for asset, lab, station, issues in condition_reminders.entries():
+        pc = station is not None and (asset is None or rules.slots_of(station).get("system_unit") is asset)
+        overall = rules.pc_status(station) if pc else None
+        found.append({"asset": asset, "pc": station.name if pc else "", "place": lab.name if lab else asset.location if asset else "", "issues": issues, "status": overall,
+                      "state": rules.PC_STATUS_STATE.get(overall, 0), "url": url_for("records.view_lab_station", station_id=station.station_id) if pc
+                      else url_for("records.it_asset_details", asset_id=asset.asset_id)})
+    return _no_store(render_template("lab_custodian/equipment_attention.html", nav="laboratories", found=found, item_state=rules.item_state,
+                                     back_url=notification_view.notice_back() or url_for("records.laboratories")))
 
 
 def _stations_context(lab):

@@ -15,7 +15,7 @@ from database.connection import db
 from database.models import ItAsset, MaintenanceRecord, MaintenanceSchedule
 from services.lab_custodian import asset_maintenance as rules
 from services.shared import audit, deleted_records, listing, notification_view, sheets, transfer_history
-from services.lab_custodian import cleaning_schedules, equipment_disposal, it_assets, maintenance_components, maintenance_reminders
+from services.lab_custodian import cleaning_schedules, condition_reminders, equipment_disposal, it_assets, maintenance_components, maintenance_reminders
 from services.lab_custodian import maintenance_scheduling as scheduling
 from services.shared.sheets import Column
 
@@ -40,6 +40,7 @@ def _saved(what):
     try:
         db.session.commit()
         maintenance_reminders.refresh(current_user)
+        condition_reminders.refresh(current_user)
         return True
     except Exception:  # noqa: BLE001
         db.session.rollback()

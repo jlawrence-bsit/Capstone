@@ -2,7 +2,7 @@
 (static/js/notification_popup.js, #notice-dialog in layouts/app_shell.html).
 
 popups() gives the unread notifications the viewer has not been shown in this sign-in; a concern that is already done
-does not pop up. At sign-in, proposals and deliveries that still need a follow-up, and IT assets near the end of their serviceable life or due for maintenance, pop up again even when their notification was read. Each has the parts of the event reminder: type, heading, what to do, details (with a status) and the
+does not pop up. At sign-in, proposals and deliveries that still need a follow-up, and IT assets near the end of their serviceable life, due for maintenance, or for repair or with missing components, pop up again even when their notification was read. Each has the parts of the event reminder: type, heading, what to do, details (with a status) and the
 page to open. The details come from the record as it is now, not from the text of the notification.
 """
 from datetime import datetime, timezone
@@ -107,7 +107,14 @@ def _maintenance(item):
     return {"urgency": "upcoming", "view": "View maintenance", **maintenance_reminders.popup(schedule, due, it_assets.today())}
 
 
-CONTENT = {"MAINTENANCE_DUE_SOON": _maintenance, "MAINTENANCE_OVERDUE": _maintenance, "SERVICEABLE_LIFE_ENDING": _serviceable_life, "DELIVERY_DUE": _delivery_due, "PROPOSAL_NOT_MOVING": _not_moving, "REGISTRATION_READY": _registration, "EVENT_REMINDER": _event_reminder}
+def _equipment_condition(item):
+    from services.lab_custodian import condition_reminders
+
+    found = condition_reminders.entries()
+    return {"urgency": "soon", "view": "View equipment", **condition_reminders.popup(found)} if found else None
+
+
+CONTENT = {"EQUIPMENT_CONDITION": _equipment_condition, "MAINTENANCE_DUE_SOON": _maintenance, "MAINTENANCE_OVERDUE": _maintenance, "SERVICEABLE_LIFE_ENDING": _serviceable_life, "DELIVERY_DUE": _delivery_due, "PROPOSAL_NOT_MOVING": _not_moving, "REGISTRATION_READY": _registration, "EVENT_REMINDER": _event_reminder}
 
 
 def _entry(item, panel):
@@ -141,7 +148,7 @@ def settings(user):
             "list": "" if panel == "superadmin" else url_for(f"{panel}.notifications")}
 
 
-STANDING = ("PROPOSAL_NOT_MOVING", "DELIVERY_DUE", "SERVICEABLE_LIFE_ENDING", "MAINTENANCE_DUE_SOON", "MAINTENANCE_OVERDUE")  # shown at every sign-in while open
+STANDING = ("PROPOSAL_NOT_MOVING", "DELIVERY_DUE", "SERVICEABLE_LIFE_ENDING", "MAINTENANCE_DUE_SOON", "MAINTENANCE_OVERDUE", "EQUIPMENT_CONDITION")  # shown at every sign-in while open
 
 
 def _follow_ups(mine):

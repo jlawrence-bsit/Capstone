@@ -1,0 +1,45 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+{% from "lab_custodian/_status_mark.html" import pc_status_mark, status_mark %}
+
+{# The equipment that needs attention, opened from its notification. An item leaves the list once its condition and the status of its components are updated. #}
+{% block title %}Equipment Requiring Attention{% endblock %}
+{% block page_heading %}Laboratory Management{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact record-view asset-page asset-detail">
+    <header class="page-head">
+        {{ m.back_button(back_url, 'Back') }}
+        <div class="page-head-text"><h2>Equipment Requiring Attention</h2></div>
+    </header>
+    <section class="schedule-panel asset-panel" aria-labelledby="sec-items">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ '{:,}'.format(found|length) ~ ' Equipment Item' ~ ('s' if found|length != 1) if found else 'Equipment' }}</h3></div></div>
+        <div class="panel-body">
+            {% if found %}
+            {{ m.table_filter('the equipment') }}
+            <div class="table-wrap">
+                <table class="event-table schedule-table mt-table card-table" data-filter-table>
+                    <thead><tr><th class="mt-number" data-no-filter>Property Number</th><th class="mt-item" data-no-filter>Description</th><th>Location</th><th data-no-filter>PC Number</th><th>Condition</th><th data-no-filter>Status</th></tr></thead>
+                    <tbody>{% for one in found %}
+                        <tr data-open="{{ one.url }}">
+                            <td data-label="Property Number"><a class="row-link" href="{{ one.url }}"><strong class="asset-number">{{ one.asset.property_number if one.asset else '—' }}</strong></a></td>
+                            <td data-label="Description" class="mt-item"><span class="mt-clip">{{ (one.asset.description|neat('description') if one.asset) or '—' }}</span></td>
+                            <td data-label="Location">{{ one.place|neat('location') or '—' }}</td>
+                            <td data-label="PC Number">{{ one.pc or '—' }}</td>
+                            <td data-label="Condition">{{ status_mark(one.asset.condition|neat('condition'), item_state(one.asset.condition)) if one.asset and one.asset.condition else '—' }}</td>
+                            <td data-label="Status"><div>{{ pc_status_mark(one.status, one.state, one.issues) if one.status else '—' }}</div></td>
+                        </tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div data-find-none hidden>{% call m.empty_state('search', 'No matching equipment') %}Try another search or filter.{% endcall %}</div>
+            {% else %}
+            {% call m.empty_state('check', 'No equipment requires attention') %}{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/table_filter.js') }}"></script>
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}

@@ -17,7 +17,7 @@ from database.connection import db
 from database.models import AdminActivityLog, Notification, TermsAndConditionsVersion, User, utcnow
 from extensions import limiter
 from services.shared import audit, email_service, notification_popups, notification_view, terms_notice
-from services.lab_custodian import maintenance_reminders, serviceable_life_reminders
+from services.lab_custodian import condition_reminders, maintenance_reminders, serviceable_life_reminders
 
 from . import account_bp
 
@@ -404,6 +404,7 @@ def new_notifications():
     if after is None:  # the first check after signing in: IT assets near the end of their serviceable life or due for maintenance first
         serviceable_life_reminders.check_at_sign_in(current_user)
         maintenance_reminders.check_at_sign_in(current_user)
+        condition_reminders.check_at_sign_in(current_user)
     data = notification_popups.popups(current_user, after)
     if serviceable_life_reminders.is_custodian(current_user):  # the number beside Laboratory Management
         data["serviceable_life"] = serviceable_life_reminders.attention(fresh=True)

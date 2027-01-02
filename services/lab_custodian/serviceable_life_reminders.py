@@ -179,10 +179,17 @@ def create_notifications(on=None):
 
 def check_at_sign_in(user):
     """The Laboratory Custodian's first look at the pop-ups after signing in: bring the reminders up to date first."""
-    refresh(user)
+    _follow(user)
 
 
 def refresh(user):
+    """After something was saved: _follow, and the equipment that needs attention."""
+    _follow(user)
+    from services.lab_custodian import condition_reminders
+    condition_reminders.refresh(user)
+
+
+def _follow(user):
     """The reminders and the sidebar's number follow what was just saved in Laboratory Management."""
     if not is_custodian(user):
         return
