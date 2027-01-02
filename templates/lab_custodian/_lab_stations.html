@@ -5,9 +5,9 @@
 
             {% if lab.stations %}
             {{ m.table_filter('the PCs') }}
+            {% set total = '{:,} PC{}'.format(pcs, 's' if pcs != 1) %}
             {% if transferable %}
             <form method="get" action="{{ url_for('records.transfer_equipment') }}" id="transfer-bulk" class="bulk-bar" data-bulk-form aria-label="Actions for the selected PCs">
-                {% set total = '{:,} PC{}'.format(pcs, 's' if pcs != 1) %}
                 <p class="bulk-count" data-bulk-count data-bulk-idle-text="{{ total }}" role="status">{{ total }}</p>
                 <button type="button" class="bulk-clear" data-bulk-clear data-bulk-active hidden>Clear</button>
                 <div class="bulk-group" data-bulk-active hidden>
@@ -16,7 +16,7 @@
                 </div>
             </form>
             {% endif %}
-            <p class="asset-total" data-find-count data-only-filtered data-noun="PC" aria-live="polite" hidden></p>
+            <p class="asset-total" data-find-count{% if transferable %} data-only-filtered hidden{% endif %} data-noun="PC" aria-live="polite">{{ total if not transferable }}</p>
             <div class="table-wrap" data-hscroll-source>
                 <table class="event-table schedule-table asset-table station-table card-table" data-filter-table data-filter-skip="all" data-fit>
                     <thead>

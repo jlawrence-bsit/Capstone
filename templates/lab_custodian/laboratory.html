@@ -3,9 +3,6 @@
 
 {# One laboratory: its name, its PCs (what each one is, its condition and the status of its components as a whole; the rest is on the PC's
    own page) and the other equipment assigned to it. Laid out like an asset's page (it_asset_details.html). #}
-{% macro row(label, value) -%}
-<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
-{%- endmacro %}
 {% block page_css %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/program_activity_schedule.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/event_schedule.css') }}">
@@ -35,15 +32,6 @@
     {% if wrong %}
     <div class="notice notice-warn" role="status">{{ m.icon('alert', 16) }}<span>{{ wrong|map('pc_name')|join(', ') }} {{ 'has' if wrong|length == 1 else 'have' }} an item of an incorrect type.</span></div>
     {% endif %}
-    <section class="schedule-panel" aria-labelledby="sec-laboratory">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div></div>
-        <div class="panel-body">
-            <dl class="ad-rows">
-                {{ row('Laboratory Name', lab.name) }}
-                {{ row('PCs', pcs) }}
-            </dl>
-        </div>
-    </section>
     <section class="schedule-panel asset-panel" aria-labelledby="sec-stations">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-stations">PCs</h3></div></div>
         <div class="panel-body">
