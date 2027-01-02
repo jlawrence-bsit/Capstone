@@ -182,19 +182,17 @@ def form_problems(values, choices, lab):
 SUGGESTED = 8  # names offered for each signatory
 
 
-def signatories(items, user):
+def signatories(user):
     """{field: [[name, its note, False]]} offered for who released, received and approved a transfer; another name can be typed. Released By: the
-    accountable persons of the items and the user; then, for each, the names of the latest reports."""
-    T, found = EquipmentTransfer, {}
-    first = [(neat(item.asset.accountable_person, "accountable_person"), "Accountable Person") for item in items if item.asset.accountable_person]
-    for key in ("released_by", "received_by", "approved_by"):
+    Laboratory Custodian only, who is the user; the others: the names of the latest reports."""
+    T, found = EquipmentTransfer, {"released_by": [[user.full_name, user.position or "", False]]}
+    for key in ("received_by", "approved_by"):
         column = getattr(T, key)
         names = db.session.query(column).filter(column.isnot(None)).group_by(column).order_by(func.max(T.transfer_id).desc()).limit(SUGGESTED)
-        every = [*(first + [(user.full_name, user.position or "")] if key == "released_by" else []), *((name, "") for (name,) in names)]
         once = {}
-        for name, note in every:
-            once.setdefault(name.lower(), [name, note, False])
-        found[key] = list(once.values())[:SUGGESTED]
+        for (name,) in names:
+            once.setdefault(name.lower(), [name, "", False])
+        found[key] = list(once.values())
     return found
 
 
