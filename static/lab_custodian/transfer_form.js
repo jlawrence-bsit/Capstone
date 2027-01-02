@@ -6,7 +6,7 @@
     var given = document.getElementById("transfer-parts"), form = given && given.closest("form");
     if (!form) return;
     var data = JSON.parse(given.textContent), to = form.elements.to, pc = form.elements.to_pc;
-    var list = form.querySelector("[data-parts]"), field = form.querySelector("[data-to-pc]"), reason = form.elements.reason.closest(".field");
+    var list = form.querySelector("[data-parts]"), field = form.querySelector("[data-to-pc]"), where = form.querySelector("[data-to]");
 
     function plain(name) { return name.toLowerCase().replace(/laboratory/g, "lab").replace(/[\W_]+/g, ""); }
     var unit = list.querySelector("input[value=system_unit]"), inside = Array.prototype.slice.call(list.querySelectorAll("[data-inside]"));
@@ -28,8 +28,7 @@
         var lab = Object.keys(data.receivers).filter(function (name) { return plain(name) === plain(to.value); })[0], asked = parts && !unit.checked && lab !== undefined;
         field.hidden = !asked;
         pc.disabled = !asked;
-        reason.classList.toggle("is-two", asked);
-        reason.classList.toggle("is-wide", !asked);
+        where.classList.toggle("is-two", !asked);  // the PC Number takes half of its place
         if (!asked) return;
         var ticked = Array.prototype.filter.call(form.querySelectorAll("input[name=part]"), function (box) { return box.checked; });
         var found = data.receivers[lab].filter(function (one) { return ticked.every(function (box) { return one[1][box.value]; }); });

@@ -64,6 +64,7 @@
 .tr-mode label, .tr-part { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--ink); font-size: 13.5px; font-weight: 500; cursor: pointer; }
 .tr-mode input, .tr-part input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--theme-primary, #000034); }
 .tr-part:has([aria-disabled="true"]), .tr-part [aria-disabled="true"] { cursor: default; }
+.schedule-page .mt-form.mt-form.mt-form .field input.tr-fixed[type="text"] { background-color: #f4f6f9; cursor: default; }
 .tr-parts { margin-top: 18px; }
 .tr-part { min-height: 42px; border-bottom: 1px solid #e2e8f0; }
 .tr-part:last-child { border-bottom: 0; }

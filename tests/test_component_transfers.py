@@ -125,7 +125,9 @@ def test_the_form(app):  # noqa: F811
         assert "only=mouse" not in page and "only=keyboard" in page  # a missing one is not there
         alone = client.get(f"/my/transfer-report/new?opened=station&pc={station_id}&only=mouse").get_data(as_text=True)
         ticked = lambda page: re.findall(r'name="part" value="(\w+)"[^>]* checked', page)
-        assert "Components to Transfer" in alone and ticked(alone) == ["mouse"] and "Whole PC" not in alone and 'value="keyboard"' in alone and "Accountable Person" not in alone
+        assert "Components to Transfer" in alone and ticked(alone) == ["mouse"] and "Whole PC" not in alone and 'value="keyboard"' in alone
+        assert re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', alone) == ["PC Details", "Components to Transfer", "Transfer Details", "Accountability"]
+        assert alone.count("ZZ Part Lab 1-1") == 1 and '["Ana Cruz", "Accountable Person", false]' in alone  # the PC it comes from, and who can release it
         unit = ticked(client.get(f"/my/transfer-report/new?opened=station&pc={station_id}&only=system_unit").get_data(as_text=True))
         assert unit[0] == "system_unit" and "part_memory" in unit and "mouse" not in unit
         assert f"/my/laboratories/stations/{station_id}/view" in alone
