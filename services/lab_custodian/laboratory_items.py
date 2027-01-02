@@ -1,4 +1,5 @@
-"""The equipment of a laboratory that is at no PC: an air conditioner, a printer, or any other item that is not a PC (Laboratory Custodian).
+"""Assigning one item to a laboratory from its page, and the equipment of a laboratory that is at no PC: an air conditioner, a printer, or any other
+item that is not a PC (Laboratory Custodian). A PC that is assigned this way gets a PC number of the laboratory (pc_distribution.seat).
 
 Nothing is put here by the system: a person assigns an item from its page (assign). From then on its Location is its laboratory, and
 Transfer (equipment_transfers.py) moves it. PCs, and what is put at a PC number, are in laboratories.py and pc_distribution.py.
@@ -61,14 +62,24 @@ def every_number():
 
 
 def can_assign(asset, record):
-    """Whether an item can be assigned from its page: not a PC (those are assigned in their own way), and in no laboratory yet.
+    """Whether an item can be assigned from its page: it is in no laboratory yet.
     record: its laboratories.station_record."""
-    return ready() and record is None and not labs.is_pc(asset) and lab_of(asset) is None
+    return record is None and (ready() or labs.is_pc(asset)) and lab_of(asset) is None
 
 
-def choices():
-    """Every laboratory, in the order of Laboratory Management."""
-    return Laboratory.query.order_by(labs._natural(Laboratory.name), Laboratory.lab_id).all()
+def choices(asset):
+    """[(laboratory, a note beside its name, whether the item can go there)], in the order of Laboratory Management. A PC goes to one of its kind
+    that has room (pc_distribution: Macs and Windows PCs apart, CAPACITY PCs)."""
+    if not labs.is_pc(asset):
+        return [(lab, "", True) for lab in Laboratory.query.order_by(labs._natural(Laboratory.name), Laboratory.lab_id)]
+    from services.lab_custodian import pc_distribution
+    room, mac = pc_distribution.room_for([asset], pc_distribution.every_lab())
+    found = []
+    for lab, (have, its_kind) in room.items():
+        full = have >= pc_distribution.CAPACITY
+        why = "full" if full and its_kind else f"for {'Windows' if mac else 'Mac'} PCs only" if not its_kind else f"{have} PC{'s' if have != 1 else ''}"
+        found.append((lab, why, its_kind and not full))
+    return found
 
 
 def put(asset, lab, user):
@@ -84,19 +95,28 @@ def take(asset):
 
 
 def assign(asset_id, lab_id, user):
-    """Assign an item to a laboratory: (the item, the laboratory). Raises AssignError when something changed since the form was opened.
+    """Assign an item to a laboratory: (the item, the laboratory, the station of a PC or None). Raises AssignError when something changed since the form was opened.
     The caller commits."""
-    from services.lab_custodian import equipment_disposal
+    from services.lab_custodian import equipment_disposal, pc_distribution
+    pc_distribution.lock()
+    labs.forget_records()
     asset = ItAsset.query.filter_by(asset_id=asset_id).with_for_update().populate_existing().first()
     lab = Laboratory.query.filter_by(lab_id=lab_id).with_for_update().first()
     if lab is None:
         raise AssignError("That laboratory is no longer in the list. Choose another one.")
     if asset is None or equipment_disposal.of(asset) or not can_assign(asset, labs.station_record(asset)):
         raise AssignError("This item can no longer be assigned. Open it again to see where it is.")
-    put(asset, lab, user)
+    station = None
+    if labs.is_pc(asset):
+        if not next((fits for one, _, fits in choices(asset) if one is lab), False):
+            raise AssignError(f"{lab.name} cannot receive this PC. Choose another laboratory.")
+        station = pc_distribution.seat([asset], lab, user)[0]
+    else:
+        put(asset, lab, user)
     was = asset.location
     asset.location, asset.updated_at, asset.updated_by = lab.name, utcnow(), user.id
     audit.log_event(ASSIGNED, category="USER", remarks=(
-        f"Property {asset.property_number} was assigned to {lab.name}." + (f" Previous location: {was}." if was and was != lab.name else "")))
+        f"Property {asset.property_number} was assigned to {f'{labs.pc_name(station.name)} of ' if station else ''}{lab.name}." + (f" Previous location: {was}." if was and was != lab.name else "")))
+    db.session.flush()
     labs.forget_records()
-    return asset, lab
+    return asset, lab, station

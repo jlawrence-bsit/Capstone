@@ -242,7 +242,7 @@ def add_laboratory():
         ids = [pc.asset.asset_id for pc in pc_distribution.unassigned() if pc.asset.asset_id in waiting and not pc.mac]
         return _add_form(pc_distribution.new_lab_names([name for (name,) in db.session.query(Laboratory.name)], 1)[0] if ids else "", ids[:pc_distribution.CAPACITY])
     if request.method == "GET":
-        return _add_form()
+        return _add_form(chosen=request.args.getlist("pc", type=int))  # ?pc=: the PC that no laboratory has room for
     values = rules.lab_values(request.form)
     chosen = {int(value) for value in request.form.getlist("asset") if value.isdecimal() and len(value) < 10}
     problems = rules.lab_problems(values)
@@ -333,11 +333,12 @@ def delete_lab_station(station_id):
     return redirect(url_for("records.laboratory", lab_id=lab_id))
 
 
-# ------------------------------------------------------------------ an item that is not a PC
+# ------------------------------------------------------------------ one item, from its page
 @records_bp.route("/it-assets/<int:asset_id>/assign", methods=["GET", "POST"])
 @lab_custodian_required
+@cleaning_schedules.follows_laboratories
 def assign_to_laboratory(asset_id):
-    """Assign an item that is not a PC (an air conditioner, a printer, ...) to a laboratory, from its page."""
+    """Assign an item (a PC, an air conditioner, a printer, ...) to a laboratory, from its page."""
     asset, origin, back = _get_asset(asset_id), _origin(), request.values.get("back", "")
     kept = {**(origin[0] if origin else {}), **({"back": back} if back else {})}
     page = "records.maintenance_item" if kept.get("origin") == "maintenance" else "records.it_asset_details"
@@ -350,8 +351,8 @@ def assign_to_laboratory(asset_id):
             problem, status = "Choose the laboratory.", 400
         else:
             try:
-                _, lab = laboratory_items.assign(asset_id, chosen, current_user)
-                name = lab.name
+                _, lab, station = laboratory_items.assign(asset_id, chosen, current_user)
+                name = f"{rules.pc_name(station.name)} of {lab.name}" if station else lab.name
                 db.session.commit()
             except (laboratory_items.AssignError, IntegrityError) as error:  # the second: assigned at the same moment
                 db.session.rollback()
@@ -361,13 +362,15 @@ def assign_to_laboratory(asset_id):
                 current_app.logger.exception("Unable to assign item %s to a laboratory.", asset_id)
                 problem, status = "Unable to save the assignment. Nothing was changed. Please try again.", 500
             else:
+                if station:
+                    serviceable_life_reminders.refresh(current_user)  # as for all the PCs assigned together (assign_laboratories)
                 flash(f"Assigned to {name}.", "success")
                 return redirect(item_url)
     in_maintenance = kept.get("origin") == "maintenance"
     return _no_store((render_template(
         "lab_custodian/laboratory_assign.html", nav="maintenance" if in_maintenance else "laboratories" if origin else "it_assets",
         panel="IT Maintenance" if in_maintenance else "Laboratory Management" if origin else "IT Equipment Management",
-        asset=asset, labs=laboratory_items.choices(), chosen=chosen, problems=[problem] if problem else [], kept=kept, back_url=item_url), status))
+        asset=asset, labs=laboratory_items.choices(asset), chosen=chosen, problems=[problem] if problem else [], kept=kept, back_url=item_url), status))
 
 
 @records_bp.route("/laboratories/<int:lab_id>/components", methods=["GET", "POST"])

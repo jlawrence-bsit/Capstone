@@ -2,11 +2,12 @@
 {% import "shared/macros.html" as m %}
 {% from "lab_custodian/_maintenance.html" import problems_notice %}
 
-{# Assign an item that is not a PC to a laboratory. Context: users/lab_custodian/laboratories.py assign_to_laboratory. #}
+{# Assign an item to a laboratory; labs: services/lab_custodian/laboratory_items.py choices. Context: users/lab_custodian/laboratories.py assign_to_laboratory. #}
 {% block title %}Assign to Laboratory{% endblock %}
 {% block page_heading %}{{ panel }}{% endblock %}
 
 {% block content %}
+{% set open = labs|selectattr(2)|list %}
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
         {{ m.back_button(back_url, 'Equipment Details') }}
@@ -38,13 +39,13 @@
                 <div class="field"><label for="as-lab">Laboratory <span class="form-required">*</span></label>
                     <select id="as-lab" name="lab_id" data-menu required aria-label="Laboratory"{{ ' disabled' if not labs }}>
                         <option value="">{{ 'Select a laboratory' if labs else 'No laboratories yet' }}</option>
-                        {% for lab in labs %}<option value="{{ lab.lab_id }}"{{ ' selected' if lab.lab_id == chosen }}>{{ lab.name }}</option>{% endfor %}
-                    </select></div>
+                        {% for lab, note, fits in labs %}<option value="{{ lab.lab_id }}"{{ ' selected' if lab.lab_id == chosen and fits }}{{ ' disabled' if not fits }}>{{ lab.name }}{% if note %} ({{ note }}){% endif %}</option>{% endfor %}
+                    </select>{% if not open %}<small class="field-help">No laboratory is available. <a href="{{ url_for('records.add_laboratory', pc=asset.asset_id) }}">Add Laboratory</a></small>{% endif %}</div>
             </div>
         </section>
         <div class="form-actions">
             <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
-            {% if labs %}<button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Assign</button>{% endif %}
+            {% if open %}<button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Assign</button>{% endif %}
         </div>
     </form>
 </div>
