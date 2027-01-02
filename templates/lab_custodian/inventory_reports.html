@@ -1,0 +1,40 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# The inventory reports that were saved, the latest first. Context: users/lab_custodian/inventory_report.py. #}
+{% block title %}Saved Reports · Inventory Report{% endblock %}
+{% block page_heading %}Inventory Report{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.inventory_report'), 'Inventory Report') }}
+        <div class="page-head-text"><h2>Saved Reports</h2></div>
+    </header>
+    <section class="schedule-panel">
+        <div class="panel-body">
+            {% if pagination and pagination.items %}
+            <div class="table-wrap">
+                <table class="event-table schedule-table card-table">
+                    <thead><tr><th>Report</th><th>Date Saved</th><th>Equipment Items</th><th>Saved By</th></tr></thead>
+                    <tbody>
+                        {% for report in pagination.items %}
+                        {% set open_url = url_for('records.saved_inventory_report', report_id=report.report_id) %}
+                        <tr data-open="{{ open_url }}">
+                            <td data-label="Report"><a class="row-link" href="{{ open_url }}"><strong>{{ rules.title(report) }}</strong></a></td>
+                            <td data-label="Date Saved"><div><span class="nowrap">{{ report.created_at|log_date }}</span><span class="cell-time">{{ report.created_at|log_time }}</span></div></td>
+                            <td data-label="Equipment Items">{{ '{:,}'.format(report.item_count) }}</td>
+                            <td data-label="Saved By">{{ report.created_by_name }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {{ m.pager(pagination, 'records.saved_inventory_reports', 'Pages of saved reports') }}
+            {% else %}
+            {% call m.empty_state('file-text', 'No Saved Reports Found') %}{% endcall %}
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}

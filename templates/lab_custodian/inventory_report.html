@@ -14,6 +14,11 @@
         <div class="panel-heading"><h3>Equipment Inventory</h3></div>
         <div class="panel-actions">
             <a class="schedule-btn" href="{{ url_for('records.export_inventory_report') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
+            {% if storable %}<a class="schedule-btn" href="{{ url_for('records.saved_inventory_reports') }}">{{ m.icon('archive', 15) }} Saved Reports</a>
+            {% if pagination.items or has_filters %}<form method="post" action="{{ url_for('records.store_inventory_report') }}" data-store-report data-confirm="The whole inventory will be saved as it is today." data-confirm-title="Save this report?" data-confirm-label="Save Report">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Save Report</button>
+            </form>{% endif %}{% endif %}
         </div>
     </div>
     <div class="panel-body">

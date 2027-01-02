@@ -1,11 +1,16 @@
 """Inventory Report (Laboratory Custodian): every equipment item in the columns of the imported files, always with a Condition and a Remarks,
 for the annual inventory. The values are those the items have now. Condition and Remarks are typed in the list itself, and saved as the Edit
 page of an item saves them (it_assets.apply_edit), with the same entries in the Activity Logs.
+
+Save Report keeps the whole inventory as it is at that moment (store). A saved report is never changed: later edits, transfers and imports are in the
+list only. Until migrations/manual/50_inventory_reports.sql is run nothing can be saved.
 """
-from sqlalchemy import String, func
+import json
+
+from sqlalchemy import String, func, text
 
 from database.connection import db
-from database.models import ItAsset, LabStation
+from database.models import InventoryReport, ItAsset, LabStation
 from services.lab_custodian import asset_imports, asset_maintenance, it_assets, laboratories
 from services.shared import audit
 from services.shared.neat_text import neat
@@ -15,6 +20,8 @@ PANEL = "Inventory Report"
 NOTED = {"condition": "Condition", "remarks": "Remarks"}  # what is filled in during the inventory, named so whatever a file calls it (2025 Remarks)
 CONDITIONS = asset_maintenance.CONDITIONS
 MOST = 100  # items of one save: the largest page
+SAVED = "INVENTORY_REPORT_SAVED"
+_READY = []
 FILTERS = ("q", "location", "condition", "accountable", "acquired")
 
 
@@ -86,3 +93,41 @@ def save(ids, values, user, shown=None):
         for f, old, new in edits:
             audit.log_event(it_assets.EDIT_ACTIONS[f.key], category="USER", remarks=it_assets.edit_remark(asset, f, old, new))
     return assets, changed, False
+
+
+# ------------------------------------------------------------------ the saved reports
+def ready():
+    """Whether migrations/manual/50_inventory_reports.sql was run."""
+    if not _READY and db.session.execute(text("SELECT to_regclass('inventory_reports')")).scalar() is not None:
+        _READY.append(True)
+    return bool(_READY)
+
+
+def title(report):
+    return f"Inventory Report {report.report_year}"
+
+
+def store(user):
+    """Save the whole inventory as it is now. Returns the report, or None when there is no equipment. The caller commits."""
+    names, found = table(assets_query(dict.fromkeys(it_assets.list_filters({}), "")).all())
+    if not found:
+        return None
+    report = InventoryReport(
+        report_year=it_assets.today().year, item_count=len(found), columns_json=json.dumps(names, ensure_ascii=False),
+        rows_json=json.dumps([[row.get(key) for key, _ in names] for _, row in found], ensure_ascii=False, default=str),
+        created_by=user.id, created_by_name=user.full_name)
+    db.session.add(report)
+    db.session.flush()
+    audit.log_event(SAVED, category="USER", remarks=f"{title(report)} saved, {len(found):,} equipment item{'s' if len(found) != 1 else ''}")
+    return report
+
+
+def reports_query():
+    """The saved reports, the latest first."""
+    return InventoryReport.query.order_by(InventoryReport.created_at.desc(), InventoryReport.report_id.desc())
+
+
+def contents(report):
+    """([(key, heading)], [{key: value}]) of a saved report."""
+    names = [tuple(pair) for pair in json.loads(report.columns_json)]
+    return names, [dict(zip((key for key, _ in names), row)) for row in json.loads(report.rows_json)]

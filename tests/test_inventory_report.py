@@ -2,8 +2,11 @@
 Remarks of each item saved from the list. Everything is rolled back (the world fixture of test_asset_imports)."""
 import re
 
+import pytest
+
 from clients import app, client_for, no_access_denied_rows  # noqa: F401 - fixtures
-from services.lab_custodian import equipment_disposal
+from services.lab_custodian import equipment_disposal, it_assets
+from services.lab_custodian import inventory_report as rules
 from test_asset_imports import _asset, _confirm, _sheet, _upload, _xlsx, world  # noqa: F401 - fixture
 
 URL = "/my/inventory-report"
@@ -86,6 +89,43 @@ def test_nothing_is_saved_over_what_someone_else_saved(world):
     assert answer.get_json()["items"][str(_asset("ZZ-T-1").asset_id)]["condition"] == "GC" == _asset("ZZ-T-1").condition
     assert _send(world, "ZZ-T-1", condition="x" * 101, shown_condition="GC").status_code == 400
     assert _send(world, "ZZ-T-1").status_code == 400 and _send(world, condition="GC").status_code == 400
+
+
+def test_a_report_is_saved_as_the_inventory_was_and_never_changes(world, monkeypatch):
+    from database.connection import db
+    from database.models import InventoryReport, ItAsset
+    if not rules.ready():
+        pytest.skip("migrations/manual/50_inventory_reports.sql was not run")
+    monkeypatch.setattr(equipment_disposal, "in_use", lambda: ItAsset.property_number.like("ZZ-%"))
+    assert "Save Report" not in world.get(URL).get_data(as_text=True)  # nothing to save
+    _confirm(world, _upload(world, _xlsx([["Supplier", "Property No.", "Unit Cost", "Condition", "Remarks"], ["Acme", "ZZ-T-1", "1,500.50", "GC", "With box"], ["", "ZZ-T-2", "", "", ""]])))
+    page = world.get(URL + "?q=ZZ-T-1").get_data(as_text=True)
+    assert "Save Report" in page and "Saved Reports" in page
+    token = re.search(r'name="csrf_token" value="([^"]+)"', page)[1]
+    done = world.post(f"{URL}/reports?q=ZZ-T-1", data={"csrf_token": token})  # the whole inventory, whatever is searched
+    report = db.session.get(InventoryReport, int(done.location.rsplit("/", 1)[1]))
+    assert (report.item_count, report.report_year) == (2, it_assets.today().year)
+    sheet = _sheet(world, f"{done.location}/export")
+    assert len(sheet) == 3 and dict(zip(sheet[0], sheet[1])) | {"Condition": "GC", "Remarks": "With box", "Supplier": "Acme", "Unit Cost": 1500.5} == dict(zip(sheet[0], sheet[1]))
+
+    _send(world, "ZZ-T-1", condition="For Condemn", shown_condition="GC")
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Remarks"], ["ZZ-T-3", "New"]])))
+    saved = world.get(done.location).get_data(as_text=True)
+    assert _sheet(world, f"{done.location}/export") == sheet and "For Condemn" not in saved and "ZZ-T-3" not in saved  # as it was
+    assert "1,500.50" in saved and "With Box" in saved.title() and not re.search(r"<(textarea|select)", saved.split('data-filter-table')[1].split('</table>')[0])
+    listed = world.get(f"{URL}/reports").get_data(as_text=True)
+    assert f"Inventory Report {report.report_year}" in listed and f'data-open="{done.location}"' in listed
+    world.post(f"{URL}/reports", data={"csrf_token": token})
+    assert [r.item_count for r in rules.reports_query().limit(2)] == [3, 2]  # each one is kept
+    assert world.get(f"{URL}/reports/999999999").status_code == 404
+
+
+def test_without_the_table_the_list_goes_on(world, monkeypatch):
+    monkeypatch.setattr(rules, "ready", lambda: False)
+    _confirm(world, _upload(world, _xlsx(FILE)))
+    page = world.get(URL).get_data(as_text=True)
+    assert "ZZ-T-1" in page and "Save Report" not in page and "Saved Reports" not in page
+    assert "No Saved Reports Found" in world.get(f"{URL}/reports").get_data(as_text=True)
 
 
 def test_condemned_items_are_left_out(world, monkeypatch):

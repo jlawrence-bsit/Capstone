@@ -1,5 +1,6 @@
 /* Inventory Report: the Condition and Remarks of an item are saved as soon as they are filled in (data-note), one save after the other. Enter goes
-   to the same field of the next item, Shift+Enter starts a new line in Remarks. The form of the ticked items gives them all one condition. */
+   to the same field of the next item, Shift+Enter starts a new line in Remarks. The form of the ticked items gives them all one condition. Save Report
+   waits until what was typed is saved. */
 (function () {
     "use strict";
     var FAILED = "Unable to save. Nothing was changed. Please try again.";
@@ -90,6 +91,26 @@
                 form.querySelector("[data-bulk-clear]").click();
             }).catch(told).then(function () { button.disabled = false; });
         });
+    });
+    // Save Report, once it was confirmed: what is still being saved comes first. When that fails the report is not saved.
+    document.addEventListener("submit", function (event) {
+        var form = event.target;
+        if (!form.matches("form[data-store-report]") || form.getAttribute("data-confirmed") !== "1") return;
+        event.preventDefault();
+        event.stopPropagation();
+        form.removeAttribute("data-confirmed");
+        var button = form.querySelector("button[type=submit]");
+        button.disabled = true;
+        queue.then(function () {
+            if (document.querySelector("td.is-unsaved")) {
+                button.disabled = false;
+                window.showToast("error", "An entry is not saved yet. Please check it, then save the report again.");
+            } else form.submit();
+        });
+    }, true);
+    window.addEventListener("pageshow", function () {
+        var button = document.querySelector("form[data-store-report] button[type=submit]");
+        if (button) button.disabled = false;
     });
     // Leaving while something typed is not saved yet.
     window.addEventListener("beforeunload", function (event) {

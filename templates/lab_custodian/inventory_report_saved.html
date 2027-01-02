@@ -1,0 +1,44 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# One saved inventory report, read only: the items and their values as they were on that day. Context: users/lab_custodian/inventory_report.py. #}
+{% block title %}{{ rules.title(report) }}{% endblock %}
+{% block page_heading %}Inventory Report{% endblock %}
+
+{% block content %}
+<div class="schedule-page event-compact record-view">
+    <header class="page-head">
+        {{ m.back_button(url_for('records.saved_inventory_reports'), 'Saved Reports') }}
+        <div class="page-head-text">
+            <h2>{{ rules.title(report) }}</h2>
+            <p>{{ '{:,}'.format(report.item_count) }} equipment item{{ 's' if report.item_count != 1 }} · Saved {{ report.created_at|log_datetime }} by {{ report.created_by_name }}</p>
+        </div>
+        <div class="page-head-actions">
+            <a class="schedule-btn" href="{{ url_for('records.export_saved_inventory_report', report_id=report.report_id) }}" title="Download this report as an Excel file">{{ m.icon('download', 15) }} Export</a>
+        </div>
+    </header>
+    <section class="schedule-panel" aria-labelledby="sec-rows">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-rows">Equipment Inventory</h3></div></div>
+        <div class="panel-body">
+            {{ m.table_filter('the report') }}
+            <div class="table-wrap" data-hscroll-source>
+                <table class="event-table schedule-table asset-table card-table" data-filter-table>
+                    <thead><tr>{% for key, name in columns %}<th{% if key == 'description' %} class="col-desc"{% elif key == number_key %} data-whole{% endif %}>{{ detail_label(name) }}</th>{% endfor %}</tr></thead>
+                    <tbody>
+                        {% for row in rows %}
+                        <tr>{% for key, name in columns %}{% set value = row[key] %}
+                            <td data-label="{{ detail_label(name) }}"{% if key == 'description' %} class="col-desc"{% endif %}>{% if value is none or value == '' %}—{% elif key == 'acquisition_cost' %}{{ '{:,.2f}'.format(value) }}{% elif key == number_key %}<strong class="asset-number">{{ value }}</strong>{% else %}{{ value|string|neat(key if key in rules.NOTED else name) }}{% endif %}</td>{% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="asset-hscroll" data-hscroll hidden><div class="asset-hscroll-track"></div></div>
+            <div data-find-none hidden>{{ m.no_match('equipment', searched=True) }}</div>
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='js/table_filter.js') }}" defer></script>{% endblock %}

@@ -635,6 +635,24 @@ class EquipmentTransferFile(db.Model):
     __table_args__ = (db.Index("idx_equipment_transfer_files_transfer", "transfer_id"),)
 
 
+class InventoryReport(db.Model):
+    """An inventory report that was saved (services/lab_custodian/inventory_report.py): every item with its values as they were then. It never
+    changes. Added by migrations/manual/50_inventory_reports.sql."""
+
+    __tablename__ = "inventory_reports"
+
+    report_id = db.Column(db.BigInteger, primary_key=True)
+    report_year = db.Column(db.Integer, nullable=False)
+    item_count = db.Column(db.Integer, nullable=False)
+    columns_json = db.deferred(db.Column(db.Text, nullable=False))  # [[key, heading]], in order; read only when the report is opened
+    rows_json = db.deferred(db.Column(db.Text, nullable=False))  # [[value of each column]]
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    created_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_by_name = db.Column(db.String(255), nullable=False)
+
+    __table_args__ = (db.Index("idx_inventory_reports_date", created_at.desc(), report_id.desc()),)
+
+
 class Department(db.Model):
     __tablename__ = "departments"
 
