@@ -23,9 +23,24 @@
         <input type="hidden" name="from_lab" value="{{ lab.lab_id }}">
         {% for key, value in kept.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
         {% for asset, _ in items %}<input type="hidden" name="asset" value="{{ asset.asset_id }}">{% endfor %}
+        {% if only %}<input type="hidden" name="only" value="{{ only.key }}"><input type="hidden" name="what" value="parts"><input type="hidden" name="part" value="{{ only.key }}" data-label="{{ only.label }}">{% endif %}
         <section class="schedule-panel" aria-labelledby="sec-items">
-            <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ 'Item to Transfer' if items|length == 1 else 'Items to Transfer (' ~ items|length ~ ')' }}</h3></div></div>
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-items">{{ 'Component to Transfer' if only else 'Item to Transfer' if items|length == 1 else 'Items to Transfer (' ~ items|length ~ ')' }}</h3></div></div>
             <div class="panel-body">
+                {% if only %}{# one component of a PC, from its own button #}
+                {% set pc = items|selectattr('station')|first %}
+                <div class="table-wrap">
+                    <table class="event-table schedule-table mt-table card-table" data-fit>
+                        <thead><tr><th>Component</th><th>PC Number</th><th class="mt-number" data-whole>Property Number of the PC</th><th>Status</th></tr></thead>
+                        <tbody><tr>
+                            <td data-label="Component"><strong>{{ only.label }}</strong></td>
+                            <td data-label="PC Number">{{ pc.station.name }}</td>
+                            <td data-label="Property Number of the PC">{{ unit.property_number }}</td>
+                            <td data-label="Status">{{ status_mark(only.status, only.state) }}{% if only.issue %}<span class="part-issue">{{ only.issue|neat }}</span>{% endif %}</td>
+                        </tr></tbody>
+                    </table>
+                </div>
+                {% else %}
                 <div class="table-wrap mt-chosen">
                     <table class="event-table schedule-table mt-table card-table" data-fit>
                         <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th>{% set at_pc = items|selectattr('station')|list %}{% if at_pc %}<th>PC Number</th>{% endif %}<th>Accountable Person</th><th>Condition</th>{% if statuses %}<th>Status</th>{% endif %}</tr></thead>
@@ -41,7 +56,8 @@
                         </tbody>
                     </table>
                 </div>
-                {% if groups %}{# one PC: all of it, or some of its components #}
+                {% endif %}
+                {% if groups and not only %}{# one PC: all of it, or some of its components #}
                 <div class="tr-mode" role="radiogroup" aria-label="What is transferred">
                     <label><input type="radio" name="what" value="pc"{{ ' checked' if not only_parts }}> Whole PC</label>
                     <label><input type="radio" name="what" value="parts"{{ ' checked' if only_parts }}> Components Only</label>
@@ -54,8 +70,8 @@
                     </div>
                     {% endfor %}
                 </div>
-                <script type="application/json" id="transfer-parts">{{ parts_data|tojson }}</script>
                 {% endif %}
+                {% if groups %}<script type="application/json" id="transfer-parts">{{ parts_data|tojson }}</script>{% endif %}
             </div>
         </section>
         <section class="schedule-panel" aria-labelledby="sec-transfer">

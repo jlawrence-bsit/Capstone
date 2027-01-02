@@ -1,4 +1,4 @@
-/* The Transfer form of a PC (equipment_transfer_form.html): the whole PC, or the components that are ticked. Components that go to a laboratory
+/* The Transfer form of a PC (equipment_transfer_form.html): the whole PC, the components that are ticked, or the one it was opened for. Components that go to a laboratory
    ask for the PC that receives them; only the PCs without a working one of what is ticked are offered. */
 (function () {
     "use strict";
@@ -10,7 +10,7 @@
     function plain(name) { return name.toLowerCase().replace(/laboratory/g, "lab").replace(/[\W_]+/g, ""); }
     function refresh() {
         var parts = form.elements.what.value === "parts";
-        list.hidden = !parts;
+        if (list) list.hidden = !parts;
         to.setAttribute("data-choices", JSON.stringify(parts ? data.places : data.choices));
         var lab = Object.keys(data.receivers).filter(function (name) { return plain(name) === plain(to.value); })[0], asked = parts && lab !== undefined;
         field.hidden = !asked;
@@ -18,7 +18,7 @@
         reason.classList.toggle("is-two", asked);
         reason.classList.toggle("is-wide", !asked);
         if (!asked) return;
-        var ticked = Array.prototype.filter.call(form.querySelectorAll("input[name=part]"), function (box) { return box.checked; });
+        var ticked = Array.prototype.filter.call(form.querySelectorAll("input[name=part]"), function (box) { return box.type === "hidden" || box.checked; });
         var found = data.receivers[lab].filter(function (one) { return ticked.every(function (box) { return one[1][box.value]; }); });
         var names = ticked.map(function (box) { return box.getAttribute("data-label"); });
         pc.setAttribute("data-choices", JSON.stringify(

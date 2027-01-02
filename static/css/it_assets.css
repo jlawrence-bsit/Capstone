@@ -126,6 +126,8 @@ a.asset-number:hover { text-decoration: underline; }
 .status-mark { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); white-space: nowrap; }
 .part-groups { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 22px 32px; }
 .part-groups .part-rows > div { display: grid; grid-template-columns: minmax(0, 1fr) 148px; align-items: center; gap: 10px; min-height: 44px; }
+.part-groups .has-transfer > div { grid-template-columns: minmax(0, 1fr) 134px 38px; gap: 8px; }
+.part-groups .has-transfer .smenu-trigger { gap: 4px; padding-inline: 10px 8px; }
 .part-groups .part-rows dt { margin: 0; }
 .part-groups .part-rows dt :is(label, span) { margin: 0; color: var(--ink); font-size: 13px; font-weight: 500; }
 .part-groups .part-rows dd { margin: 0; }

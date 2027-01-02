@@ -20,6 +20,7 @@ from database.connection import db
 from database.models import ItAsset, Laboratory, LabStation
 from services.shared import audit, deleted_records, listing, sheets, transfer_history
 from services.lab_custodian import asset_imports, cleaning_schedules, equipment_disposal, equipment_transfers, laboratory_items, pc_distribution, serviceable_life_reminders
+from services.lab_custodian import component_transfers
 from services.lab_custodian import pc_components as component_list
 from services.lab_custodian import serviceable_life_items as life_items
 from services.lab_custodian import serviceable_life_settings as life_rules
@@ -396,6 +397,20 @@ def pc_components(lab_id):
 
 
 # ------------------------------------------------------------------ one station
+def _part_transfers(station):
+    """{component: the address of its Transfer form} of those at a PC: the PC itself, an item with its own property number, or a component alone."""
+    if not equipment_transfers.ready():
+        return {}
+    lab, items = equipment_transfers.items_at([station.station_id])
+    offer = component_transfers.offer(items, lab) if items else None
+    form = lambda **more: url_for("records.transfer_equipment", opened="station", **more)
+    found = {key: form(asset=asset.asset_id) for key, asset in rules.slots_of(station).items() if any(item.asset is asset for item in items)}
+    found.update({part["key"]: form(pc=station.station_id, only=part["key"]) for part in (offer.parts if offer else ())})
+    if offer:
+        found["system_unit"] = form(pc=station.station_id)
+    return found
+
+
 def _station_page(station, values=None, problems=(), status=200, editing=True):
     """One station, on its View or Edit page."""
     unsaved, unit = values is not None, rules.slots_of(station).get("system_unit")
@@ -422,7 +437,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         unit=unit, unit_acquired=asset_imports.acquired_on(unit) if unit else None, unit_life=asset_rules.serviceable_life(unit) if unit else None,
         values=values,
         current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
-        can_transfer=not editing and equipment_transfers.can_transfer(station),
+        can_transfer=not editing and equipment_transfers.can_transfer(station), part_transfers=_part_transfers(station),
         groups=rules.part_groups(parts), pc_status=overall, pc_state=rules.PC_STATUS_STATE.get(overall, 0),
         editing=editing, from_list=request.values.get("opened") == "list",
         fits=rules.fits, wrong=[label for key, label in columns if key in current and not rules.fits(current[key], key)],

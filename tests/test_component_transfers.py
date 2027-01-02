@@ -98,15 +98,27 @@ def test_the_form(app):  # noqa: F811
         assert "Components Only" not in client.get(f"/my/transfer-report/new?pc={station_id}&pc={other_id}").get_data(as_text=True)
         sent = {"csrf_token": re.search(r'name="csrf_token"[^>]*value="([^"]+)"', form)[1], "asset": pc_id, "from_lab": one_id, "what": "parts", "part": "mouse",
                 **_form("ZZ Part Lab 1"), "to_pc": "2"}
+        # the button of one component: the form is for that one only
+        for path in (f"/my/laboratories/stations/{station_id}/view", f"/my/laboratories/stations/{station_id}"):
+            page = client.get(path).get_data(as_text=True)
+            assert f"opened=station&amp;pc={station_id}&amp;only=mouse" in page and 'aria-label="Transfer the PC"' in page
+        page = client.get(f"/my/laboratories/stations/{other_id}/view").get_data(as_text=True)
+        assert "only=mouse" not in page and "only=keyboard" in page  # a missing one is not there
+        alone = client.get(f"/my/transfer-report/new?opened=station&pc={station_id}&only=mouse").get_data(as_text=True)
+        assert "Component to Transfer" in alone and 'name="part" value="mouse"' in alone and "Whole PC" not in alone and "Keyboard" not in alone
+        assert f"/my/laboratories/stations/{station_id}/view" in alone
+        gone = client.get(f"/my/transfer-report/new?opened=station&pc={other_id}&only=mouse")
+        assert gone.status_code == 302 and gone.headers["Location"].endswith(f"/stations/{other_id}/view")
+        sent.update(only="mouse", opened="station")
         bad = client.post("/my/transfer-report/new", data={**sent, "to_pc": ""})
-        assert bad.status_code == 400 and "Select the PC that receives" in bad.get_data(as_text=True)
+        assert bad.status_code == 400 and "Select the PC that receives" in bad.get_data(as_text=True) and "Component to Transfer" in bad.get_data(as_text=True)
         done = client.post("/my/transfer-report/new", data=sent)
         assert done.status_code == 302 and re.search(r"/my/transfer-report/\d+$", done.headers["Location"])
         for path in ("", "/print"):
             assert "Mouse (component of PC 1)" in re.sub(r"\s+", " ", client.get(done.headers["Location"] + path).get_data(as_text=True))
         assert client.get("/my/transfer-report?q=ZZ+Part").status_code == client.get("/my/transfer-report/export?q=ZZ+Part").status_code == 200
         again = client.post("/my/transfer-report/new", data=sent)  # the same form sent twice
-        assert again.status_code == 400
+        assert again.status_code == 302 and "/stations/" in again.headers["Location"]
         with app.app_context():
             assert EquipmentTransfer.query.filter_by(from_place="ZZ Part Lab 1").count() == 1
     finally:

@@ -94,6 +94,8 @@ def equipment_transfer_form(transfer_id):
 # ------------------------------------------------------------------ the form
 def _opened_from(lab, items):
     """(hidden fields that keep where the form was opened from, the Back address, its name)."""
+    if request.values.get("opened") == "station" and items[0].station:  # the page of a PC
+        return {"opened": "station"}, url_for("records.view_lab_station", station_id=items[0].station.station_id), "PC Details"
     if request.values.get("opened") != "item" or len(items) != 1:
         return {}, url_for("records.laboratory", lab_id=lab.lab_id), lab.name
     origin, back = _origin(), request.values.get("back", "")
@@ -123,9 +125,13 @@ def transfer_equipment():
     choices, problems, status, offer = rules.destinations(items, lab), [], 200, component_transfers.offer(items, lab)
     values = {"transferred_on": it_assets.today().isoformat(), "to": "", "parts": [], "to_pc": "", **{key: "" for key, *_ in rules.TEXTS}}
     only_parts = request.method == "POST" and request.form.get("what") == "parts"
-    if only_parts and offer is None:
-        flash("These components are no longer at this PC.", "error")
-        return redirect(url_for("records.laboratory", lab_id=lab.lab_id))
+    only = request.values.get("only")
+    if only and offer:
+        offer = offer._replace(parts=[part for part in offer.parts if part["key"] == only])
+        only_parts = True
+    if (only_parts or only) and not (offer and offer.parts):
+        flash("This component is no longer at this PC." if only else "These components are no longer at this PC.", "error")
+        return redirect(_opened_from(lab, items)[1])
     if request.method == "POST":
         values = {**values, **rules.form_values(request.form), **(component_transfers.form_values(request.form, offer) if only_parts else {})}
         problems = component_transfers.form_problems(values, offer, lab) if only_parts else rules.form_problems(values, choices, lab)
@@ -156,6 +162,11 @@ def transfer_equipment():
                 flash(problems[0], "error")
                 return redirect(url_for("records.laboratory", lab_id=from_lab) if from_lab else url_for("records.laboratories"))
             choices, offer = rules.destinations(items, lab), component_transfers.offer(items, lab)
+            if only and offer:
+                offer = offer._replace(parts=[part for part in offer.parts if part["key"] == only])
+            if only and not (offer and offer.parts):
+                flash(problems[0], "error")
+                return redirect(_opened_from(lab, items)[1])
         else:
             status = 400
     kept, back_url, back_label = _opened_from(lab, items)
@@ -163,6 +174,7 @@ def transfer_equipment():
         "lab_custodian/equipment_transfer_form.html", nav="maintenance" if kept.get("origin") == "maintenance" else "laboratories",
         panel="IT Maintenance" if kept.get("origin") == "maintenance" else "Laboratory Management", lab=lab, items=items, values=values,
         choices=_choices(choices), statuses=rules.statuses(items, lab), only_parts=only_parts and offer is not None,
+        only=offer.parts[0] if only else None, unit=offer.asset if offer else None,
         groups=rules.labs.part_groups(offer.parts) if offer else [],
         parts_data={"choices": _choices(choices), "places": _choices(component_transfers.destinations()), "receivers": component_transfers.receivers(offer)} if offer else None,
         problems=problems, kept=kept, back_url=back_url, back_label=back_label, today=it_assets.today().isoformat(),

@@ -17,6 +17,9 @@
 {% block title %}{{ station.name }} · {{ lab.name }}{% endblock %}
 {% block page_heading %}Laboratory Management{% endblock %}
 
+{# the same process as for a whole PC (equipment_transfer_form.html), for this component only #}
+{% macro transfer_button(key, name) %}{% if key in part_transfers %}<dd class="part-transfer"><a class="schedule-btn btn-icon btn-plain" href="{{ part_transfers[key] }}" title="{{ 'Transfer the PC' if key == 'system_unit' else 'Transfer' }}" aria-label="Transfer {{ 'the PC' if key == 'system_unit' else name }}">{{ m.icon('move', 15) }}</a></dd>{% endif %}{% endmacro %}
+
 {% block content %}
 {% set lab_url = url_for('records.laboratory', lab_id=lab.lab_id) %}
 {% set view_url = url_for('records.view_lab_station', station_id=station.station_id) %}
@@ -105,7 +108,7 @@
             {% for group, parts in groups %}
             <div>
                 <h4 class="ad-group">{{ group }}</h4>
-                <dl class="ad-rows part-rows">{% for part in parts %}
+                <dl class="ad-rows part-rows{{ ' has-transfer' if part_transfers }}">{% for part in parts %}
                     {% set name, noted = tidy_heading(part.label), detail_of(station, part.key) %}
                     {% set open_url = url_for('records.it_asset_details', asset_id=part['item'].asset_id, **origin) if part['item'] and part.key != 'system_unit' and not editing %}
                     {% set chosen = values.get('status_' ~ part.key, part.status) %}
@@ -116,10 +119,12 @@
                             {% if noted and not part.status %}<option value="">{{ noted|neat(part.label) }}</option>{% endif %}
                             {% for status in part.choices %}<option value="{{ status }}" {{ 'selected' if status == chosen }}>{{ status }}</option>{% endfor %}
                         </select></dd>
+                        {{ transfer_button(part.key, name) }}
                         {{ issue_field(part.key, name, chosen, values.get('issue_' ~ part.key, part.issue)) }}
                     {%- else %}
                         <dt>{% if editing %}<span>{{ name }}</span>{% else %}{{ name }}{% endif %}{% if open_url %}<a class="part-item" href="{{ open_url }}">{{ part['item'].property_number }}</a>{% endif %}</dt>
                         <dd>{{ status_mark(part.status or noted|neat(part.label) or '—', part.state) }}</dd>
+                        {{ transfer_button(part.key, name) }}
                         {% if part.issue %}<dd class="part-note">{{ part.issue|neat }}</dd>{% endif %}
                     {%- endif %}
                     </div>{% endfor %}
