@@ -26,14 +26,16 @@
 {% macro record_button(asset, origin, back=none) -%}
 <a class="schedule-btn" href="{{ url_for('records.record_maintenance', asset=asset.asset_id, origin=origin, back=back) }}">{{ m.icon('wrench', 15) }} Record Maintenance</a>
 {%- endmacro %}
-{% macro upkeep_panel(rules, asset, upkeep, counted, editing=false, origin='asset', back=none, closed=none) %}
-    <section class="schedule-panel {{ rules.mark_class(upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}" aria-labelledby="sec-maintenance">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-maintenance">Maintenance</h3></div>
-            {% if not editing %}<div class="panel-actions">
+{# What can be done with the maintenance of an item: in its panel, and on the Edit page of an item opened from IT Maintenance. #}
+{% macro upkeep_buttons(asset, upkeep, origin, back=none, closed=none) %}
                 {% if upkeep.total or not closed %}{{ history_button(asset, upkeep, origin, back) }}{% endif %}
                 {% if not upkeep.unplaced and not closed %}<a class="schedule-btn" href="{{ url_for('records.assign_maintenance', asset=asset.asset_id, origin=origin, back=back) }}">{{ m.icon('calendar-days', 15) }} {{ 'Change Schedule' if upkeep.schedule else 'Set Schedule' }}</a>{% endif %}
                 {% if not closed %}{{ record_button(asset, origin, back) }}{% endif %}
-            </div>{% endif %}
+{% endmacro %}
+{% macro upkeep_panel(rules, asset, upkeep, counted, origin='asset', back=none, closed=none) %}
+    <section class="schedule-panel {{ rules.mark_class(upkeep.next_due, interval=upkeep.schedule.interval_months if upkeep.schedule else none) }}" aria-labelledby="sec-maintenance">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-maintenance">Maintenance</h3></div>
+            <div class="panel-actions">{{ upkeep_buttons(asset, upkeep, origin, back, closed) }}</div>
         </div>
         <div class="panel-body">
             <div class="ad-split"><div class="ad-side">

@@ -32,14 +32,13 @@
         <div class="page-head-text">
             <h2>{{ 'Edit ' if editing }}{{ title }}</h2>
         </div>
-        {% if not editing %}
         <div class="page-head-actions">
             {% if can_maintain %}<a class="schedule-btn btn-plain" href="{{ url_for('records.record_maintenance', asset=unit.asset_id, origin='station') }}">{{ m.icon('wrench', 15) }} Record Maintenance</a>{% endif %}
             {% if can_transfer %}<a class="schedule-btn btn-plain" href="{{ url_for('records.transfer_equipment', pc=station.station_id) }}" aria-label="Transfer {{ station.name|pc_name }}">{{ m.icon('move', 15) }} Transfer</a>{% endif %}
             {# a Mac has no components to update: its own record is edited #}
-            <a class="schedule-btn btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=unit.asset_id, **origin) if whole_set and unit else url_for('records.lab_station', station_id=station.station_id) }}" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }} Edit</a>
+            {% if editing %}<button type="submit" form="edit-item" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Save</button>
+            {% else %}<a class="schedule-btn btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=unit.asset_id, **origin) if whole_set and unit else url_for('records.lab_station', station_id=station.station_id) }}" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }} Edit</a>{% endif %}
         </div>
-        {% endif %}
     </header>
 
     {% if problems %}
@@ -49,7 +48,7 @@
     {% endif %}
 
     {% if editing %}
-    <form method="post" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-label="Edit {{ station.name|pc_name }}">
+    <form method="post" id="edit-item" class="event-edit asset-edit-form" data-guard-changes data-guard-always{{ ' data-changed' if unsaved }} aria-label="Edit {{ station.name|pc_name }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="version" value="{{ version }}">
         <input type="hidden" name="name" value="{{ values.name }}">
@@ -143,10 +142,6 @@
     </section>
     {% endif %}
     {% if editing %}
-        <div class="form-actions">
-            <a class="schedule-btn" href="{{ leave_url }}">Cancel</a>
-            <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Save Changes</button>
-        </div>
     </form>
     {% endif %}
 </div>

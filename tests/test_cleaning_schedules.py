@@ -279,13 +279,24 @@ def test_the_page_of_a_pc_shows_when_its_serviceable_life_ends(clean):
         assert re.search(rf"<dt>Serviceable Until</dt>\s*<dd[^>]*>{ends}</dd>", clean.get(url).get_data(as_text=True)), url
 
 
-def test_the_pc_number_is_under_its_laboratory_on_the_edit_page(clean):
+def test_edit_keeps_the_page_and_its_buttons_and_opens_only_the_fields(clean):
     _confirm(clean, _upload(clean, _xlsx(MIXED)))
     _place(clean)
-    for number, rest in (("ZZ-PC-1", ["Monitor", "Keyboard", "Mouse", "UPS"]), ("ZZ-MAC-1", [])):
-        page = clean.get(f"/my/it-assets/{_asset(number).asset_id}/edit").get_data(as_text=True)
-        sides = page.split('id="sec-laboratory"')[1].split("</section>")[0].split('class="ad-side"')[1:]
-        assert [re.findall(r"<dt>([^<]+)</dt>", side) for side in sides] == [["Laboratory Name", "PC Number"], *([rest] if rest else [])], number
+    pc = _asset("ZZ-PC-1")
+    item, upkeep, station = f"/my/it-assets/{pc.asset_id}", f"/my/maintenance/items/{pc.asset_id}", f"/my/laboratories/stations/{pc.station_id}"
+    names = ("Transfer", "View Laboratory", "Maintenance History", "Record Maintenance", "Change Schedule")
+
+    def buttons(page):
+        shown = re.sub(r"<svg.*?</svg>", "", page, flags=re.S)
+        return [name for name in names if re.search(rf'class="schedule-btn[^>]*>\s*{name}', shown)]
+    for view, edit, count in ((item, f"{item}/edit", 4), (upkeep, f"{item}/edit?origin=maintenance", 4), (f"{station}/view", station, 2)):
+        shown, page = (clean.get(url).get_data(as_text=True) for url in (view, edit))
+        assert buttons(page) == buttons(shown) and len(buttons(page)) == count, (edit, buttons(shown), buttons(page))
+        assert re.search(r'<button type="submit" form="edit-item"[^>]*>Save</button>', page) and ">Cancel</a>" not in page and "> Edit</a>" not in page
+        assert "data-guard-always" in page and "data-guard-always" not in shown
+    page = clean.get(f"{item}/edit").get_data(as_text=True)
+    assert 'id="sec-property"' in page and 'name="condition"' in page
+    assert 'id="sec-laboratory"' not in page and 'id="sec-maintenance"' not in page
 
 
 def test_a_pc_opened_from_its_laboratory_stays_on_its_page(clean):
@@ -308,7 +319,7 @@ def test_maintenance_is_recorded_from_the_page_of_a_pc(clean):
     asset_id, page = pc.asset_id, f"/my/laboratories/stations/{pc.station_id}/view"
     form = f"/my/maintenance/record?asset={asset_id}&amp;origin=station"
     assert form in clean.get(page).get_data(as_text=True)
-    assert "Record Maintenance" not in clean.get(page.removesuffix("/view")).get_data(as_text=True)  # its Edit page
+    assert form in clean.get(page.removesuffix("/view")).get_data(as_text=True)  # also on its Edit page
     opened = clean.get(form.replace("&amp;", "&")).get_data(as_text=True)
     assert f'href="{page}"' in opened and 'name="origin" value="station"' in opened
     fields = dict(re.findall(r'name="(pc_version[^"]*)" value="([^"]+)"', opened))
@@ -623,7 +634,7 @@ def test_the_view_of_an_item_is_that_of_the_panel_it_was_opened_from(clean):
     pages = {item: ["Property Information"], f"{item}?lab={lab}": ["Property Information", "Laboratory"],
              f"/my/maintenance/items/{pc.asset_id}": ["Property Information", "Maintenance"],
              f"/my/laboratories/stations/{pc.station_id}/view": ["Property Information", "Components"],  # with its laboratory in the first
-             f"{item}/edit": ["Property Information", "Laboratory", "Maintenance"]}  # Edit has the whole record
+             f"{item}/edit": ["Property Information"]}
     for url, shown in pages.items():
         page = say(url)
         assert panels(page) == shown, url
@@ -699,8 +710,8 @@ def test_a_pc_has_maintenance_only_while_it_is_in_a_laboratory(clean):
     _place(clean)
     assert _on("ZZ-PC-1") == _on("ZZ-PC-2") == "Windows PC" and _on("ZZ-PC-3") == "Windows PC"
     assert _on("ZZ-MAC-1") == "Mac PC"  # never with the common PCs
-    view, edit = (clean.get(f"/my/it-assets/{pc}{page}").get_data(as_text=True) for page in ("", "/edit"))  # the buttons are on View only
-    assert all(words in view and words not in edit for words in ("View Laboratory", f"/my/maintenance/items/{pc}/history"))
+    view, edit = (clean.get(f"/my/it-assets/{pc}{page}").get_data(as_text=True) for page in ("", "/edit"))  # the buttons stay on Edit
+    assert all(words in view and words in edit for words in ("View Laboratory", f"/my/maintenance/items/{pc}/history"))
     assert "No maintenance history yet" in clean.get(f"/my/maintenance/records?asset={pc}", follow_redirects=True).get_data(as_text=True)
     done = it_assets.today()
     _post(clean, "/my/maintenance/record", asset=pc, listed=pc, done_on=done.isoformat(), work_done="Cleaned", condition="Good")

@@ -247,13 +247,13 @@ def test_the_main_page_shows_the_newest_import_with_later_edits(world, monkeypat
         "ZZ-T-1", "2026", "Printer Serial No. ZZSNT0001", "99", "Lab 9", "For Repair"]  # not in the file (the code, the item): the asset's own
     assert 'data-more="ZZSNT0001 kept as is"' in page  # the search finds the file's other columns
     asset = _asset("ZZ-T-1")
-    # Back and Cancel of Edit return to where it was opened: this page, or the asset's page.
+    # Back of Edit returns to where it was opened: this page, or the asset's page.
     details = f"/my/it-assets/{asset.asset_id}"
     assert f"{details}/edit" not in page and ">Actions<" not in page  # a row opens the item; Edit is on its page
-    leave = lambda url: re.findall(r'class="(?:appearance-back-button|schedule-btn)" href="([^"]+)"(?: aria-label|>Cancel)',
+    leave = lambda url: re.findall(r'class="appearance-back-button" href="([^"]+)"',
                                    world.get(url).get_data(as_text=True))
-    assert leave(f"{details}/edit?opened=list") == ["/my/it-assets"] * 2
-    assert leave(f"{details}/edit") == [details] * 2 and leave(details) == ["/my/it-assets"]
+    assert leave(f"{details}/edit?opened=list") == ["/my/it-assets"]
+    assert leave(f"{details}/edit") == [details] and leave(details) == ["/my/it-assets"]
     asset.condition = "Repaired today"
     db.session.add(AdminActivityLog(action=rules.EDIT_ACTIONS["condition"], category="USER",
                                     remarks=rules.edit_remark(asset, rules.FIELD_BY_KEY["condition"], "For Repair", "Repaired today")))

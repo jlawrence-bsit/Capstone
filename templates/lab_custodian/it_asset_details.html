@@ -1,16 +1,16 @@
 {% extends "lab_custodian/base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row, edit_row %}
-{% from "lab_custodian/_maintenance.html" import history_button, record_button, upkeep_panel %}
+{% from "lab_custodian/_maintenance.html" import history_button, record_button, upkeep_buttons, upkeep_panel %}
 {% from "lab_custodian/_condemn.html" import condemn_button %}
 {% from "lab_custodian/_item_identity.html" import identity_panel %}
 
 {# One asset, in panels one under another: its property information, with its condition and
    serviceable life, and its laboratory record, each value on its own line. In the first two, what the records say is on the left and what the custodian
-   keeps (condition, assignment, station status) on the right, at the same place on the view and Edit pages. `editing`: one form, with the first two panels
-   and one Save for both.
+   keeps (condition, assignment, station status) on the right, at the same place on the view and Edit pages. `editing`: the property information with
+   its fields open, whichever view it was opened from; the buttons stay, Save is where Edit was, and leaving asks first. `opened`: that view.
    `view`: which of them a view shows, by the panel it was opened from: equipment (IT Equipment Management: the property information), laboratory or
-   maintenance (which item it is, and that record), or all (Edit, a condemned item). #}
+   maintenance (which item it is, and that record), or all (a condemned item). #}
 {% macro fact(key) -%}
 {{ row(fields[key].label, '—' if key in blank else show(fields[key], asset[key], asset)|neat(key)) }}
 {%- endmacro %}
@@ -28,8 +28,8 @@
                 {% for heading, value in others if not is_old(heading) %}{{ row(detail_label(heading), value|neat(heading) or '—') }}{% endfor %}
 {% endmacro %}
 
-{# Its laboratory record, matched by the serial number in its description (services/lab_custodian/laboratories.py station_record). On
-   Edit its values are fields; the serial number stays, as it connects the two records. #}
+{# Its laboratory record, matched by the serial number in its description (services/lab_custodian/laboratories.py station_record). Its
+   own columns are edited with the item when it is opened in Laboratory Management. #}
 {% macro laboratory_rows() %}
         {% set rec_lab, rec_station = lab_record.lab, lab_record.station %}
             {#- Where it is and what cannot be edited; then the station's status (its editable values). #}
@@ -50,8 +50,7 @@
             {% for key, heading, value, editable in noted %}
             {% if loop.first %}<div class="ad-side"><h4 class="ad-group">PC Status</h4>
             <dl class="ad-rows">{% endif %}
-                {% if editing %}{{ edit_row('detail:' ~ key, heading, lab_values.get(key, value|neat(heading)), value_longest) }}
-                {% else %}{{ row(heading, value|neat(heading) or '—') }}{% endif %}
+                {{ row(heading, value|neat(heading) or '—') }}
             {% if loop.last %}</dl></div>{% endif %}
             {% endfor %}
             </div>
@@ -75,12 +74,13 @@
         <div class="page-head-text">
             <h2>{{ 'Edit ' if editing }}{{ asset.property_number }}</h2>
         </div>
-        {% if not condemned and not editing %}
+        {% if not condemned %}
         <div class="page-head-actions">
             {% if assignable %}<a class="schedule-btn btn-plain" href="{{ url_for('records.assign_to_laboratory', asset_id=asset.asset_id, back=back_query or none, **origin) }}" aria-label="Assign property {{ asset.property_number }} to a laboratory">{{ m.icon('building', 15) }} Assign to Laboratory</a>{% endif %}
             {% if transferable %}<a class="schedule-btn btn-plain" href="{{ url_for('records.transfer_equipment', asset=asset.asset_id, opened='item', back=back_query or none, **origin) }}" aria-label="Transfer property {{ asset.property_number }}">{{ m.icon('move', 15) }} Transfer</a>{% endif %}
             {% if condemnable %}{{ condemn_button(asset.asset_id, asset.property_number, back=back_query or none, origin=origin, text=true) }}{% endif %}
-            <a class="schedule-btn btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back_query or None, **origin) }}" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }} Edit</a>
+            {% if editing %}<button type="submit" form="edit-item" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Save</button>
+            {% else %}<a class="schedule-btn btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id, back=back_query or None, **origin) }}" aria-label="Edit property {{ asset.property_number }}">{{ m.icon('edit', 15) }} Edit</a>{% endif %}
         </div>
         {% endif %}
     </header>
@@ -93,7 +93,7 @@
        those with a value. #}
     {% set assigned = ['accountable_person', 'location', 'assigned_to', 'remarks'] if columns is none else ['accountable_person', 'location', 'assigned_to', 'remarks']|select('in', columns)|list %}
     {% if editing %}
-    <form method="post" action="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id) }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if unsaved }} aria-label="Edit property {{ asset.property_number }}">
+    <form method="post" action="{{ url_for('records.edit_it_asset', asset_id=asset.asset_id) }}" id="edit-item" class="event-edit asset-edit-form" data-guard-changes data-guard-always{{ ' data-changed' if unsaved }} aria-label="Edit property {{ asset.property_number }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="version" value="{{ version }}">
         {% if lab_record %}<input type="hidden" name="station_id" value="{{ lab_record.station.station_id }}">
@@ -133,7 +133,8 @@
     {% else %}
     <section class="schedule-panel" aria-labelledby="sec-property">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-property">Property Information</h3></div>
-            {% if view == 'equipment' %}{% set its_lab = lab_record.lab if lab_record else assigned_lab %}
+            {% if opened == 'maintenance' %}<div class="panel-actions">{{ upkeep_buttons(asset, upkeep, 'maintenance', back_query or none) }}</div>
+            {% elif opened == 'equipment' %}{% set its_lab = lab_record.lab if lab_record else assigned_lab %}
             {% if its_lab or upkeep.schedule or upkeep.total %}<div class="panel-actions">
                 {% if its_lab %}<a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=its_lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a>{% endif %}
                 {% if upkeep.schedule or upkeep.total %}{{ history_button(asset, upkeep, 'asset') }}
@@ -166,6 +167,12 @@
                 {% endif %}
                 {% if warranty %}{{ row('Warranty', warranty.detail or warranty.text) }}{% endif %}
             </dl>
+            {% for key, heading, value, _ in (lab_record.fields if editing and opened == 'laboratory' and lab_record else [])|selectattr(3) %}
+            {% if loop.first %}<h4 class="ad-group ad-group-next">PC Status</h4>
+            <dl class="ad-rows">{% endif %}
+                {{ edit_row('detail:' ~ key, heading, lab_values.get(key, value|neat(heading)), value_longest) }}
+            {% if loop.last %}</dl>{% endif %}
+            {% endfor %}
             </div></div>
         </div>
     </section>
@@ -184,16 +191,12 @@
         <div class="panel-body"><dl class="ad-rows"><div><dt>Laboratory Name</dt><dd><a href="{{ url_for('records.laboratory', lab_id=assigned_lab.lab_id) }}">{{ assigned_lab.name|neat }}</a></dd></div></dl></div>
     </section>
     {% endif %}
-    {#- Its maintenance (IT Maintenance): the same on View and Edit; kept there, not on this form. Not shown
+    {#- Its maintenance (IT Maintenance). Not shown
         for an asset that has no schedule and was never maintained. -#}
     {% if view in ('all', 'maintenance') and (upkeep.schedule or upkeep.total) %}{# a condemned item: what was done on it #}
-    {{ upkeep_panel(maint, asset, upkeep, counted, editing, 'maintenance' if in_maintenance else 'asset', back_query or none if in_maintenance else none, closed=condemned) }}
+    {{ upkeep_panel(maint, asset, upkeep, counted, 'maintenance' if in_maintenance else 'asset', back_query or none if in_maintenance else none, closed=condemned) }}
     {% endif %}
     {% if editing %}
-        <div class="form-actions">
-            <a class="schedule-btn" href="{{ leave_url }}">Cancel</a>
-            <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Save Changes</button>
-        </div>
     </form>
     {% endif %}
 </div>
