@@ -100,7 +100,7 @@ def test_a_report_is_saved_as_the_inventory_was_and_never_changes(world, monkeyp
     assert "Save Report" not in world.get(URL).get_data(as_text=True)  # nothing to save
     _confirm(world, _upload(world, _xlsx([["Supplier", "Property No.", "Unit Cost", "Condition", "Remarks"], ["Acme", "ZZ-T-1", "1,500.50", "GC", "With box"], ["", "ZZ-T-2", "", "", ""]])))
     page = world.get(URL + "?q=ZZ-T-1").get_data(as_text=True)
-    assert "Save Report" in page and "Saved Reports" in page
+    assert "Save Report" in page and "Inventory History" in page
     token = re.search(r'name="csrf_token" value="([^"]+)"', page)[1]
     done = world.post(f"{URL}/reports?q=ZZ-T-1", data={"csrf_token": token})  # the whole inventory, whatever is searched
     report = db.session.get(InventoryReport, int(done.location.rsplit("/", 1)[1]))
@@ -124,8 +124,8 @@ def test_without_the_table_the_list_goes_on(world, monkeypatch):
     monkeypatch.setattr(rules, "ready", lambda: False)
     _confirm(world, _upload(world, _xlsx(FILE)))
     page = world.get(URL).get_data(as_text=True)
-    assert "ZZ-T-1" in page and "Save Report" not in page and "Saved Reports" not in page
-    assert "No Saved Reports Found" in world.get(f"{URL}/reports").get_data(as_text=True)
+    assert "ZZ-T-1" in page and "Save Report" not in page and "Inventory History" not in page
+    assert "No Inventory History Found" in world.get(f"{URL}/reports").get_data(as_text=True)
 
 
 def test_condemned_items_are_left_out(world, monkeypatch):

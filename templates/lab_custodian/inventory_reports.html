@@ -2,14 +2,14 @@
 {% import "shared/macros.html" as m %}
 
 {# The inventory reports that were saved, the latest first. Context: users/lab_custodian/inventory_report.py. #}
-{% block title %}Saved Reports · Inventory Report{% endblock %}
+{% block title %}Inventory History · Inventory Report{% endblock %}
 {% block page_heading %}Inventory Report{% endblock %}
 
 {% block content %}
 <div class="schedule-page event-compact">
     <header class="page-head">
         {{ m.back_button(url_for('records.inventory_report'), 'Inventory Report') }}
-        <div class="page-head-text"><h2>Saved Reports</h2></div>
+        <div class="page-head-text"><h2>Inventory History</h2></div>
     </header>
     <section class="schedule-panel">
         <div class="panel-body">
@@ -30,9 +30,9 @@
                     </tbody>
                 </table>
             </div>
-            {{ m.pager(pagination, 'records.saved_inventory_reports', 'Pages of saved reports') }}
+            {{ m.pager(pagination, 'records.saved_inventory_reports', 'Pages of the inventory history') }}
             {% else %}
-            {% call m.empty_state('file-text', 'No Saved Reports Found') %}{% endcall %}
+            {% call m.empty_state('file-text', 'No Inventory History Found') %}{% endcall %}
             {% endif %}
         </div>
     </section>

@@ -2,7 +2,7 @@
 
 The equipment in the columns of the imported files (live search, filters, pages and Excel file), with the Condition and the Remarks of each item
 typed in the list. Each is saved on its own as soon as it is filled in; the condition of several ticked items is saved at once. Save Report keeps the
-whole inventory as it is then; Saved Reports lists those reports, each with its own read only page and Excel file.
+whole inventory as it is then; Inventory History lists those reports, each with its own read only page and Excel file.
 The rules live in services/lab_custodian/inventory_report.py.
 """
 from flask import abort, current_app, flash, jsonify, redirect, render_template, request, url_for
