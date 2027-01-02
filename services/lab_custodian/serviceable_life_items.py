@@ -21,7 +21,7 @@ PC = "PC"
 WINDOWS_ID, MAC_ID = 0, 90000  # the item ids of the PCs: fixed, whatever the table has
 Rule = namedtuple("Rule", "item_id name life remind")
 _STEP = 10000
-_KEPT = ("_serviceable_life_rows", "_serviceable_life_members", "_serviceable_life_macs")
+_KEPT = ("_serviceable_life_rows", "_serviceable_life_members", "_serviceable_life_macs", "_serviceable_life_days", "_serviceable_life_groups")
 _READY = []
 
 
@@ -183,6 +183,29 @@ def item_of(asset):
 def pcs_of(item_id):
     """Query condition, among the PCs: those that are Macs, or those that are not."""
     return ItAsset.asset_id.in_(macs()) if item_id == MAC_ID else ItAsset.asset_id.notin_(macs())
+
+
+def _find_groups():
+    from services.lab_custodian import serviceable_dates
+    from services.lab_custodian.laboratories import pcs_in_labs
+    pcs = db.session.query(ItAsset.asset_id, ItAsset.acquisition_year).filter(ItAsset.acquisition_year.isnot(None), pcs_in_labs()).all()
+    found = {}
+    for asset, item_id, year in [*((asset, MAC_ID if asset in macs() else WINDOWS_ID, year) for asset, year in pcs),
+                                 *((asset, item_id, year) for asset, (item_id, year) in members().items() if year)]:
+        found.setdefault(ref_of(item_id, year), []).append(serviceable_dates.day_of(asset, year))
+    return found
+
+
+def groups():
+    """{ref: the full acquisition date, or None, of each of its assets}: everything a reminder can be about, the PCs in a laboratory and the added items."""
+    return _once("_serviceable_life_groups", _find_groups, {})
+
+
+def terms(ref):
+    """The serviceable life (serviceable_dates.Term) of each asset of a reminder; without any, that of its year."""
+    from services.lab_custodian import serviceable_dates
+    its_rule, year = split(ref)
+    return [serviceable_dates.term(year, its_rule.life, day) for day in groups().get(ref) or (None,)]
 
 
 def condition(ref):

@@ -182,7 +182,7 @@ def serviceable_life_items(year):
     left = serviceable_life_reminders.years_left(ref, on)
     return _no_store(render_template(
         "lab_custodian/serviceable_life_items.html", nav="laboratories", year=year, items=items, left=left, item=None if life_items.is_pcs(ref) else rule.name, pcs=rule.name + "s",
-        left_text=serviceable_life_reminders.left_text(left), life=rule.life, due=serviceable_life_reminders.is_due(ref, on),
+        left_text=serviceable_life_reminders.left_text(ref, on), life=rule.life, due=serviceable_life_reminders.is_due(ref, on),
         condemnable=equipment_disposal.reasons(items) if life_items.is_pcs(ref) else {}, ref=ref,
         places=rules.places([a.property_number for a in items]) if items and life_items.is_pcs(ref) else {}))
 
@@ -451,7 +451,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         lives={number: asset_rules.serviceable_life(asset) for number, asset in found.items()},
         plain_serial=rules.plain_serial, unmatched=rules.UNMATCHED, value_longest=rules.VALUE_LONGEST,
         origin={"station": station.station_id},
-        unit=unit, whole_set=rules.whole_set(station), unit_acquired=acquired, unit_life=asset_rules.with_end(asset_rules.serviceable_life(unit), acquired) if unit else None,
+        unit=unit, whole_set=rules.whole_set(station), unit_acquired=acquired, unit_life=asset_rules.serviceable_life(unit) if unit else None,
         values=values,
         current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
         can_maintain=not editing and unit is not None and not equipment_disposal.of(unit),

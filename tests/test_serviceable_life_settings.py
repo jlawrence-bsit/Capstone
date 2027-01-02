@@ -193,6 +193,57 @@ def test_the_mac_pcs_have_years_of_their_own(world):
     assert activity_text.RENDERERS[settings.ACTION](entry.remarks, None).startswith("The Mac PC serviceable life was changed from")
 
 
+def test_the_exact_date_decides_when_it_is_known(world, monkeypatch):
+    """05/01/2023 and 5 years: the status, the filter, the reminder, the page and the condemning follow 05/01/2028, not the year."""
+    from database.models import Laboratory, LabStation
+    from services.lab_custodian import equipment_disposal, laboratories, serviceable_dates
+    monkeypatch.setattr(it_assets, "serviceable_life_years", lambda: 5)
+    monkeypatch.setattr(it_assets, "reminder_years", lambda: 2)
+    lab = Laboratory(name="ZZ Dates Lab")
+    world.session.add(lab)
+    lab.stations.extend(LabStation(name=f"PC {n}", position=n) for n in (1, 2, 3))
+    world.session.flush()
+    early, late, year_only = (_asset(world, f"ZZ-DAY-{n}", "CPU (ACER)", 1963, station_id=station.station_id) for n, station in enumerate(lab.stations))
+    known = {early.asset_id: [date(1963, 5, 1)], late.asset_id: [date(1999, 1, 1), date(1963, 11, 20)]}  # a date of another year is not used
+    monkeypatch.setattr(serviceable_dates, "_find_days", lambda: known)
+    laboratories.forget_records()
+    life = lambda asset, on: it_assets.serviceable_life(asset, on)
+    told = lambda asset, on: (life(asset, on)["label"], life(asset, on)["until"], life(asset, on)["remaining"], life(asset, on)["age"])
+    on = date(1967, 1, 2)
+    assert told(early, on) == ("Within Serviceable Life", "05/01/1968", "1 year, 3 months", "3 years, 8 months")
+    assert told(year_only, on) == ("Within Serviceable Life", "1968", "1 year", "4 years")
+    assert told(early, date(1967, 5, 1))[0::2] == ("Within Serviceable Life", "1 year")
+    assert told(early, date(1967, 5, 2))[0::2] == ("Ending Within 12 Months", "11 months")
+    assert told(early, date(1968, 4, 20))[2] == "11 days" and told(early, date(1968, 5, 1))[0::2] == ("Ending Within 12 Months", "Ends today")
+    assert told(early, date(1968, 5, 2))[0::2] == ("Beyond Serviceable Life", "Ended 1 day ago") and life(late, date(1968, 5, 2))["status"] == "ending"
+    assert life(year_only, date(1968, 12, 31))["status"] == "ending" and life(year_only, date(1969, 1, 1))["passed"]
+
+    def shown(choice, on):
+        return {a.asset_id for a in it_assets.assets_query(it_assets.list_filters(MultiDict({"serviceable": choice, "q": "ZZ-DAY-"})), on)}
+    for on in (date(1967, 1, 2), date(1967, 5, 2), date(1968, 5, 1), date(1968, 5, 2), date(1968, 11, 21), date(1970, 1, 1)):
+        for choice, words in it_assets.serviceable_choices().items():  # the filter and the words on the item agree
+            assert shown(choice, on) == {a.asset_id for a in (early, late, year_only) if it_assets.life_text(life(a, on)) == words}, (on, choice)
+
+    ref = items.ref_of(items.WINDOWS_ID, 1963)
+    due = lambda on: serviceable.years_due(on).get(ref, 0)
+    assert [due(date(1966, 4, 30)), due(date(1966, 5, 1)), due(date(1966, 11, 20))] == [1, 2, 3]  # 2 years before the day; before its year when only that is known
+    row = lambda on: next((y["count"], y["left_text"], y["status"]) for y in settings.inventory(on) if y["ref"] == ref)
+    assert row(date(1968, 4, 1)) == (3, "1 month left", "ending") and row(date(1968, 6, 20)) == (3, "5 months left", "ending")
+    assert row(date(1970, 1, 1)) == (3, "Ended 1 year ago", "beyond")
+    title, message = serviceable.text(ref, 3, date(1968, 6, 20))
+    assert title.startswith("Serviceable life ending in 5 months: 3 laboratory") and "in 1968 (5 months left); 1 of them reached it already." in message
+    assert serviceable.ended_count(ref, 3, date(1968, 6, 20)) == 1
+    can = lambda on: [bool(equipment_disposal.reason_of(a, on)) for a in (early, late, year_only)]
+    assert can(date(1968, 4, 30)) == [False, False, True] and can(date(1968, 5, 1)) == [True, False, True]
+
+
+def test_the_time_between_two_dates():
+    from services.lab_custodian import serviceable_dates as dates
+    assert [dates.span(date(2024, 1, 31), until) for until in (date(2024, 2, 29), date(2024, 2, 28), date(2025, 3, 31), date(2026, 1, 31))] == \
+        ["1 month", "28 days", "1 year, 2 months", "2 years"]
+    assert dates.term(2024, 1, date(2024, 2, 29)).end == date(2025, 2, 28) and dates.term(2024, 4, date(2024, 2, 29)).end == date(2028, 2, 29)
+
+
 def test_without_the_table_the_pcs_go_on(world, monkeypatch):
     monkeypatch.setattr(items, "ready", lambda: False)
     items.forget()

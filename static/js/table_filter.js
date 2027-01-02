@@ -144,8 +144,8 @@
         if (n === filled && texts.every(function (text) { return CODE.test(text); })) return null;  // codes of single items
         if (values.some(function (text) { return text.length > LONGEST; })) return null;  // sentences
         if (values.every(function (text) { return /^[\d.,\s]+$/.test(text); })) return null;
-        // The serviceable life goes from the most urgent: passed, ends this year, then the years left.
-        var urgency = [/^beyond/, /^ends this/, /\bleft$/];
+        // The serviceable life goes from the most urgent: passed, less than a year, then the years left.
+        var urgency = [/^beyond/, /^less than/, /\bleft$/];
         function turn(value) {
             var i = urgency.findIndex(function (test) { return test.test(value); });
             return column.name !== "Serviceable Life" ? 0 : i < 0 ? urgency.length : i;

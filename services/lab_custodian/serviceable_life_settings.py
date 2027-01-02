@@ -6,7 +6,6 @@ on the one system settings row (system_color, id = 1). IT Equipment Management, 
 there, so a change applies everywhere at once; the route brings the reminders up to date (serviceable_life_reminders.refresh).
 """
 import re
-from collections import Counter
 
 from database.connection import db
 from database.models import ItAsset, ServiceableLifeItem, SystemColor
@@ -129,17 +128,15 @@ def remove(item_id):
 def inventory(on=None):
     """The assets that have a serviceable life, by item and acquisition year, the Windows PCs and Mac PCs first and the newest year first:
     [{ref, item, year, count, ends, left_text, status (within/reminded/ending/beyond)}]. The PCs: those in a laboratory."""
-    on = on or it_assets.today()
-    pcs = db.session.query(ItAsset.asset_id, ItAsset.acquisition_year).filter(ItAsset.acquisition_year.isnot(None), laboratories.pcs_in_labs())
-    counts = Counter((items.MAC_ID if asset in items.macs() else items.WINDOWS_ID, year) for asset, year in pcs)
-    counts.update((item_id, year) for item_id, year in items.members().values() if year)
+    on, groups = on or it_assets.today(), items.groups()
     found = []
     for rule in items.rules():
-        for year in sorted((year for item_id, year in counts if item_id == rule.item_id and year <= on.year), reverse=True):
-            left = year + rule.life - on.year
-            found.append({"ref": items.ref_of(rule.item_id, year), "item": rule.name, "year": year, "count": counts[rule.item_id, year],
-                          "ends": year + rule.life, "left_text": reminders.left_text(left),
-                          "status": "beyond" if left < 0 else "ending" if left == 0 else "reminded" if left <= rule.remind else "within"})
+        for year in sorted((ref % items._STEP for ref in groups if items.split(ref)[0] == rule and ref % items._STEP <= on.year), reverse=True):
+            ref = items.ref_of(rule.item_id, year)
+            left = reminders.years_left(ref, on)
+            found.append({"ref": ref, "item": rule.name, "year": year, "count": len(groups[ref]),
+                          "ends": year + rule.life, "left_text": reminders.left_text(ref, on),
+                          "status": "beyond" if left < 0 else "ending" if left == 0 else "reminded" if reminders.due_count(ref, on) else "within"})
     return found
 
 

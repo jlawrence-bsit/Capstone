@@ -20,8 +20,8 @@ def usual_settings(monkeypatch):
 
 def test_the_years_left_read_as_the_reminder_says_them():
     on = date(2028, 6, 1)
-    assert [serviceable.left_text(serviceable.years_left(year, on)) for year in (2025, 2026, 2023, 2021, 2022)] == \
-        ["2 years left", "3 years left", "Ends this year", "Ended 2 years ago", "Ended 1 year ago"]
+    assert [serviceable.left_text(year, on) for year in (2025, 2026, 2023, 2021, 2022)] == \
+        ["2 years left", "3 years left", "Less than a year left", "Ended 1 year ago", "Ended less than a year ago"]
     title, message = serviceable.text(2025, 38, on)
     assert title == "Serviceable life ending in 2 years: 38 laboratory PCs acquired in 2025"
     assert message.startswith("38 laboratory PCs acquired in 2025 will reach the end of their 5-year serviceable life "
@@ -37,13 +37,13 @@ def test_the_pop_up_says_what_the_assets_are_and_what_to_do(monkeypatch):
     said = lambda year, count: (serviceable.popup(year, count, on)["heading"], serviceable.popup(year, count, on)["body"])
     assert said(2025, 38) == ("Serviceable life ending in 2 years", "These laboratory PCs are nearing the end of their "
                               "serviceable life. Assessment of their condition is required for replacement or disposal.")
-    assert said(2023, 1) == ("Serviceable life ends this year", "This laboratory PC reaches the end of its serviceable life "
-                             "this year. Assessment of its condition is required for replacement or disposal.")
+    assert said(2023, 1) == ("Serviceable life ending in less than a year", "This laboratory PC is nearing the end of its serviceable life. "
+                             "Assessment of its condition is required for replacement or disposal.")
     assert said(2021, 2)[0] == "Beyond serviceable life" and "are beyond their serviceable life" in said(2021, 2)[1]
     # The details follow, as in the other pop-ups, with the status beside the last one.
     assert serviceable.popup(2025, 38, on)["rows"] == [["PCs affected", "38"], ["Acquired in", "2025"], ["Serviceable life", "5 years"],
                                                  ["Ends in", "2030", "2 years remaining"]]
-    assert serviceable.popup(2021, 2, on)["rows"][-1] == ["Ended in", "2026", "Ended 2 years ago"]
+    assert serviceable.popup(2021, 2, on)["rows"][-1] == ["Ended in", "2026", "Ended 1 year ago"]
 
 
 def test_the_sidebar_counts_the_equipment_the_reminders_are_about(monkeypatch):
@@ -152,6 +152,6 @@ def test_a_laboratory_item_past_its_serviceable_life_is_beyond_serviceable_life(
     monkeypatch.setattr(it_assets, "today", lambda: date(2031, 3, 1))
     life = lambda year: it_assets.serviceable_life(SimpleNamespace(description="CPU (ACER)", acquisition_year=year, acquisition_date_text=str(year)))
     assert laboratories.life_text(life(2025)) == "Beyond Serviceable Life"  # ended in 2030
-    assert laboratories.life_text(life(2026)) == "Ends this year"
+    assert laboratories.life_text(life(2026)) == "Less than a year left"
     assert laboratories.life_text(life(2028)) == "2 years left"
-    assert life(2025)["remaining"] == "Ended 1 year ago"  # IT Equipment Management keeps its own words
+    assert life(2025)["remaining"] == "Ended less than a year ago"  # IT Equipment Management keeps its own words

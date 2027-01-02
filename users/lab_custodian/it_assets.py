@@ -294,7 +294,7 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
         back_label=equipment_disposal.PANEL if condemned else origin[2] if origin else "IT Equipment Management",
         blank=blank, others=others, is_old=rules.is_old_number, detail_label=rules.detail_label,
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
-        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.with_end(rules.serviceable_life(asset), acquired),
+        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.serviceable_life(asset),
         warranty=imports.warranty(asset, imports.appearances(asset)), acquired_on=acquired,
         lab_record=lab_record, lab_values=lab_values or {},
         station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,

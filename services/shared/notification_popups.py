@@ -91,8 +91,8 @@ def _serviceable_life(item):
     from services.lab_custodian import it_assets
     from services.lab_custodian import serviceable_life_reminders as serviceable
 
-    year, count = item.reference_id, serviceable.count_of(item.reference_id)
-    if not count or not serviceable.is_due(year, it_assets.today()):  # gone, or no longer due after a settings change
+    year, count = item.reference_id, serviceable.due_count(item.reference_id, it_assets.today())
+    if not count:  # gone, or no longer due after a settings change
         return None
     return {"urgency": "upcoming", "view": "View PCs" if serviceable.serviceable_life_items.is_pcs(year) else "View items", **serviceable.popup(year, count, it_assets.today())}
 

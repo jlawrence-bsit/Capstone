@@ -18,7 +18,7 @@ from database.models import (
     ProgramEvent,
 )
 from services.property_manager import delivery
-from services.lab_custodian import equipment_disposal, it_assets, laboratories, laboratory_items, serviceable_life_items
+from services.lab_custodian import equipment_disposal, it_assets, laboratories, laboratory_items, serviceable_dates, serviceable_life_items
 from services.procurement_officer import proposals
 from services.lab_custodian import serviceable_life_reminders as serviceable
 
@@ -65,21 +65,18 @@ def procurement():
 def laboratory():
     on = it_assets.today()
     total = _count(ItAsset.query.filter(equipment_disposal.in_use()))
-    pcs = ItAsset.query.filter(laboratories.pcs_in_labs())  # serviceable life counts only the PCs in a laboratory
-    A, life, rules = ItAsset.acquisition_year, dict.fromkeys(("within", "ending", "beyond", "unknown"), 0), serviceable_life_items.pc_rules()
-    for rule in rules:  # the Windows PCs and the Mac PCs, each with their years
-        mine, first = pcs.filter(serviceable_life_items.pcs_of(rule.item_id)), on.year - rule.life  # acquired in `first`: ends this year
-        found = _counts(
-            mine,
-            within=and_(A > first + 1, A <= on.year),  # 2 years or more left
-            ending=and_(A >= first, A <= first + 1),  # ends this year or next
-            beyond=A < first,  # serviceable life passed: Beyond Serviceable Life
-            unknown=A.is_(None) | (A > on.year))
-        for name, number in found.items():
-            life[name] += number
+    life, rules = dict.fromkeys(("within", "ending", "beyond", "unknown"), 0), serviceable_life_items.pc_rules()
+    lives, macs = {rule.item_id: rule.life for rule in rules}, serviceable_life_items.macs()
+    # serviceable life counts only the PCs in a laboratory: the Windows PCs and the Mac PCs, each with their years
+    for asset, year in db.session.query(ItAsset.asset_id, ItAsset.acquisition_year).filter(laboratories.pcs_in_labs()):
+        if year is None or year > on.year:
+            life["unknown"] += 1
+        else:
+            years = lives[serviceable_life_items.MAC_ID if asset in macs else serviceable_life_items.WINDOWS_ID]
+            life[serviceable_dates.status(serviceable_dates.term(year, years, serviceable_dates.day_of(asset, year)), on)] += 1
     due = {ref: count for ref, count in serviceable.years_due(on).items() if serviceable_life_items.is_pcs(ref)}
     years, reminds = {rule.life for rule in rules}, {rule.remind for rule in rules}
-    reminded = sum(count for year, count in due.items() if serviceable.years_left(year, on) >= 0)
+    reminded = sum(count - serviceable.ended_count(ref, count, on) for ref, count in due.items())
     return {
         "assets": total,
         "placed": len(laboratories.asset_numbers_in_labs() | laboratory_items.every_number()),

@@ -32,6 +32,7 @@ from sqlalchemy import func, or_
 
 from database.connection import db
 from database.models import ItAsset, ItAssetImport
+from services.lab_custodian import serviceable_dates as dates
 from services.shared.system_settings import system_settings
 from services.shared import page_cache, tables
 from services.shared.filtering import any_of, count, equals, found, is_id, listed, picked, picks
@@ -218,95 +219,68 @@ def _years(n):
 
 
 def serviceable_life(asset, on=None):
-    """Age, remaining serviceable life and classification of an asset, in whole years from its acquisition year.
-    {status: within/ending/beyond/unknown, label, age, remaining, ends (year or None), problem (text or None)}, or None
-    for an asset that has none: only the PCs and the items added in Laboratory Management > Serviceable Life have one."""
+    """Age, remaining serviceable life and classification of an asset, from its acquisition date (serviceable_dates; only from its year when the day
+    is not known). {status: within/ending/beyond/unknown, label, age, remaining, ends (year or None), until (the end: "05/01/2028", or the year),
+    left (full years left, -1 once it ended), reached, problem (text or None)}, or None for an asset that has none: only the PCs and
+    the items added in Laboratory Management > Serviceable Life have one."""
     from services.lab_custodian import serviceable_life_items
     item_id = serviceable_life_items.item_of(asset)
     if item_id is None:
         return None
     on = on or today()
     year = asset.acquisition_year
-    if year is None:
-        problem = (f"“{asset.acquisition_date_text}” is not a valid year" if asset.acquisition_date_text
+    if year is None or year > on.year:
+        problem = ("The acquisition year is in the future" if year is not None else f"“{asset.acquisition_date_text}” is not a valid year" if asset.acquisition_date_text
                    else "No acquisition year")
-        return {"status": "unknown", "label": SERVICEABLE_LIFE["unknown"], "age": None, "remaining": None, "ends": None,
-                "problem": problem}
-    if year > on.year:
-        return {"status": "unknown", "label": SERVICEABLE_LIFE["unknown"], "age": None, "remaining": None, "ends": None,
-                "problem": "The acquisition year is in the future"}
+        return {"status": "unknown", "label": SERVICEABLE_LIFE["unknown"], "age": None, "remaining": None, "ends": None, "until": None, "left": None,
+                "reached": False, "problem": problem}
     life = serviceable_life_items.rule(item_id).life if item_id else serviceable_life_years()
-    age, ends = on.year - year, year + life
-    if age >= life:
-        status, remaining = "beyond", (f"Ended {_years(on.year - ends)} ago" if on.year > ends else "Ends this year")
-        if on.year > ends:  # past its serviceable life: Beyond Serviceable Life on the Laboratories pages
-            return {"status": status, "label": SERVICEABLE_LIFE[status], "age": _years(age), "remaining": remaining,
-                    "ends": ends, "problem": None, "passed": True,
-                    "note": f"Serviceable life ended in {ends} ({remaining.lower()})"}
-    else:
-        status, remaining = ("ending" if age == life - 1 else "within"), _years(ends - on.year)
-    return {"status": status, "label": SERVICEABLE_LIFE[status], "age": _years(age) if age else "Less than a year",
-            "remaining": remaining, "ends": ends, "problem": None}
+    term = dates.term(year, life, dates.day_of(getattr(asset, "asset_id", None), year))
+    status, left, words = dates.status(term, on), dates.left(term, on), dates.left_words(term, on)
+    age = dates.span(term.start, max(on, term.start), term.exact)
+    found = {"status": status, "label": SERVICEABLE_LIFE[status], "age": age[0].upper() + age[1:], "remaining": words.removesuffix(" left"), "ends": term.end.year,
+             "until": f"{term.end:%m/%d/%Y}" if term.exact else str(term.end.year), "left": left, "reached": dates.reached(term, on), "problem": None}
+    if left < 0:  # past its serviceable life: Beyond Serviceable Life on the Laboratories pages
+        found.update(passed=True, note=f"Serviceable life ended {'on' if term.exact else 'in'} {found['until']} ({words.lower()})")
+    return found
 
 
-def with_end(life, acquired):
-    """A serviceable life (serviceable_life()) with `until`, when it ends: the acquisition date (as its file wrote it) in the year it ends
-    ("05/01/2028"), or only that year when the full date is not known."""
-    if not life or not life["ends"]:
-        return life
-    day = parse_date(acquired)[0] if acquired else None
-    if day is None:
-        return {**life, "until": str(life["ends"])}
-    try:
-        day = day.replace(year=life["ends"])
-    except ValueError:  # acquired on February 29
-        day = day.replace(year=life["ends"], day=28)
-    return {**life, "until": f"{day:%m/%d/%Y}"}
+def left_label(left):
+    return f"{_years(left)} left" if left else "Less than a year left"
 
 
 def life_text(life):
-    """A serviceable life (serviceable_life()) in words: "4 years left", "Ends this year", or Beyond Serviceable Life once it has passed."""
+    """A serviceable life (serviceable_life()) in words, in full years: "4 years left", "Less than a year left", or Beyond Serviceable Life once it has passed."""
     if not life:
         return ""
-    if life.get("passed"):
-        return SERVICEABLE_LIFE["beyond"]
-    if not life["remaining"]:
-        return life["label"]
-    return life["remaining"] + (" left" if life["status"] in ("within", "ending") else "")
+    return life["label"] if life["left"] is None or life["left"] < 0 else left_label(life["left"])
 
 
 def serviceable_choices():
     """The choices of the Serviceable Life filter, the most urgent first: {value: text}, the texts of life_text(). A number is
-    the years left: nearly every item is "within" its serviceable life, so that alone would not narrow the list."""
+    the full years left: nearly every item is "within" its serviceable life, so that alone would not narrow the list."""
     from services.lab_custodian import serviceable_life_items
     longest = max(rule.life for rule in serviceable_life_items.rules())
-    return {"beyond": SERVICEABLE_LIFE["beyond"], "0": "Ends this year",
-            **{str(n): f"{_years(n)} left" for n in range(1, longest + 1)}, "unknown": SERVICEABLE_LIFE["unknown"]}
+    return {"beyond": SERVICEABLE_LIFE["beyond"], **{str(n): left_label(n) for n in range(longest + 1)}, "unknown": SERVICEABLE_LIFE["unknown"]}
+
+
+def _by_choice(on):
+    """{choice of serviceable_choices(): the ids of its assets}, with the boundaries of serviceable_life()."""
+    from services.lab_custodian import serviceable_life_items as items
+    from services.lab_custodian.laboratories import pcs
+    lives = {rule.item_id: rule.life for rule in items.rules()}
+    pcs = db.session.query(ItAsset.asset_id, ItAsset.acquisition_year).filter(pcs()).all()
+    each = {**items.members(), **{asset: (items.MAC_ID if asset in items.macs() else items.WINDOWS_ID, year) for asset, year in pcs}}
+    found = {}
+    for asset, (item_id, year) in each.items():
+        left = None if year is None or year > on.year else dates.left(dates.term(year, lives.get(item_id, lives[items.WINDOWS_ID]), dates.day_of(asset, year)), on)
+        found.setdefault("unknown" if left is None else "beyond" if left < 0 else str(left), []).append(asset)
+    return found
 
 
 def _serviceable_filter(choice, on):
-    """The assets of one of serviceable_choices(), as a query condition with the boundaries of serviceable_life()."""
-    from services.lab_custodian import serviceable_life_items
-    from services.lab_custodian.laboratories import pcs
-    lives = {rule.item_id: rule.life for rule in serviceable_life_items.added()}
-
-    def chosen(item_id, year):
-        if year is None or year > on.year or choice == "unknown":
-            return choice == "unknown" and (year is None or year > on.year)
-        left = year + lives[item_id] - on.year
-        return left < 0 if choice == "beyond" else left == int(choice)
-
-    others = [asset for asset, (item_id, year) in serviceable_life_items.members().items() if chosen(item_id, year)] if lives else []
-    found = or_(*(_pc_filter(choice, on, pcs() & serviceable_life_items.pcs_of(rule.item_id), rule.life) for rule in serviceable_life_items.pc_rules()))
-    return found | ItAsset.asset_id.in_(others) if others else found
-
-
-def _pc_filter(choice, on, pcs, life):
-    A = ItAsset.acquisition_year
-    if choice == "unknown":
-        return pcs & (A.is_(None) | (A > on.year))
-    first = on.year - life  # acquired in this year: ends this year
-    return pcs & (A < first if choice == "beyond" else A == first + int(choice))
+    """The assets of one of serviceable_choices(), as a query condition."""
+    return ItAsset.asset_id.in_(page_cache.once(("serviceable life", on), lambda: _by_choice(on)).get(choice, ()))
 
 
 # ------------------------------------------------------------------ the list

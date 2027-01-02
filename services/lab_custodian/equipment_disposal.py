@@ -66,7 +66,7 @@ def reason_of(asset, on=None):
     found = {2: [REPAIR], 3: [UNSERVICEABLE]}.get(it_assets.condition_state(asset.condition), [])
     if laboratories.is_pc(asset):
         life = it_assets.serviceable_life(asset, on)
-        if life and life["ends"] and life["ends"] <= on.year:
+        if life and life["reached"]:
             found = [*found, LIFE_ENDED]
     return ", ".join(found)
 
