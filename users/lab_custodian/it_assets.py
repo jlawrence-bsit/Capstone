@@ -307,7 +307,12 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
 @records_bp.route("/it-assets/<int:asset_id>")
 @lab_custodian_required
 def it_asset_details(asset_id):
-    return render_asset(_get_asset(asset_id))
+    asset, station_id = _get_asset(asset_id), request.args.get("station", type=int)
+    # A PC opened from its own page in its laboratory (after its Edit page): back to that page, not a second one about the same PC.
+    if (station_id and station_id == asset.station_id and not request.args.get("lab") and not equipment_disposal.of(asset)
+            and lab_rules.slots_of(asset.station).get(lab_rules.UNIT) is asset):
+        return redirect(url_for("records.view_lab_station", station_id=station_id))
+    return render_asset(asset)
 
 
 @records_bp.route("/it-assets/<int:asset_id>/edit", methods=["GET", "POST"])

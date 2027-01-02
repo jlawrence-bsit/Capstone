@@ -270,6 +270,18 @@ def test_the_condition_after_is_required_and_the_field_shows_the_present_one(cle
         assert re.findall(r"<dt>([^<]+)</dt>", page)[:5] == ["Date Done", "Performed By", "Condition", "Work Done", "Remarks"]
 
 
+def test_a_pc_opened_from_its_laboratory_stays_on_its_page(clean):
+    _confirm(clean, _upload(clean, _xlsx(MIXED)))
+    _place(clean)
+    pc = _asset("ZZ-PC-1")
+    item, page = f"/my/it-assets/{pc.asset_id}", f"/my/laboratories/stations/{pc.station_id}/view"
+    back = clean.get(f"{item}?station={pc.station_id}")
+    assert back.status_code == 302 and back.location.endswith(page)
+    assert "View Laboratory" in clean.get(item).get_data(as_text=True)  # from IT Equipment Management
+    opened = clean.get(f"{item}?lab={pc.station.lab_id}").get_data(as_text=True)
+    assert "View Laboratory" not in opened and "View Laboratory" not in clean.get(page).get_data(as_text=True)
+
+
 def test_maintenance_is_recorded_from_the_page_of_a_pc(clean):
     from database.models import MaintenanceRecord
     _confirm(clean, _upload(clean, _xlsx([*MIXED, ["ZZ-PC-8", "CPU (HP)", "05/01/2023"]])))

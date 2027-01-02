@@ -178,19 +178,15 @@
     {% if view not in ('all', 'laboratory') %}{# its laboratory is on its view there #}
     {% elif lab_record %}
     <section class="schedule-panel" aria-labelledby="sec-laboratory">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div>
-            {% if not editing and 'lab' not in origin %}<div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=lab_record.lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a></div>{% endif %}
-        </div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div></div>
         <div class="panel-body">
 {{ laboratory_rows() }}
         </div>
     </section>
     {% elif assigned_lab %}{# not at a PC: an air conditioner, a printer, ... #}
     <section class="schedule-panel" aria-labelledby="sec-laboratory">
-        <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div>
-            {% if not editing and 'lab' not in origin %}<div class="panel-actions"><a class="schedule-btn" href="{{ url_for('records.laboratory', lab_id=assigned_lab.lab_id) }}">{{ m.icon('building', 15) }} View Laboratory</a></div>{% endif %}
-        </div>
-        <div class="panel-body"><dl class="ad-rows"><div><dt>Name</dt><dd><a href="{{ url_for('records.laboratory', lab_id=assigned_lab.lab_id) }}">{{ assigned_lab.name|neat }}</a></dd></div></dl></div>
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-laboratory">Laboratory</h3></div></div>
+        <div class="panel-body"><dl class="ad-rows"><div><dt>Laboratory Name</dt><dd><a href="{{ url_for('records.laboratory', lab_id=assigned_lab.lab_id) }}">{{ assigned_lab.name|neat }}</a></dd></div></dl></div>
     </section>
     {% endif %}
     {#- Its maintenance (IT Maintenance): the same on View and Edit; kept there, not on this form. Not shown
