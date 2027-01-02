@@ -58,13 +58,16 @@ def _chosen():
 
 
 def _back(ids=()):
-    """Where the form was opened from: the item's page (that of IT Maintenance or of IT Equipment Management), or the list with
-    its search and filters."""
+    """Where the form was opened from: the item's page (that of IT Maintenance or of IT Equipment Management, or the page of a PC
+    in its laboratory), or the list with its search and filters."""
     origin, back = request.values.get("origin"), request.values.get("back", "")
     if origin == "asset" and len(ids) == 1:
         return url_for("records.it_asset_details", asset_id=ids[0])
     if origin == "maintenance" and len(ids) == 1:
         return url_for("records.maintenance_item", asset_id=ids[0], back=back or None)
+    if origin == "station" and len(ids) == 1:
+        station = _get_asset(ids[0]).station
+        return url_for("records.view_lab_station", station_id=station.station_id) if station else url_for("records.it_asset_details", asset_id=ids[0])
     return maintenance_list() if back else url_for("records.maintenance", schedule=request.values.get("plan", type=int) or None)
 
 

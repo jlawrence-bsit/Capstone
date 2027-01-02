@@ -270,6 +270,23 @@ def test_the_condition_after_is_required_and_the_field_shows_the_present_one(cle
         assert re.findall(r"<dt>([^<]+)</dt>", page)[:5] == ["Date Done", "Performed By", "Condition", "Work Done", "Remarks"]
 
 
+def test_maintenance_is_recorded_from_the_page_of_a_pc(clean):
+    from database.models import MaintenanceRecord
+    _confirm(clean, _upload(clean, _xlsx([*MIXED, ["ZZ-PC-8", "CPU (HP)", "05/01/2023"]])))
+    _place(clean)
+    pc = _asset("ZZ-PC-1")
+    asset_id, page = pc.asset_id, f"/my/laboratories/stations/{pc.station_id}/view"
+    form = f"/my/maintenance/record?asset={asset_id}&amp;origin=station"
+    assert form in clean.get(page).get_data(as_text=True)
+    assert "Record Maintenance" not in clean.get(page.removesuffix("/view")).get_data(as_text=True)  # its Edit page
+    opened = clean.get(form.replace("&amp;", "&")).get_data(as_text=True)
+    assert f'href="{page}"' in opened and 'name="origin" value="station"' in opened
+    fields = dict(re.findall(r'name="(pc_version[^"]*)" value="([^"]+)"', opened))
+    saved = _post(clean, "/my/maintenance/record", asset=asset_id, origin="station", done_on=it_assets.today().isoformat(), work_done="Cleaned",
+                  condition="GC", **fields)
+    assert saved.status_code == 302 and saved.location.endswith(page) and MaintenanceRecord.query.count() == 1
+
+
 def test_the_components_of_a_pc_are_assessed_with_its_maintenance(clean):
     from database.models import AdminActivityLog, MaintenanceRecord
     from services.lab_custodian import laboratories as labs
@@ -571,12 +588,14 @@ def test_the_view_of_an_item_is_that_of_the_panel_it_was_opened_from(clean):
     item = f"/my/it-assets/{pc.asset_id}"
     pages = {item: ["Property Information"], f"{item}?lab={lab}": ["Property Information", "Laboratory"],
              f"/my/maintenance/items/{pc.asset_id}": ["Property Information", "Maintenance"],
-             f"/my/laboratories/stations/{pc.station_id}/view": ["Property Information", "Laboratory", "Components"],
+             f"/my/laboratories/stations/{pc.station_id}/view": ["Property Information", "Components"],  # with its laboratory in the first
              f"{item}/edit": ["Property Information", "Laboratory", "Maintenance"]}  # Edit has the whole record
     for url, shown in pages.items():
         page = say(url)
         assert panels(page) == shown, url
         assert "ZZ-PC-1" in page and "CPU (Acer)" in page and "Acquisition Date" in page, url  # which item it is
+    first = say(f"/my/laboratories/stations/{pc.station_id}/view").split('id="sec-property"')[1].split("</section>")[0]
+    assert re.search(r"<dt>Laboratory</dt><dd><a [^>]+>ZZ Lab 1</a>", first) and "<dt>PC Status</dt>" in first and "PC Number" not in first
     parts = lambda html: re.findall(r'<dt>(?:<(?:label|span)[^>]*>)?([^<]+)<', html.split('id="sec-components"')[1].split("</section>")[0])
     usual = ["System Unit", "Monitor", "Keyboard", "Mouse", "UPS", "Motherboard", "Processor", "Memory (RAM)", "Storage Drive", "Graphics Card",
              "Power Supply", "Cooling Fan", "Power Cable", "Monitor Power Cable", "Display Cable"]

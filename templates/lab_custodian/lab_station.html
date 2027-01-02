@@ -34,6 +34,7 @@
         </div>
         {% if not editing %}
         <div class="page-head-actions">
+            {% if can_maintain %}<a class="schedule-btn btn-plain" href="{{ url_for('records.record_maintenance', asset=unit.asset_id, origin='station') }}">{{ m.icon('wrench', 15) }} Record Maintenance</a>{% endif %}
             {% if can_transfer %}<a class="schedule-btn btn-plain" href="{{ url_for('records.transfer_equipment', pc=station.station_id) }}" aria-label="Transfer {{ station.name|pc_name }}">{{ m.icon('move', 15) }} Transfer</a>{% endif %}
             {# a Mac has no components to update: its own record is edited #}
             <a class="schedule-btn btn-plain" href="{{ url_for('records.edit_it_asset', asset_id=unit.asset_id, **origin) if whole_set and unit else url_for('records.lab_station', station_id=station.station_id) }}" aria-label="Edit {{ station.name|pc_name }}">{{ m.icon('edit', 15) }} Edit</a>
@@ -56,7 +57,12 @@
     {% endif %}
         {% set edited = slots|rejectattr(0, 'in', locked)|list %}
         {% set status = edited|selectattr(0, 'in', text_keys)|list %}
-    {% if unit %}{{ identity_panel(unit, unit_acquired, unit_life) }}{% endif %}{# the PC itself #}
+    {# One panel for a PC, with its laboratory in it. The laboratory has a panel of its own only when there is more to say: no PC there, or the
+       laboratory's file has columns about it. Its PC Number is the title. #}
+    {% set apart = not unit or status or lab.room or lab.building or slots|selectattr(0, 'in', serial_keys)|list or slots|selectattr(0, 'in', locked)|list %}
+    {% if unit and not apart %}{{ identity_panel(unit, unit_acquired, unit_life, lab_url=lab_url, lab_name=lab.name, status=status_mark(pc_status, pc_state) if pc_status and not editing) }}
+    {% else %}
+    {% if unit %}{{ identity_panel(unit, unit_acquired, unit_life) }}{% endif %}
     <section class="schedule-panel" aria-labelledby="sec-station">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-station">Laboratory</h3></div></div>
         <div class="panel-body">
@@ -102,6 +108,7 @@
             </div>
         </div>
     </section>
+    {% endif %}
     {% if groups %}{# what the PC is made of, and what each part is like: filled in already, changed only when something is wrong with it #}
     <section class="schedule-panel" aria-labelledby="sec-components">
         <div class="panel-header"><div class="panel-heading"><h3 id="sec-components">Components</h3></div></div>

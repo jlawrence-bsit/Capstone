@@ -10,7 +10,7 @@
 {% set conditions = items|map(attribute=0)|map(attribute='condition')|unique|list %}
 <div class="schedule-page event-compact record-view asset-detail">
     <header class="page-head">
-        {{ m.back_button(back_url, 'IT Maintenance') }}
+        {{ m.back_button(back_url, 'PC Details' if origin == 'station' else 'IT Maintenance') }}
         <div class="page-head-text"><h2>Record Maintenance</h2>{% if plan %}<p>{{ rules.name_for(items[0][0], plan) }} · {{ rules.every(plan.interval_months) }}</p>{% endif %}</div>
     </header>
     {{ problems_notice(problems) }}
