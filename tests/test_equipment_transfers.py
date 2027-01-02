@@ -74,7 +74,7 @@ def test_a_pc_goes_to_the_next_number_of_the_other_laboratory(world):
     assert (pc.station.lab, pc.station.name, monitor.station) == (two, "4", pc.station) and monitor.station_slot == "monitor"
     assert pc.location == monitor.location == "ZZ Lab 2" and pc.accountable_person == "Ana Cruz" and stays.station.lab is one
     assert pc_distribution.MARK not in pc.station.details
-    assert re.fullmatch(rf"PTR-{it_assets.today().year}-\d{{4}}", report.report_number)
+    assert re.fullmatch(rf"PTR-{it_assets.today().year}-\d{{2,}}", report.report_number)
     assert (report.from_place, report.to_place, report.received_by, report.approved_by) == ("ZZ Lab 1", "ZZ Lab 2", "Ben Reyes", None)
     assert [(i.property_number, i.from_pc, i.to_pc, i.accountable_person, i.condition) for i in report.items] == [
         ("ZZ Lab 1-1", "1", "4", "Ana Cruz", "Good"), ("ZZ-MON", "1", "4", "Ana Cruz", "Good")]
@@ -82,7 +82,7 @@ def test_a_pc_goes_to_the_next_number_of_the_other_laboratory(world):
     assert {lab.name: n for lab, n in labs.labs_query(labs.list_filters({"q": "ZZ Lab"}))} == {"ZZ Lab 1": 1, "ZZ Lab 2": 4}
     # the number it left is free, and is the first one taken
     back = rules.transfer([pc.asset_id], two.lab_id, _form(one), USER)
-    assert pc.station is left and back.items[0].to_pc == "1" and int(back.report_number[-4:]) == int(report.report_number[-4:]) + 1
+    assert pc.station is left and back.items[0].to_pc == "1" and int(back.report_number.split("-")[2]) == int(report.report_number.split("-")[2]) + 1
     assert monitor.station.lab is two  # only what was chosen
     # the report stays as it was
     pc.condition = "For Repair"

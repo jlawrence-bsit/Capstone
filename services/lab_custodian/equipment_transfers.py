@@ -198,11 +198,11 @@ def signatories(user):
 
 # ------------------------------------------------------------------ the transfer
 def _next_number():
-    """PTR-2027-0001, 0002, ... of this year. Called with pc_distribution's lock."""
+    """PTR-2027-01, 02, ... of this year (100 after 99). Called with pc_distribution's lock."""
     start = f"PTR-{it_assets.today().year}-"
     used = [int(number.removeprefix(start)) for (number,) in db.session.query(EquipmentTransfer.report_number).filter(
         EquipmentTransfer.report_number.startswith(start, autoescape=True))]
-    return f"{start}{max(used, default=0) + 1:04d}"
+    return f"{start}{max(used, default=0) + 1:02d}"
 
 
 def _put(items, lab, user):
