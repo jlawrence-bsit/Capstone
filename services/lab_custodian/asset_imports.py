@@ -950,10 +950,10 @@ def standard_rows(record, shown):
     return shown
 
 
-def every_column(assets):
+def every_column(assets, always=()):
     """The assets with every column of all the files they came from, for the export: ([(key, heading)], [{key: value}]). The columns
     are named and placed as in the files, the newest first. The inventory's own fields have what the asset has now; any other column
-    has the asset's newest value in it."""
+    has the asset's newest value in it. always: fields that are there also when no file and none of these assets has them."""
     order, names, values = [], {}, {asset.asset_id: {} for asset in assets}
     years = {asset.asset_id: asset.acquisition_year for asset in assets}
     for record in ItAssetImport.query.filter(ItAssetImport.report.like(_LIKE_FORMAT)).order_by(
@@ -1004,7 +1004,7 @@ def every_column(assets):
     # A field that no file has a column for, but some asset has: in its usual place.
     fields, had = [f.key for f in FIELDS], bool(order)
     for f in FIELDS:
-        if f.key not in names and (not had or f.key == "property_number" or any(row[f.key] not in (None, "") for row in rows)):
+        if f.key not in names and (not had or f.key == "property_number" or f.key in always or any(row[f.key] not in (None, "") for row in rows)):
             before = next((key for key in reversed(fields[:fields.index(f.key)]) if key in order), None)
             order.insert(order.index(before) + 1 if before else 0, f.key)
             names[f.key] = f.label

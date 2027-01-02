@@ -60,6 +60,14 @@
                 {{ m.icon('move', 18) }}
                 <span>Transfer Report</span>
             </a>
+            <a
+                href="{{ url_for('records.inventory_report') }}"
+                class="sidebar-link {{ 'active' if nav|default('') == 'inventory_report' else '' }}"
+                {% if nav|default('') == 'inventory_report' %}aria-current="page"{% endif %}
+            >
+                {{ m.icon('file-text', 18) }}
+                <span>Inventory Report</span>
+            </a>
             {% endset %}
             {% include "shared/_records_nav.html" %}
 {% endblock %}

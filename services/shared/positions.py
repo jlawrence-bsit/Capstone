@@ -23,7 +23,7 @@ NAVIGATION = {
         ("Inventory", (("monitor", "IT Equipment Management"), ("building", "Laboratory Management"), ("wrench", "IT Maintenance"),
                        ("package-x", "Equipment Disposal"))),
         ("Records", (("clipboard-list", "Activity Logs"), ("clock", "Maintenance History"), ("move", "Transfer Report"),
-                     ("transfer", "Import & Export History"), ("archive", "Archive"))),
+                     ("file-text", "Inventory Report"), ("transfer", "Import & Export History"), ("archive", "Archive"))),
         _ACCOUNT,
     ),
     "Supply and Property Officer": (

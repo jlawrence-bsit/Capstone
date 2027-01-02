@@ -1,0 +1,24 @@
+/* Inventory Report: Condition and Remarks are typed in the list and stay in view while the other columns slide. */
+.ir-table td.ir-condition input, .ir-table td.ir-remarks textarea, .ir-bulk .bulk-group input[type="text"] {
+  box-sizing: border-box; width: 100%; border: 1px solid #d5dde8; border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-size: 13px;
+}
+.ir-table td.ir-condition input, .ir-bulk .bulk-group input[type="text"] { height: 36px; padding: 0 10px; }
+.ir-table td.ir-remarks textarea { display: block; min-height: 36px; max-height: 120px; padding: 8px 10px; line-height: 1.4; resize: none; field-sizing: content; }
+.ir-table :is(input, textarea):focus { outline: 2px solid #9db8e8; outline-offset: 0; border-color: #7f9fd6; }
+.ir-bulk .bulk-group input[type="text"] { width: 190px; }
+.ir-table td.is-saved :is(input, textarea) { animation: ir-saved 1.6s ease-out; }
+.ir-table td.is-unsaved :is(input, textarea) { border-color: #c2334a; }
+@keyframes ir-saved { 0%, 55% { border-color: #2f9e62; background: #f0faf4; } }
+
+@media (min-width: 761px) {
+  .ir-wrap .ir-table.ir-table.ir-table.ir-table.ir-table :is(th, td) {
+    &:is(.ir-condition, .ir-remarks) { position: sticky; z-index: 1; padding-inline: 8px !important; }
+    &.ir-condition { right: 236px; width: 156px !important; min-width: 156px !important; max-width: 156px !important; box-shadow: -10px 0 12px -10px rgb(16 24 40 / 22%); }
+    &.col-desc { min-width: 220px !important; }
+    &.ir-remarks { right: 0; width: 236px !important; min-width: 236px !important; max-width: 236px !important; }
+  }
+  .ir-wrap .ir-table td:is(.ir-condition, .ir-remarks) { background: #fff; }
+  .ir-wrap .ir-table tr.is-selected td:is(.ir-condition, .ir-remarks) { background: inherit; }
+  .ir-wrap .ir-table tr.is-selected { background: #f5f8fc; }
+  .ir-wrap .ir-table th:is(.ir-condition, .ir-remarks) { background: inherit; }
+}

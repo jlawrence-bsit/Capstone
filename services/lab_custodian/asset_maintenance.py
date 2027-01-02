@@ -166,15 +166,19 @@ def _item_labs():
     return {str(lab_id): ItAsset.property_number.in_(numbers) for lab_id, _, numbers in _lab_items() if numbers}
 
 
-def _by_laboratory():
-    """The order of every list of items: laboratory by laboratory (Laboratory 2 before Laboratory 10), then the items in no
-    laboratory by their Location; in each place those that are due first, then by Property Number."""
+def by_place():
+    """Laboratory by laboratory (Laboratory 2 before Laboratory 10), then the items in no laboratory by their Location."""
     A, labs = ItAsset, list(_item_labs().values())
     place = [case(*((inside, at) for at, inside in enumerate(labs)), else_=len(labs))] if labs else []
     outside = func.nullif(func.btrim(A.location), "")
     if labs:  # inside a laboratory the Location of the file says nothing
         outside = case((or_(*labs), None), else_=outside)
-    return [*place, laboratories._natural(outside).asc().nulls_last(), AssetMaintenance.next_due.asc().nulls_last(), func.lower(A.property_number)]
+    return [*place, laboratories._natural(outside).asc().nulls_last()]
+
+
+def _by_laboratory():
+    """The order of every list of items: by_place(); in each place those that are due first, then by Property Number."""
+    return [*by_place(), AssetMaintenance.next_due.asc().nulls_last(), func.lower(ItAsset.property_number)]
 
 
 def kind_of(name):

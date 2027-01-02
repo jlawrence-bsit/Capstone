@@ -1,0 +1,38 @@
+{% extends "lab_custodian/_maintenance_base.html" %}
+{% import "shared/macros.html" as m %}
+
+{# The equipment in the columns of the imported files, with Condition and Remarks to fill in. Context: users/lab_custodian/inventory_report.py. #}
+{% block title %}Inventory Report{% endblock %}
+{% block page_heading %}Inventory Report{% endblock %}
+{% block page_css %}{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='lab_custodian/inventory_report.css') }}">{% endblock %}
+
+{% block content %}
+<div class="schedule-page">
+<section class="schedule-panel asset-panel">
+    <div class="panel-header">
+        <div class="panel-heading"><h3>Equipment Inventory</h3></div>
+        <div class="panel-actions">
+            <a class="schedule-btn" href="{{ url_for('records.export_inventory_report') }}{{ '?' ~ request.query_string.decode('latin-1') if request.query_string }}" data-with-filters title="Download this list as an Excel file">{{ m.icon('download', 15) }} Export</a>
+        </div>
+    </div>
+    <div class="panel-body">
+        {% call m.filter_bar(url_for('records.inventory_report'), 'Filter the inventory', has_filters, q=filters.q, search='Property Number, property codes, description, accountable person, location or remarks', results='asset-results', empty=not pagination.items) %}
+            {{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}
+            {{ m.select_filter('accountable', options.accountable, filters.accountable, 'Filter by Accountable Person') }}
+            {{ m.select_filter('condition', options.condition, filters.condition, 'Filter by Condition') }}
+            {{ m.select_filter('acquired', options.acquired, filters.acquired, 'Filter by Acquisition Year') }}
+        {% endcall %}
+        <div id="asset-results" class="live-results">
+            {% include "lab_custodian/_inventory_report_results.html" %}
+        </div>
+    </div>
+</section>
+</div>
+{% endblock %}
+
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/live_filters.js') }}"></script>
+<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
+<script src="{{ url_for('static', filename='js/choice_field.js') }}"></script>
+<script src="{{ url_for('static', filename='js/bulk_select.js') }}"></script>
+<script src="{{ url_for('static', filename='lab_custodian/inventory_report.js') }}"></script>{% endblock %}
