@@ -41,8 +41,8 @@ def equipment_transfers():
     partial = request.headers.get("X-Requested-With") == "fetch"
     response = _no_store(render_template(
         "lab_custodian/_equipment_transfer_results.html" if partial else "lab_custodian/equipment_transfers.html", nav=NAV,
-        pagination=listing.page_of(rules.transfers_query(filters)) if ready else None, filters=filters,
-        has_filters=any(filters.values()), options=rules.filter_options(filters) if ready else {"location": []}))
+        pagination=listing.page_of(rules.transfers_query(filters)) if ready else None, filters=filters, item_names=rules.item_names() if ready else {},
+        has_filters=any(filters.values()), options=rules.filter_options(filters) if ready else {"item": [], "location": []}))
     response.headers["Vary"] = "X-Requested-With"
     return response
 

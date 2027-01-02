@@ -12,7 +12,7 @@ it. Every function changes the session only: the caller commits. Until migration
 transferred. Not to be confused with services/shared/transfer_history.py, the history of imported and exported files.
 """
 import re
-from collections import namedtuple
+from collections import Counter, namedtuple
 
 from sqlalchemy import func, or_, text
 
@@ -20,9 +20,9 @@ from database.connection import db
 from database.models import EquipmentTransfer, EquipmentTransferItem, ItAsset, LabStation, utcnow
 from services.lab_custodian import equipment_disposal, it_assets, laboratory_items, pc_distribution
 from services.lab_custodian import laboratories as labs
-from services.shared import audit, listing
+from services.shared import audit, listing, page_cache
 from services.shared.archive import actor_name
-from services.shared.filtering import any_of, count, listed, picked
+from services.shared.filtering import any_of, count, listed, picked, picks
 from services.shared.neat_text import neat
 from services.shared.search import best_first, matches_any
 
@@ -293,10 +293,43 @@ def transfer(asset_ids, lab_id, values, user, acquired_on=lambda asset: None):
     return report
 
 
+# ------------------------------------------------------------------ what was transferred, in a word
+OTHER = "Other Equipment"
+
+
+def _find_names():
+    from services.lab_custodian import asset_imports, serviceable_life_items
+    I, A = EquipmentTransferItem, ItAsset
+    rows = db.session.query(I.transfer_id, I.transfer_item_id, I.description, I.asset_id).order_by(I.transfer_item_id).all()
+    whole = {row.asset_id for row in rows if row.asset_id and not _COMPONENT.fullmatch(row.description or "")}
+    kinds = asset_imports.types_of(db.session.query(A.asset_id, A.description, A.first_import_id, A.last_import_id).filter(A.asset_id.in_(whole)).all()) if whole else {}
+    found = {}
+    for row in rows:
+        part = _COMPONENT.fullmatch(row.description or "")
+        kind = part[1] if part else kinds.get(row.asset_id) or labs.item_type(row.description)
+        if kind == "PC":
+            kind = labs.MAC_PC if row.asset_id in serviceable_life_items.macs() else labs.WINDOWS_PC
+        found.setdefault(row.transfer_id, Counter())[OTHER if kind in ("", "Other") else kind] += 1
+    return found
+
+
+_COMPONENT = re.compile(r"(.+) \(component of .+\)", re.DOTALL)  # component_transfers._line
+
+
+def item_names():
+    """{transfer id: {what was transferred: how many}}: Windows PC, Mac PC, Printer, ..., or the component (Mouse, Keyboard, ...)."""
+    return page_cache.once("_transfer_item_names", _find_names)
+
+
+def _with_item(name):
+    """The transfers of this kind of item."""
+    return EquipmentTransfer.transfer_id.in_([id_ for id_, names in item_names().items() if name in names])
+
+
 # ------------------------------------------------------------------ the list
 def list_filters(args):
     start, end = listing.date_span(args)
-    return {"q": args.get("q", "").strip()[:100], "location": picked(args, "location"), "from": start, "to": end}
+    return {"q": args.get("q", "").strip()[:100], "item": picked(args, "item", longest=100), "location": picked(args, "location"), "from": start, "to": end}
 
 
 def _all():
@@ -308,9 +341,10 @@ def _at_place(name):
     return or_(func.lower(T.from_place) == name.lower(), func.lower(T.to_place) == name.lower())
 
 
-def _has_item(pattern, _word):
+def _has_item(pattern, word):
     T, I = EquipmentTransfer, EquipmentTransferItem
-    return T.transfer_id.in_(db.select(I.transfer_id).where(or_(*(c.ilike(pattern) for c in (I.property_number, I.description, I.accountable_person)))))
+    named = [id_ for id_, names in item_names().items() if any(word.lower() in name.lower() for name in names)]
+    return T.transfer_id.in_(named) | T.transfer_id.in_(db.select(I.transfer_id).where(or_(*(c.ilike(pattern) for c in (I.property_number, I.description, I.accountable_person)))))
 
 
 def _conditions(filters):
@@ -318,6 +352,8 @@ def _conditions(filters):
     if filters["q"]:
         used["q"] = matches_any(filters["q"], T.report_number, T.from_place, T.to_place, T.released_by, T.received_by, T.approved_by, T.reason,
                                 _has_item, among=_all())
+    if filters["item"]:
+        used["item"] = any_of(_with_item, filters["item"])
     if filters["location"]:
         used["location"] = any_of(_at_place, filters["location"])
     if filters["from"]:
@@ -328,11 +364,12 @@ def _conditions(filters):
 
 
 def filter_options(filters):
-    T = EquipmentTransfer
+    from services.lab_custodian.asset_maintenance import kind_order
+    T, items = EquipmentTransfer, sorted({name for names in item_names().values() for name in names} | set(picks(filters["item"])), key=kind_order)
     names = [name for (name,) in db.session.query(T.from_place).union(db.session.query(T.to_place))]
     names = sorted({name.lower(): name for name in names}.values(), key=lambda name: (name == STORAGE, _natural(name)))
-    n = count(_all(), _conditions(filters), {"location": {name: _at_place(name) for name in names}})
-    return {"location": listed("All Locations", names, n["location"])}
+    n = count(_all(), _conditions(filters), {"item": {name: _with_item(name) for name in items}, "location": {name: _at_place(name) for name in names}})
+    return {"item": listed("All Items", items, n["item"]), "location": listed("All Locations", names, n["location"])}
 
 
 def _natural(name):

@@ -197,6 +197,10 @@ def test_the_list(world):
     assert found(q="ZZ") == [second, first] and found(q="ZZ Lab 1-1") == [first] and found(q=second.report_number) == [second]
     assert found(location="ZZ Lab 2") == [first] and found(location="ZZ Lab 2||Storage Room") == [second, first]
     assert found(q="ZZ", to="2001-01-01") == []
+    # what was transferred: its kind, as a filter and as a word to search for
+    assert rules.item_names()[second.transfer_id] == {"Windows PC": 1}
+    assert second in found(item="Windows PC") and second not in found(item="Mac PC") and second in found(item="Mac PC||Windows PC") and second in found(q="windows")
+    assert "Windows PC" in [name for name, *_ in rules.filter_options(rules.list_filters({}))["item"]]
     assert {name for name, *_ in rules.filter_options(rules.list_filters({}))["location"]} >= {"", "ZZ Lab 1", "ZZ Lab 2", "Storage Room"}
 
 
@@ -228,7 +232,9 @@ def test_the_pages(app, monkeypatch):
         assert "Ben Reyes" in report and "ZZ Page Lab 1-1" in report and "Accountability Form" in report
         printed = client.get(done.headers["Location"] + "/print").get_data(as_text=True)
         assert "Property Transfer Report" in printed and "Received by" in printed and "Prepared by" not in printed
-        assert "ZZ Page Lab 1-1" in client.get("/my/transfer-report?q=ZZ+Page").get_data(as_text=True)
+        listed = client.get("/my/transfer-report?q=ZZ+Page").get_data(as_text=True)
+        assert re.findall(r"<th[^>]*>([^<]+)</th>", listed) == ["Property Number", "Items Transferred", "From", "To", "Date Transferred", "Received By"]
+        assert "ZZ Page Lab 1-1" in listed and "PTR-" not in listed and "All Items" in listed and ">Windows PC</div>" in listed
         assert client.get("/my/transfer-report/export?q=ZZ+Page").status_code == 200
         again = client.post("/my/transfer-report/new", data=sent)  # the same form sent twice
         assert again.status_code == 302 and again.headers["Location"].endswith(f"/my/laboratories/{one_id}")

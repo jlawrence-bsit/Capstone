@@ -44,6 +44,8 @@ def test_a_component_goes_to_a_pc_without_a_working_one(world):  # noqa: F811
     assert [(i.property_number, i.description, i.condition, i.from_pc, i.to_pc) for i in report.items] == [
         ("ZZ Lab 1-1", "Monitor (component of PC 1)", "Working", "1", "1"), ("ZZ Lab 1-1", "Mouse (component of PC 1)", "Working", "1", "1")]
     assert (report.from_place, report.to_place) == ("ZZ Lab 1", "ZZ Lab 2")
+    assert rules.item_names()[report.transfer_id] == {"Monitor": 1, "Mouse": 1}
+    assert report in rules.transfers_query(rules.list_filters({"item": "Mouse"})).all() and report not in rules.transfers_query(rules.list_filters({"item": "Keyboard"})).all()
     # within the same laboratory, and its issue goes with it
     labs.apply_statuses(near.station, {"keyboard": "Not Working"}, USER, issues={"keyboard": "Stuck keys"})
     labs.apply_statuses(pc.station, {"keyboard": "Missing"}, USER)

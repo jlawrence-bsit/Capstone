@@ -16,6 +16,7 @@
     </div>
     <div class="panel-body">
         {% call m.filter_bar(url_for('records.equipment_transfers'), 'Filter equipment transfers', has_filters, q=filters.q, search='report number, property number, description, location, reason or the people of the transfer', results='transfer-results', empty=not (pagination and pagination.items)) %}
+            {{ m.select_filter('item', options.item, filters.item, 'Filter by Item') }}
             {{ m.select_filter('location', options.location, filters.location, 'Filter by Location') }}
             {{ m.date_range('from', filters['from']|string if filters['from'], 'to', filters['to']|string if filters['to'], 'Date Transferred') }}
         {% endcall %}

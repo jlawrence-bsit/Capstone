@@ -6,8 +6,8 @@
 <div class="table-wrap">
     <table class="event-table schedule-table mt-table card-table" data-fit>
         <thead><tr>
-            <th data-whole>Report Number</th>
             <th class="mt-number" data-whole>Property Number</th>
+            <th data-yields>Items Transferred</th>
             <th>From</th>
             <th>To</th>
             <th>Date Transferred</th>
@@ -17,8 +17,9 @@
             {% for transfer in pagination.items %}
             {% set open_url = url_for('records.equipment_transfer', transfer_id=transfer.transfer_id, back=back or none) %}
             <tr data-open="{{ open_url }}">
-                <td data-label="Report Number"><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ transfer.report_number }}</strong></a></td>
-                <td data-label="Property Number"><div>{% if transfer.items %}{{ transfer.items[0].property_number }}{% if transfer.items|length > 1 %}<span class="cell-time">and {{ transfer.items|length - 1 }} more</span>{% endif %}{% else %}—{% endif %}</div></td>
+                {% set numbers, names = transfer.items|map(attribute='property_number')|unique|list, item_names.get(transfer.transfer_id, {}).items()|list %}
+                <td data-label="Property Number"><div><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ numbers[0] if numbers else '—' }}</strong></a>{% if numbers|length > 1 %}<span class="cell-time">and {{ numbers|length - 1 }} more</span>{% endif %}</div></td>
+                <td data-label="Items Transferred"><div>{% for name, count in names[:3] %}{{ name }}{{ ' (' ~ count ~ ')' if count > 1 }}{{ ', ' if not loop.last }}{% else %}—{% endfor %}{% if names|length > 3 %}<span class="cell-time">and {{ names|length - 3 }} more</span>{% endif %}</div></td>
                 <td data-label="From">{{ transfer.from_place }}</td>
                 <td data-label="To">{{ transfer.to_place }}</td>
                 <td data-label="Date Transferred">{{ transfer.transferred_on.strftime('%b %d, %Y')|replace(' 0', ' ') }}</td>
