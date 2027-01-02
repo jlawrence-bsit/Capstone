@@ -1,0 +1,13 @@
+{# Attaching the proof of a transfer, in its form (equipment_transfer_form.html) and on its report (equipment_transfer.html).
+   proof: services/lab_custodian/transfer_proof.py; most: how many files can still be attached. static/lab_custodian/transfer_proof.js lists what is chosen. #}
+{% macro proof_zone(proof, most, labelled_by) -%}
+<div class="tr-proof" data-proof>
+    <input type="file" class="dropzone-input" id="tr-proof" name="proof" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"{{ ' multiple' if most > 1 }} aria-labelledby="{{ labelled_by }}" aria-describedby="tr-proof-hint" data-most="{{ most }}" data-max-mb="{{ proof.MAX_MB }}">
+    <label class="dropzone" for="tr-proof">
+        <span class="dropzone-title"><strong>Drag and drop files</strong> or <span class="dropzone-link">browse</span></span>
+        <span class="dropzone-hint" id="tr-proof-hint">PDF, JPG or PNG &middot; up to {{ proof.MAX_MB }} MB each &middot; {{ most }} file{{ 's' if most != 1 }} maximum</span>
+    </label>
+    <p class="upload-status is-error" role="alert" data-proof-error hidden></p>
+    <ul class="upload-queue" aria-label="Chosen files" data-proof-list hidden></ul>
+</div>
+{%- endmacro %}

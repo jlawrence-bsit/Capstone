@@ -43,7 +43,7 @@ from services.shared.audit import record_event, register_request_audit
 from services.shared.formatting import duration, filesize
 from services.shared.neat_text import neat
 from services.shared import activity_text, appearance_images, archive, date_filters, document_preview, listing, transfer_history
-from services.lab_custodian import asset_imports, it_assets
+from services.lab_custodian import asset_imports, it_assets, transfer_proof
 from services.shared import notification_popups
 from services.super_admin import auto_backup, error_log, performance
 from services.shared import module_access, system_controls, user_sessions
@@ -79,6 +79,8 @@ LARGE_UPLOADS = {
     "property.record_acquisition": MAX_UPLOAD_REQUEST_BYTES,
     "property.check_document": MAX_UPLOAD_REQUEST_BYTES,
     "superadmin.upload_backup": 512 * 1024 * 1024,
+    "records.transfer_equipment": transfer_proof.MAX_REQUEST_BYTES,
+    "records.add_transfer_proof": transfer_proof.MAX_REQUEST_BYTES,
     "records.import_it_assets": asset_imports.MAX_FILE_BYTES + 1024 * 1024,
     "property.import_records": asset_imports.MAX_FILE_BYTES + 1024 * 1024,
 }

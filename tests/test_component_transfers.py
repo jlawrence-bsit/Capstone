@@ -6,7 +6,7 @@ import pytest
 from werkzeug.datastructures import MultiDict
 
 from clients import app, client_for  # noqa: F401 - fixtures
-from services.lab_custodian import component_transfers as parts, equipment_transfers as rules, laboratories as labs
+from services.lab_custodian import component_transfers as parts, equipment_transfers as rules, laboratories as labs, transfer_proof
 from test_equipment_transfers import USER, _asset, _form, _lab, world  # noqa: F401 - fixture
 
 
@@ -126,7 +126,7 @@ def test_the_form(app):  # noqa: F811
         alone = client.get(f"/my/transfer-report/new?opened=station&pc={station_id}&only=mouse").get_data(as_text=True)
         ticked = lambda page: re.findall(r'name="part" value="(\w+)"[^>]* checked', page)
         assert "Components to Transfer" in alone and ticked(alone) == ["mouse"] and "Whole PC" not in alone and 'value="keyboard"' in alone
-        assert re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', alone) == ["PC Details", "Components to Transfer", "Transfer Details", "Accountability"]
+        assert re.findall(r'<h3 id="sec-[^"]+">([^<]+)</h3>', alone) == ["PC Details", "Components to Transfer", "Transfer Details", "Accountability", *(["Proof of Transfer"] if transfer_proof.ready() else [])]
         assert alone.count("ZZ Part Lab 1-1") == 1 and "Ana Cruz" not in alone  # the PC it comes from
         offered = re.search(r"""name="released_by"[^>]*data-choices='([^']+)'""", alone)[1]
         assert offered.count("false") == 1 and '"Laboratory Custodian"' in offered  # only the custodian releases it

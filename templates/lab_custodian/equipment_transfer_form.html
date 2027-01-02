@@ -2,6 +2,7 @@
 {% import "shared/macros.html" as m %}
 {% from "lab_custodian/_maintenance.html" import problems_notice %}
 {% from "lab_custodian/_status_mark.html" import pc_status_mark, status_mark %}
+{% from "lab_custodian/_transfer_proof.html" import proof_zone %}
 
 {# Transfer equipment of a laboratory: where to, and who released and received it. Context: users/lab_custodian/equipment_transfers.py transfer_equipment. #}
 {% block title %}Transfer Equipment{% endblock %}
@@ -18,7 +19,7 @@
         <div class="page-head-text"><h2>Transfer Equipment</h2></div>
     </header>
     {{ problems_notice(problems) }}
-    <form method="post" action="{{ url_for('records.transfer_equipment') }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if problems }} aria-label="Transfer equipment">
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('records.transfer_equipment') }}" class="event-edit asset-edit-form" data-guard-changes{{ ' data-changed' if problems }} aria-label="Transfer equipment">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="hidden" name="from_lab" value="{{ lab.lab_id }}">
         {% for key, value in kept.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
@@ -85,6 +86,12 @@
                 {{ name_field('approved_by', 'Approved By', false) }}
             </div>
         </section>
+        {% if proof.ready() %}
+        <section class="schedule-panel" aria-labelledby="sec-proof">
+            <div class="panel-header"><div class="panel-heading"><h3 id="sec-proof">Proof of Transfer</h3></div></div>
+            <div class="panel-body">{{ proof_zone(proof, proof.MOST, 'sec-proof') }}</div>
+        </section>
+        {% endif %}
         <div class="form-actions">
             <a class="schedule-btn" href="{{ back_url }}">Cancel</a>
             <button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Save Transfer</button>
@@ -96,4 +103,5 @@
 {% block page_scripts %}<script src="{{ url_for('static', filename='js/unsaved_changes.js') }}"></script>
 <script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
 <script src="{{ url_for('static', filename='js/choice_field.js') }}"></script>
+{% if proof.ready() %}<script src="{{ url_for('static', filename='lab_custodian/transfer_proof.js') }}"></script>{% endif %}
 {% if groups %}<script src="{{ url_for('static', filename='lab_custodian/transfer_form.js') }}"></script>{% endif %}{% endblock %}

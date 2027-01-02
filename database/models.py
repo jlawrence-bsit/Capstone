@@ -617,6 +617,24 @@ class EquipmentTransferItem(db.Model):
     )
 
 
+class EquipmentTransferFile(db.Model):
+    """A proof of a transfer: an image or a PDF file (services/lab_custodian/transfer_proof.py). Added by
+    migrations/manual/48_equipment_transfer_files.sql."""
+
+    __tablename__ = "equipment_transfer_files"
+
+    file_id = db.Column(db.BigInteger, primary_key=True)
+    transfer_id = db.Column(db.BigInteger, db.ForeignKey("equipment_transfers.transfer_id", ondelete="CASCADE"), nullable=False)
+    file_name = db.Column(db.String(255), nullable=False)
+    file_size = db.Column(db.Integer, nullable=False)
+    body = db.deferred(db.Column(db.LargeBinary, nullable=False))  # read only when the file is opened
+    uploaded_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, server_default=func.now())
+    uploaded_by = db.Column(db.BigInteger, db.ForeignKey("users.user_id", ondelete="SET NULL"))
+    uploaded_by_name = db.Column(db.String(255), nullable=False)
+
+    __table_args__ = (db.Index("idx_equipment_transfer_files_transfer", "transfer_id"),)
+
+
 class Department(db.Model):
     __tablename__ = "departments"
 

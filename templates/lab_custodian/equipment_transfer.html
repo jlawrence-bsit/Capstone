@@ -1,6 +1,7 @@
 {% extends "lab_custodian/_maintenance_base.html" %}
 {% import "shared/macros.html" as m %}
 {% from "shared/_record.html" import row %}
+{% from "lab_custodian/_transfer_proof.html" import proof_zone %}
 
 {# One transfer: its details, who is accountable, and its items as they were on that day. #}
 {% block title %}{{ transfer.report_number }} · Transfer Report{% endblock %}
@@ -57,7 +58,26 @@
             </div>
         </div>
     </section>
+    {% if proof.ready() %}
+    <section class="schedule-panel" aria-labelledby="sec-proof">
+        <div class="panel-header"><div class="panel-heading"><h3 id="sec-proof">Proof of Transfer</h3></div></div>
+        <div class="panel-body">
+            {% if files %}<ul class="upload-queue tr-files">{% for file in files %}
+                <li><a class="tr-file" {{ m.file_attrs(url_for('records.transfer_proof_file', transfer_id=transfer.transfer_id, file_id=file.file_id), file.file_name, size=file.file_size, meta=(file.uploaded_at|display_datetime) ~ ' by ' ~ file.uploaded_by_name) }}>{{ m.file_badge(file.file_name) }}<span class="file-info"><span class="file-name">{{ file.file_name }}</span><span class="file-size">{{ file.file_size|filesize }}</span></span></a></li>{% endfor %}
+            </ul>{% endif %}
+            {% if files|length < proof.MOST %}
+            <form method="post" enctype="multipart/form-data" action="{{ url_for('records.add_transfer_proof', transfer_id=transfer.transfer_id) }}" aria-label="Attach proof of transfer">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="back" value="{{ back }}">
+                {{ proof_zone(proof, proof.MOST - files|length, 'sec-proof') }}
+                <div class="upload-actions" data-proof-save><button type="submit" class="schedule-btn schedule-btn-primary btn-save" data-loading-text="Saving...">Save</button></div>
+            </form>
+            {% endif %}
+        </div>
+    </section>
+    {% endif %}
 </div>
 {% endblock %}
 
-{% block page_scripts %}<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/it_assets.js') }}"></script>
+{% if proof.ready() %}<script src="{{ url_for('static', filename='lab_custodian/transfer_proof.js') }}"></script>{% endif %}{% endblock %}

@@ -4,12 +4,14 @@ Transferring equipment of a laboratory (from its page, a PC's page or an item's 
 transfers (live search, filters, pages and Excel file), one report, and its printable accountability form. The rules live in
 services/lab_custodian/equipment_transfers.py.
 """
-from flask import abort, current_app, flash, redirect, render_template, request, url_for
+from io import BytesIO
+
+from flask import abort, current_app, flash, redirect, render_template, request, send_file, url_for
 from flask_login import current_user
 
 from database.connection import db
-from database.models import EquipmentTransfer
-from services.lab_custodian import asset_imports, cleaning_schedules, component_transfers, it_assets, serviceable_life_reminders
+from database.models import EquipmentTransfer, EquipmentTransferFile
+from services.lab_custodian import asset_imports, cleaning_schedules, component_transfers, it_assets, serviceable_life_reminders, transfer_proof
 from services.lab_custodian import equipment_transfers as rules
 from services.shared import audit, listing, record_print, sheets, transfer_history
 from services.shared.sheets import Column
@@ -77,8 +79,47 @@ def export_equipment_transfers():
 def equipment_transfer(transfer_id):
     back = request.args.get("back", "")
     return _no_store(render_template(
-        "lab_custodian/equipment_transfer.html", nav=NAV, transfer=_get_transfer(transfer_id),
+        "lab_custodian/equipment_transfer.html", nav=NAV, transfer=_get_transfer(transfer_id), proof=transfer_proof,
+        files=transfer_proof.of(transfer_id), back=back,
         back_url=url_for("records.equipment_transfers") + (f"?{back}" if back and not back.startswith(("/", "http")) else "")))
+
+
+@records_bp.route("/transfer-report/<int:transfer_id>/proof", methods=["POST"])
+@lab_custodian_required
+def add_transfer_proof(transfer_id):
+    """Attach the proof of a transfer that was saved before, such as its signed accountability form."""
+    transfer = _get_transfer(transfer_id)
+    if not transfer_proof.ready():
+        abort(404)
+    try:
+        files = transfer_proof.read(request.files.getlist("proof"))
+        transfer_proof.add(transfer, files, current_user)
+        db.session.commit()
+        flash("Proof of transfer attached.", "success")
+    except transfer_proof.ProofError as error:
+        db.session.rollback()
+        flash(str(error), "error")
+    except Exception:  # noqa: BLE001
+        db.session.rollback()
+        current_app.logger.exception("Unable to attach the proof of a transfer.")
+        flash("Unable to attach the file. Please try again.", "error")
+    back = request.form.get("back", "")
+    return redirect(url_for("records.equipment_transfer", transfer_id=transfer_id, **({"back": back} if back else {})))
+
+
+@records_bp.route("/transfer-report/<int:transfer_id>/proof/<int:file_id>")
+@lab_custodian_required
+def transfer_proof_file(transfer_id, file_id):
+    """Open one proof of a transfer, or download it (?download=1)."""
+    _get_transfer(transfer_id)
+    found = db.session.get(EquipmentTransferFile, file_id) if transfer_proof.ready() else None
+    if found is None or found.transfer_id != transfer_id:
+        abort(404)
+    response = _no_store(send_file(BytesIO(found.body), mimetype=transfer_proof.MIME_TYPES[transfer_proof.extension(found.file_name)],
+                                   as_attachment=request.args.get("download") == "1", download_name=found.file_name))
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"  # shown inside the file viewer
+    return response
 
 
 @records_bp.route("/transfer-report/<int:transfer_id>/print")
@@ -136,6 +177,11 @@ def transfer_equipment():
     if request.method == "POST":
         values = {**values, **rules.form_values(request.form), **(component_transfers.form_values(request.form, offer) if only_parts else {})}
         problems = component_transfers.form_problems(values, offer, lab) if only_parts else rules.form_problems(values, choices, lab)
+        proof = []
+        try:
+            proof = transfer_proof.read(request.files.getlist("proof"))
+        except transfer_proof.ProofError as error:
+            problems = [*problems, str(error)]
         if not problems:
             try:
                 if only_parts:
@@ -145,6 +191,7 @@ def transfer_equipment():
                     report = rules.transfer(_ids("asset"), lab.lab_id, values, current_user, asset_imports.acquired_on)
                     what, place = "item", report.to_place
                 transfer_id, count = report.transfer_id, len(report.items)
+                transfer_proof.keep(report, proof, current_user)
                 db.session.commit()
             except rules.TransferError as error:
                 db.session.rollback()
@@ -168,6 +215,8 @@ def transfer_equipment():
                 return redirect(_opened_from(lab, items)[1])
         else:
             status = 400
+        if proof:  # a browser never sends a chosen file back to the form
+            problems = [*problems, "Attach the proof of transfer again."]
     kept, back_url, back_label = _opened_from(lab, items)
     return _no_store((render_template(
         "lab_custodian/equipment_transfer_form.html", nav="maintenance" if kept.get("origin") == "maintenance" else "laboratories",
@@ -176,5 +225,5 @@ def transfer_equipment():
         signatories=rules.signatories(current_user), only=only, unit=offer.asset if offer else None, inside=component_transfers.internal_keys(),
         groups=rules.labs.part_groups([component_transfers.unit_part(offer), *offer.parts]) if offer else [],
         parts_data={"choices": _choices(choices), "places": _choices(component_transfers.destinations()), "receivers": component_transfers.receivers(offer)} if offer else None,
-        problems=problems, kept=kept, back_url=back_url, back_label=back_label, today=it_assets.today().isoformat(),
+        proof=transfer_proof, problems=problems, kept=kept, back_url=back_url, back_label=back_label, today=it_assets.today().isoformat(),
         name_longest=rules.NAME_LONGEST, reason_longest=rules.REASON_LONGEST, place_longest=rules.PLACE_LONGEST), status))

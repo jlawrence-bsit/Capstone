@@ -956,6 +956,7 @@ RENDERERS = {
     "IT_ASSET_REMARKS_UPDATED": _asset_changed,
     "IT_ASSET_DATE_FILLED": _asset_changed,
     "EQUIPMENT_TRANSFERRED": _as_written,
+    "TRANSFER_PROOF_ADDED": _as_written,
     "EQUIPMENT_CONDEMNED": _as_written,
     "EQUIPMENT_CONDEMNATION_REVERSED": _as_written,
     "LAB_IMPORTED": _labs_imported,

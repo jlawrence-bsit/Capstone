@@ -69,6 +69,17 @@
 .tr-part { min-height: 42px; border-bottom: 1px solid #e2e8f0; }
 .tr-part:last-child { border-bottom: 0; }
 .tr-part > span:first-of-type { flex: 1; min-width: 0; }
+/* The proof of a transfer (_transfer_proof.html) */
+.tr-proof { position: relative; }
+.tr-proof .dropzone { margin: 0; padding: 20px; font-weight: 400; }
+.tr-proof .dropzone-hint.dropzone-hint { margin-top: 4px !important; }
+.tr-proof .dropzone-input:focus-visible + .dropzone { border-color: var(--theme-primary, #0f766e); box-shadow: 0 0 0 3px rgba(15, 118, 110, .2); }
+.tr-proof [hidden], .upload-actions[data-proof-save][hidden] { display: none; }
+.upload-queue.tr-files { margin: 0; }
+.tr-files + form { margin-top: 14px; }
+.upload-queue.tr-files li { padding: 0; }
+.tr-file { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 9px 12px; border-radius: 10px; color: var(--ink); text-decoration: none; }
+.tr-file:hover { background: #f8fafd; }
 /* A text field with choices (static/js/choice_field.js) */
 .schedule-page.schedule-page input[type="text"][data-choices]:not(:disabled) { padding-right: 32px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; background-position: right 10px center !important; background-repeat: no-repeat !important; text-overflow: ellipsis; }
 .choice-list { position: fixed; inset: auto; right: auto; bottom: auto; box-sizing: border-box; min-width: 0; max-width: calc(100vw - 16px); margin: 0; z-index: 1000; }
