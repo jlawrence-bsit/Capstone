@@ -35,11 +35,16 @@ def test_the_property_number_is_not_shown_twice(world, monkeypatch):
     monkeypatch.setattr(equipment_disposal, "in_use", lambda: ItAsset.property_number.like("ZZ-%"))
     _confirm(world, _upload(world, _xlsx([["OLD PROPERTY CODE", "NEW PROPERTY CODE", "Description"], ["", "ZZ-T-1", "Projector"]])))
     page = world.get(URL).get_data(as_text=True)
-    assert "New Property Code" in _heads(page) and "Property Number" not in _heads(page)
-    assert '<strong class="asset-number">ZZ-T-1</strong>' in page
-    _confirm(world, _upload(world, _xlsx([["Property No.", "Description"], ["ZZ-T-2", "Printer"]])))  # an item without the code: both are needed
+    assert [h for h in _heads(page) if "Property" in h] == ["Old Property Code", "New Property Code"]
+    assert '<strong class="asset-number">ZZ-T-1</strong>' in page and page.count(">ZZ-T-1<") == 1
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Description"], ["ZZ-T-2", "Printer"]])))  # another file names it otherwise: still one column
     page = world.get(URL).get_data(as_text=True)
-    assert "New Property Code" in _heads(page) and '<strong class="asset-number">ZZ-T-2</strong>' in page
+    assert "Property No." in _heads(page) and "New Property Code" not in _heads(page)
+    assert all(page.count(f'<strong class="asset-number">{n}</strong>') == page.count(f">{n}<") == 1 for n in ("ZZ-T-1", "ZZ-T-2"))
+    assert _sheet(world, URL + "/export")[0].count("New Property Code") == 0
+    _asset("ZZ-T-1").new_property_code = "ZZ-NEW-1"  # two different numbers: both are needed
+    page = world.get(URL).get_data(as_text=True)
+    assert "New Property Code" in _heads(page) and "Property No." in _heads(page)
 
 
 def test_one_item_is_saved_and_the_export_has_it(world, monkeypatch):

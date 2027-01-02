@@ -44,16 +44,23 @@ def _in_use():
 def table(assets):
     """([(key, heading)], [(asset, {key: value})]): the columns of the files as they name and place them (asset_imports.every_column)."""
     names, rows = asset_imports.every_column(assets, always=(*NOTED, *_in_use()))
-    if _number_repeated(names):
-        names = [(key, name) for key, name in names if key != "property_number"]
-    return [(key, NOTED.get(key, name)) for key, name in names], list(zip(assets, rows))
+    drop = _repeated_number(names)
+    if drop == "property_number":
+        for asset, row in zip(assets, rows):  # an item from a file without that column has its number there too
+            row["new_property_code"] = row["new_property_code"] or asset.property_number
+    return [(key, NOTED.get(key, name)) for key, name in names if key != drop], list(zip(assets, rows))
 
 
-def _number_repeated(names):
-    """Whether the Property Number is only the New Property Code of the files again: no file has a column for it, and every item has the same in both."""
-    names = dict(names)
-    return ("new_property_code" in names and names.get("property_number") == it_assets.FIELD_BY_KEY["property_number"].label
-            and it_assets._every().filter(ItAsset.property_number.is_distinct_from(ItAsset.new_property_code)).first() is None)
+def _repeated_number(names):
+    """The column that only repeats the property number, or None: files call it Property No. or New Property Code, and both are shown only when some item
+    has two different ones. The column named by a file is the one that stays."""
+    names, A = dict(names), ItAsset
+    if not {"property_number", "new_property_code"} <= set(names):
+        return None
+    code = func.lower(func.btrim(A.new_property_code))
+    if it_assets._every().filter(code != "", code != func.lower(func.btrim(A.property_number))).first() is not None:
+        return None
+    return "property_number" if names["property_number"] == it_assets.FIELD_BY_KEY["property_number"].label else "new_property_code"
 
 
 def problems(values):

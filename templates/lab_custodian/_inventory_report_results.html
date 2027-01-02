@@ -17,7 +17,7 @@
     <table class="event-table schedule-table asset-table card-table ir-table" data-own-columns>
         <thead><tr>
             <th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every item on this page"></th>
-            {% for key, name in columns %}<th{% if key == 'description' %} class="col-desc"{% endif %}>{{ name|heading }}</th>{% endfor %}
+            {% for key, name in columns %}<th{% if key == 'description' %} class="col-desc"{% endif %}>{{ detail_label(name) }}</th>{% endfor %}
             <th class="ir-condition">{{ rules.NOTED.condition }}</th>
             <th class="ir-remarks">{{ rules.NOTED.remarks }}</th>
         </tr></thead>
@@ -27,7 +27,7 @@
             <tr>
                 <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}" form="inventory-bulk" data-bulk-item aria-label="Select property {{ asset.property_number }}"></td>
                 {% for key, name in columns %}{% set value = row.get(key) %}
-                <td data-label="{{ name|heading }}"{% if key == 'description' %} class="col-desc"{% endif %}>{% if value is none or value == '' or value is undefined %}—{% elif key == 'acquisition_cost' %}{{ '{:,.2f}'.format(value) }}{% elif key == number_key %}<strong class="asset-number">{{ value }}</strong>{% else %}{{ value|string|neat(name) }}{% endif %}</td>
+                <td data-label="{{ detail_label(name) }}"{% if key == 'description' %} class="col-desc"{% endif %}>{% if value is none or value == '' or value is undefined %}—{% elif key == 'acquisition_cost' %}{{ '{:,.2f}'.format(value) }}{% elif key == number_key %}<strong class="asset-number">{{ value }}</strong>{% else %}{{ value|string|neat(name) }}{% endif %}</td>
                 {% endfor %}
                 <td data-label="{{ rules.NOTED.condition }}" class="ir-condition"><input type="text" data-note="condition" data-asset="{{ asset.asset_id }}" data-saved="{{ condition }}" value="{{ condition }}" maxlength="100" autocomplete="off" data-choices="{{ rules.CONDITIONS|join('|') }}" aria-label="Condition, property {{ asset.property_number }}"></td>
                 <td data-label="{{ rules.NOTED.remarks }}" class="ir-remarks"><textarea data-note="remarks" data-asset="{{ asset.asset_id }}" data-saved="{{ remarks }}" rows="1" maxlength="4000" aria-label="Remarks, property {{ asset.property_number }}">{{ remarks }}</textarea></td>
