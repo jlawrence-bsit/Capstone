@@ -249,6 +249,21 @@ def serviceable_life(asset, on=None):
             "remaining": remaining, "ends": ends, "problem": None}
 
 
+def with_end(life, acquired):
+    """A serviceable life (serviceable_life()) with `until`, when it ends: the acquisition date (as its file wrote it) in the year it ends
+    ("05/01/2028"), or only that year when the full date is not known."""
+    if not life or not life["ends"]:
+        return life
+    day = parse_date(acquired)[0] if acquired else None
+    if day is None:
+        return {**life, "until": str(life["ends"])}
+    try:
+        day = day.replace(year=life["ends"])
+    except ValueError:  # acquired on February 29
+        day = day.replace(year=life["ends"], day=28)
+    return {**life, "until": f"{day:%m/%d/%Y}"}
+
+
 def life_text(life):
     """A serviceable life (serviceable_life()) in words: "4 years left", "Ends this year", or Beyond Serviceable Life once it has passed."""
     if not life:

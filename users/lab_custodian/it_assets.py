@@ -284,6 +284,7 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
     view = ("all" if editing or condemned else "maintenance" if _in_maintenance() and (upkeep["schedule"] or upkeep["total"])
             else "laboratory" if origin and not _in_maintenance() and (lab_record or assigned_lab) else "equipment")
     columns, blank, others = imports.listing(asset)  # Edit has the columns of the asset's newest import; blank there: blank here
+    acquired = imports.acquired_on(asset)
     return _no_store((render_template(
         "lab_custodian/it_asset_details.html", nav="equipment_disposal" if condemned else "maintenance" if _in_maintenance() else "laboratories" if origin else "it_assets", asset=asset, editing=editing,
         origin=origin[0] if origin else {}, in_maintenance=not condemned and _in_maintenance(),
@@ -293,8 +294,8 @@ def render_asset(asset, editing=False, values=None, problems=(), status=200, lab
         back_label=equipment_disposal.PANEL if condemned else origin[2] if origin else "IT Equipment Management",
         blank=blank, others=others, is_old=rules.is_old_number, detail_label=rules.detail_label,
         values={f.key: "" if f.key in blank else getattr(asset, f.key) or "" for f in rules.EDITABLE} | (values or {}), problems=problems, columns=columns,
-        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.serviceable_life(asset),
-        warranty=imports.warranty(asset, imports.appearances(asset)), acquired_on=imports.acquired_on(asset),
+        fields=rules.FIELD_BY_KEY, show=rules.show, life=rules.with_end(rules.serviceable_life(asset), acquired),
+        warranty=imports.warranty(asset, imports.appearances(asset)), acquired_on=acquired,
         lab_record=lab_record, lab_values=lab_values or {},
         station_version=lab_rules.version(lab_record["station"]) if lab_record else "", value_longest=lab_rules.VALUE_LONGEST,
         version=rules.version(asset), upkeep=upkeep, view=view, counted=cleaning_schedules.dates_of(asset), maint=asset_maintenance,

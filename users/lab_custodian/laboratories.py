@@ -442,6 +442,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
                            else current[key].property_number if key in current else "" for key, _ in columns}}
     components = rules.components_of(station.lab)
     overall = rules.pc_status(station, components)
+    acquired = asset_imports.acquired_on(unit) if unit else None
     return _no_store((render_template(
         "lab_custodian/lab_station.html", nav="laboratories", station=station, lab=station.lab, slots=columns,
         text_keys=text, locked=rules.locked_columns(station.lab), detail_of=rules.detail_of,
@@ -450,7 +451,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         lives={number: asset_rules.serviceable_life(asset) for number, asset in found.items()},
         plain_serial=rules.plain_serial, unmatched=rules.UNMATCHED, value_longest=rules.VALUE_LONGEST,
         origin={"station": station.station_id},
-        unit=unit, whole_set=rules.whole_set(station), unit_acquired=asset_imports.acquired_on(unit) if unit else None, unit_life=asset_rules.serviceable_life(unit) if unit else None,
+        unit=unit, whole_set=rules.whole_set(station), unit_acquired=acquired, unit_life=asset_rules.with_end(asset_rules.serviceable_life(unit), acquired) if unit else None,
         values=values,
         current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
         can_maintain=not editing and unit is not None and not equipment_disposal.of(unit),

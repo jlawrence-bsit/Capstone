@@ -159,6 +159,7 @@
                 {% if editing %}{{ edit_row('condition', fields['condition'].label, values.condition|neat, 100) }}{% else %}{{ row('Condition', values.condition|neat or '—') }}{% endif %}
                 {% if life %}{# PCs and the items added in Serviceable Life #}
                 {{ row('Serviceable Life', life.label) }}
+                {% if life.until %}{{ row('Serviceable Until', life.until) }}{% endif %}
                 {{ row('Remaining', life.remaining or life.problem or '—') }}
                 {{ row('Age', life.age or '—') }}
                 {% endif %}

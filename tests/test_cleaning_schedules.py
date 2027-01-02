@@ -270,6 +270,19 @@ def test_the_condition_after_is_required_and_the_field_shows_the_present_one(cle
         assert re.findall(r"<dt>([^<]+)</dt>", page)[:5] == ["Date Done", "Performed By", "Condition", "Work Done", "Remarks"]
 
 
+def test_the_page_of_a_pc_shows_when_its_serviceable_life_ends(clean):
+    life = {"ends": 2028}
+    assert [it_assets.with_end(life, day)["until"] for day in ("05/01/2023", "02/29/2024", None)] == ["05/01/2028", "02/29/2028", "2028"]
+    assert it_assets.with_end({"ends": 2029}, "02/29/2024")["until"] == "02/28/2029"
+    assert it_assets.with_end(None, "05/01/2023") is None and "until" not in it_assets.with_end({"ends": None}, None)
+    _confirm(clean, _upload(clean, _xlsx(MIXED)))
+    _place(clean)
+    pc = _asset("ZZ-PC-1")
+    ends = f"05/01/{2023 + it_assets.serviceable_life_years()}"
+    for url in (f"/my/laboratories/stations/{pc.station_id}/view", f"/my/it-assets/{pc.asset_id}", f"/my/maintenance/items/{pc.asset_id}"):
+        assert re.search(rf"<dt>Serviceable Until</dt>\s*<dd[^>]*>{ends}</dd>", clean.get(url).get_data(as_text=True)), url
+
+
 def test_a_pc_opened_from_its_laboratory_stays_on_its_page(clean):
     _confirm(clean, _upload(clean, _xlsx(MIXED)))
     _place(clean)

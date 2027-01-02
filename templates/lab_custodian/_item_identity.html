@@ -20,7 +20,7 @@
                 {% if not (place or lab_url) %}{% if asset.accountable_person %}{{ row('Accountable Person', asset.accountable_person|neat('accountable_person')) }}{% endif %}{% endif %}
                 {{ row('Condition', asset.condition|neat or '—') }}
                 {% if status %}<div><dt>PC Status</dt><dd>{{ status }}</dd></div>{% endif %}
-                {% if life %}{{ row('Serviceable Life', life.label) }}{% endif %}
+                {% if life %}{{ row('Serviceable Life', life.label) }}{% if life.until %}{{ row('Serviceable Until', life.until) }}{% endif %}{% endif %}
             </dl>
         </div></div></div>
     </section>
