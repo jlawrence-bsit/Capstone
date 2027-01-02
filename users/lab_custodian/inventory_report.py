@@ -29,7 +29,8 @@ def inventory_report():
     names, rows = rules.table(pagination.items) if pagination.items else ([], [])
     response = _no_store(render_template(
         "lab_custodian/_inventory_report_results.html" if partial else "lab_custodian/inventory_report.html", nav=NAV, rules=rules,
-        columns=[(key, name) for key, name in names if key not in rules.NOTED], rows=rows, pagination=pagination, filters=filters, has_filters=rules.has_filters(filters), options=it_assets.filter_options(filters)))
+        columns=[(key, name) for key, name in names if key not in rules.NOTED], rows=rows,
+        number_key="property_number" if "property_number" in dict(names) else "new_property_code", pagination=pagination, filters=filters, has_filters=rules.has_filters(filters), options=it_assets.filter_options(filters)))
     response.headers["Vary"] = "X-Requested-With"
     return response
 

@@ -30,6 +30,18 @@ def test_the_columns_of_the_file_and_condition_and_remarks(world):
     assert _heads(world.get(URL + "?q=ZZ-T-2").get_data(as_text=True)) == heads  # the same columns for every search
 
 
+def test_the_property_number_is_not_shown_twice(world, monkeypatch):
+    from database.models import ItAsset
+    monkeypatch.setattr(equipment_disposal, "in_use", lambda: ItAsset.property_number.like("ZZ-%"))
+    _confirm(world, _upload(world, _xlsx([["OLD PROPERTY CODE", "NEW PROPERTY CODE", "Description"], ["", "ZZ-T-1", "Projector"]])))
+    page = world.get(URL).get_data(as_text=True)
+    assert "New Property Code" in _heads(page) and "Property Number" not in _heads(page)
+    assert '<strong class="asset-number">ZZ-T-1</strong>' in page
+    _confirm(world, _upload(world, _xlsx([["Property No.", "Description"], ["ZZ-T-2", "Printer"]])))  # an item without the code: both are needed
+    page = world.get(URL).get_data(as_text=True)
+    assert "New Property Code" in _heads(page) and '<strong class="asset-number">ZZ-T-2</strong>' in page
+
+
 def test_one_item_is_saved_and_the_export_has_it(world, monkeypatch):
     from services.shared import audit
     logs = []

@@ -44,7 +44,16 @@ def _in_use():
 def table(assets):
     """([(key, heading)], [(asset, {key: value})]): the columns of the files as they name and place them (asset_imports.every_column)."""
     names, rows = asset_imports.every_column(assets, always=(*NOTED, *_in_use()))
+    if _number_repeated(names):
+        names = [(key, name) for key, name in names if key != "property_number"]
     return [(key, NOTED.get(key, name)) for key, name in names], list(zip(assets, rows))
+
+
+def _number_repeated(names):
+    """Whether the Property Number is only the New Property Code of the files again: no file has a column for it, and every item has the same in both."""
+    names = dict(names)
+    return ("new_property_code" in names and names.get("property_number") == it_assets.FIELD_BY_KEY["property_number"].label
+            and it_assets._every().filter(ItAsset.property_number.is_distinct_from(ItAsset.new_property_code)).first() is None)
 
 
 def problems(values):
