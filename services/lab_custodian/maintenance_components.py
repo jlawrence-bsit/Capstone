@@ -6,6 +6,8 @@ internal part is not. The fields are those of the other pages about components (
 """
 from collections import namedtuple
 
+from sqlalchemy.orm import joinedload, selectinload
+
 from database.models import LabStation
 from services.lab_custodian import laboratories as labs
 
@@ -19,6 +21,24 @@ def stations_of(assets):
     found = [asset.station for asset in assets]
     fits = all(station is not None and labs.slots_of(station).get(labs.UNIT) is asset and labs.components_of(station.lab) and not labs.whole_set(station) for asset, station in zip(assets, found))
     return found if fits else []
+
+
+def pc_statuses(assets):
+    """{asset id: (its PC Status, its state, [(component, what is wrong)])} of the PCs among these items that are in a laboratory, as on the page of
+    their laboratory. A Mac is a complete set and has none."""
+    ids = {asset.station_id for asset in assets if asset.station_id}
+    if not ids:
+        return {}
+    parts, found = {}, {}
+    for station in LabStation.query.options(selectinload(LabStation.assets), joinedload(LabStation.lab)).filter(LabStation.station_id.in_(ids)):
+        unit = labs.slots_of(station).get(labs.UNIT)
+        if unit is None:
+            continue
+        if station.lab_id not in parts:
+            parts[station.lab_id] = labs.components_of(station.lab)
+        if status := labs.pc_status(station, parts[station.lab_id]):
+            found[unit.asset_id] = status, labs.PC_STATUS_STATE[status], labs.part_issues(station, [part for part in parts[station.lab_id] if part[0] != labs.UNIT])
+    return found
 
 
 def _version(station):

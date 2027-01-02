@@ -1,6 +1,7 @@
 {# The items of the list (maintenance.html); reloaded on its own when the search or filters change. #}
 {% import "shared/macros.html" as m %}
 {% from "lab_custodian/_maintenance.html" import status_pill, due %}
+{% from "lab_custodian/_status_mark.html" import pc_status_mark %}
 {% set back = request.query_string.decode('latin-1') %}
 {% if pagination.items %}
 {% set numbered = pagination.items|map(attribute=0)|map(attribute='property_number')|select('in', pc_numbers)|first is defined %}
@@ -20,10 +21,10 @@
             <tr>
                 <th class="pick-cell"><input type="checkbox" data-bulk-all aria-label="Select every item on this page"></th>
                 <th class="mt-number">Property Number</th>
-                <th class="mt-item" data-yields>Description</th>
                 {% if located %}<th>Location</th>{% endif %}
                 {% if numbered %}<th class="mt-pc">PC Number</th>{% endif %}
                 <th>Condition</th>
+                {% if pc_statuses %}<th>PC Status</th>{% endif %}
                 <th>Last Maintenance</th>
                 <th>Next Due</th>
                 <th>Status</th>
@@ -37,10 +38,10 @@
             <tr data-open="{{ open_url }}">
                 <td class="pick-cell" data-label="Select"><input type="checkbox" name="asset" value="{{ asset.asset_id }}" form="maintenance-bulk" data-bulk-item aria-label="Select property {{ asset.property_number }}"></td>
                 <td data-label="Property Number"><a class="row-link" href="{{ open_url }}"><strong class="asset-number">{{ asset.property_number }}</strong></a></td>
-                <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
                 {% if located %}<td data-label="Location">{{ asset.location|neat('location') or '—' }}</td>{% endif %}
                 {% if numbered %}<td data-label="PC Number">{{ pc_numbers.get(asset.property_number, '—') }}</td>{% endif %}
                 <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
+                {% if pc_statuses %}<td data-label="PC Status"><div>{{ pc_status_mark(*pc_statuses[asset.asset_id]) if asset.asset_id in pc_statuses else '—' }}</div></td>{% endif %}
                 <td data-label="Last Maintenance">{{ rules.day_text(last) or '—' }}</td>
                 <td data-label="Next Due"><div>{{ due(rules, next_due, with_status=true) }}</div></td>
                 <td data-label="Status">{{ status_pill(rules, next_due, interval=schedule.interval_months) }}</td>

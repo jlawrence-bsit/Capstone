@@ -513,6 +513,9 @@ def test_the_list_and_its_export_show_the_pc_number(clean):
     assert ">PC Number</th>" in page and found == {**expected, "ZZ-AC-1": "—", "ZZ-PR-1": "—"}
     assert shown("?kind=Windows+PC")[1] == expected
     assert "PC Number" not in shown("?kind=Printer")[0]  # no PC in the list: no empty column
+    states = lambda page: re.findall(r'data-label="PC Status"><div>\s*(?:<span class="status-mark"><span [^>]+></span>)?([^<]+)<', page)
+    assert sorted(states(page)) == ["Complete", "Complete", "—", "—"] and "Description" not in page
+    assert "PC Status" not in shown("?kind=Printer")[0]
 
     pair = "&".join(f"asset={_asset(number).asset_id}" for number in expected)  # the form of the ticked items, and that of a notification
     for form in (pair, f"plan={_item('ZZ-PC-1').schedule_id}&whole=1"):
@@ -526,7 +529,8 @@ def test_the_list_and_its_export_show_the_pc_number(clean):
         at = next(i for i, row in enumerate(rows) if "Property Number" in row)
         return [dict(zip(rows[at], row)) for row in rows[at + 1:]]
     assert {row["Property Number"]: row["PC Number"] for row in exported("Windows+PC") if row["Property Number"].startswith("ZZ")} == expected
-    assert "PC Number" not in exported("Printer")[0]
+    assert "PC Number" not in exported("Printer")[0] and "PC Status" not in exported("Printer")[0]
+    assert {row["PC Status"] for row in exported("Windows+PC") if row["Property Number"].startswith("ZZ")} == {"Complete"}
 
 
 def test_an_item_opened_from_it_maintenance_has_the_equipment_page_inside_that_panel(clean):
