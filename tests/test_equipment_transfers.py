@@ -218,7 +218,7 @@ def test_the_pages(app, monkeypatch):
         assert "opened=item" in client.get(f"/my/it-assets/{pc_id}").get_data(as_text=True)
         form = client.get(f"/my/transfer-report/new?pc={station_id}").get_data(as_text=True)
         assert "ZZ Page Lab 1-1" in form and "ZZ Page Lab 1-2" not in form and '["ZZ Page Lab 2", "1 PC", false]' in form
-        assert "<th>Status</th>" in form and "Complete" in form.split("sec-items")[-1]
+        assert re.findall(r"<th[^>]*>([^<]+)</th>", form) == ["PC", "Property Number", "Description", "Condition", "Status"] and "Complete" in form.split("sec-items")[-1]
         sent = {"csrf_token": re.search(r'name="csrf_token"[^>]*value="([^"]+)"', form)[1], "asset": pc_id, "from_lab": one_id, **_form("zz page laboratory 2")}
         bad = client.post("/my/transfer-report/new", data={**sent, "received_by": ""})
         assert bad.status_code == 400 and "Enter Received By" in bad.get_data(as_text=True)

@@ -29,14 +29,14 @@
             <div class="panel-body">
                 <div class="table-wrap mt-chosen">
                     <table class="event-table schedule-table mt-table card-table" data-fit>
-                        <thead><tr><th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th>{% set at_pc = items|selectattr('station')|list %}{% if at_pc %}<th>PC Number</th>{% endif %}<th>Accountable Person</th><th>Condition</th>{% if statuses %}<th>Status</th>{% endif %}</tr></thead>
+                        {# laid out like the PCs of a laboratory (_lab_stations.html) #}
+                        <thead><tr>{% set at_pc = items|selectattr('station')|list %}{% if at_pc %}<th data-whole>PC</th>{% endif %}<th class="mt-number" data-whole>Property Number</th><th class="mt-item" data-yields>Description</th><th data-whole>Condition</th>{% if statuses %}<th data-whole>Status</th>{% endif %}</tr></thead>
                         <tbody>{% for asset, station in items if not only or asset == unit %}
                             <tr>
-                                <td data-label="Property Number"><strong class="asset-number">{{ asset.property_number }}</strong></td>
+                                {% if at_pc %}<td data-label="PC">{{ station.name if station else '—' }}</td>{% endif %}
+                                <td data-label="Property Number">{{ asset.property_number }}</td>
                                 <td data-label="Description" class="mt-item"><span class="mt-clip">{{ asset.description|neat('description') or '—' }}</span></td>
-                                {% if at_pc %}<td data-label="PC Number">{{ station.name if station else '—' }}</td>{% endif %}
-                                <td data-label="Accountable Person">{{ asset.accountable_person|neat('accountable_person') or '—' }}</td>
-                                <td data-label="Condition">{{ asset.condition|neat('condition') or '—' }}</td>
+                                <td data-label="Condition">{{ status_mark(asset.condition|neat('condition'), item_state(asset.condition)) if asset.condition else '—' }}</td>
                                 {% if statuses %}<td data-label="Status">{{ pc_status_mark(*statuses[asset.asset_id]) if asset.asset_id in statuses else '—' }}</td>{% endif %}
                             </tr>{% endfor %}
                         </tbody>

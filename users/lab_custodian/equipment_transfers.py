@@ -172,7 +172,7 @@ def transfer_equipment():
     return _no_store((render_template(
         "lab_custodian/equipment_transfer_form.html", nav="maintenance" if kept.get("origin") == "maintenance" else "laboratories",
         panel="IT Maintenance" if kept.get("origin") == "maintenance" else "Laboratory Management", lab=lab, items=items, values=values,
-        choices=_choices(choices), statuses=rules.statuses(items, lab), only_parts=only_parts and offer is not None,
+        choices=_choices(choices), statuses=rules.statuses(items, lab), item_state=rules.labs.item_state, only_parts=only_parts and offer is not None,
         signatories=rules.signatories(items, current_user), only=only, unit=offer.asset if offer else None, inside=component_transfers.internal_keys(),
         groups=rules.labs.part_groups([component_transfers.unit_part(offer), *offer.parts]) if offer else [],
         parts_data={"choices": _choices(choices), "places": _choices(component_transfers.destinations()), "receivers": component_transfers.receivers(offer)} if offer else None,
