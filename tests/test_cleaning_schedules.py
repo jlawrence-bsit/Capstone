@@ -283,6 +283,15 @@ def test_the_page_of_a_pc_shows_when_its_serviceable_life_ends(clean):
         assert re.search(rf"<dt>Serviceable Until</dt>\s*<dd[^>]*>{ends}</dd>", clean.get(url).get_data(as_text=True)), url
 
 
+def test_the_pc_number_is_under_its_laboratory_on_the_edit_page(clean):
+    _confirm(clean, _upload(clean, _xlsx(MIXED)))
+    _place(clean)
+    for number, rest in (("ZZ-PC-1", ["Monitor", "Keyboard", "Mouse", "UPS"]), ("ZZ-MAC-1", [])):
+        page = clean.get(f"/my/it-assets/{_asset(number).asset_id}/edit").get_data(as_text=True)
+        sides = page.split('id="sec-laboratory"')[1].split("</section>")[0].split('class="ad-side"')[1:]
+        assert [re.findall(r"<dt>([^<]+)</dt>", side) for side in sides] == [["Laboratory Name", "PC Number"], *([rest] if rest else [])], number
+
+
 def test_a_pc_opened_from_its_laboratory_stays_on_its_page(clean):
     _confirm(clean, _upload(clean, _xlsx(MIXED)))
     _place(clean)

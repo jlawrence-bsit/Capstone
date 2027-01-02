@@ -34,18 +34,19 @@
         {% set rec_lab, rec_station = lab_record.lab, lab_record.station %}
             {#- Where it is and what cannot be edited; then the station's status (its editable values). #}
             {% set noted = lab_record.fields|selectattr(3)|list %}
+            {% set parts = lab_record.fields|rejectattr(3)|rejectattr(2, 'equalto', asset.property_number)|list %}
             <div class="ad-split"><div class="ad-side">
             {% if noted %}<h4 class="ad-group">PC Details</h4>{% endif %}
             <dl class="ad-rows">
                 <div><dt>Laboratory Name</dt><dd><a href="{{ url_for('records.laboratory', lab_id=rec_lab.lab_id) }}">{{ rec_lab.name|neat }}</a></dd></div>
                 {% if rec_lab.room %}{{ row('Room', rec_lab.room|neat) }}{% endif %}
                 {% if rec_lab.building %}{{ row('Building', rec_lab.building|neat) }}{% endif %}
-                {% if noted %}{{ row('PC Number', rec_station.name) }}{% endif %}
-                {% for key, heading, value, editable in lab_record.fields if not editable and value != asset.property_number %}{{ row(heading, value|neat(heading) or '—') }}{% endfor %}
+                {{ row('PC Number', rec_station.name) }}
+                {% if noted %}{% for key, heading, value, _ in parts %}{{ row(heading, value|neat(heading) or '—') }}{% endfor %}{% endif %}
                 {% if lab_record.others %}<div><dt>Also Listed In</dt><dd>{% for lab, station in lab_record.others %}{% set place = lab.name ~ ', ' ~ ('' if station.name|lower|truncate(2, true, '') == 'pc' else 'PC ') ~ station.name %}<a href="{{ url_for('records.it_asset_details', asset_id=asset.asset_id, lab=lab.lab_id, station=station.station_id) }}">{{ place }}</a>{{ '; ' if not loop.last }}{% endfor %}</dd></div>{% endif %}
             </dl>
             </div>
-            {% if not noted %}<div class="ad-side"><dl class="ad-rows">{{ row('PC Number', rec_station.name) }}</dl></div>{% endif %}
+            {% if parts and not noted %}<div class="ad-side"><dl class="ad-rows">{% for key, heading, value, _ in parts %}{{ row(heading, value|neat(heading) or '—') }}{% endfor %}</dl></div>{% endif %}
             {% for key, heading, value, editable in noted %}
             {% if loop.first %}<div class="ad-side"><h4 class="ad-group">PC Status</h4>
             <dl class="ad-rows">{% endif %}
