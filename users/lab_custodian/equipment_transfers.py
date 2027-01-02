@@ -9,7 +9,7 @@ from flask_login import current_user
 
 from database.connection import db
 from database.models import EquipmentTransfer
-from services.lab_custodian import asset_imports, cleaning_schedules, it_assets, serviceable_life_reminders
+from services.lab_custodian import asset_imports, cleaning_schedules, component_transfers, it_assets, serviceable_life_reminders
 from services.lab_custodian import equipment_transfers as rules
 from services.shared import audit, listing, record_print, sheets, transfer_history
 from services.shared.sheets import Column
@@ -103,11 +103,16 @@ def _opened_from(lab, items):
     return kept, url_for(page, asset_id=id_, **query), "Equipment Details"
 
 
+def _choices(places):
+    """What static/js/choice_field.js lists: [name, its note, whether it cannot be picked]."""
+    return [[place.name, place.note, not place.fits] for place in places]
+
+
 @records_bp.route("/transfer-report/new", methods=["GET", "POST"])
 @lab_custodian_required
 @cleaning_schedules.follows_laboratories
 def transfer_equipment():
-    """Transfer the items of the chosen PCs of a laboratory (?pc=), or chosen items (?asset=)."""
+    """Transfer the items of the chosen PCs of a laboratory (?pc=), or chosen items (?asset=); of one PC, also some of its components."""
     if not rules.ready():
         return redirect(url_for("records.laboratories"))
     from_lab = request.form.get("from_lab", type=int)
@@ -115,15 +120,24 @@ def transfer_equipment():
     if not items:
         flash("There is no equipment to transfer here.", "info")
         return redirect(url_for("records.laboratory", lab_id=from_lab) if from_lab else url_for("records.laboratories"))
-    choices, problems, status = rules.destinations(items, lab), [], 200
-    values = {"transferred_on": it_assets.today().isoformat(), "to": "", **{key: "" for key, *_ in rules.TEXTS}}
+    choices, problems, status, offer = rules.destinations(items, lab), [], 200, component_transfers.offer(items, lab)
+    values = {"transferred_on": it_assets.today().isoformat(), "to": "", "parts": [], "to_pc": "", **{key: "" for key, *_ in rules.TEXTS}}
+    only_parts = request.method == "POST" and request.form.get("what") == "parts"
+    if only_parts and offer is None:
+        flash("These components are no longer at this PC.", "error")
+        return redirect(url_for("records.laboratory", lab_id=lab.lab_id))
     if request.method == "POST":
-        values = rules.form_values(request.form)
-        problems = rules.form_problems(values, choices, lab)
+        values = {**values, **rules.form_values(request.form), **(component_transfers.form_values(request.form, offer) if only_parts else {})}
+        problems = component_transfers.form_problems(values, offer, lab) if only_parts else rules.form_problems(values, choices, lab)
         if not problems:
             try:
-                report = rules.transfer(_ids("asset"), lab.lab_id, values, current_user, asset_imports.acquired_on)
-                transfer_id, count, place = report.transfer_id, len(report.items), report.to_place
+                if only_parts:
+                    report, receiver = component_transfers.transfer(offer.station.station_id, lab.lab_id, values, current_user)
+                    what, place = "component", f"{rules.labs.pc_name(receiver.name)} of {report.to_place}" if receiver else report.to_place
+                else:
+                    report = rules.transfer(_ids("asset"), lab.lab_id, values, current_user, asset_imports.acquired_on)
+                    what, place = "item", report.to_place
+                transfer_id, count = report.transfer_id, len(report.items)
                 db.session.commit()
             except rules.TransferError as error:
                 db.session.rollback()
@@ -134,20 +148,22 @@ def transfer_equipment():
                 problems, status = ["Unable to save the transfer. Nothing was changed. Please try again."], 500
             else:
                 serviceable_life_reminders.refresh(current_user)
-                flash(f"{count} item{'s' if count != 1 else ''} transferred to {place}.", "success")
+                flash(f"{count} {what}{'s' if count != 1 else ''} transferred to {place}.", "success")
                 return redirect(url_for("records.equipment_transfer", transfer_id=transfer_id))
             rules.labs.forget_records()
             lab, items = rules.items_of(_ids("asset"), from_lab)
             if not items:
                 flash(problems[0], "error")
                 return redirect(url_for("records.laboratory", lab_id=from_lab) if from_lab else url_for("records.laboratories"))
-            choices = rules.destinations(items, lab)
+            choices, offer = rules.destinations(items, lab), component_transfers.offer(items, lab)
         else:
             status = 400
     kept, back_url, back_label = _opened_from(lab, items)
     return _no_store((render_template(
         "lab_custodian/equipment_transfer_form.html", nav="maintenance" if kept.get("origin") == "maintenance" else "laboratories",
         panel="IT Maintenance" if kept.get("origin") == "maintenance" else "Laboratory Management", lab=lab, items=items, values=values,
-        choices=[[place.name, place.note, not place.fits] for place in choices], statuses=rules.statuses(items, lab),
+        choices=_choices(choices), statuses=rules.statuses(items, lab), only_parts=only_parts and offer is not None,
+        groups=rules.labs.part_groups(offer.parts) if offer else [],
+        parts_data={"choices": _choices(choices), "places": _choices(component_transfers.destinations()), "receivers": component_transfers.receivers(offer)} if offer else None,
         problems=problems, kept=kept, back_url=back_url, back_label=back_label, today=it_assets.today().isoformat(),
         name_longest=rules.NAME_LONGEST, reason_longest=rules.REASON_LONGEST, place_longest=rules.PLACE_LONGEST), status))

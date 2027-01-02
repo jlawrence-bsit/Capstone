@@ -87,23 +87,28 @@ def item_state(condition):
 # AUTO: the condition the PC was given because of its internal parts, and the one it had before (_follow_parts).
 STATUS, ISSUE, ISSUE_LONGEST, AUTO = "_status", ".issue", 200, ".condition"
 WORKING, FOR_REPAIR, NOT_WORKING, MISSING = "Working", "For Repair", "Not Working", "Missing"
-STATUSES = (WORKING, FOR_REPAIR, NOT_WORKING, MISSING)
+NOT_APPLICABLE = "Not Applicable"  # the PC is meant to be without it: no issue (only where _CHOICES has it)
+STATUSES = (WORKING, FOR_REPAIR, NOT_WORKING, MISSING, NOT_APPLICABLE)
 COMPLETE, WITH_ISSUES, INCOMPLETE = "Complete", "With Issues", "Incomplete"  # of the whole PC (pc_status)
 _STATUS_STATE = {WORKING: 1, FOR_REPAIR: 2, NOT_WORKING: 3, MISSING: 3}
 
 
 _CHOICES = {  # only what makes sense for each: one that is replaced, not repaired, is never For Repair
     "system_unit": (WORKING, FOR_REPAIR, NOT_WORKING),  # the PC itself: it is there
-    **dict.fromkeys(("monitor", "ups", "part_motherboard", "part_graphics", "part_power_supply"), STATUSES),
+    **dict.fromkeys(("monitor", "part_motherboard", "part_power_supply"), STATUSES[:4]),
+    **dict.fromkeys(("ups", "part_graphics"), STATUSES),  # not every PC has one
     **dict.fromkeys(("keyboard", "mouse", "part_processor", "part_memory", "part_storage", "part_fan", "cable_power", "cable_monitor", "cable_display"),
                     (WORKING, NOT_WORKING, MISSING)),
 }
 
 
+_NEEDED = {key for key, found in _CHOICES.items() if NOT_APPLICABLE not in found}  # what every PC has
+
+
 def status_choices(key, stations=()):
     """The statuses a component can be given (_CHOICES; a column of a laboratory's own file: any). stations: the PCs it is chosen for;
     what one of them has now is a choice too."""
-    usual = _CHOICES["cable_power"] if pc_components.group_of(key) == pc_components.CABLES else STATUSES  # of one that was added
+    usual = (*_CHOICES["cable_power"], NOT_APPLICABLE) if pc_components.group_of(key) == pc_components.CABLES else STATUSES  # of one that was added
     allowed = set(_CHOICES.get(key, usual))
     for station in stations:
         allowed.add(component(station, key)["status"])
@@ -168,7 +173,7 @@ def component(station, key):
         return {"item": item, "status": STATUSES[state - 1], "state": state, "fixed": True, "issue": ""}
     if vacant(station) or built_in(station, key):
         return {"item": None, "status": "", "state": 0, "fixed": True, "issue": ""}
-    status = kept[key] if kept.get(key) in STATUSES else _usual_status(station, key)
+    status = kept[key] if kept.get(key) in STATUSES[:4] or kept.get(key) == NOT_APPLICABLE and key not in _NEEDED else _usual_status(station, key)
     return {"item": item, "status": status, "state": _STATUS_STATE.get(status, 0), "fixed": False,
             "issue": kept.get(key + ISSUE, "") if status == NOT_WORKING else ""}
 

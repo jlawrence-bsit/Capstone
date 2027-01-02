@@ -49,8 +49,11 @@ def test_only_the_statuses_that_fit_a_component(world, monkeypatch):  # noqa: F8
     _, (pc,) = _lab(world, "ZZ Lab 1", 1)
     assert {key for key, _ in labs.components_of(pc.station.lab)} == set(labs._CHOICES)  # each one was thought of
     assert labs.status_choices("keyboard") == ("Working", "Not Working", "Missing") and "For Repair" in labs.status_choices("ups")
-    pc.station.details = {labs.STATUS: {"ups": "Not Applicable"}}  # a status there was before
-    assert labs.component(pc.station, "ups")["status"] == "Working" and "Not Applicable" not in labs.status_choices("ups", [pc.station])
+    # Not Applicable: only where a PC can be without one, and then it is no issue
+    assert {key for key, _ in labs.components_of(pc.station.lab) if "Not Applicable" in labs.status_choices(key)} == {"ups", "part_graphics"}
+    pc.station.details = {labs.STATUS: {"ups": "Not Applicable", "part_graphics": "Not Applicable", "mouse": "Not Applicable"}}
+    assert [labs.component(pc.station, key)["status"] for key in ("ups", "mouse")] == ["Not Applicable", "Working"]  # the mouse: from before
+    assert labs.pc_status(pc.station) == "Complete" and labs.part_issues(pc.station, labs.components_of(pc.station.lab)) == [] and labs.parts_condition(pc.station) == ""
     pc.station.details = {labs.STATUS: {"mouse": "For Repair"}}  # given before: still a choice, so the page can be saved
     assert "For Repair" in labs.status_choices("mouse", [pc.station])
     entries = []

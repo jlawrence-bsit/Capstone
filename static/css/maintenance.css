@@ -52,6 +52,15 @@
 .schedule-page > .notice { margin: 0; }
 .asset-detail .asset-edit-form.event-edit > .form-actions { box-shadow: none; }
 .mt-form .field { margin: 0; }
+/* The Transfer form of a PC: the whole of it, or its components */
+.schedule-page [data-parts][hidden], .mt-form [data-to-pc][hidden] { display: none; }
+.tr-mode { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 18px 0 0; }
+.tr-mode label, .tr-part { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--ink); font-size: 13.5px; font-weight: 500; cursor: pointer; }
+.tr-mode input, .tr-part input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--theme-primary, #000034); }
+.tr-parts { margin-top: 18px; }
+.tr-part { min-height: 42px; border-bottom: 1px solid #e2e8f0; }
+.tr-part:last-child { border-bottom: 0; }
+.tr-part > span:first-of-type { flex: 1; min-width: 0; }
 /* A text field with choices (static/js/choice_field.js) */
 .schedule-page.schedule-page input[type="text"][data-choices]:not(:disabled) { padding-right: 32px !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; background-position: right 10px center !important; background-repeat: no-repeat !important; text-overflow: ellipsis; }
 .choice-list { position: fixed; inset: auto; right: auto; bottom: auto; box-sizing: border-box; min-width: 0; max-width: calc(100vw - 16px); margin: 0; z-index: 1000; }

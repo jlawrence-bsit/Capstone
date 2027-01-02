@@ -34,7 +34,7 @@ def test_an_added_component_is_one_of_every_pc(settings):
     grouped = {group: [p["key"] for p in found] for group, found in labs.part_groups([{"key": k} for k, _ in parts])}
     assert grouped["Main Components"][-1] == key and len(grouped["Cables"]) == 4
     assert labs.component(pc.station, key)["status"] == "Working" and labs.pc_status(pc.station) == "Complete"  # filled in by itself
-    assert labs.status_choices(key) == labs.STATUSES and "For Repair" not in labs.status_choices(parts[-1][0])
+    assert labs.status_choices(key) == labs.STATUSES and labs.status_choices(parts[-1][0]) == ("Working", "Not Working", "Missing", "Not Applicable")
     assert labs.apply_statuses(pc.station, {key: "Missing"}, USER) == 1 and labs.pc_status(pc.station) == "Incomplete"
     assert labs.part_issues(pc.station, parts) == [("Headset", "Missing")] and labs.label_of(lab, key) == "Headset"
     # taken off the list, it does not count any more; added again, it is as it was
