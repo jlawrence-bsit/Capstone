@@ -15,9 +15,9 @@ MOVED = "Some of these PCs are no longer in a laboratory. Select them again."
 
 
 def stations_of(assets):
-    """The places of these items in their laboratories when every one of them is a PC there with components; else []."""
+    """The places of these items in their laboratories when every one of them is a PC there with components (not a Mac); else []."""
     found = [asset.station for asset in assets]
-    fits = all(station is not None and labs.slots_of(station).get(labs.UNIT) is asset and labs.components_of(station.lab) for asset, station in zip(assets, found))
+    fits = all(station is not None and labs.slots_of(station).get(labs.UNIT) is asset and labs.components_of(station.lab) and not labs.whole_set(station) for asset, station in zip(assets, found))
     return found if fits else []
 
 

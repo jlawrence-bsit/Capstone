@@ -157,6 +157,34 @@ def built_in(station, key):
     return key in _BUILT_IN and key not in here and unit is not None and bool(_ALL_IN_ONE.search(unit.description or ""))
 
 
+def whole_set(station, lab=None):
+    """Whether the PC at a station is a Mac: one complete set, so it has no components of its own, and only the whole of it is transferred. Statuses
+    that were given to its components before are kept, but say nothing any more."""
+    from services.lab_custodian import pc_distribution, serviceable_life_items
+    unit = slots_of(station).get(UNIT)
+    if unit is None:  # named only by its serial number, in the laboratory's file
+        return pc_distribution.is_mac_lab((lab or station.lab).name)
+    return is_mac(unit.description) or unit.asset_id in serviceable_life_items.macs()
+
+
+def for_macs(lab):
+    """Whether a laboratory has only Macs; one without a PC yet: whether it is named for them."""
+    from services.lab_custodian import pc_distribution
+    here = [station for station in lab.stations if not vacant(station)]
+    return all(whole_set(station, lab) for station in here) if here else pc_distribution.is_mac_lab(lab.name)
+
+
+def components_in(lab):
+    """components_of for what a page shows of a whole laboratory: none when it has only Macs (whole_set)."""
+    return [] if for_macs(lab) else components_of(lab)
+
+
+def components_at(station):
+    """components_of for one PC. Of a Mac only what was put there as an item of its own."""
+    here = slots_of(station)
+    return [(key, label) for key, label in components_of(station.lab) if key != UNIT and key in here] if whole_set(station) else components_of(station.lab)
+
+
 def _usual_status(station, key):
     """The status of a component nobody gave one: Working. "": the laboratory's file said something else about it, which is shown instead."""
     return "" if detail_of(station, key) else WORKING
@@ -170,10 +198,13 @@ def _unit_chosen(kept, item):
 def component(station, key):
     """What one component of a PC is like: {item: the IT asset recorded there or None, status, state: as item_state, fixed: whether the
     status cannot be chosen, issue: what is wrong when it is Not Working}. The condition of a recorded item, once it has one, is its status; that
-    of the System Unit is so too, until another one is chosen for it. "" at a number without a PC, and of what is built in (built_in)."""
+    of the System Unit is so too, until another one is chosen for it. "" at a number without a PC, of what is built in (built_in), and of a Mac (whole_set)."""
     here = slots_of(station)
     item = here.get(key)
     kept = (station.details or {}).get(STATUS) or {}
+    if whole_set(station) and (item is None or not item_state(item.condition) or key == UNIT):
+        state = item_state(item.condition) if item is not None else 0
+        return {"item": item, "status": STATUSES[state - 1] if state else "", "state": state, "fixed": True, "issue": ""}
     if item is not None and not (key == UNIT and _unit_chosen(kept, item)) and (state := item_state(item.condition)):
         return {"item": item, "status": STATUSES[state - 1], "state": state, "fixed": key != UNIT, "issue": ""}
     if vacant(station) or built_in(station, key):
@@ -185,9 +216,9 @@ def component(station, key):
 
 def pc_status(station, components=None):
     """The status of a whole PC, from its components (components_of): Incomplete when one is missing, With Issues when one is for
-    repair or not working, else Complete. None: no PC, or no components."""
+    repair or not working, else Complete. None: no PC, or no components (a Mac)."""
     components = components_of(station.lab) if components is None else components
-    if not components or vacant(station):
+    if not components or vacant(station) or whole_set(station):
         return None
     found = {component(station, key)["status"] for key, _ in components}
     return INCOMPLETE if MISSING in found else WITH_ISSUES if found & {FOR_REPAIR, NOT_WORKING} else COMPLETE
@@ -500,7 +531,10 @@ def station_record(asset, station_id=None, lab_id=None):
     here, keys = slots_of(station), set(serial_columns(lab))
     editable = text_columns(lab) - locked_columns(lab) - keys
     fields, parts = [], dict(components_of(lab))  # a text column has no status
+    alone = {key for key in parts if key != UNIT and key not in here and not detail_of(station, key)} if whole_set(station) else ()
     for key, label in shown_columns(lab):
+        if key in alone:
+            continue
         value = here[key].property_number if key in here else (component(station, key)["status"] if key in parts else "") or detail_of(station, key)
         fields.append((key, tidy_heading(shown_heading(label, "Serial Number") if key in keys else label), value, key in editable))
     return {"lab": lab, "station": station, "others": found[1:], "fields": fields,
@@ -1072,7 +1106,7 @@ def issue_known(key, part):
 def parts_of(station):
     """The components of a PC for a form, as component() with {key, label, choices}; those built in are left out."""
     return [{**component(station, key), "key": key, "label": label, "choices": status_choices(key, [station])}
-            for key, label in components_of(station.lab) if not built_in(station, key)]
+            for key, label in components_at(station) if not built_in(station, key)]
 
 
 def condition_problem(station, statuses, condition):
@@ -1299,12 +1333,15 @@ def export_labs(filters):
 
 def export_lab(lab):
     """One laboratory's sheet: ([(key, heading)], rows), as export_labs describes."""
-    columns, serials = shown_columns(lab), serial_columns(lab)
+    columns, serials, macs = shown_columns(lab), serial_columns(lab), for_macs(lab)
+    if macs:  # no components: only the columns with something in them
+        own = dict(components_of(lab))
+        columns = [(key, label) for key, label in columns if key not in own or key == UNIT or any(key in slots_of(s) or detail_of(s, key) for s in lab.stations)]
     headings = [(f"pn:{key}", shown_heading(label, "Property Number")) for key, label in columns if key in serials]
     headings.append(("station", station_label(lab)))
     headings += [(f"c:{key}", shown_heading(label, "Serial Number") if key in serials else label) for key, label in columns]
-    parts = components_of(lab)
-    headings += [("pc_condition", "Condition")] if parts and "condition" not in {_plain(label) for _, label in columns} else []
+    parts = components_in(lab)
+    headings += [("pc_condition", "Condition")] if (parts or macs) and "condition" not in {_plain(label) for _, label in columns} else []
     headings += [("pc_status", "PC Status"), ("pc_issues", "Components With Issues")] if parts else []
     headings += [(f"life:{key}", shown_heading(label, "Serviceable Life")) for key, label in columns if key in serials]
     matched = match_serials(detail_of(s, key) for s in lab.stations for key in serials) if serials else {}
@@ -1320,8 +1357,9 @@ def export_lab(lab):
                 row[f"pn:{key}"] = number or UNMATCHED
                 if number in found:
                     row[f"life:{key}"] = life_text(assets.serviceable_life(found[number]))
-        if parts:
+        if parts or macs:
             row["pc_condition"] = unit.condition or "" if (unit := here.get("system_unit")) else ""
+        if parts:
             row["pc_status"] = pc_status(station, parts) or ""
             row["pc_issues"] = "; ".join(f"{label}: {status}" for label, status in part_issues(station, parts))
         rows.append(row)

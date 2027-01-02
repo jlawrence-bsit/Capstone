@@ -209,7 +209,7 @@ def _stations_context(lab):
     matched = rules.match_serials(rules.detail_of(s, key) for s in lab.stations for key in serials) if serials else {}
     found = rules.assets_by_number(set(matched.values()))
     numbers = {s.station_id: matched.get(rules.plain_serial(rules.detail_of(s, key))) for s in lab.stations for key in serials}
-    parts = rules.components_of(lab)
+    parts = rules.components_in(lab)
     return dict(
         # The IT asset that is each PC: its system unit, or the one its file's serial number names.
         units={s.station_id: rules.slots_of(s).get("system_unit") or found.get(numbers.get(s.station_id)) for s in lab.stations},
@@ -384,7 +384,7 @@ def pc_components(lab_id):
         (db.session.query(LabStation).filter(LabStation.lab_id == lab_id, LabStation.station_id.in_(picked_ids))
          .order_by(LabStation.station_id).with_for_update().populate_existing().all())
     parts = rules.components_of(lab)
-    stations = [s for s in lab.stations if s.station_id in picked_ids and not rules.vacant(s)]
+    stations = [s for s in lab.stations if s.station_id in picked_ids and not rules.vacant(s) and not rules.whole_set(s)]
     components = rules.open_components(stations, parts)
     back_url = url_for("records.laboratory", lab_id=lab_id)
     if not components or (saving and len(stations) != len(picked_ids)):
@@ -450,7 +450,7 @@ def _station_page(station, values=None, problems=(), status=200, editing=True):
         lives={number: asset_rules.serviceable_life(asset) for number, asset in found.items()},
         plain_serial=rules.plain_serial, unmatched=rules.UNMATCHED, value_longest=rules.VALUE_LONGEST,
         origin={"station": station.station_id},
-        unit=unit, unit_acquired=asset_imports.acquired_on(unit) if unit else None, unit_life=asset_rules.serviceable_life(unit) if unit else None,
+        unit=unit, whole_set=rules.whole_set(station), unit_acquired=asset_imports.acquired_on(unit) if unit else None, unit_life=asset_rules.serviceable_life(unit) if unit else None,
         values=values,
         current=current, problems=problems, unsaved=unsaved, version=rules.version(station),
         can_transfer=not editing and equipment_transfers.can_transfer(station), part_transfers=_part_transfers(station),

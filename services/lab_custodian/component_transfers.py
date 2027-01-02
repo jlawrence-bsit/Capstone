@@ -23,9 +23,9 @@ Offer = namedtuple("Offer", "asset station parts")  # a PC, where it is, and [{k
 
 
 def offer(items, lab):
-    """The PC whose components can be transferred, when `items` (equipment_transfers.Item) are those of one PC; else None."""
+    """The PC whose components can be transferred, when `items` (equipment_transfers.Item) are those of one PC; else None. A Mac is transferred whole."""
     pc = [item for item in items if labs.is_pc(item.asset)]
-    if len(pc) != 1 or pc[0].station is None or any(item.station is not pc[0].station for item in items):
+    if len(pc) != 1 or pc[0].station is None or any(item.station is not pc[0].station for item in items) or labs.whole_set(pc[0].station):
         return None
     station, parts = pc[0].station, []
     for key, label in labs.components_of(lab):
@@ -51,11 +51,12 @@ def with_unit(keys, found):
 
 
 def destinations():
-    """[Place] for components: every laboratory, also the one they are in, then the Storage Room."""
+    """[Place] for components: every laboratory, also the one they are in, then the Storage Room. Not one of Macs, which are complete sets."""
     found = []
     for lab in pc_distribution.every_lab():
         have = labs.pc_count(lab)
-        found.append(rules.Place(lab.name, f"{have} PC{'s' if have != 1 else ''}", True, lab))
+        macs = labs.for_macs(lab)
+        found.append(rules.Place(lab.name, f"{have} PC{'s' if have != 1 else ''}{', for Mac PCs only' if macs else ''}", not macs, lab))
     return [*found, rules.Place(rules.STORAGE, "", True, None)]
 
 

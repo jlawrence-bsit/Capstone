@@ -64,11 +64,37 @@ def test_only_the_statuses_that_fit_a_component(world, monkeypatch):  # noqa: F8
     assert "from “Not Working (No click)” to “Not Working (Broken wheel)”" in entries[1]
 
 
+def test_a_mac_is_a_complete_set(world):  # noqa: F811
+    from database.models import ItAsset
+    from services.lab_custodian import component_transfers, condition_reminders, equipment_transfers, maintenance_components
+    lab, (mac, other) = _lab(world, "ZZ Mac Laboratory", 2, "iMac 24-inch")
+    mac.station.details = {labs.STATUS: {"mouse": "Missing", "system_unit": "Not Working", labs.UNIT_AT: ""}}  # given before
+    mac.condition = "GC"
+    world.session.flush()
+    labs.forget_records()
+    assert labs.whole_set(mac.station) and labs.for_macs(lab) and labs.components_in(lab) == [] and labs.parts_of(mac.station) == []
+    assert labs.pc_status(mac.station) is None and labs.part_issues(mac.station, labs.components_of(lab)) == []
+    assert not [entry for entry in condition_reminders._entries() if entry.lab is lab]
+    assert labs.status_values({"status_mouse": "Working"}, mac.station) == {} and maintenance_components.stations_of([mac]) == []
+    assert [heading for _, heading in labs.export_lab(lab)[0]][-1] == "Condition" and "Mouse" not in dict(labs.export_lab(lab)[0]).values()
+    _, items = equipment_transfers.items_at([mac.station_id])
+    assert component_transfers.offer(items, lab) is None  # only the whole of it is transferred
+    assert [place.fits for place in component_transfers.destinations() if place.lab is lab] == [False]
+    # one with a property number of its own is still listed there
+    monitor = ItAsset(property_number="ZZ-MAC-MON", description="MONITOR (ACER)", station=other.station, station_slot="monitor")
+    world.session.add(monitor)
+    world.session.flush()
+    assert [part["key"] for part in labs.parts_of(other.station)] == ["monitor"]
+    # a Windows PC keeps its components, also in the same laboratory
+    windows, (pc,) = _lab(world, "ZZ Lab 1", 1)
+    assert not labs.whole_set(pc.station) and labs.components_in(windows) == labs.components_of(windows) and labs.pc_status(pc.station) == "Complete"
+
+
 def test_what_is_built_in_or_written_in_the_file(world):  # noqa: F811
-    _, (imac,) = _lab(world, "ZZ Mac Laboratory", 1, "iMac 24-inch")
-    found = {key: labs.component(imac.station, key)["status"] for key in ("monitor", "cable_display", "cable_monitor", "keyboard")}
+    _, (one,) = _lab(world, "ZZ Lab 2", 1, "CPU (ACER) All-in-One")
+    found = {key: labs.component(one.station, key)["status"] for key in ("monitor", "cable_display", "cable_monitor", "keyboard")}
     assert found == {"monitor": "", "cable_display": "", "cable_monitor": "", "keyboard": "Working"}
-    assert labs.built_in(imac.station, "monitor") and labs.component(imac.station, "monitor")["fixed"] and labs.pc_status(imac.station) == "Complete"
+    assert labs.built_in(one.station, "monitor") and labs.component(one.station, "monitor")["fixed"] and labs.pc_status(one.station) == "Complete"
     _, (pc,) = _lab(world, "ZZ Lab 1", 1)
     pc.station.details = {"monitor": "Borrowed"}
     assert labs.component(pc.station, "monitor")["status"] == "" and not labs.status_problems({"monitor": ""}, [pc.station], {})
