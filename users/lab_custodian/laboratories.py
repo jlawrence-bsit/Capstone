@@ -88,6 +88,8 @@ def laboratories():
     response = _no_store(render_template(
         "lab_custodian/_laboratory_results.html" if partial else "lab_custodian/laboratories.html",
         nav="laboratories", pagination=pagination, filters=filters,
+        due=serviceable_life_reminders.due_in_labs(asset_rules.today()), issues=condition_reminders.pcs_with_issues(),
+        others={lab_id: len(numbers) for lab_id, numbers in laboratory_items.numbers().items()},
         components_ready=component_list.ready(), has_filters=any(filters[k] for k in ("q", "state")), options=rules.filter_options(filters)))
     response.headers["Vary"] = "X-Requested-With"
     return response

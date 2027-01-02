@@ -53,6 +53,15 @@ def _entries():
     return found + [Entry(asset, None, None, []) for asset in sorted(others, key=lambda a: ((a.location or "~").lower(), a.property_number.lower()))]
 
 
+def pcs_with_issues():
+    """{laboratory id: how many of its PCs need attention, for their condition or for a component}."""
+    found = {}
+    for entry in entries():
+        if entry.lab is not None and (entry.asset is None or laboratories.slots_of(entry.station).get(laboratories.UNIT) is entry.asset):
+            found.setdefault(entry.lab.lab_id, set()).add(entry.station.station_id)
+    return {lab_id: len(stations) for lab_id, stations in found.items()}
+
+
 def counts(found):
     """[(what, how many)] of the entries; a PC can count for its condition and for its components. None that is 0."""
     state = lambda entry: it_assets.condition_state(entry.asset.condition) if entry.asset is not None else 0

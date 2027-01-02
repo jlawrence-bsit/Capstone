@@ -138,9 +138,12 @@
   .mt-records th:nth-child(4) { width: 17% !important; }
   .mt-records th:nth-child(5) { width: 12% !important; }
   .mt-records th:nth-child(6) { width: 13% !important; }
-  .lab-table th:nth-child(1) { width: 46% !important; }
-  .lab-table th:nth-child(2) { width: 22% !important; }
-  .lab-table th:nth-child(3) { width: 32% !important; }
+  .lab-table th:nth-child(1) { width: 22% !important; }
+  .lab-table th:nth-child(2) { width: 9% !important; }
+  .lab-table th:nth-child(3) { width: 15% !important; }
+  .lab-table th:nth-child(4) { width: 15% !important; }
+  .lab-table th:nth-child(5) { width: 24% !important; }
+  .lab-table th:nth-child(6) { width: 15% !important; }
   .asset-table.asset-table.asset-table.asset-table[data-csrf] { table-layout: fixed; width: 100% !important; min-width: 2274px !important; }  /* All IT assets */
   .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(1) { width: 8.80% !important; }
   .asset-table.asset-table[data-csrf] > thead > tr > th:nth-child(2) { width: 5.63% !important; }

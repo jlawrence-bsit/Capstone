@@ -15,7 +15,7 @@ notification is deleted. Safe to run often: the deduplication key is unique. Run
 
 from flask import current_app
 from database.connection import db
-from database.models import ItAsset, Notification
+from database.models import ItAsset, LabStation, Notification
 from services.lab_custodian import it_assets, laboratories, serviceable_life_items
 from services.shared import notification_service
 
@@ -64,6 +64,31 @@ def years_due(on):
     if db.session.query(ItAsset.asset_id).filter(ItAsset.acquisition_year <= last).first() is None:
         return {}
     return {ref: count for ref in serviceable_life_items.groups() if (count := due_count(ref, on))}
+
+
+def due_in_labs(on):
+    """{laboratory id: {"soon", "due"}}: how many PCs of each laboratory the reminders are about. soon: their serviceable life ends within the
+    reminder period; due: it ends this year or has ended. A laboratory without any is left out."""
+    left = {ref: years_left(ref, on) for ref in years_due(on) if serviceable_life_items.is_pcs(ref)}
+    if not left:
+        return {}
+    macs, found, unplaced = serviceable_life_items.macs(), {}, {}
+
+    def count(lab_id, ref):
+        found.setdefault(lab_id, {"soon": 0, "due": 0})["soon" if left[ref] > 0 else "due"] += 1
+
+    rows = db.session.query(ItAsset.asset_id, ItAsset.property_number, ItAsset.acquisition_year, LabStation.lab_id).outerjoin(
+        LabStation, LabStation.station_id == ItAsset.station_id).filter(
+        ItAsset.acquisition_year.in_({serviceable_life_items.split(ref)[1] for ref in left}), laboratories.pcs_in_labs())
+    for asset_id, number, year, lab_id in rows:
+        ref = serviceable_life_items.ref_of(serviceable_life_items.MAC_ID if asset_id in macs else serviceable_life_items.WINDOWS_ID, year)
+        if ref in left and lab_id is not None:
+            count(lab_id, ref)
+        elif ref in left:
+            unplaced[number] = ref  # in a laboratory by its serial number only
+    for number, places in (laboratories.places(list(unplaced)) if unplaced else {}).items():
+        count(places[0][0].lab_id, unplaced[number])
+    return found
 
 
 _attention = {"count": None, "text": ""}  # the last count, for the pages (attention)

@@ -110,6 +110,8 @@ a.asset-number:hover { text-decoration: underline; }
 /* ---------------------------------------------------------------- laboratories */
 .lab-table th, .lab-table td { text-align: center; }
 .lab-table .col-lab { text-align: left; }
+.lab-life { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.lab-life .pill.serviceable-pill { white-space: nowrap; }
 .station-table th, .station-table td { min-width: 0; padding-left: 8px; padding-right: 8px; }
 .station-table th { white-space: nowrap; }
 .station-table td { vertical-align: middle; font-size: 12.5px; }
@@ -144,6 +146,7 @@ a.asset-number:hover { text-decoration: underline; }
 .station-empty { margin: 0; font-size: 13px; }
 @media (max-width: 760px) {
   .lab-table th, .lab-table td { text-align: left; }
+  .lab-life { justify-content: flex-start; }
 }
 /* Laboratory: equipment not at a station, and the Assign editor */
 .lab-extra { margin-top: 18px; }

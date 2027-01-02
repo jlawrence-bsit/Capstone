@@ -56,6 +56,32 @@ def test_a_pc_gets_a_number_of_the_laboratory(world, monkeypatch):  # noqa: F811
     assert pc.asset_id not in pc_distribution.waiting() and rules.can_assign(pc, labs.station_record(pc))
 
 
+def test_the_list_marks_the_pcs_near_the_end_of_their_serviceable_life(world, monkeypatch):  # noqa: F811
+    from services.lab_custodian import condition_reminders, serviceable_life_reminders as reminders
+    monkeypatch.setattr(it_assets, "serviceable_life_years", lambda: 5)
+    monkeypatch.setattr(it_assets, "reminder_years", lambda: 2)
+    (one, pcs), (two, (new,)) = _lab(world, "ZZ Lab 1", 5), _lab(world, "ZZ Lab 2", 1)
+    on = it_assets.today()
+    for pc, left in zip(pcs, (3, 2, 1, 0, -1)):  # not yet, soon, soon, this year, ended
+        pc.acquisition_year = on.year + left - 5
+    new.acquisition_year, pcs[0].condition = on.year, "For Repair"
+    aircon = _asset(world, "ZZ-AC", AIRCON)
+    aircon.acquisition_year, aircon.condition = on.year - 9, "For Repair"
+    rules.assign(aircon.asset_id, one.lab_id, USER)
+    labs.forget_records()
+    found = reminders.due_in_labs(on)
+    assert found[one.lab_id] == {"soon": 2, "due": 2} and two.lab_id not in found  # the PCs only
+    counted = sum(n for ref, n in reminders.years_due(on).items() if reminders.serviceable_life_items.is_pcs(ref))
+    assert sum(sum(life.values()) for life in found.values()) == counted  # the same PCs as the reminders
+    assert condition_reminders.pcs_with_issues().get(one.lab_id) == 1
+
+
+def test_the_list_shows_them(client):  # noqa: F811
+    page = client.get("/my/laboratories").get_data(as_text=True)
+    if "lab-table" in page:
+        assert all(f"<th>{name}</th>" in page for name in ("PCs", "Other Equipment", "PCs With Issues", "Serviceable Life", "Last Updated"))
+
+
 def test_it_is_transferred_like_the_others(world):  # noqa: F811
     (one, (pc,)), (two, _) = _lab(world, "ZZ Lab 1", 1), _lab(world, "ZZ Lab 2")
     aircon = _asset(world, "ZZ-AC", AIRCON)
