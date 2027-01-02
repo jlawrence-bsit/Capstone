@@ -10,13 +10,16 @@
 
     function plain(name) { return name.toLowerCase().replace(/laboratory/g, "lab").replace(/[\W_]+/g, ""); }
     var unit = list.querySelector("input[value=system_unit]"), inside = Array.prototype.slice.call(list.querySelectorAll("[data-inside]"));
+    // Locked, not disabled: a disabled box is grey whatever its colour.
+    function locked(box) { return box.getAttribute("aria-disabled") === "true"; }
     function follow() {
         inside.forEach(function (box) {
-            if (unit.checked && !box.disabled) { box.before_ = box.checked; box.checked = true; }
-            if (!unit.checked && box.disabled) { box.checked = !!box.before_; }
-            box.disabled = unit.checked;
+            if (unit.checked && !locked(box)) { box.before_ = box.checked; box.checked = true; }
+            if (!unit.checked && locked(box)) { box.checked = !!box.before_; }
+            box.setAttribute("aria-disabled", String(unit.checked));
         });
     }
+    list.addEventListener("click", function (event) { if (inside.indexOf(event.target) !== -1 && locked(event.target)) event.preventDefault(); });
     function refresh() {
         var parts = form.elements.what.value === "parts";
         list.hidden = !parts;
